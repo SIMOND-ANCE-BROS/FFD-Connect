@@ -523,7 +523,7 @@ importers:
         specifier: ^5.107.1
         version: 5.108.3
       '@tanstack/react-query':
-        specifier: ^5.107.1
+        specifier: ^5.108.3
         version: 5.108.3(@types/react@19.2.14)(react@19.2.3)
       '@tanstack/react-query-persist-client':
         specifier: ^5.107.1
