@@ -109,7 +109,12 @@ overrides:
   # ligne ne corrigeait rien et cassait la suite. Meme classe de piege que
   # l'exclusion `uuid` documentee plus haut.
   'deepmerge-ts@<8.0.0': '8.0.0'
-  'engine.io@>=4.1.0 <6.6.10': '6.6.10'
+  # engine.io GHSA-v775-f652-7rv6 (high, 2026-11, DoS via unhandled upgrade
+  # error) fixed in 6.6.12 — same 6.6 line (#1064).
+  'engine.io@>=4.1.0 <6.6.13': '6.6.13'
+  # cross-spawn GHSA-ghv9-86vm-4v8m (critical, 2026-11, command injection on
+  # Windows batch files) fixed in 7.1.0 — stay on the 7.x line (8.0.0 exists).
+  'cross-spawn@>=7.0.0 <7.1.2': '7.1.2'
   'nanoid@<3.3.18': '3.3.18'
   'postcss@<=8.5.22': '8.5.23'
   'sharp@<0.35.4': '0.35.4'
