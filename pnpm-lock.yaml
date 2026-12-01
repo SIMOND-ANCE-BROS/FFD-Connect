@@ -463,7 +463,7 @@ importers:
         specifier: ^4.23.15
         version: 4.23.15
       typescript-eslint:
-        specifier: ^8.72.2
+        specifier: ^8.73.0
         version: 8.73.0(eslint@10.15.0(jiti@2.6.1))(typescript@5.9.3)
 
   apps/client:
