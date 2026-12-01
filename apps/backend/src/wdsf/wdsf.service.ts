@@ -12,7 +12,12 @@ import { CircuitBreakerService } from "../common/circuit-breaker/circuit-breaker
 import { WdsfAthleteResponse } from "./interfaces/wdsf-athlete.interface";
 import { parsePersonsToAthlete } from "./wdsf.utils";
 
-/** Valeurs par défaut si WDSF_API_V1_URL / WDSF_API_V2_URL non définis (doc: https://github.com/jaykay-design/WDSF-API/wiki/Accessing-the-service) */
+/**
+ * Default endpoints when WDSF_API_V1_URL / WDSF_API_V2_URL are unset or empty.
+ * v2 is the current API; v1 is retired by WDSF two years after the v2 release
+ * (announced 2026-12) and only serves as a fallback here.
+ * @see https://github.com/jaykay-design/WDSF-API/wiki/Accessing-the-service
+ */
 const DEFAULT_WDSF_V1_URL = "https://services.worlddancesport.org/api/1";
 const DEFAULT_WDSF_V2_URL = "https://api.wdsf.org/api/2";
 
@@ -25,6 +30,13 @@ const WDSF_ACCEPT = `${WDSF_ACCEPT_PERSONS_JSON}, ${WDSF_ACCEPT_PERSON_JSON}`;
 /** Pour l'API v1, la doc indique "Accept: application/json" pour le JSON (obligatoire). */
 const WDSF_ACCEPT_V1 = "application/json";
 
+/** One way to reach the WDSF API: endpoint + auth headers. */
+interface WdsfEndpoint {
+  label: "v1" | "v2";
+  baseUrl: string;
+  headers: Record<string, string>;
+}
+
 @Injectable()
 export class WdsfService {
   private readonly logger = new Logger(WdsfService.name);
@@ -35,54 +47,56 @@ export class WdsfService {
     private circuitBreakerService: CircuitBreakerService,
   ) {}
 
-  /**
-   * Construit les headers d'authentification WDSF.
-   * - Si WDSF_API_KEY est défini : API v2 avec header X-WDSF-API-KEY (token généré sur https://my.wdsf.org/Account/Manage/Tokens).
-   * - Sinon WDSF_USERNAME + WDSF_PASSWORD : API v1 avec Basic Auth.
-   * Quand les deux sont configurés, on privilégie la v1 (API principale, meilleure couverture des MIN).
-   * Les URLs sont configurables via WDSF_API_V1_URL et WDSF_API_V2_URL (ex. staging: https://sandbox.worlddancesport.org/api/1).
-   */
-  private getAuthConfig(): {
-    baseUrl: string;
-    headers: Record<string, string>;
-    isV1: boolean;
-  } {
-    const username = this.configService.get<string>("WDSF_USERNAME");
-    const password = this.configService.get<string>("WDSF_PASSWORD");
-    const hasV1 = Boolean(username?.trim() && password?.trim());
-    const apiKey = this.configService.get<string>("WDSF_API_KEY");
-    const hasV2 = Boolean(apiKey?.trim());
+  /** Reads an optional URL variable; unset or blank falls back to the default. */
+  private getUrl(key: string, fallback: string): string {
+    const value = this.configService.get<string>(key)?.trim();
+    if (value) return value;
+    return fallback;
+  }
 
-    // Quand les deux sont présents : privilégier v1 (meilleure couverture, doc WDSF)
-    if (hasV1) {
-      const baseUrl =
-        this.configService.get<string>("WDSF_API_V1_URL")?.trim() ??
-        DEFAULT_WDSF_V1_URL;
-      const auth = Buffer.from(`${username!.trim()}:${password!}`).toString(
-        "base64",
-      );
-      return {
-        baseUrl,
-        isV1: true,
-        headers: {
-          Authorization: `Basic ${auth}`,
-          Accept: WDSF_ACCEPT_V1,
-        },
-      };
-    }
-    if (hasV2) {
-      const baseUrl =
-        this.configService.get<string>("WDSF_API_V2_URL")?.trim() ??
-        DEFAULT_WDSF_V2_URL;
-      return {
-        baseUrl,
-        isV1: false,
-        headers: {
-          "X-WDSF-API-KEY": apiKey!.trim(),
-          Accept: WDSF_ACCEPT,
-        },
-      };
-    }
+  /**
+   * API v2: header X-WDSF-API-KEY (token generated on https://my.wdsf.org/Account/Manage/Tokens).
+   * Returns null when WDSF_API_KEY is not configured.
+   */
+  private getV2Endpoint(): WdsfEndpoint | null {
+    const apiKey = this.configService.get<string>("WDSF_API_KEY")?.trim();
+    if (!apiKey) return null;
+    return {
+      label: "v2",
+      baseUrl: this.getUrl("WDSF_API_V2_URL", DEFAULT_WDSF_V2_URL),
+      headers: { "X-WDSF-API-KEY": apiKey, Accept: WDSF_ACCEPT },
+    };
+  }
+
+  /**
+   * API v1: HTTP Basic Auth (Service Consumer account).
+   * Returns null when WDSF_USERNAME / WDSF_PASSWORD are not configured.
+   */
+  private getV1Endpoint(): WdsfEndpoint | null {
+    const username = this.configService.get<string>("WDSF_USERNAME")?.trim();
+    const password = this.configService.get<string>("WDSF_PASSWORD");
+    if (!username || !password?.trim()) return null;
+    const auth = Buffer.from(`${username}:${password}`).toString("base64");
+    return {
+      label: "v1",
+      baseUrl: this.getUrl("WDSF_API_V1_URL", DEFAULT_WDSF_V1_URL),
+      headers: { Authorization: `Basic ${auth}`, Accept: WDSF_ACCEPT_V1 },
+    };
+  }
+
+  /**
+   * Picks the primary endpoint and its 404 fallback.
+   * v2 is primary whenever WDSF_API_KEY is set; v1 is the fallback (or the
+   * only path when no v2 token is configured).
+   */
+  private getEndpoints(): {
+    primary: WdsfEndpoint;
+    fallback: WdsfEndpoint | null;
+  } {
+    const v2 = this.getV2Endpoint();
+    const v1 = this.getV1Endpoint();
+    if (v2) return { primary: v2, fallback: v1 };
+    if (v1) return { primary: v1, fallback: null };
     this.logger.error(
       "WDSF credentials not configured: set WDSF_API_KEY (v2 token) or WDSF_USERNAME + WDSF_PASSWORD (v1) in .env",
     );
@@ -114,26 +128,28 @@ export class WdsfService {
 
   /**
    * Récupère les informations d'un athlète WDSF par son numéro MIN (Member Identification Number).
-   * Si WDSF_API_KEY (v2) est configuré et renvoie 404, tente un fallback avec l'API v1 (Basic Auth)
-   * si WDSF_USERNAME + WDSF_PASSWORD sont présents (la v2 est provisoire et peut ne pas avoir tous les MIN).
+   * Appelle l'API v2 en priorité ; si elle renvoie 404 et que les identifiants v1 sont
+   * configurés, réessaie une fois avec l'API v1.
    */
   async getAthleteByMin(min: string) {
-    const primary = this.getAuthConfig();
-    const url = `${primary.baseUrl}/person?min=${encodeURIComponent(min)}`;
+    const { primary, fallback } = this.getEndpoints();
     this.logger.debug(
-      `WDSF request: GET ${url} (${primary.isV1 ? "v1" : "v2"})`,
+      `WDSF request: GET ${primary.baseUrl}/person?min=${encodeURIComponent(min)} (${primary.label})`,
     );
 
     const tryFetch = async (
-      baseUrl: string,
-      headers: Record<string, string>,
+      endpoint: WdsfEndpoint,
     ): Promise<ReturnType<typeof parsePersonsToAthlete>> => {
-      const data = await this.fetchPersonByMin(baseUrl, headers, min);
+      const data = await this.fetchPersonByMin(
+        endpoint.baseUrl,
+        endpoint.headers,
+        min,
+      );
       return parsePersonsToAthlete(data, min);
     };
 
     try {
-      return await tryFetch(primary.baseUrl, primary.headers);
+      return await tryFetch(primary);
     } catch (error: unknown) {
       const status =
         error &&
@@ -145,45 +161,14 @@ export class WdsfService {
           ? (error.response as { status: number }).status
           : 0;
 
-      // Fallback: si on a utilisé v1 et 404 → réessayer avec v2 (si configuré). Sinon si on a utilisé v2 et 404 → réessayer avec v1.
-      const username = this.configService.get<string>("WDSF_USERNAME");
-      const password = this.configService.get<string>("WDSF_PASSWORD");
-      const apiKey = this.configService.get<string>("WDSF_API_KEY")?.trim();
-      const hasV1 = Boolean(username?.trim() && password?.trim());
-      const hasV2 = Boolean(apiKey);
-
-      if (status === 404 && primary.isV1 && hasV2) {
-        const v2Url =
-          this.configService.get<string>("WDSF_API_V2_URL")?.trim() ??
-          DEFAULT_WDSF_V2_URL;
+      if (status === 404 && fallback) {
         this.logger.log(
-          `WDSF v1 returned 404 for MIN=${min}, retrying with API v2 (${v2Url})`,
+          `WDSF ${primary.label} returned 404 for MIN=${min}, retrying with API ${fallback.label} (${fallback.baseUrl})`,
         );
         try {
-          return await tryFetch(v2Url, {
-            "X-WDSF-API-KEY": apiKey!,
-            Accept: WDSF_ACCEPT,
-          });
-        } catch (v2Error: unknown) {
-          this.logWdsfFallbackError("v2", min, v2Error);
-        }
-      } else if (status === 404 && !primary.isV1 && hasV1) {
-        const v1Url =
-          this.configService.get<string>("WDSF_API_V1_URL")?.trim() ??
-          DEFAULT_WDSF_V1_URL;
-        const auth = Buffer.from(`${username!.trim()}:${password!}`).toString(
-          "base64",
-        );
-        this.logger.log(
-          `WDSF v2 returned 404 for MIN=${min}, retrying with API v1 (${v1Url})`,
-        );
-        try {
-          return await tryFetch(v1Url, {
-            Authorization: `Basic ${auth}`,
-            Accept: WDSF_ACCEPT_V1,
-          });
-        } catch (v1Error: unknown) {
-          this.logWdsfFallbackError("v1", min, v1Error);
+          return await tryFetch(fallback);
+        } catch (fallbackError: unknown) {
+          this.logWdsfFallbackError(fallback.label, min, fallbackError);
         }
       }
 
