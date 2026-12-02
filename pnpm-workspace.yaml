@@ -62,7 +62,11 @@ overrides:
   devalue: '^5.9.2'
   form-data: '>=4.0.6'
   '@grpc/grpc-js': '^1.14.5'
-  ws: '>=8.21.0'
+  # ws GHSA-37g9-w4hg-h9qr (high, 2026-12, unbounded automatic pong -> memory
+  # exhaustion) fixed in 8.23.0 (#1069). Was `>=8.21.0`: every copy (including
+  # dependents asking for ws 6/7) already resolved to 8.x; `^8.23.1` keeps that
+  # and bounds the line, so no jump to a future 9.x.
+  ws: '^8.23.1'
   # Planchers de sécurité Dependabot (2026-07) — deps transitives/dev.
   # Volontairement absents (le correctif casse plus qu'il ne répare) :
   #  - (ajv : exclusion levee le 2026-10-22, voir plus bas)
@@ -79,7 +83,10 @@ overrides:
   # websocket-driver GHSA-xv26-6w52-cph6 (CRITICAL, 2026) — transitive via
   # faye-websocket <- @firebase/database (firebase-admin + @react-native-firebase).
   # 0.7.5 (2026-06) is the patched release and satisfies faye-websocket's >=0.5.1 range.
-  websocket-driver: '>=0.7.5'
+  # 2026-12 (#1069): five more advisories on 0.7.5 (GHSA-v36f-rjg3-3v46 CRITICAL,
+  # GHSA-9g4r-f5gq-qjrr, GHSA-c4gv-fww2-jp3r, GHSA-7487-9gcw-9w8w,
+  # GHSA-v674-7268-hvqh), fixed in 0.8.0/0.8.1 only. Still within faye-websocket's range.
+  'websocket-driver@<0.8.3': '0.8.3'
 
   # Planchers de sécurité ajoutés le 2026-08-29 — tous transitifs, tous avec un
   # correctif publié en amont. Ce qui reste non couvert (`image-size`, aucun
