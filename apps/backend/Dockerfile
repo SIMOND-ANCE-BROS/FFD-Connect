@@ -88,11 +88,13 @@ WORKDIR /app/apps/backend
 # them at runtime, and their bundled deps carried every HIGH the Trivy gate
 # found in the first scan (#486: brace-expansion, pacote, sigstore,
 # ip-address, picomatch inside npm). Removed rather than patched or ignored.
-# `apk upgrade` of OpenSSL: the base image can lag behind Alpine security
-# fixes (#1066: libcrypto3/libssl3 3.5.9-r0, CVE-2026-124709 HIGH, fixed in
-# 3.5.9-r2) and the Trivy gate blocks on them. Upgrading only these two keeps
-# the rest of the layer as the base image ships it.
-RUN apk upgrade --no-cache libcrypto3 libssl3 && \
+# `apk upgrade`: the node:22-alpine base lags behind Alpine security fixes and
+# the Trivy gate blocks on them (#1066: OpenSSL CVE-2026-124709, then
+# CVE-2026-107494 and busybox CVE-2026-140044 within a day). Upgrading every
+# OS package of the base, rather than a hand-kept list, picks up each fix the
+# Alpine 3.24 repo has published at build time. Same Alpine release, so no
+# major version change.
+RUN apk upgrade --no-cache && \
     apk add --no-cache ffmpeg && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
