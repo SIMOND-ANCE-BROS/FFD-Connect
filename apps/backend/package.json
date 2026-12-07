@@ -105,8 +105,8 @@
     "@types/passport-jwt": "^4.0.1",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.5.7",
     "jest-mock-extended": "^4.0.2",
     "nock": "^15.0.6",
@@ -117,7 +117,7 @@
     "ts-loader": "^9.6.2",
     "tsconfig-paths": "^4.2.0",
     "tsx": "^4.23.15",
-    "typescript-eslint": "^8.72.2"
+    "typescript-eslint": "^8.74.0"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
