@@ -94,7 +94,6 @@ describe("Registration → Notification workflow (integration)", () => {
       .useValue({
         onModuleInit: jest.fn(),
         cleanupExpiredSessions: jest.fn(),
-        cleanupUserSessions: jest.fn(),
         manualCleanup: jest.fn(),
       })
       .overrideGuard(ThrottlerGuard)

@@ -66,7 +66,6 @@ const mockNotifications = {
 const mockSessionCleanup = {
   onModuleInit: jest.fn(),
   cleanupExpiredSessions: jest.fn(),
-  cleanupUserSessions: jest.fn(),
   manualCleanup: jest.fn(),
 };
 
