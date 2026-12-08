@@ -67,6 +67,22 @@ overrides:
   # dependents asking for ws 6/7) already resolved to 8.x; `^8.23.1` keeps that
   # and bounds the line, so no jump to a future 9.x.
   ws: '^8.23.1'
+  # minimatch GHSA-g3hv-75wg-m249 (>=7.0.0 <11.0.1), GHSA-c859-jr93-m5j4
+  # (>=7.4.0 <11.0.8), GHSA-3924-r96c-gp9w (>=11.0.6 <11.0.10). Every 7.x-11.0.9
+  # copy goes to the 11 line; 3.x (eslint 9, glob 7...) is outside the ranges and
+  # stays. Direct users kept on 10.x by their range (@expo/fingerprint,
+  # @stryker-mutator/core) only use minimatch(), Minimatch#match/hasMagic,
+  # .pattern/.negate, all still in 11.
+  'minimatch@>=7.0.0 <11.0.10': '^11.0.10'
+  # glob 10/13 read Minimatch#set entries as RegExp, which minimatch 11 no longer
+  # produces -> globs with wildcards would match nothing. glob 14 is the first
+  # line built on minimatch 11 with the same named API (glob, globSync, Glob,
+  # hasMagic). Dependents: @expo/* and @nestjs/cli (^13), rimraf 5 (^10, via
+  # google-gax, not loaded at runtime). glob 9.3.5 (babel-plugin-module-resolver)
+  # is left out on purpose: the plugin uses glob's default export, gone since
+  # glob 10, and only calls it for a wildcard `root` option, which the client
+  # babel config does not set.
+  'glob@>=10.0.0 <14': '^14.0.6'
   # Planchers de sécurité Dependabot (2026-07) — deps transitives/dev.
   # Volontairement absents (le correctif casse plus qu'il ne répare) :
   #  - (ajv : exclusion levee le 2026-10-22, voir plus bas)
