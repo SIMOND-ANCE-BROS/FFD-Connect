@@ -85,7 +85,6 @@ describe("SessionCleanupService", () => {
       jest.useFakeTimers({ now, doNotFake: ["nextTick", "setImmediate"] });
       try {
         await service.cleanupExpiredSessions();
-        await service.cleanupUserSessions("user-id-123");
       } finally {
         jest.useRealTimers();
       }
@@ -93,7 +92,7 @@ describe("SessionCleanupService", () => {
       const wheres = mockPrisma.refreshToken.deleteMany.mock.calls.map(
         ([arg]: [{ where: Record<string, unknown> }]) => arg.where,
       );
-      expect(wheres).toHaveLength(3);
+      expect(wheres).toHaveLength(2);
       for (const where of wheres) {
         // Either only expired tokens, or only live (non-revoked) ones.
         const onlyExpired =
@@ -314,21 +313,6 @@ describe("SessionCleanupService", () => {
         await service.cleanupExpiredSessions();
 
         expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
-      });
-    });
-  });
-
-  describe("cleanupUserSessions", () => {
-    it("deletes only the user's expired refresh tokens", async () => {
-      mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 2 });
-
-      await service.cleanupUserSessions("user-id-123");
-
-      expect(mockPrisma.refreshToken.deleteMany).toHaveBeenCalledWith({
-        where: {
-          userId: "user-id-123",
-          expiresAt: { lt: expect.any(Date) as unknown },
-        },
       });
     });
   });

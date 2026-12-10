@@ -62,7 +62,6 @@ describe("AuthController (integration with real DB)", () => {
       .useValue({
         onModuleInit: jest.fn(),
         cleanupExpiredSessions: jest.fn(),
-        cleanupUserSessions: jest.fn(),
         manualCleanup: jest.fn(),
       })
       .overrideGuard(ThrottlerGuard)

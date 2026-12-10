@@ -102,13 +102,6 @@ export class SessionCleanupService implements OnModuleInit {
     }
   }
 
-  async cleanupUserSessions(userId: string): Promise<void> {
-    // Revoked tokens stay until their expiry: see purgeStaleTokens (#885).
-    await this.prisma.refreshToken.deleteMany({
-      where: { userId, expiresAt: { lt: new Date() } },
-    });
-  }
-
   async manualCleanup(): Promise<{
     expired: number;
     inactive: number;
