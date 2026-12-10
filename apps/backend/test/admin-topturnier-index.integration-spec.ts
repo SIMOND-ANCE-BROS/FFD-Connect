@@ -124,7 +124,6 @@ describe("Admin TopTurnier list of recent competitions (integration, real DB)", 
       .useValue({
         onModuleInit: jest.fn(),
         cleanupExpiredSessions: jest.fn(),
-        cleanupUserSessions: jest.fn(),
         manualCleanup: jest.fn(),
       })
       .overrideGuard(ThrottlerGuard)

@@ -54,7 +54,6 @@ describe("CareerService (integration with real DB)", () => {
       .useValue({
         onModuleInit: jest.fn(),
         cleanupExpiredSessions: jest.fn(),
-        cleanupUserSessions: jest.fn(),
         manualCleanup: jest.fn(),
       })
       .compile();

@@ -78,7 +78,7 @@ Use JWT access tokens (60 min TTL) paired with refresh tokens (30 days TTL) with
 
 **Décision** :
 
-- Un jeton de rafraîchissement, révoqué ou non, n'est supprimé qu'une fois expiré (`expiresAt` dépassé). La règle des 7 jours est retirée de la purge horaire comme de `cleanupUserSessions`. Pas de changement de schéma : la ligne existante (empreinte SHA-256, famille, date de révocation) est la trace minimale nécessaire.
+- Un jeton de rafraîchissement, révoqué ou non, n'est supprimé qu'une fois expiré (`expiresAt` dépassé). La règle des 7 jours est retirée de la purge horaire comme de l'ancienne purge par utilisateur (supprimée depuis, faute d'appelant : #1044). Pas de changement de schéma : la ligne existante (empreinte SHA-256, famille, date de révocation) est la trace minimale nécessaire.
 - Un jeton volé puis rejoué à n'importe quel moment avant sa propre expiration révoque donc sa famille (testé à 8 et 29 jours dans `test/auth.integration-spec.ts`).
 - **Limite restante** : la fenêtre de détection court jusqu'à l'expiration du jeton volé (30 jours après son émission), pas 30 jours après la rotation. Une victime absente plus de 30 jours après son dernier rafraîchissement présente un jeton expiré, déjà purgé (la purge horaire passe dans l'heure qui suit l'expiration ; d'ici là, le rafraîchissement teste `revoked` avant `expiresAt` et la réutilisation est encore détectée) : elle reçoit un simple 401 et ne déclenche pas la révocation de la famille du tiers ; celle-ci reste vivante tant qu'il la fait tourner. Un mot de passe changé ou réinitialisé révoque toutes les familles.
 
