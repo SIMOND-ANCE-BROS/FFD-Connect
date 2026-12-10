@@ -12,7 +12,7 @@
   "dependencies": {
     "@astrojs/react": "^7.1.4",
     "@astrojs/starlight": "^0.43.2",
-    "astro": "^7.4.7",
+    "astro": "^7.4.14",
     "cookie": "^2.0.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
