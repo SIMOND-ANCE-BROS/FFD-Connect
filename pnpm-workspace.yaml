@@ -328,12 +328,11 @@ overrides:
   # GHSA-f72v-6w45-q472 moderates) : corrige en 8.12.2 dans la ligne 8.
   'undici@>=8.0.0 <8.12.2': '^8.12.2'
   #
-  # zod (GHSA-mrhx-c7xc-m3w5 high) : corrige en 4.6.6, apps/client declare
-  # ^4.6.6. La copie 3.25.76 tiree par @expo/cli (^3.25.76, y compris dans la
-  # derniere 57.0.x) n'a AUCUN correctif dans la ligne 3 : la forcer en 4.x
-  # casserait l'outillage Expo (API differente). Exception datee dans
-  # audit-exceptions.json, comme @azure/msal-node (correctif uniquement en
-  # 7.1.0, alors que @azure/identity 4.x declare ^6.0.0).
+  # zod : corrige en 4.6.6, apps/client declare ^4.6.6. La copie 3.25.76
+  # (aucun correctif dans la ligne 3) n'etait tiree que par @expo/cli, qui
+  # n'en depend plus depuis la 57.0.33 (lockfile re-resolu en 57.0.35, #1086).
+  # Pas d'override : si une copie 3.x revient, ne pas la forcer en 4.x (API
+  # differente), mais remonter le paquet parent.
 
   # Planchers ajoutes le 2026-10-28 (issue #828) — exceptions arrivant a
   # echeance dans audit-exceptions.json.
