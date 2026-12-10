@@ -69,7 +69,7 @@ jobs:
       # whole workspace, which for the backend means generating the Prisma
       # client. Documentation changes do not need that work, so we
       # set the same pnpm/Node versions by hand and install only the landing.
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: pnpm/action-setup@5eea8caf49c844361c1e9ddc1324e179c54b58e9 # v4
         with:
           version: 10.30.0
 
