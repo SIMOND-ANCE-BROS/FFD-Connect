@@ -11,6 +11,7 @@
   "globalSetup": "./setup/global-setup.ts",
   "globalTeardown": "./setup/global-teardown.ts",
   "moduleNameMapper": {
-    "^newrelic$": "<rootDir>/setup/newrelic-mock.ts"
+    "^newrelic$": "<rootDir>/setup/newrelic-mock.ts",
+    "^unpdf$": "<rootDir>/mocks/unpdf.mock.ts"
   }
 }
