@@ -46,7 +46,7 @@ module.exports = {
   setupFilesAfterEnv: ["<rootDir>/jest.setup.stryker.js"],
   // ESM-only test dependencies (nock 15, #721): same as jest.config.js.
   transformIgnorePatterns: [esmOnlyTransformIgnorePattern],
-  // unpdf 2.x is ESM only: same stub as jest.config.js.
+  // unpdf 2+ is ESM only: same stub as jest.config.js.
   moduleNameMapper: { "^unpdf$": "<rootDir>/test/mocks/unpdf.mock.ts" },
   transform: {
     "/node_modules/.+\\.m?js$": "<rootDir>/jest.esm-transformer.js",
