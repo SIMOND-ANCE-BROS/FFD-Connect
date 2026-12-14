@@ -15,6 +15,9 @@ module.exports = {
   // `"type": "module"` only. They alone are transpiled to CommonJS
   // (jest.esm-transformer.js) instead of moving the backend to ESM.
   transformIgnorePatterns: [esmOnlyTransformIgnorePattern],
+  // unpdf 2.x is ESM only (`import.meta`), unparseable by Jest's CommonJS
+  // runtime: a stub stands in for it (test/mocks/unpdf.mock.ts).
+  moduleNameMapper: { "^unpdf$": "<rootDir>/test/mocks/unpdf.mock.ts" },
   transform: {
     "/node_modules/.+\\.m?js$": "<rootDir>/jest.esm-transformer.js",
     "^.+\\.(t|j)s$": [

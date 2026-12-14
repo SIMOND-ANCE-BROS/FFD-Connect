@@ -6,9 +6,10 @@ import {
   MAX_PDF_TEXT_LENGTH,
 } from "./pdf-text.util";
 
-// unpdf loads its pdf.js bundle with a dynamic ESM import, which Jest's CJS
-// runtime cannot execute: the library is mocked here. Real extraction was
-// exercised outside Jest (plain Node, real FFD circulars).
+// unpdf 2.x is ESM only, which Jest's CJS runtime cannot load (the Jest
+// configs map it to test/mocks/unpdf.mock.ts): the library is mocked here.
+// Real extraction was exercised outside Jest (plain Node, real FFD circulars;
+// unpdf 1.9.1 -> 2.2.3 compared on generated PDFs, same text).
 jest.mock("unpdf", () => ({ getDocumentProxy: jest.fn() }));
 
 const mockedGetDocumentProxy = getDocumentProxy as jest.MockedFunction<
