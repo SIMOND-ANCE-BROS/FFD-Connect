@@ -823,6 +823,16 @@ jobs:
             ffd-connect-backend:ci-scan \
             node /check/check.mjs /app/apps/backend/node_modules /check/pnpm-lock.yaml
 
+      # Value imports of @ffd-connect/shared resolve in the image (#1035). Loads
+      # a compiled module that imports the package at runtime: fails if the
+      # build rewrites the import into a relative path (tsconfig `paths` alias)
+      # or if the deploy stage stops copying the package's dist. A few seconds,
+      # no network.
+      - name: Shared package resolves in the image
+        run: |
+          docker run --rm --network none ffd-connect-backend:ci-scan \
+            node -e 'const { knownCapabilities } = require("./dist/src/disciplines/dance-capabilities.js"); if (knownCapabilities(["COUPLE", "BATTLE"]).join() !== "COUPLE") process.exit(1)'
+
       # Trivy (#486) on the image built above. Two passes, one vulnerability DB:
       # 1. GATE (blocking): HIGH/CRITICAL with a fix available, on everything
       #    EXCEPT the backend's own node_modules — Alpine packages (apk) and the
