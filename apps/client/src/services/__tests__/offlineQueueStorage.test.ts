@@ -3,6 +3,7 @@ import { useOfflineQueueStore } from "../../stores/offlineQueue.store";
 import {
   OFFLINE_QUEUE_KEY,
   clearOfflineQueue,
+  enqueueIfAbsent,
   enqueueMutation,
   hydrateOfflineQueueStore,
   loadQueue,
@@ -139,5 +140,37 @@ describe("offlineQueueStorage", () => {
       enqueueMutation({ ...register, collapseKey: "k3" }),
     ]);
     expect(await loadQueue()).toHaveLength(3);
+  });
+});
+
+describe("offlineQueueStorage — session guard (#902)", () => {
+  it("refuses an entry whose session is over, writing nothing", async () => {
+    await expect(enqueueMutation(register, () => false)).rejects.toMatchObject({
+      name: "SessionChangedError",
+    });
+    await expect(enqueueIfAbsent(register, () => false)).rejects.toMatchObject({
+      name: "SessionChangedError",
+    });
+    expect(await loadQueue()).toEqual([]);
+  });
+
+  it("keeps the owner of an accepted entry", async () => {
+    await enqueueMutation({ ...register, owner: "user-a" }, () => true);
+    expect((await loadQueue())[0].owner).toBe("user-a");
+  });
+
+  it("checks the session under the queue lock, after a purge queued before it", async () => {
+    // The fallback to the queue (network error) races an identity change:
+    // the purge is already waiting on the lock when the entry asks for it.
+    // Checked any earlier, the entry would land after the purge and be
+    // replayed under the next account's token.
+    let current = true;
+    const purge = clearOfflineQueue().then(() => {
+      current = false; // the identity change completes with the purge
+    });
+    const add = enqueueMutation(register, () => current);
+    await purge;
+    await expect(add).rejects.toMatchObject({ name: "SessionChangedError" });
+    expect(await loadQueue()).toEqual([]);
   });
 });

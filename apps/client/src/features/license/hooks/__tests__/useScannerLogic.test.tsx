@@ -1,4 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
+import { CanceledError } from "axios";
+import { clearTokens } from "../../../../api/tokenStore";
 import { CheckinService } from "../../services/CheckinService";
 import {
   checkInOffline,
@@ -160,6 +162,34 @@ describe("useScannerLogic", () => {
     });
   });
 
+  it.each([
+    ["a request cancelled by the session guard", false],
+    ["a network error after an identity change", true],
+  ])(
+    "never falls back to the offline queue on %s (#902)",
+    async (_label, changesIdentity) => {
+      (CheckinService.checkIn as jest.Mock).mockImplementation(async () => {
+        if (changesIdentity) {
+          await clearTokens(); // logout, or either end of a support access
+          throw Object.assign(new Error("Network Error"), {
+            isAxiosError: true,
+          });
+        }
+        throw new CanceledError("Identity changed since the request was sent");
+      });
+      const { result } = await renderHook(() => useScannerLogic("comp-1"));
+
+      await act(async () => {
+        await result.current.actions.handleBarcodeScanned({
+          data: "qr-v3",
+        } as never);
+      });
+
+      expect(checkInOffline).not.toHaveBeenCalled();
+      expect(result.current.state.offlineResult).toBeNull();
+    },
+  );
+
   it("verifies the QR offline and queues the check-in without network (#24)", async () => {
     const offline = {
       status: "VALID",
@@ -192,6 +222,8 @@ describe("useScannerLogic", () => {
       qrData: "qr-v3",
       endpoint: "POST /competitions/comp-1/checkin",
       competitionId: "comp-1",
+      // The identity the scan started under (#902).
+      sessionGeneration: expect.any(Number),
     });
 
     await act(() => {

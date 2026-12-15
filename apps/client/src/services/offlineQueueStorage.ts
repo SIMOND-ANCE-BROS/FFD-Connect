@@ -4,6 +4,7 @@ import {
   type PendingMutation,
 } from "../stores/offlineQueue.store";
 import { createLogger } from "../utils/logger";
+import { SessionChangedError } from "../api/tokenStoreErrors";
 
 export type { PendingMutation };
 
@@ -19,6 +20,18 @@ export const OFFLINE_QUEUE_KEY = "@ffd/offline-queue";
 const log = createLogger("offlineQueueStorage");
 
 export type EnqueueInput = Omit<PendingMutation, "id" | "enqueuedAt">;
+
+/**
+ * Whether the session the action was started under is still the current one
+ * (#902). Checked under the queue lock, so an entry can never be added after
+ * the purge of an identity change (clearTokens clears the queue under that
+ * same lock) and then be replayed under the next account's token.
+ */
+export type SessionCheck = () => boolean;
+
+function assertSession(isCurrent: SessionCheck | undefined): void {
+  if (isCurrent && !isCurrent()) throw new SessionChangedError();
+}
 
 /**
  * - `enqueued`: new entry persisted.
@@ -69,8 +82,13 @@ export async function hydrateOfflineQueueStore(): Promise<PendingMutation[]> {
   return queue;
 }
 
-export function enqueueMutation(input: EnqueueInput): Promise<EnqueueResult> {
+/** @throws {SessionChangedError} when `isCurrent` says the session changed. */
+export function enqueueMutation(
+  input: EnqueueInput,
+  isCurrent?: SessionCheck,
+): Promise<EnqueueResult> {
   return withQueueLock(async () => {
+    assertSession(isCurrent);
     const queue = await loadQueue();
 
     if (input.collapseKey) {
@@ -105,9 +123,15 @@ export function enqueueMutation(input: EnqueueInput): Promise<EnqueueResult> {
  * (checked under the queue lock, so no producer can slip in between). Used to
  * re-queue an abandoned action without collapsing a newer intent (#874).
  * Returns whether the entry was added.
+ *
+ * @throws {SessionChangedError} when `isCurrent` says the session changed.
  */
-export function enqueueIfAbsent(input: EnqueueInput): Promise<boolean> {
+export function enqueueIfAbsent(
+  input: EnqueueInput,
+  isCurrent?: SessionCheck,
+): Promise<boolean> {
   return withQueueLock(async () => {
+    assertSession(isCurrent);
     const queue = await loadQueue();
     if (
       input.collapseKey &&

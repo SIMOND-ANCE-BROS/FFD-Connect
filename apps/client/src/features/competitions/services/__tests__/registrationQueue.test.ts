@@ -809,6 +809,16 @@ describe("retry an abandoned registration (#874)", () => {
     ]);
   });
 
+  it("queues it again for the account it belonged to (#902)", async () => {
+    await retryAbandonedRegistrations([
+      {
+        mutation: { ...mutation("register", named), owner: "user-a" },
+        sessionGeneration: 1,
+      },
+    ]);
+    expect((await loadQueue())[0].owner).toBe("user-a");
+  });
+
   it("reports how many actions were queued again", async () => {
     const retry = {
       mutation: mutation("register", named),

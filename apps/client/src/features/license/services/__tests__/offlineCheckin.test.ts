@@ -50,6 +50,11 @@ jest.mock("../../utils/checkinPolicyStorage", () => ({
 jest.mock("../../../../api/generated", () => ({
   competitionsControllerFindOne: jest.fn(),
 }));
+let mockGeneration = 0;
+jest.mock("../../../../api/tokenStore", () => ({
+  getSessionGeneration: () => mockGeneration,
+  getSessionOwner: jest.fn(async () => "user-a"),
+}));
 
 /** Golden vector shared with the backend (see entryQr.test.ts). */
 const KEY_SET: EntryQrKeySet = {
@@ -209,13 +214,64 @@ describe("offlineCheckin (#24)", () => {
         licenseNumber: "FFD-123456",
         queued: true,
       });
-      expect(enqueue).toHaveBeenCalledWith({
-        endpoint: "POST /competitions/c1/checkin",
-        payload: { qrData: QR, scannedAt: NOW.toISOString() },
-        queryKeysToInvalidate: [],
-        kind: CHECKIN_KIND,
-        collapseKey: "checkin:c1:3f0c6d2e-1111-4222-8333-944445555666",
-        meta: { holderName: "DUPONT Jean" },
+      expect(enqueue).toHaveBeenCalledWith(
+        {
+          endpoint: "POST /competitions/c1/checkin",
+          payload: { qrData: QR, scannedAt: NOW.toISOString() },
+          queryKeysToInvalidate: [],
+          kind: CHECKIN_KIND,
+          collapseKey: "checkin:c1:3f0c6d2e-1111-4222-8333-944445555666",
+          meta: { holderName: "DUPONT Jean" },
+          owner: "user-a",
+        },
+        expect.any(Function),
+      );
+    });
+
+    describe("session binding (#902)", () => {
+      afterEach(() => {
+        mockGeneration = 0;
+      });
+
+      it("never queues a scan started under another identity", async () => {
+        const startedIn = mockGeneration;
+        mockGeneration += 2; // logout, or either end of a support access
+        await expect(
+          checkInOffline({
+            qrData: QR,
+            endpoint: "POST /competitions/c1/checkin",
+            competitionId: "c1",
+            now: NOW,
+            sessionGeneration: startedIn,
+          }),
+        ).rejects.toMatchObject({ name: "SessionChangedError" });
+        expect(enqueue).not.toHaveBeenCalled();
+      });
+
+      it("never queues a scan while an identity change is under way", async () => {
+        mockGeneration = 1;
+        await expect(
+          checkInOffline({
+            qrData: QR,
+            endpoint: "POST /competitions/c1/checkin",
+            competitionId: "c1",
+            now: NOW,
+          }),
+        ).rejects.toMatchObject({ name: "SessionChangedError" });
+        expect(enqueue).not.toHaveBeenCalled();
+      });
+
+      it("hands the queue a guard that refuses once the identity moved on", async () => {
+        await checkInOffline({
+          qrData: QR,
+          endpoint: "POST /competitions/c1/checkin",
+          competitionId: "c1",
+          now: NOW,
+        });
+        const isCurrent = enqueue.mock.calls[0][1] as () => boolean;
+        expect(isCurrent()).toBe(true);
+        mockGeneration += 2;
+        expect(isCurrent()).toBe(false);
       });
     });
 
@@ -396,6 +452,7 @@ describe("offlineCheckin (#24)", () => {
     const request = (m: PendingMutation) => ({
       endpoint: m.endpoint,
       payload: m.payload,
+      sessionGeneration: 6,
     });
     const post = api.post as jest.Mock;
 
@@ -409,10 +466,12 @@ describe("offlineCheckin (#24)", () => {
       });
       const m = queued(60_000);
       await replayCheckin(request(m), m, new Date(NOW_MS));
-      expect(post).toHaveBeenCalledWith("/competitions/checkin/volunteer", {
-        token: "t",
-        qrData: "qr",
-      });
+      expect(post).toHaveBeenCalledWith(
+        "/competitions/checkin/volunteer",
+        { token: "t", qrData: "qr" },
+        // Bound to the replay batch's identity (#902).
+        { _sessionGeneration: 6 },
+      );
       expect(Alert.alert).not.toHaveBeenCalled();
     });
 

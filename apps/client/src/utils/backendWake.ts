@@ -1,5 +1,6 @@
 import { AppState } from "react-native";
 import { getSessionGeneration } from "../api/tokenStore";
+import { isSessionChanged, SessionChangedError } from "../api/tokenStoreErrors";
 import {
   HEALTH_URL,
   STATIC_BASE_URL,
@@ -10,6 +11,7 @@ import {
 import { useWakeStore } from "../stores/wake.store";
 import { isDeviceOffline } from "./connectivity";
 import { createLogger } from "./logger";
+import { isSameSession } from "./sessionGeneration";
 
 const logger = createLogger("BackendWake");
 
@@ -199,13 +201,6 @@ export function rawFetch(): typeof fetch {
   return realFetch ?? fetch;
 }
 
-/** An abort, like a caller's: never woken for nor retried. */
-function identityChangedAbort(): Error {
-  const error = new Error("Identity changed since the request was sent");
-  error.name = "AbortError";
-  return error;
-}
-
 /**
  * Installe (une seule fois) un wrapper global de `fetch` qui, sur échec d'une
  * requête vers le backend (erreur réseau ou 502/503/504), réveille le
@@ -238,11 +233,11 @@ export function installBackendWake(): void {
     // The replay below re-sends the request as built, with the token of the
     // identity it was started for: after a login, logout, expired session or
     // either end of a support access during the wake, it is dropped (#893).
+    // A SessionChangedError (#902), not an abort: the fetch wrapper
+    // (httpInterceptor) would turn an abort into a retryable 408 timeout.
     const startedIn = getSessionGeneration();
     const replay = (): Promise<Response> => {
-      if (startedIn !== getSessionGeneration()) {
-        throw identityChangedAbort();
-      }
+      if (!isSameSession(startedIn)) throw new SessionChangedError();
       return original(input, init);
     };
 
@@ -259,6 +254,8 @@ export function installBackendWake(): void {
       // requête qu'on vient soi-même d'abandonner, et paierait un cold start
       // pour rien. Cf. le désenregistrement de token borné au logout.
       if (err instanceof Error && err.name === "AbortError") throw err;
+      // The replay above refused by the session guard: nothing to wake for.
+      if (isSessionChanged(err)) throw err;
       // Erreur réseau pure (app endormie → connexion refusée / timeout).
       const ready = await ensureBackendAwake();
       if (ready) return replay();

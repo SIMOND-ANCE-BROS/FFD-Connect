@@ -183,7 +183,7 @@ describe("backendWake", () => {
         }
         if (url.startsWith(CONFIG.WAKE_URL)) {
           // The admin starts (or ends) a support access meanwhile.
-          generation += 1;
+          generation += 2;
           return { status: 202, ok: true };
         }
         return { status: 200, ok: true };
@@ -202,7 +202,9 @@ describe("backendWake", () => {
         })
         .catch((e: unknown) => e);
 
-      expect(error).toMatchObject({ name: "AbortError" });
+      // Its own error (#902): an AbortError would become a retryable 408 in
+      // the fetch wrapper (httpInterceptor).
+      expect(error).toMatchObject({ name: "SessionChangedError" });
       expect(dataCalls).toBe(1);
     },
   );

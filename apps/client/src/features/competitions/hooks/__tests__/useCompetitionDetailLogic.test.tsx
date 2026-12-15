@@ -8,6 +8,7 @@ import {
 import { AxiosError } from "axios";
 import { useOfflineQueueStore } from "../../../../stores/offlineQueue.store";
 import { loadQueue } from "../../../../services/offlineQueueStorage";
+import { clearTokens } from "../../../../api/tokenStore";
 import { QUEUE_MESSAGES } from "../../services/registrationQueue";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
@@ -393,6 +394,8 @@ describe("useCompetitionDetailLogic", () => {
         "comp-1",
         "evt-1",
         undefined,
+        // The identity recorded at the tap, for the request config (#902).
+        expect.any(Number),
       );
       expect(Alert.alert).toHaveBeenCalledWith(
         "Succès",
@@ -477,7 +480,11 @@ describe("useCompetitionDetailLogic", () => {
         );
       });
 
-      expect(mockUnregisterFromEvent).toHaveBeenCalledWith("comp-1", "evt-1");
+      expect(mockUnregisterFromEvent).toHaveBeenCalledWith(
+        "comp-1",
+        "evt-1",
+        expect.any(Number),
+      );
       expect(Alert.alert).toHaveBeenCalledWith(
         "Succès",
         "Désinscription confirmée",
@@ -561,6 +568,32 @@ describe("useCompetitionDetailLogic", () => {
       );
       expect(result.current.state.myRegistrations).toContain("evt-1");
     });
+
+    it.each([
+      ["online", true],
+      ["offline", false],
+    ])(
+      "%s: an identity change between the tap and the send neither sends nor queues it (#902)",
+      async (_label, isConnected) => {
+        const { result } = await setup();
+        (NetInfo.fetch as jest.Mock).mockImplementationOnce(async () => {
+          // A logout (or either end of a support access) lands while the
+          // action awaits the connectivity check.
+          await clearTokens();
+          return { isConnected };
+        });
+
+        await act(async () => {
+          // eslint-disable-next-line @typescript-eslint/await-thenable
+          await result.current.actions.handleRegister(soloEvent());
+        });
+
+        expect(mockRegisterForEvent).not.toHaveBeenCalled();
+        expect(await loadQueue()).toEqual([]);
+        // The screen belongs to the previous session: nothing is said.
+        expect(Alert.alert).not.toHaveBeenCalled();
+      },
+    );
 
     it("names the queued action for the reconnection recap (#859)", async () => {
       (NetInfo.fetch as jest.Mock).mockResolvedValue({ isConnected: false });

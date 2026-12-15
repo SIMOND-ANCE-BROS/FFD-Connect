@@ -1,4 +1,19 @@
+import type { AxiosRequestConfig } from "axios";
+
 import { getSessionGeneration } from "../api/tokenStore";
+
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /**
+     * Identity generation the request belongs to (#893). Stamped by the
+     * services/api request interceptor on the first dispatch, or beforehand
+     * by the caller with `sessionConfig` to bind it to the moment the action
+     * started (#902). Kept on the config, so every retry/replay — which
+     * re-sends that same config — carries it.
+     */
+    _sessionGeneration?: number;
+  }
+}
 
 /**
  * Guards a server-cache write against an identity change (#892).
@@ -19,8 +34,26 @@ export function currentSessionGeneration(): number {
 
 /**
  * Whether the identity is still the one `startedIn` was recorded under. An
- * unknown generation (no context: `onMutate` threw) counts as changed.
+ * unknown generation (no context: `onMutate` threw) counts as changed, and so
+ * does one recorded while an identity change was under way (odd, #902): the
+ * token read at that moment may be the old one, none or the new one.
  */
 export function isSameSession(startedIn: number | undefined): boolean {
-  return startedIn !== undefined && startedIn === getSessionGeneration();
+  return (
+    startedIn !== undefined &&
+    startedIn % 2 === 0 &&
+    startedIn === getSessionGeneration()
+  );
+}
+
+/**
+ * Axios request config binding a request to the identity generation an
+ * action started under (#902): dispatched under any other identity — or while
+ * one is being changed — services/api cancels it instead. No generation:
+ * stamped on dispatch.
+ */
+export function sessionConfig(sessionGeneration?: number): AxiosRequestConfig {
+  return sessionGeneration === undefined
+    ? {}
+    : { _sessionGeneration: sessionGeneration };
 }
