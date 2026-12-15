@@ -41,7 +41,7 @@ function runPrisma(args: readonly string[]): CommandResult {
 export function prepareTestDatabaseWithPrisma(): void {
   if (!process.env.DATABASE_URL) {
     throw new TestDatabasePreparationError(
-      "DATABASE_URL is not set: point it at a throwaway test database.",
+      "DATABASE_URL is not set: point it at a throwaway test database (cp .env.test.example .env.test in apps/backend, see test/README.md).",
     );
   }
   console.log(
