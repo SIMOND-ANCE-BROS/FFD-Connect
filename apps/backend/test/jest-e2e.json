@@ -3,14 +3,19 @@
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
+  "testPathIgnorePatterns": [
+    "/node_modules/",
+    "-db\\.e2e-spec\\.ts$",
+    "-integration\\.e2e-spec\\.ts$"
+  ],
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
   },
   "maxWorkers": 1,
   "testTimeout": 60000,
-  "globalSetup": "./setup/global-setup.ts",
-  "globalTeardown": "./setup/global-teardown.ts",
+  "setupFiles": ["./setup/e2e-env.ts"],
   "moduleNameMapper": {
-    "^newrelic$": "<rootDir>/setup/newrelic-mock.ts"
+    "^newrelic$": "<rootDir>/setup/newrelic-mock.ts",
+    "^unpdf$": "<rootDir>/mocks/unpdf.mock.ts"
   }
 }

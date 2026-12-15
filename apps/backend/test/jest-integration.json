@@ -7,7 +7,8 @@
     "^.+\\.(t|j)s$": "ts-jest"
   },
   "moduleNameMapper": {
-    "^newrelic$": "<rootDir>/setup/newrelic-mock.ts"
+    "^newrelic$": "<rootDir>/setup/newrelic-mock.ts",
+    "^unpdf$": "<rootDir>/mocks/unpdf.mock.ts"
   },
   "testTimeout": 60000,
   "maxWorkers": 1,

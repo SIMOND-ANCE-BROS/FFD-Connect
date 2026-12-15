@@ -62,7 +62,6 @@ describe("AuthController (integration with real DB)", () => {
       .useValue({
         onModuleInit: jest.fn(),
         cleanupExpiredSessions: jest.fn(),
-        cleanupUserSessions: jest.fn(),
         manualCleanup: jest.fn(),
       })
       .overrideGuard(ThrottlerGuard)
@@ -419,6 +418,74 @@ describe("AuthController (integration with real DB)", () => {
 
         const live = await liveTokens(user.id);
         expect(live).toHaveLength(1);
+      });
+
+      // #885: revoked tokens are kept until their own expiry, so a stolen copy
+      // replayed weeks after the rotation still revokes the family.
+      describe("late reuse after the hourly cleanup (#885)", () => {
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        // The real purge rules, without the module's cron or its other jobs.
+        const purge = () =>
+          new SessionCleanupService(
+            prisma,
+            {} as never,
+            {} as never,
+            {} as never,
+          ).manualCleanup();
+        /** Pretend the token was issued and rotated `days` days ago. */
+        const backdate = (tokenId: string, days: number) => {
+          const at = new Date(Date.now() - days * DAY_MS);
+          return prisma.refreshToken.update({
+            where: { id: tokenId },
+            data: {
+              createdAt: at,
+              revokedAt: at,
+              expiresAt: new Date(at.getTime() + 30 * DAY_MS),
+            },
+          });
+        };
+        const tokenIdOf = async (userId: string) => {
+          const [token] = await prisma.refreshToken.findMany({
+            where: { userId, revoked: true },
+            select: { id: true },
+            take: 1,
+          });
+          return token.id;
+        };
+
+        it.each([8, 29])(
+          "a rotated token replayed %i days later still revokes its family",
+          async (days) => {
+            const { user, email, password } = await makeUser();
+            const stolen = await login(email, password);
+            const rotated = (await refresh(stolen).expect(201)).body as {
+              refresh_token: string;
+            };
+            await backdate(await tokenIdOf(user.id), days);
+
+            await purge();
+
+            await refresh(stolen).expect(401);
+            await refresh(rotated.refresh_token).expect(401);
+            expect(await liveTokens(user.id)).toHaveLength(0);
+          },
+        );
+
+        it("a revoked token is purged once expired", async () => {
+          const { user, email, password } = await makeUser();
+          const stolen = await login(email, password);
+          await refresh(stolen).expect(201);
+          await backdate(await tokenIdOf(user.id), 31);
+
+          await purge();
+
+          const left = await prisma.refreshToken.findMany({
+            where: { userId: user.id },
+            select: { revoked: true },
+            take: 10,
+          });
+          expect(left).toEqual([{ revoked: false }]);
+        });
       });
 
       it("a late racer inside the grace window is refused without revoking the family", async () => {
@@ -847,7 +914,9 @@ describe("AuthController (integration with real DB)", () => {
         });
     });
 
-    it("returns 401 when current password is wrong", async () => {
+    // #937: 403 + code, not 401 — the app reads a 401 as an expired access
+    // token and would refresh the session for nothing.
+    it("returns 403 WRONG_PASSWORD when current password is wrong", async () => {
       const { token } = await makeUser();
 
       return request(app.getHttpServer() as Parameters<typeof request>[0])
@@ -857,7 +926,13 @@ describe("AuthController (integration with real DB)", () => {
           currentPassword: "WrongOld999!",
           newPassword: "NewPassword456!",
         })
-        .expect(401);
+        .expect(403)
+        .expect((res) => {
+          expect(res.body).toMatchObject({
+            code: "WRONG_PASSWORD",
+            message: "Mot de passe actuel incorrect",
+          });
+        });
     });
 
     it("returns 400 when new password is the same as the current password", async () => {
@@ -888,6 +963,33 @@ describe("AuthController (integration with real DB)", () => {
           newPassword: "NewPassword456!",
         })
         .expect(401);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // DELETE /users/me — wrong confirmation password (#937)
+  // ---------------------------------------------------------------------------
+  describe("DELETE /users/me with a wrong password", () => {
+    it("returns 403 WRONG_PASSWORD and keeps the account", async () => {
+      const { token, user } = await makeUser();
+
+      await request(app.getHttpServer() as Parameters<typeof request>[0])
+        .delete("/api/v1/users/me")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ password: "WrongOld999!" })
+        .expect(403)
+        .expect((res) => {
+          expect(res.body).toMatchObject({
+            code: "WRONG_PASSWORD",
+            message: "Mot de passe incorrect",
+          });
+        });
+
+      const stillThere = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { id: true },
+      });
+      expect(stillThere).not.toBeNull();
     });
   });
 });

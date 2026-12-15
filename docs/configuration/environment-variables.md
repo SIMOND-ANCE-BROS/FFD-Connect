@@ -131,16 +131,18 @@ managed identity). `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` /
 
 ## WDSF (World DanceSport Federation)
 
-Vérification des licences athlètes. Voir `.env.example` pour le détail des deux
-modes d'authentification (token API v2 ou Basic Auth v1).
+Vérification des licences athlètes. L'API v2 est utilisée en priorité dès que
+`WDSF_API_KEY` est défini ; l'API v1 (Basic Auth) ne sert qu'en repli quand la v2
+renvoie 404, ou seule si aucun token v2 n'est configuré. La WDSF retire la v1 deux
+ans après la sortie de la v2 (annonce de décembre 2026). Voir `.env.example`.
 
-| Variable          | Défaut | Rôle                                       |
-| ----------------- | ------ | ------------------------------------------ |
-| `WDSF_API_KEY`    | —      | Token API v2 (header `X-WDSF-API-KEY`).    |
-| `WDSF_USERNAME`   | —      | Identifiant Basic Auth (API v1, fallback). |
-| `WDSF_PASSWORD`   | —      | Mot de passe Basic Auth (API v1).          |
-| `WDSF_API_V1_URL` | —      | URL de l'API v1.                           |
-| `WDSF_API_V2_URL` | —      | URL de l'API v2.                           |
+| Variable          | Défaut                                       | Rôle                                                     |
+| ----------------- | -------------------------------------------- | -------------------------------------------------------- |
+| `WDSF_API_KEY`    | —                                            | Token API v2 (header `X-WDSF-API-KEY`), voie principale. |
+| `WDSF_USERNAME`   | —                                            | Identifiant Basic Auth (API v1, fallback).               |
+| `WDSF_PASSWORD`   | —                                            | Mot de passe Basic Auth (API v1).                        |
+| `WDSF_API_V1_URL` | `https://services.worlddancesport.org/api/1` | URL de l'API v1 (vide = défaut).                         |
+| `WDSF_API_V2_URL` | `https://api.wdsf.org/api/2`                 | URL de l'API v2 (vide = défaut).                         |
 
 ## GitHub (rapports de bugs)
 

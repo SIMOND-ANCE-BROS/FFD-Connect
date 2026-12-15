@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from "@nestjs/common";
 import {
   LicenseRenewalDocumentType,
@@ -12,6 +11,7 @@ import {
 } from "@prisma/client";
 import { effectiveImpersonationEnd } from "../auth/impersonation-session";
 import { hasRole, rolesOf, withActiveRole } from "../auth/roles";
+import { wrongPasswordRefusal } from "../auth/wrong-password";
 import { userRolesClubSelect } from "../utils/prisma-selects";
 import { clubMembersScopeOf } from "../competitions/competition-organizer";
 import * as bcrypt from "bcrypt";
@@ -593,11 +593,13 @@ export class UsersService {
           take: 500,
         },
         // Sessions de connexion (#251) : métadonnées seulement, jamais le
-        // hash du token (secret d'authentification).
+        // hash du token (secret d'authentification). Plafond aligné sur
+        // les autres listes : les jetons révoqués sont gardés jusqu'à leur
+        // expiration (#885), soit jusqu'à ~300 lignes pour un compte actif.
         refreshTokens: {
           select: refreshTokenExportSelect,
           orderBy: { createdAt: "desc" },
-          take: 100,
+          take: 500,
         },
         // Consentement parental (#61) : statut, dates, version des CGU et
         // adresse MASQUÉE du parent. Ni le hash du jeton (secret), ni
@@ -741,7 +743,7 @@ export class UsersService {
     }
     const passwordValid = await bcrypt.compare(password, user.password);
     if (!passwordValid) {
-      throw new UnauthorizedException("Mot de passe incorrect");
+      throw wrongPasswordRefusal("Mot de passe incorrect");
     }
     await this.accountDeletion.deleteAccount(userId);
   }

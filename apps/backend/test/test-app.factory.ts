@@ -54,7 +54,6 @@ export function applyE2EOverrides(
       .useValue({
         onModuleInit: jest.fn(),
         cleanupExpiredSessions: jest.fn(),
-        cleanupUserSessions: jest.fn(),
         manualCleanup: jest.fn(),
       })
       // Results notification pass (#713): no boot pass against the test DB.
