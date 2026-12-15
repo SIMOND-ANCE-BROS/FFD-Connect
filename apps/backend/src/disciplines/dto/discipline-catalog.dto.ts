@@ -1,6 +1,5 @@
-import type { DanceCapability } from "@ffd-connect/shared";
+import { DANCE_CAPABILITIES, type DanceCapability } from "@ffd-connect/shared";
 import { ApiProperty } from "@nestjs/swagger";
-import { KNOWN_DANCE_CAPABILITIES } from "../dance-capabilities";
 
 /** A discipline (style) of a dance domain (#1022, ADR-0026). */
 export class DisciplineCatalogItemDto {
@@ -41,7 +40,7 @@ export class DanceDomainCatalogItemDto {
   label!: string;
 
   @ApiProperty({
-    enum: KNOWN_DANCE_CAPABILITIES,
+    enum: [...DANCE_CAPABILITIES],
     enumName: "DanceCapability",
     isArray: true,
     example: ["COUPLE", "PASSPORT"],
