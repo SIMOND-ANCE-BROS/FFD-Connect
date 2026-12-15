@@ -14,28 +14,34 @@
  * Jest find the package on their own, Vite through an alias to its source.
  * See packages/shared/README.md.
  *
- * Idempotent; runs as the root `postinstall`. Leaves alone anything at the
- * link path that is not a symlink (a real copy installed by pnpm wins).
+ * Idempotent; runs as the root `postinstall`, which skips it where `scripts/`
+ * is not shipped (EAS archive, the web Dockerfiles): none of them needs the
+ * link. Leaves alone anything at the link path that is not a symlink (a real
+ * copy installed by pnpm wins).
  */
 import { lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const link = join(root, 'node_modules', '@ffd-connect', 'shared');
-const target = relative(dirname(link), join(root, 'packages', 'shared'));
+const packageDir = join(root, 'packages', 'shared');
+const target = relative(dirname(link), packageDir);
 
 function currentLink() {
   try {
     const stat = lstatSync(link);
-    return stat.isSymbolicLink() ? readlinkSync(link) : 'not-a-link';
+    if (!stat.isSymbolicLink()) return 'not-a-link';
+    // Resolved, not compared as text: a Windows junction stores an absolute
+    // path even when created from a relative one.
+    return resolve(dirname(link), readlinkSync(link));
   } catch {
     return null;
   }
 }
 
 const existing = currentLink();
-if (existing === target || existing === 'not-a-link') {
+if (existing === packageDir || existing === 'not-a-link') {
   process.exit(0);
 }
 if (existing !== null) {

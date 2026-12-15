@@ -29,6 +29,7 @@ import { DANCE_CAPABILITIES, type DanceCapability } from '@ffd-connect/shared';
 Points à retenir :
 
 - `dist` est compilé par le script `prepare` du paquet à chaque `pnpm install` (EAS compris). Après une modification de `src`, le backend et le client voient l'ancienne version tant que `dist` n'est pas recompilé : lancer `pnpm shared:dev` (compilation en continu) ou `pnpm --filter @ffd-connect/shared build`.
+- Le `postinstall` ne crée le lien que si `scripts/` est présent : l'archive EAS (`.easignore`) et les Dockerfiles web ne l'embarquent pas, et n'en ont pas besoin (Metro et Vite passent par leur alias).
 - Le backend ne doit **pas** avoir d'alias `paths` vers ce paquet : `nest build` réécrirait l'import en chemin relatif, faux dans `dist/` comme dans l'image (`apps/packages/...`). L'import compilé doit rester `require("@ffd-connect/shared")`.
 - Un import de valeur est couvert par un test dans chaque app (`dance-capabilities.spec.ts` côté backend, `sharedPackage.test.ts` côté client et back-office).
 

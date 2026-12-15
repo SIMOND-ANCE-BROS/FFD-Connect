@@ -831,7 +831,7 @@ jobs:
       - name: Shared package resolves in the image
         run: |
           docker run --rm --network none ffd-connect-backend:ci-scan \
-            node -e 'const { knownCapabilities } = require("./dist/src/disciplines/dance-capabilities.js"); if (knownCapabilities(["COUPLE", "BATTLE"]).join() !== "COUPLE") process.exit(1)'
+            node -e 'const { knownCapabilities } = require("./dist/src/disciplines/dance-capabilities.js"); const got = knownCapabilities(["COUPLE", "BATTLE"]); if (got.join() !== "COUPLE") { console.error("Shared package check failed: expected [COUPLE], got " + JSON.stringify(got)); process.exit(1); }'
 
       # Trivy (#486) on the image built above. Two passes, one vulnerability DB:
       # 1. GATE (blocking): HIGH/CRITICAL with a fix available, on everything
