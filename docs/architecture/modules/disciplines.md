@@ -42,7 +42,7 @@ Limite connue : apres un retour arriere sur une revision anterieure a #1023, cet
 
 ## 3) Capacites
 
-Liste fermee : `DANCE_CAPABILITIES` dans `packages/shared/src/discipline.ts` (`COUPLE`, `TEAM`, `PASSPORT`, `COMPETITION_LEVELS`, `TEMPO_PLAYER`, `COMPETITION_SKATING`). Le backend garde sa copie d'execution dans `src/disciplines/dance-capabilities.ts`, typee `Record<DanceCapability, true>` : un ecart avec le type partage casse `tsc`. Il n'importe que le type depuis `@ffd-connect/shared` (le paquet n'est pas resolu a l'execution dans l'image backend). Une valeur inconnue stockee en base est ignoree dans la reponse.
+Liste fermee : `DANCE_CAPABILITIES` dans `packages/shared/src/discipline.ts` (`COUPLE`, `TEAM`, `PASSPORT`, `COMPETITION_LEVELS`, `TEMPO_PLAYER`, `COMPETITION_SKATING`). Le backend importe la liste et `isDanceCapability` directement depuis `@ffd-connect/shared` (#1035, voir `packages/shared/README.md`). Une valeur inconnue stockee en base est ignoree dans la reponse.
 
 ## 4) Endpoint
 

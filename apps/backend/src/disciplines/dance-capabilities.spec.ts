@@ -1,23 +1,9 @@
-// Relative import on purpose: the package itself is not resolvable at runtime
-// from the backend (see dance-capabilities.ts), its source is.
-import { DANCE_CAPABILITIES } from "../../../../packages/shared/src/discipline";
-import {
-  isKnownDanceCapability,
-  KNOWN_DANCE_CAPABILITIES,
-  knownCapabilities,
-} from "./dance-capabilities";
+import { DANCE_CAPABILITIES } from "@ffd-connect/shared";
+import { knownCapabilities } from "./dance-capabilities";
 
 describe("dance capabilities (#1022)", () => {
-  it("matches the shared list, in the same order", () => {
-    expect(KNOWN_DANCE_CAPABILITIES).toEqual([...DANCE_CAPABILITIES]);
-  });
-
-  it("recognises known capabilities only (case-sensitive, no prototype keys)", () => {
-    expect(isKnownDanceCapability("PASSPORT")).toBe(true);
-    expect(isKnownDanceCapability("passport")).toBe(false);
-    expect(isKnownDanceCapability("BATTLE")).toBe(false);
-    expect(isKnownDanceCapability("toString")).toBe(false);
-    expect(isKnownDanceCapability("")).toBe(false);
+  it("reads the shared list at runtime (#1035)", () => {
+    expect(DANCE_CAPABILITIES).toContain("PASSPORT");
   });
 
   describe("knownCapabilities", () => {
@@ -28,9 +14,17 @@ describe("dance capabilities (#1022)", () => {
       ]);
     });
 
-    it("drops unknown values and duplicates", () => {
+    it("drops unknown values, other cases, prototype keys and duplicates", () => {
       expect(
-        knownCapabilities(["COUPLE", "BATTLE", "couple", "", "COUPLE", "TEAM"]),
+        knownCapabilities([
+          "COUPLE",
+          "BATTLE",
+          "couple",
+          "",
+          "toString",
+          "COUPLE",
+          "TEAM",
+        ]),
       ).toEqual(["COUPLE", "TEAM"]);
     });
 
