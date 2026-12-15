@@ -2,12 +2,18 @@ import NetInfo from "@react-native-community/netinfo";
 import axios from "axios";
 import { Alert } from "react-native";
 import type { ReplayDecision } from "../../../hooks/useOfflineQueue";
+import { getSessionOwner } from "../../../api/tokenStore";
+import {
+  isSessionChanged,
+  SessionChangedError,
+} from "../../../api/tokenStoreErrors";
 import {
   enqueueIfAbsent,
   enqueueMutation,
   requestReplay,
   type EnqueueResult,
   type PendingMutation,
+  type SessionCheck,
 } from "../../../services/offlineQueueStorage";
 import { queryKeys } from "../../../services/queryKeys";
 import { formatDiscipline } from "../../../utils/discipline";
@@ -199,9 +205,17 @@ function hasPendingFor(
   return pending.some((m) => m.collapseKey === key);
 }
 
+/**
+ * Queues a registration action for `owner` (#902), only if `isCurrent` still
+ * holds under the queue lock (see offlineQueueStorage).
+ *
+ * @throws {SessionChangedError} when the session changed meanwhile.
+ */
 export function enqueueRegistrationAction(
   action: RegistrationAction,
   target: RegistrationTarget,
+  owner?: string | null,
+  isCurrent?: SessionCheck,
 ): Promise<EnqueueResult> {
   const {
     competitionId,
@@ -215,21 +229,25 @@ export function enqueueRegistrationAction(
   if (registrationDeadline) meta.registrationDeadline = registrationDeadline;
   if (competitionTitle) meta.competitionTitle = competitionTitle;
   if (eventLabel) meta.eventLabel = eventLabel;
-  return enqueueMutation({
-    endpoint: registrationEndpoint(action, competitionId),
-    // Body must stay DTO-only: the backend runs forbidNonWhitelisted.
-    payload:
-      action === "register" && partnerName
-        ? { eventId, partnerName }
-        : { eventId },
-    queryKeysToInvalidate: [
-      [...queryKeys.registrations.my],
-      [...queryKeys.competitions.detail(competitionId)],
-    ],
-    kind: REGISTRATION_KIND,
-    collapseKey: collapseKey(competitionId, eventId),
-    meta,
-  });
+  return enqueueMutation(
+    {
+      endpoint: registrationEndpoint(action, competitionId),
+      // Body must stay DTO-only: the backend runs forbidNonWhitelisted.
+      payload:
+        action === "register" && partnerName
+          ? { eventId, partnerName }
+          : { eventId },
+      queryKeysToInvalidate: [
+        [...queryKeys.registrations.my],
+        [...queryKeys.competitions.detail(competitionId)],
+      ],
+      kind: REGISTRATION_KIND,
+      collapseKey: collapseKey(competitionId, eventId),
+      meta,
+      owner,
+    },
+    isCurrent,
+  );
 }
 
 /**
@@ -241,20 +259,42 @@ export function enqueueRegistrationAction(
  * - Online → direct call; only a network error falls back to the queue.
  * - Deadline already passed → throws RegistrationDeadlinePassedError
  *   instead of queuing (the caller shows a "requires network" message).
+ *
+ * Bound to the identity the action started under (#902): `sessionGeneration`
+ * is recorded when the user acts, and `send` must stamp its request with it
+ * (services/api `sessionConfig`). The awaits before the request (cache
+ * cancel, NetInfo) can straddle a login, a logout or either end of a support
+ * access: the action is then dropped with a SessionChangedError — never sent
+ * with the next account's token, never queued for it.
  */
 export async function submitRegistrationAction<T = unknown>(
   action: RegistrationAction,
   target: RegistrationTarget,
   send: () => Promise<T>,
   pending: PendingMutation[],
+  sessionGeneration: number = currentSessionGeneration(),
 ): Promise<SubmitOutcome<T>> {
+  const isCurrent = () => isSameSession(sessionGeneration);
+  const assertCurrent = () => {
+    if (!isCurrent()) throw new SessionChangedError();
+  };
+
   const queue = async (): Promise<SubmitOutcome<T>> => {
     if (action === "register" && isDeadlinePassed(target.registrationDeadline))
       throw new RegistrationDeadlinePassedError();
-    const result = await enqueueRegistrationAction(action, target);
+    assertCurrent();
+    const owner = await getSessionOwner();
+    // Re-checked under the queue lock: the owner read is async too.
+    const result = await enqueueRegistrationAction(
+      action,
+      target,
+      owner,
+      isCurrent,
+    );
     return { status: result === "enqueued" ? "queued" : result };
   };
 
+  assertCurrent();
   if (
     hasPendingFor(pending, target.competitionId, target.eventId) ||
     (await isDeviceOffline())
@@ -262,6 +302,7 @@ export async function submitRegistrationAction<T = unknown>(
     return queue();
   }
 
+  assertCurrent();
   try {
     const result = await send();
     return { status: "sent", result };
@@ -555,15 +596,26 @@ export async function retryAbandonedRegistrations(
   let queued = 0;
   for (const retry of retries) {
     if (!isRetryable(retry)) continue;
-    const { mutation } = retry;
-    const added = await enqueueIfAbsent({
-      endpoint: mutation.endpoint,
-      payload: mutation.payload,
-      queryKeysToInvalidate: mutation.queryKeysToInvalidate,
-      kind: mutation.kind,
-      collapseKey: mutation.collapseKey,
-      meta: mutation.meta,
-    });
+    const { mutation, sessionGeneration } = retry;
+    let added: boolean;
+    try {
+      added = await enqueueIfAbsent(
+        {
+          endpoint: mutation.endpoint,
+          payload: mutation.payload,
+          queryKeysToInvalidate: mutation.queryKeysToInvalidate,
+          kind: mutation.kind,
+          collapseKey: mutation.collapseKey,
+          meta: mutation.meta,
+          owner: mutation.owner,
+        },
+        // Re-checked under the queue lock (#902).
+        () => isSameSession(sessionGeneration),
+      );
+    } catch (error) {
+      if (isSessionChanged(error)) break;
+      throw error;
+    }
     if (added) queued += 1;
   }
   if (queued > 0) {
