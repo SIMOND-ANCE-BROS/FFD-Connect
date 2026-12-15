@@ -819,6 +819,17 @@ describe("retry an abandoned registration (#874)", () => {
     expect((await loadQueue())[0].owner).toBe("user-a");
   });
 
+  it("queues nothing when the identity changes before the queue lock (#902)", async () => {
+    const pending = retryAbandonedRegistrations([
+      { mutation: mutation("register", named), sessionGeneration: 1 },
+    ]);
+    // A logout lands between the button press and the queue write.
+    mockSessionGeneration = 2;
+    await expect(pending).resolves.toBe(0);
+    expect(await loadQueue()).toEqual([]);
+    expect(trigger).not.toHaveBeenCalled();
+  });
+
   it("reports how many actions were queued again", async () => {
     const retry = {
       mutation: mutation("register", named),

@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { CanceledError } from "axios";
+import { SessionChangedError } from "../../../../api/tokenStoreErrors";
 import { clearTokens } from "../../../../api/tokenStore";
 import { Alert } from "react-native";
 import { CheckinService } from "../../../license/services/CheckinService";
@@ -60,6 +61,23 @@ describe("useVolunteerCheckinLogic", () => {
       "Check-in réussi",
       expect.stringContaining("Jean Dupont"),
     );
+  });
+
+  it("shows nothing when the identity changes while the scan is queued (#902)", async () => {
+    checkInAsVolunteer.mockRejectedValue(
+      Object.assign(new Error("Network Error"), { isAxiosError: true }),
+    );
+    (checkInOffline as jest.Mock).mockRejectedValue(new SessionChangedError());
+    const { result } = await renderHook(() =>
+      useVolunteerCheckinLogic("c1", "tok"),
+    );
+
+    await act(async () => {
+      await result.current.actions.handleBarCodeScanned("qr-v3");
+    });
+
+    expect(checkInOffline).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 
   it.each([

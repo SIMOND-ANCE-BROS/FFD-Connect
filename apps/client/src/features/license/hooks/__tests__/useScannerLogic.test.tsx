@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { CanceledError } from "axios";
+import { SessionChangedError } from "../../../../api/tokenStoreErrors";
 import { clearTokens } from "../../../../api/tokenStore";
 import { CheckinService } from "../../services/CheckinService";
 import {
@@ -160,6 +161,24 @@ describe("useScannerLogic", () => {
         "Utilisateur introuvable avec ce QR Code",
       );
     });
+  });
+
+  it("shows nothing when the identity changes while the scan is queued (#902)", async () => {
+    (CheckinService.checkIn as jest.Mock).mockRejectedValue(
+      Object.assign(new Error("Network Error"), { isAxiosError: true }),
+    );
+    (checkInOffline as jest.Mock).mockRejectedValue(new SessionChangedError());
+    const { result } = await renderHook(() => useScannerLogic("comp-1"));
+
+    await act(async () => {
+      await result.current.actions.handleBarcodeScanned({
+        data: "qr-v3",
+      } as never);
+    });
+
+    expect(checkInOffline).toHaveBeenCalledTimes(1);
+    expect(result.current.state.offlineResult).toBeNull();
+    expect(result.current.state.error).toBeNull();
   });
 
   it.each([

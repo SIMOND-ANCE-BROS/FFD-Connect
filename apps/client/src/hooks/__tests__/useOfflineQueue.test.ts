@@ -434,6 +434,57 @@ describe("useOfflineQueue — replay policy", () => {
       expect(left.every((m) => m.attempts === undefined)).toBe(true);
     });
 
+    it("waits for the next trigger when the token store is locked (#582)", async () => {
+      const { getSessionOwner } = jest.requireMock<{
+        getSessionOwner: jest.Mock;
+      }>("../../api/tokenStore");
+      getSessionOwner.mockRejectedValueOnce(
+        Object.assign(new Error("locked"), {
+          name: "TokenStoreUnavailableError",
+        }),
+      );
+      await persist([entry("a")]);
+      const mutationFn = jest.fn().mockResolvedValue(undefined);
+      await renderHook(() => useOfflineQueue({ mutationFn }));
+      await reconnect();
+
+      expect(mutationFn).not.toHaveBeenCalled();
+      expect(await stored()).toHaveLength(1);
+    });
+
+    it("does not start a batch when the identity changes during the owner read", async () => {
+      const { getSessionOwner } = jest.requireMock<{
+        getSessionOwner: jest.Mock;
+      }>("../../api/tokenStore");
+      getSessionOwner.mockImplementationOnce(async () => {
+        mockGeneration += 2;
+        return "user-a";
+      });
+      await persist([entry("a")]);
+      const mutationFn = jest.fn().mockResolvedValue(undefined);
+      await renderHook(() => useOfflineQueue({ mutationFn }));
+      await reconnect();
+
+      expect(mutationFn).not.toHaveBeenCalled();
+      expect(await stored()).toHaveLength(1);
+    });
+
+    it("stops before the next entry when the identity changes while a failure is handled", async () => {
+      await persist([entry("a"), entry("b")]);
+      const answered = Object.assign(new Error("boom"), {
+        response: { status: 500 },
+      });
+      const mutationFn = jest.fn().mockRejectedValue(answered);
+      const onReplayError = jest.fn(() => {
+        mockGeneration += 2; // a logout lands meanwhile
+        return "retry" as const;
+      });
+      await renderHook(() => useOfflineQueue({ mutationFn, onReplayError }));
+      await reconnect();
+
+      expect(mutationFn).toHaveBeenCalledTimes(1);
+    });
+
     it("does not start a batch while an identity change is under way", async () => {
       mockGeneration = 1;
       await persist([entry("a")]);

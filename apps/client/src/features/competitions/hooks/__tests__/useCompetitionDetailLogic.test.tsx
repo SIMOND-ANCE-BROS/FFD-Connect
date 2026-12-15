@@ -374,6 +374,35 @@ describe("useCompetitionDetailLogic", () => {
       },
     );
 
+    it("registers a couple with the partner name, bound to the identity of the confirm tap (#902)", async () => {
+      const { result } = await renderHook(
+        () =>
+          useCompetitionDetailLogic(mockCompetitionId, mockNavigation as never),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => expect(result.current.state.loading).toBe(false));
+
+      await act(async () => {
+        // eslint-disable-next-line @typescript-eslint/await-thenable
+        await result.current.actions.handleRegister(
+          createPartialEvent({ id: "evt-1", eventType: "COUPLE" } as never),
+        );
+      });
+      await act(async () => {
+        // eslint-disable-next-line @typescript-eslint/await-thenable
+        await result.current.actions.handleConfirmPartnerRegistration(
+          "  Jean  ",
+        );
+      });
+
+      expect(mockRegisterForEvent).toHaveBeenCalledWith(
+        "comp-1",
+        "evt-1",
+        "Jean",
+        expect.any(Number),
+      );
+    });
+
     it("should register for an event", async () => {
       const { result } = await renderHook(
         () =>
