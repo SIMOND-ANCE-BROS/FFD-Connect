@@ -1631,7 +1631,98 @@ describe("UsersService", () => {
         revokedAt: true,
       });
       expect(sessions.select.token).toBeUndefined();
-      expect(sessions.take).toBe(500);
+      // Worst case of one device over the 30-day token life (#1048).
+      expect(sessions.take).toBe(720);
+    });
+
+    describe("listes tronquées (#1048)", () => {
+      /** `_count` of the user select: every capped relation at 0. */
+      const zeroCounts = () => ({
+        registrations: 0,
+        registrationsAsPartner: 0,
+        partnershipsAsUser1: 0,
+        partnershipsAsUser2: 0,
+        notifications: 0,
+        deviceTokens: 0,
+        notificationPrefs: 0,
+        trackCorrectionsProposed: 0,
+        licenseRenewalRequests: 0,
+        soloTeamMemberships: 0,
+        seatBookings: 0,
+        submittedTracks: 0,
+        refreshTokens: 0,
+        parentalConsents: 0,
+      });
+
+      beforeEach(() => {
+        prisma.result.count.mockResolvedValue(0);
+        prisma.bugReport.count.mockResolvedValue(0);
+        prisma.impersonationLog.count.mockResolvedValue(0);
+        prisma.healthDataAccessLog.count.mockResolvedValue(0);
+      });
+
+      it("export complet : aucune liste signalée, `_count` absent des données", async () => {
+        prisma.user.findUnique.mockResolvedValue(
+          makeExportedUser({ _count: zeroCounts() }),
+        );
+
+        const result = await service.exportMyData("u1");
+
+        expect(result.truncatedLists).toEqual({});
+        expect(result.data).not.toHaveProperty("_count");
+      });
+
+      it("signale une liste au-delà de son plafond avec le nombre exporté et le total", async () => {
+        prisma.user.findUnique.mockResolvedValue(
+          makeExportedUser({
+            _count: {
+              ...zeroCounts(),
+              refreshTokens: 1500,
+              registrations: 500,
+            },
+          }),
+        );
+        prisma.result.count.mockResolvedValue(1001);
+
+        const result = await service.exportMyData("u1");
+
+        // Exactly at its cap (registrations: 500) is complete, not truncated.
+        expect(result.truncatedLists).toEqual({
+          refreshTokens: { exported: 720, total: 1500 },
+          results: { exported: 1000, total: 1001 },
+        });
+      });
+
+      it("compte chaque liste plafonnée avec le même filtre que sa lecture", async () => {
+        prisma.user.findUnique.mockResolvedValue(
+          makeExportedUser({ _count: zeroCounts() }),
+        );
+
+        await service.exportMyData("u1");
+
+        const countSelect = (
+          exportSelect()._count as { select: Record<string, boolean> }
+        ).select;
+        const cappedRelations = Object.entries(exportSelect())
+          .filter(
+            ([, value]) =>
+              typeof value === "object" && value !== null && "take" in value,
+          )
+          .map(([relation]) => relation);
+        expect(Object.keys(countSelect).sort()).toEqual(cappedRelations.sort());
+        expect(prisma.result.count).toHaveBeenCalledWith({
+          where: prisma.result.findMany.mock.calls[0][0]?.where,
+        });
+        expect(prisma.bugReport.count).toHaveBeenCalledWith({
+          where: prisma.bugReport.findMany.mock.calls[0][0]?.where,
+        });
+        expect(prisma.impersonationLog.count).toHaveBeenCalledWith({
+          where: prisma.impersonationLog.findMany.mock.calls[0][0]?.where,
+        });
+        expect(prisma.healthDataAccessLog.count).toHaveBeenCalledWith({
+          where: prisma.healthDataAccessLog.findMany.mock.calls[0][0]?.where,
+        });
+      });
     });
 
     it("n'exporte pas le journal d'audit admin (traçabilité, données de tiers)", async () => {
