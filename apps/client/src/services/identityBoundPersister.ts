@@ -32,22 +32,49 @@ export async function readCacheIdentity(): Promise<string> {
 }
 
 /**
- * Wraps a persister so the persisted copy is bound to the identity it was
- * written under (#914).
+ * Identity generation the in-memory cache belongs to (#914). The cache only
+ * holds the current identity's data once it was purged after the last
+ * identity change: until then, whatever it holds may be the previous
+ * identity's, and nothing of it may be written under the new tag.
+ *
+ * Launch: the cache starts empty, owned by the launch generation.
+ */
+let cacheOwnerGeneration = currentSessionGeneration();
+
+/**
+ * Records that the in-memory cache was just purged (clearQueryCache): it now
+ * belongs to the current identity. A purge run INSIDE an identity change (odd
+ * generation: login's `prepare`, #902) belongs to the identity being set, the
+ * next (even) generation.
+ */
+export function markQueryCachePurged(): void {
+  const generation = currentSessionGeneration();
+  cacheOwnerGeneration = generation % 2 === 0 ? generation : generation + 1;
+}
+
+/**
+ * Wraps a persister so the persisted copy is bound to the identity it belongs
+ * to (#914).
  *
  * The cache is purged at every identity change, but after the token switch:
  * an app killed in between would restore the previous identity's copy into
  * the next session. Each copy is therefore tagged (in `buster`, React Query's
- * own "discard this copy" field) with the identity read when it is written,
- * and a copy whose tag is not the current identity is dropped on restore.
+ * own "discard this copy" field) with the identity it was written under, and
+ * a copy whose tag is not the current identity is dropped on restore.
+ *
+ * A copy is written only when its content belongs to the identity of its
+ * tag: the cache was purged (markQueryCachePurged) since the last identity
+ * change. Between the token switch and that purge, the cache still holds the
+ * previous identity's data and every write is skipped — a write already
+ * under way then carries the previous identity's data under the previous
+ * identity's tag, dropped on restore under any other identity.
  *
  * The tag is read at write time, not once at mount: the provider outlives
- * logins and support access switches, and a tag fixed at launch would mark
- * the next account's copy with the previous identity.
+ * logins and support access switches.
  *
  * - The identity is read once per identity generation, not on every write.
- * - A write is skipped when the identity changed while it was read (the tag
- *   could be either identity) or when the store is unreadable (locked
+ * - A write is also skipped when the identity changed while it was read (the
+ *   tag could be either identity) or when the store is unreadable (locked
  *   iPhone, #582): the next cache change writes again.
  * - A restore that cannot read the identity restores nothing (and keeps the
  *   copy: it may well be this account's).
@@ -72,9 +99,10 @@ export function identityBoundPersister(
     return memo.identity;
   };
 
-  /** Identity of the current session, or undefined if not settled/readable. */
-  const settledIdentity = async (): Promise<string | undefined> => {
-    const generation = currentSessionGeneration();
+  /** Identity of `generation` if it is still current, else undefined. */
+  const settledIdentity = async (
+    generation: number,
+  ): Promise<string | undefined> => {
     if (!isSameSession(generation)) return undefined;
     let identity: string;
     try {
@@ -87,17 +115,22 @@ export function identityBoundPersister(
 
   return {
     persistClient: async (client: PersistedClient) => {
-      const identity = await settledIdentity();
+      // Checked when the snapshot is taken (this call), before any await:
+      // a snapshot of a cache not yet purged for this identity is never
+      // written, whatever happens next.
+      const generation = currentSessionGeneration();
+      if (cacheOwnerGeneration !== generation) return;
+      const identity = await settledIdentity(generation);
       if (identity === undefined) return;
       await inner.persistClient({ ...client, buster: identity });
     },
     restoreClient: async () => {
       const stored = await inner.restoreClient();
       if (!stored) return undefined;
-      const identity = await settledIdentity();
+      const identity = await settledIdentity(currentSessionGeneration());
       if (identity === undefined) return undefined;
       if (stored.buster !== identity) {
-        // Another identity's copy (or one written before #914): never shown.
+        // Another identity's copy (or one written before #914): dropped.
         await inner.removeClient();
         return undefined;
       }

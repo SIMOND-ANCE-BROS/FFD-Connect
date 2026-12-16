@@ -12,6 +12,7 @@ import {
 import {
   cacheIdentityOf,
   identityBoundPersister,
+  markQueryCachePurged,
 } from "../identityBoundPersister";
 
 /** Unsigned JWT with the given payload: only its claims are read. */
@@ -20,8 +21,12 @@ const jwt = (payload: object) =>
 
 const tokenOf = (sub: string) => jwt({ sub });
 
+/** Login, purging the cache inside the identity change like AuthService. */
 const signIn = (sub: string) =>
-  setTokens({ authToken: tokenOf(sub), refreshToken: `refresh-${sub}` });
+  setTokens(
+    { authToken: tokenOf(sub), refreshToken: `refresh-${sub}` },
+    async () => markQueryCachePurged(),
+  );
 
 /** In-memory stand-in for the AsyncStorage persister: one stored copy. */
 function memoryPersister() {
@@ -137,11 +142,60 @@ describe("identityBoundPersister (#914)", () => {
     await switchToImpersonation(
       jwt({ sub: "user-a", impersonatedBy: "admin-1" }),
     );
+    markQueryCachePurged();
     await identityBoundPersister(inner).persistClient(copy("support"));
 
     await signIn("user-a");
 
     expect(await identityBoundPersister(inner).restoreClient()).toBeUndefined();
+  });
+
+  it("never writes the admin's cache under a support access tag before the purge", async () => {
+    await signIn("admin-1");
+    const { box, persister: inner } = memoryPersister();
+    const persister = identityBoundPersister(inner);
+
+    // Tokens switched, cache not purged yet: a cache event fires with the
+    // admin's data still in memory.
+    await switchToImpersonation(
+      jwt({ sub: "user-a", impersonatedBy: "admin-1" }),
+    );
+    await persister.persistClient(copy("admin"));
+
+    expect(box.stored).toBeUndefined();
+    // App killed here: nothing of the admin's is restorable for the target.
+    expect(await identityBoundPersister(inner).restoreClient()).toBeUndefined();
+
+    // Once purged, the support access's own cache is written again.
+    markQueryCachePurged();
+    await persister.persistClient(copy("support"));
+    expect(box.stored?.buster).toBe("user:user-a|support:admin-1");
+  });
+
+  it("never writes an account's cache under the next identity before the purge", async () => {
+    await signIn("user-a");
+    const { box, persister: inner } = memoryPersister();
+    const persister = identityBoundPersister(inner);
+    await persister.persistClient(copy("A"));
+
+    // Logout: tokens cleared, then a cache event before the purge.
+    await clearTokens();
+    await persister.persistClient(copy("A, later"));
+
+    // The last copy is still A's own, tagged A: not restorable signed out.
+    expect(box.stored?.buster).toBe("user:user-a");
+    expect(await identityBoundPersister(inner).restoreClient()).toBeUndefined();
+  });
+
+  it("counts a purge run inside a login for the identity being set", async () => {
+    await clearTokens();
+    markQueryCachePurged();
+    const { box, persister: inner } = memoryPersister();
+
+    await signIn("user-b");
+    await identityBoundPersister(inner).persistClient(copy("B"));
+
+    expect(box.stored?.buster).toBe("user:user-b");
   });
 
   it("never restores an account's copy once signed out", async () => {

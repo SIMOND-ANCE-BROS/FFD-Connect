@@ -26,7 +26,10 @@ import {
 } from "../features/license/services/offlineCheckin";
 import { dispatchMutation, useOfflineQueue } from "../hooks/useOfflineQueue";
 import { isNetStateOnline } from "../utils/connectivity";
-import { identityBoundPersister } from "./identityBoundPersister";
+import {
+  identityBoundPersister,
+  markQueryCachePurged,
+} from "./identityBoundPersister";
 import { onSessionEnd } from "./sessionCleanup";
 
 /**
@@ -102,8 +105,9 @@ export const queryClient = new QueryClient({
 /** Clé AsyncStorage du cache React Query persisté. */
 export const QUERY_CACHE_KEY = "FFD_CONNECT_QUERY_CACHE";
 
-// Bound to the identity it was written under (#914): a copy left by another
-// account (app killed during an identity change) is never restored.
+// Bound to the identity its content belongs to (#914): written only once the
+// cache was purged after the last identity change, and a copy tagged with
+// another identity is dropped on restore (app killed mid-switch).
 const asyncStoragePersister = identityBoundPersister(
   createAsyncStoragePersister({
     storage: AsyncStorage,
@@ -150,6 +154,9 @@ export function shouldPersistQuery(query: Query): boolean {
 export async function clearQueryCache(): Promise<void> {
   await queryClient.cancelQueries();
   queryClient.clear();
+  // From here on the cache holds the current identity's data only: its
+  // persisted copy may be written again (#914).
+  markQueryCachePurged();
   await AsyncStorage.removeItem(QUERY_CACHE_KEY);
 }
 
