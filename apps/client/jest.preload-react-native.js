@@ -17,9 +17,10 @@
 // test without anyone having to know about it.
 //
 // Only files that import @testing-library/react-native render anything (every
-// render goes through it, none through a wrapper): those load these components
-// anyway, so preloading is free for them. Other files (stores, services, pure
-// logic) skip it — preloading there measured +11 s on the loaded client suite.
+// render goes through it, none through a wrapper): most of them load these
+// components anyway, the rest pay for them in this untimed hook (~+3 s on the
+// loaded client suite, cold cache). Other files (stores, services, pure logic)
+// skip it — preloading there too measured +11 s on that same run.
 //
 // A file that mocks react-native (`jest.mock("react-native", factory)`) gets
 // its mock here: the reads are then no-ops, and a name its factory leaves out
