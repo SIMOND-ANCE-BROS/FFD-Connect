@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { NotificationType, PrismaClient, UserRole } from "@prisma/client";
 import { DeepMockProxy, mockDeep } from "jest-mock-extended";
@@ -175,6 +176,34 @@ describe("PaymentNotificationService", () => {
     expect(notifications.createManyForUsers).not.toHaveBeenCalled();
   });
 
+  it("notifies nobody when the label of an unlinked competition names no club", async () => {
+    prisma.seatBooking.findUnique.mockResolvedValue(unlinked as never);
+    prisma.club.findMany.mockResolvedValue([] as never);
+
+    await service.notifyPaymentReceived("booking-1");
+
+    expect(prisma.club.findUnique).not.toHaveBeenCalled();
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
+    expect(notifications.createManyForUsers).not.toHaveBeenCalled();
+  });
+
+  it("writes no notification when the club has no enabled manager", async () => {
+    prisma.seatBooking.findUnique.mockResolvedValue(booking as never);
+    prisma.club.findUnique.mockResolvedValue(club as never);
+    prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
+    prisma.user.findMany.mockResolvedValue([] as never);
+
+    await expect(
+      service.notifyPaymentReceived("booking-1"),
+    ).resolves.toBeUndefined();
+
+    // Never widened to anyone else: the recipient list stays empty.
+    for (const [userIds] of notifications.createManyForUsers.mock.calls) {
+      expect(userIds).toEqual([]);
+    }
+    expect(notifications.sendToUsers).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["the booking is unknown", null],
     [
@@ -219,6 +248,25 @@ describe("PaymentNotificationService", () => {
     await expect(
       service.notifyPaymentReceived("booking-1"),
     ).resolves.toBeUndefined();
+  });
+
+  it("logs a swallowed failure with the booking id only", async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, "warn")
+      .mockImplementation(() => undefined);
+    prisma.seatBooking.findUnique.mockResolvedValue(booking as never);
+    prisma.club.findUnique.mockResolvedValue(club as never);
+    prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
+    prisma.user.findMany.mockRejectedValue(new Error("timeout"));
+
+    await service.notifyPaymentReceived("booking-1");
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      "Booking booking-1: club payment notification failed: timeout",
+    );
+    expect(notifications.createManyForUsers).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("never rejects when a lookup fails", async () => {
