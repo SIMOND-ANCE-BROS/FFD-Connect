@@ -26,6 +26,7 @@ import {
 } from "../features/license/services/offlineCheckin";
 import { dispatchMutation, useOfflineQueue } from "../hooks/useOfflineQueue";
 import { isNetStateOnline } from "../utils/connectivity";
+import { identityBoundPersister } from "./identityBoundPersister";
 import { onSessionEnd } from "./sessionCleanup";
 
 /**
@@ -101,11 +102,15 @@ export const queryClient = new QueryClient({
 /** Clé AsyncStorage du cache React Query persisté. */
 export const QUERY_CACHE_KEY = "FFD_CONNECT_QUERY_CACHE";
 
-const asyncStoragePersister = createAsyncStoragePersister({
-  storage: AsyncStorage,
-  key: QUERY_CACHE_KEY,
-  throttleTime: 1000,
-});
+// Bound to the identity it was written under (#914): a copy left by another
+// account (app killed during an identity change) is never restored.
+const asyncStoragePersister = identityBoundPersister(
+  createAsyncStoragePersister({
+    storage: AsyncStorage,
+    key: QUERY_CACHE_KEY,
+    throttleTime: 1000,
+  }),
+);
 
 /**
  * Familles de requêtes jamais écrites sur le disque. Les propositions de
