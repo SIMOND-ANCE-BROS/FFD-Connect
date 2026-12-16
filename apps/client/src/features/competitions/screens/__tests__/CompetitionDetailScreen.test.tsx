@@ -15,7 +15,6 @@ import { useCompetitionDetailLogic } from "../../hooks/useCompetitionDetailLogic
 import { CompetitionDetailScreen } from "../CompetitionDetailScreen";
 import { useCurrentPartner } from "../../../career/hooks/useCurrentPartner";
 import type { UserRole } from "../../../auth/context/AuthContext";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // Mock dependencies
 jest.mock("../../../../context/ThemeContext", () => ({
@@ -140,19 +139,6 @@ const baseActions = {
   handleConfirmRegistration: jest.fn(),
   handleUnregisterMember: jest.fn(),
 };
-
-// One-off react-native module loading, out of the first test's budget
-// (flaky under load otherwise, #546).
-preloadReactNative(
-  "ScrollView",
-  "Image",
-  "Alert",
-  "ActivityIndicator",
-  "Switch",
-  // Partner modal (#858).
-  "Modal",
-  "TextInput",
-);
 
 describe("CompetitionDetailScreen", () => {
   beforeEach(() => {

@@ -3,7 +3,6 @@ import React from "react";
 import { Alert } from "react-native";
 import { expectSiblingBackdrop } from "../../../../__tests__/mocks/modalA11y";
 import { DeleteAccountModal } from "../DeleteAccountModal";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 import { deleteMyAccount } from "../../services/PrivacyService";
 
 jest.mock("../../../../context/ThemeContext", () => ({
@@ -21,10 +20,6 @@ jest.mock("../../../../context/ThemeContext", () => ({
 jest.mock("../../services/PrivacyService", () => ({
   deleteMyAccount: jest.fn(),
 }));
-
-// One-off react-native module loading, out of the first test's budget
-// (flaky under load otherwise, #546).
-preloadReactNative("Modal", "TextInput");
 
 describe("DeleteAccountModal", () => {
   const onClose = jest.fn();

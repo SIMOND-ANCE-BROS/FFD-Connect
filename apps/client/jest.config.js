@@ -83,7 +83,7 @@ module.exports = {
     "./jest.setup-early.js",
     "./jest.setup.js",
   ],
-  setupFilesAfterEnv: ["./jest.msw-setup.js"],
+  setupFilesAfterEnv: ["./jest.msw-setup.js", "./jest.preload-react-native.js"],
   testEnvironmentOptions: {
     customExportConditions: ["react-native"],
   },

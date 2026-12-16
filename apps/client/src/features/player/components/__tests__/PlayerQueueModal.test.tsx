@@ -4,7 +4,6 @@ import { announce } from "../../../../utils/announce";
 import { AppTheme } from "../../../../context/ThemeContext";
 import { TrackData } from "../../types";
 import { PlayerQueueModal } from "../PlayerQueueModal";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // The global mock only renders the list header; this one renders the rows and
 // lets the test trigger a drop.
@@ -74,10 +73,6 @@ const t = (id: string): TrackData => ({
 });
 
 jest.mock("../../../../utils/announce", () => ({ announce: jest.fn() }));
-
-// One-off react-native module loading, out of the first test's budget
-// (flaky under load otherwise, #546).
-preloadReactNative("Modal");
 
 describe("PlayerQueueModal", () => {
   const props = () => ({
