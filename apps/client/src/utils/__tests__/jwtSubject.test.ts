@@ -1,4 +1,4 @@
-import { subjectOf } from "../jwtSubject";
+import { subjectOf, supportActorOf } from "../jwtSubject";
 
 /** Unsigned JWT with the given payload: only `sub` is read. */
 const jwt = (payload: object) =>
@@ -18,5 +18,22 @@ describe("subjectOf", () => {
     ["a non-string subject", jwt({ sub: 42 })],
   ])("is undefined with %s", (_label, token) => {
     expect(subjectOf(token)).toBeUndefined();
+  });
+});
+
+describe("supportActorOf (#914)", () => {
+  it("reads the support access marker of a JWT", () => {
+    expect(supportActorOf(jwt({ sub: "u", impersonatedBy: "admin-1" }))).toBe(
+      "admin-1",
+    );
+  });
+
+  it.each([
+    ["a regular session", jwt({ sub: "u" })],
+    ["an empty marker", jwt({ sub: "u", impersonatedBy: "" })],
+    ["a payload that is not an object", `h.${btoa("42")}.s`],
+    ["no token", undefined],
+  ])("is undefined with %s", (_label, token) => {
+    expect(supportActorOf(token)).toBeUndefined();
   });
 });
