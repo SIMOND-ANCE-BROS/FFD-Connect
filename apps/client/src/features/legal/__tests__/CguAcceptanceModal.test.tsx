@@ -6,7 +6,6 @@ import { CguAcceptanceModal } from "../CguAcceptanceModal";
 import { CGU_VERSION } from "../cguConsent";
 import { currentCguSubject } from "../cguSubject";
 import { CguApi } from "../../../services/api/cgu-api";
-import { preloadReactNative } from "../../../__tests__/mocks/preloadReactNative";
 
 jest.mock("../cguSubject", () => ({ currentCguSubject: jest.fn() }));
 jest.mock("../../../services/api/cgu-api", () => ({
@@ -42,10 +41,6 @@ const Gate = (props: { active?: boolean; isGuest?: boolean }) => (
     isGuest={props.isGuest ?? true}
   />
 );
-
-// One-off react-native module loading, out of the first test's budget
-// (flaky under load otherwise, #546).
-preloadReactNative("Modal");
 
 describe("CguAcceptanceModal", () => {
   it("s'affiche au premier lancement (CGU non acceptées)", async () => {

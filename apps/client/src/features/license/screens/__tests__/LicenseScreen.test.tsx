@@ -9,7 +9,6 @@ import { useTheme } from "../../../../context/ThemeContext";
 import { useAuthStore } from "../../../../stores/auth.store";
 import { useLicenseLogic } from "../../hooks/useLicenseLogic";
 import { LicenseScreen } from "../LicenseScreen";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // Parental consent banner (#61): own suite; reads the server state.
 jest.mock("../../../parental-consent/ParentalConsentBanner", () => ({
@@ -113,16 +112,6 @@ jest.mock("react-native-reanimated", () =>
 );
 jest.mock("react-native-gesture-handler", () =>
   require("../../../../__tests__/mocks/mockGestureHandler"),
-);
-
-// One-off react-native module loading, out of the first test's budget
-// (flaky under load otherwise, #546).
-preloadReactNative(
-  "Animated",
-  "Modal",
-  "TouchableOpacity",
-  "KeyboardAvoidingView",
-  "TextInput",
 );
 
 describe("LicenseScreen Integration", () => {
