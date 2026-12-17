@@ -7,8 +7,14 @@ import {
   purgeExpiredCheckins,
   refreshCheckinPolicy,
   refreshEntryQrKeys,
+  type OfflineCheckinResult,
 } from "../../license/services/offlineCheckin";
 import { createLogger } from "../../../utils/logger";
+import { isSessionChanged } from "../../../api/tokenStoreErrors";
+import {
+  currentSessionGeneration,
+  isSameSession,
+} from "../../../utils/sessionGeneration";
 import {
   CheckinResponse,
   CheckinService,
@@ -44,6 +50,8 @@ export const useVolunteerCheckinLogic = (
 
       setIsValidating(true);
       setIsScanning(false);
+      // Identity the scan belongs to (#902): never queued for the next one.
+      const sessionGeneration = currentSessionGeneration();
 
       try {
         const response = await CheckinService.checkInAsVolunteer(
@@ -61,15 +69,30 @@ export const useVolunteerCheckinLogic = (
         );
       } catch (error) {
         logger.error("Volunteer check-in error", error);
+        // Identity changed since the scan (#902): the screen belongs to the
+        // previous session — nothing to queue, nothing to show.
+        if (!isSameSession(sessionGeneration)) return;
         // No answer at all (no network at the venue): verify the rotating QR
-        // offline and queue the check-in for the next reconnect (#24).
-        if (axios.isAxiosError(error) && !error.response) {
-          const offline = await checkInOffline({
-            qrData,
-            endpoint: "POST /competitions/checkin/volunteer",
-            payload: { competitionId, token },
-            competitionId,
-          });
+        // offline and queue the check-in for the next reconnect (#24). A
+        // cancelled request is not a network failure.
+        if (
+          axios.isAxiosError(error) &&
+          !error.response &&
+          !axios.isCancel(error)
+        ) {
+          let offline: OfflineCheckinResult;
+          try {
+            offline = await checkInOffline({
+              qrData,
+              endpoint: "POST /competitions/checkin/volunteer",
+              payload: { competitionId, token },
+              competitionId,
+              sessionGeneration,
+            });
+          } catch (offlineError) {
+            if (isSessionChanged(offlineError)) return;
+            throw offlineError;
+          }
           const verdict = offlineCheckinVerdict(offline, "");
           Alert.alert(
             verdict.title,

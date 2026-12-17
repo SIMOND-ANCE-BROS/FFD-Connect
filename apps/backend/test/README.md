@@ -7,7 +7,7 @@ Deux suites Jest vivent dans ce dossier, séparées par le nom des fichiers :
 | **E2E mockés (HTTP)**      | `test/jest-e2e.json`         | `*.e2e-spec.ts` (sauf les deux suffixes ci-dessous)                      | Aucune : Prisma est mocké | `pnpm test:e2e`         |
 | **Intégration (vraie DB)** | `test/jest-integration.json` | `*.integration-spec.ts`, `*-db.e2e-spec.ts`, `*-integration.e2e-spec.ts` | PostgreSQL + Redis réels  | `pnpm test:integration` |
 
-**Règle de nommage** : une spec e2e qui lit ou écrit la vraie base porte le suffixe `-db.e2e-spec.ts`. La suite e2e mockée remplace `DATABASE_URL` par une adresse injoignable (`test/setup/e2e-env.ts`) : une spec mal nommée échoue, en local comme en CI.
+**Règle de nommage** : une spec e2e qui lit ou écrit la vraie base porte le suffixe `-db.e2e-spec.ts`. La suite e2e mockée remplace `DATABASE_URL` par une adresse injoignable (`test/setup/e2e-env.ts`) : toute requête y échoue, en local comme en CI. Une spec mal nommée dont les assertions dépendent d'une requête échoue ; une requête dont l'application rattrape l'erreur (tâche de fond, écriture « au mieux ») journalise seulement `Can't reach database server`. Les passes de démarrage qui interrogent la base sont coupées dans `applyE2EOverrides` (`test/test-app.factory.ts`) : un passage propre n'en journalise aucun, et une nouvelle occurrence signale une spec qui touche la base.
 
 ## E2E mockés : rien à préparer
 

@@ -38,6 +38,14 @@ jest.mock("../../services/api", () => ({
   },
 }));
 
+// Identity the replay runs under (#902): generation + account (JWT subject).
+let mockGeneration = 0;
+let mockOwner: string | null = "user-a";
+jest.mock("../../api/tokenStore", () => ({
+  getSessionGeneration: () => mockGeneration,
+  getSessionOwner: jest.fn(async () => mockOwner),
+}));
+
 // queryClient mock so invalidateQueries is observable
 jest.mock("../../services/queryClient", () => ({
   queryClient: { invalidateQueries: jest.fn().mockResolvedValue(undefined) },
@@ -49,6 +57,8 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   useOfflineQueueStore.getState().setItems([]);
   jest.clearAllMocks();
+  mockGeneration = 0;
+  mockOwner = "user-a";
 });
 
 describe("useOfflineQueue", () => {
@@ -102,6 +112,7 @@ describe("useOfflineQueue", () => {
       {
         endpoint: "POST /competitions/123/register",
         payload: { partnerName: "Jean" },
+        sessionGeneration: 0,
       },
       expect.objectContaining({ endpoint: "POST /competitions/123/register" }),
     );
@@ -328,6 +339,163 @@ describe("useOfflineQueue — replay policy", () => {
     const raw = await AsyncStorage.getItem(QUEUE_KEY);
     return raw ? (JSON.parse(raw) as { endpoint: string }[]) : [];
   };
+
+  describe("session binding (#902)", () => {
+    const entry = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      endpoint: `POST /${id}`,
+      payload: {},
+      queryKeysToInvalidate: [],
+      enqueuedAt: 1,
+      ...extra,
+    });
+    const persist = (entries: object[]) =>
+      AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(entries));
+
+    it("drops an entry queued by another account, never sending it", async () => {
+      await persist([
+        entry("mine", { owner: "user-a" }),
+        entry("theirs", { owner: "user-b" }),
+        entry("anonymous", { owner: null }),
+        // Queued by an older version: no owner recorded.
+        entry("legacy"),
+      ]);
+      const mutationFn = jest.fn().mockResolvedValue(undefined);
+      await renderHook(() => useOfflineQueue({ mutationFn }));
+      await reconnect();
+
+      expect(mutationFn.mock.calls.map(([m]) => m.endpoint)).toEqual([
+        "POST /mine",
+        "POST /legacy",
+      ]);
+      expect(await stored()).toEqual([]);
+    });
+
+    it("binds the whole batch to the identity it started under", async () => {
+      mockGeneration = 2;
+      await persist([entry("a"), entry("b")]);
+      const mutationFn = jest.fn().mockResolvedValue(undefined);
+      await renderHook(() => useOfflineQueue({ mutationFn }));
+      await reconnect();
+
+      expect(mutationFn.mock.calls.map(([m]) => m.sessionGeneration)).toEqual([
+        2, 2,
+      ]);
+    });
+
+    it("stops the batch once the identity changes, without counting an attempt", async () => {
+      await persist([entry("a"), entry("b")]);
+      const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+      const onReplaySuccess = jest.fn();
+      const onReplayError = jest.fn();
+      // The first replay is under way when a logout lands; the second one is
+      // refused by the HTTP guard (a cancel).
+      const mutationFn = jest.fn(async (m: { endpoint: string }) => {
+        if (m.endpoint === "POST /a") {
+          mockGeneration += 2;
+          return;
+        }
+        throw Object.assign(new Error("canceled"), { code: "ERR_CANCELED" });
+      });
+      await renderHook(() =>
+        useOfflineQueue({ mutationFn, onReplaySuccess, onReplayError }),
+      );
+      await reconnect();
+
+      // "b" never left: the batch belonged to the previous identity.
+      expect(mutationFn).toHaveBeenCalledTimes(1);
+      // No outcome, no cache write for the next account.
+      expect(onReplaySuccess).not.toHaveBeenCalled();
+      expect(onReplayError).not.toHaveBeenCalled();
+      expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+      expect(alertSpy).not.toHaveBeenCalled();
+      const left = (await stored()) as {
+        endpoint: string;
+        attempts?: number;
+      }[];
+      expect(left).toEqual([expect.objectContaining({ endpoint: "POST /b" })]);
+      expect(left[0].attempts).toBeUndefined();
+    });
+
+    it("does not count a guard refusal as a failed attempt", async () => {
+      await persist([entry("a"), entry("b")]);
+      const onReplayError = jest.fn();
+      const mutationFn = jest.fn(async () => {
+        mockGeneration += 2; // the identity moved on while it was sent
+        throw Object.assign(new Error("canceled"), { code: "ERR_CANCELED" });
+      });
+      await renderHook(() => useOfflineQueue({ mutationFn, onReplayError }));
+      await reconnect();
+
+      expect(mutationFn).toHaveBeenCalledTimes(1);
+      expect(onReplayError).not.toHaveBeenCalled();
+      const left = (await stored()) as { attempts?: number }[];
+      expect(left).toHaveLength(2);
+      expect(left.every((m) => m.attempts === undefined)).toBe(true);
+    });
+
+    it("waits for the next trigger when the token store is locked (#582)", async () => {
+      const { getSessionOwner } = jest.requireMock<{
+        getSessionOwner: jest.Mock;
+      }>("../../api/tokenStore");
+      getSessionOwner.mockRejectedValueOnce(
+        Object.assign(new Error("locked"), {
+          name: "TokenStoreUnavailableError",
+        }),
+      );
+      await persist([entry("a")]);
+      const mutationFn = jest.fn().mockResolvedValue(undefined);
+      await renderHook(() => useOfflineQueue({ mutationFn }));
+      await reconnect();
+
+      expect(mutationFn).not.toHaveBeenCalled();
+      expect(await stored()).toHaveLength(1);
+    });
+
+    it("does not start a batch when the identity changes during the owner read", async () => {
+      const { getSessionOwner } = jest.requireMock<{
+        getSessionOwner: jest.Mock;
+      }>("../../api/tokenStore");
+      getSessionOwner.mockImplementationOnce(async () => {
+        mockGeneration += 2;
+        return "user-a";
+      });
+      await persist([entry("a")]);
+      const mutationFn = jest.fn().mockResolvedValue(undefined);
+      await renderHook(() => useOfflineQueue({ mutationFn }));
+      await reconnect();
+
+      expect(mutationFn).not.toHaveBeenCalled();
+      expect(await stored()).toHaveLength(1);
+    });
+
+    it("stops before the next entry when the identity changes while a failure is handled", async () => {
+      await persist([entry("a"), entry("b")]);
+      const answered = Object.assign(new Error("boom"), {
+        response: { status: 500 },
+      });
+      const mutationFn = jest.fn().mockRejectedValue(answered);
+      const onReplayError = jest.fn(() => {
+        mockGeneration += 2; // a logout lands meanwhile
+        return "retry" as const;
+      });
+      await renderHook(() => useOfflineQueue({ mutationFn, onReplayError }));
+      await reconnect();
+
+      expect(mutationFn).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not start a batch while an identity change is under way", async () => {
+      mockGeneration = 1;
+      await persist([entry("a")]);
+      const mutationFn = jest.fn().mockResolvedValue(undefined);
+      await renderHook(() => useOfflineQueue({ mutationFn }));
+      await reconnect();
+
+      expect(mutationFn).not.toHaveBeenCalled();
+      expect(await stored()).toHaveLength(1);
+    });
+  });
 
   it("replays a queue persisted before an app restart", async () => {
     await AsyncStorage.setItem(
@@ -607,9 +775,30 @@ describe("useOfflineQueue — replay policy", () => {
     await dispatchMutation({ endpoint: "POST /a", payload: { x: 1 } });
     await dispatchMutation({ endpoint: "PATCH /b", payload: { y: 2 } });
     await dispatchMutation({ endpoint: "DELETE /c", payload: null });
-    expect(mockApi.post).toHaveBeenCalledWith("/a", { x: 1 });
-    expect(mockApi.patch).toHaveBeenCalledWith("/b", { y: 2 });
-    expect(mockApi.delete).toHaveBeenCalledWith("/c");
+    expect(mockApi.post).toHaveBeenCalledWith("/a", { x: 1 }, {});
+    expect(mockApi.patch).toHaveBeenCalledWith("/b", { y: 2 }, {});
+    expect(mockApi.delete).toHaveBeenCalledWith("/c", {});
+  });
+
+  it("binds each dispatch to the replay batch's identity (#902)", async () => {
+    await dispatchMutation({
+      endpoint: "POST /a",
+      payload: { x: 1 },
+      sessionGeneration: 4,
+    });
+    await dispatchMutation({
+      endpoint: "DELETE /c",
+      payload: null,
+      sessionGeneration: 4,
+    });
+    expect(mockApi.post).toHaveBeenCalledWith(
+      "/a",
+      { x: 1 },
+      { _sessionGeneration: 4 },
+    );
+    expect(mockApi.delete).toHaveBeenCalledWith("/c", {
+      _sessionGeneration: 4,
+    });
   });
 
   it("uses the default dispatch when no mutationFn is given", async () => {
@@ -622,9 +811,11 @@ describe("useOfflineQueue — replay policy", () => {
       });
     });
     await reconnect();
-    expect(mockApi.post).toHaveBeenCalledWith("/competitions/c1/register", {
-      eventId: "e1",
-    });
+    expect(mockApi.post).toHaveBeenCalledWith(
+      "/competitions/c1/register",
+      { eventId: "e1" },
+      { _sessionGeneration: 0 },
+    );
   });
 
   it("lets the batch through when the server answered (the fault is one entry)", async () => {
@@ -748,8 +939,9 @@ describe("useOfflineQueue — replay policy", () => {
       {
         endpoint: "POST /competitions/c1/register",
         payload: { eventId: "e1" },
+        sessionGeneration: 0,
       },
-      expect.objectContaining({ kind: "registration" }),
+      expect.objectContaining({ kind: "registration", owner: "user-a" }),
     );
     expect(await stored()).toEqual([]);
   });

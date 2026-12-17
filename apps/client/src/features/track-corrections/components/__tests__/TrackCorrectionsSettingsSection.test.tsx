@@ -4,7 +4,6 @@ import React from "react";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import { TrackCorrectionApi } from "../../../../services/api/track-correction-api";
 import { TrackCorrectionsSettingsSection } from "../TrackCorrectionsSettingsSection";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // The sections now render AppText, which reads the theme context.
 jest.mock("../../../../context/ThemeContext", () => ({
@@ -48,10 +47,6 @@ const renderSection = (isAdmin: boolean) => {
   );
   return { utils, onOpenMine, onOpenReview };
 };
-
-// One-off react-native module loading, out of the first test's budget
-// (flaky under load otherwise, #546).
-preloadReactNative("Text", "TouchableOpacity");
 
 describe("TrackCorrectionsSettingsSection", () => {
   beforeEach(() => jest.clearAllMocks());

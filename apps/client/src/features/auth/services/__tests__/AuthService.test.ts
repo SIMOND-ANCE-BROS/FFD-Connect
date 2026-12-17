@@ -52,7 +52,12 @@ jest.mock("../../../../services/offlineQueueStorage", () => ({
 jest.mock("../../../../api/tokenStore", () => ({
   clearTokens: () => mockClearTokens() as unknown,
   getTokens: jest.fn(async () => ({})),
-  setTokens: jest.fn(async () => {}),
+  // Runs the login's cleanup inside the identity change, like the real one.
+  setTokens: jest.fn(
+    async (_tokens: unknown, prepare?: () => Promise<void>) => {
+      await prepare?.();
+    },
+  ),
   setImpersonationBackupTokens: jest.fn(async () => {}),
   clearImpersonationBackupTokens: jest.fn(async () => {}),
   switchToImpersonation: (t: string) => mockSwitch(t),
@@ -145,25 +150,41 @@ describe("AuthService", () => {
     expect(mockLogger.info).toHaveBeenCalled();
   });
 
-  it("empties the previous session's cache before writing the new tokens (#892)", async () => {
-    const order: string[] = [];
-    mockRunSessionEndCleanups.mockImplementationOnce(async () => {
-      order.push("cleanups");
-    });
-    (setTokens as jest.Mock).mockImplementationOnce(async () => {
-      order.push("setTokens");
-    });
-    (api.post as jest.Mock).mockResolvedValue({
-      data: {
-        access_token: "token",
-        user: { role: "LICENSEE", email: "u@test.com" },
-      },
-    });
+  it.each([
+    ["login", () => AuthService.login("u@test.com", "secret")],
+    [
+      "register",
+      () => AuthService.register("u@test.com", "secret", "L1", "Doe", "Jo"),
+    ],
+  ])(
+    "%s empties the previous session's cache inside the identity change, before the new tokens (#892, #902)",
+    async (_label, run) => {
+      const order: string[] = [];
+      mockRunSessionEndCleanups.mockImplementationOnce(async () => {
+        order.push("cleanups");
+      });
+      (setTokens as jest.Mock).mockImplementationOnce(
+        async (_tokens: unknown, prepare?: () => Promise<void>) => {
+          order.push("change:start");
+          await prepare?.();
+          order.push("tokens");
+        },
+      );
+      (api.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: "token",
+          user: { role: "LICENSEE", email: "u@test.com" },
+        },
+      });
 
-    await AuthService.login("u@test.com", "secret");
+      await run();
 
-    expect(order).toEqual(["cleanups", "setTokens"]);
-  });
+      // Not before the change starts: a request of the previous session
+      // settling in between would still pass for current.
+      expect(order).toEqual(["change:start", "cleanups", "tokens"]);
+      expect(mockRunSessionEndCleanups).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("keeps the cache when the credentials are refused (#892)", async () => {
     (api.post as jest.Mock).mockRejectedValue({
@@ -1470,10 +1491,10 @@ describe("AuthService", () => {
 
         await run();
 
-        expect(setTokens).toHaveBeenCalledWith({
-          authToken: "a2",
-          refreshToken: "r2",
-        });
+        expect(setTokens).toHaveBeenCalledWith(
+          { authToken: "a2", refreshToken: "r2" },
+          expect.any(Function),
+        );
         // A first login wipes the unknown previous account's data (#940),
         // which writes other keys (presets…): only these two are ordered.
         expect(

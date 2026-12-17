@@ -4,7 +4,6 @@ import { ThemeContext } from "../../../../context/ThemeContext";
 import { LicenseCard, LicenseUser } from "../LicenseCard";
 import { BigBarcode } from "../BigBarcode";
 import { LICENSE_CARD_TEXT_MAX_SCALE } from "../license-card/license-card.config";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // Screen-reader contract of the licence card (RGAA, issue #22).
 
@@ -18,8 +17,6 @@ const themeMock = {
   },
   isDark: false,
 };
-
-preloadReactNative("TouchableOpacity", "Text");
 
 const user: LicenseUser = {
   firstName: "Jeanne",
