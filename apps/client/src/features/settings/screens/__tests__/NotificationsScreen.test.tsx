@@ -40,7 +40,11 @@ describe("NotificationsScreen", () => {
     danger: "#ef4444",
   };
 
-  const navigation = { goBack: jest.fn(), navigate: jest.fn() };
+  const navigation = {
+    goBack: jest.fn(),
+    navigate: jest.fn(),
+    popTo: jest.fn(),
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -176,6 +180,43 @@ describe("NotificationsScreen", () => {
       await fireEvent.press(getByText("Correction de musique"));
 
       expect(navigation.navigate).toHaveBeenCalledWith(...call);
+    },
+  );
+
+  // Couple requests (#875): the dancer answers from the Career tab, the club
+  // validates from its couples screen.
+  it.each([
+    [
+      "the dancer to the Career tab",
+      { type: "partner_request_received", partnerRequestId: "r1" },
+      "popTo",
+      ["Main", { screen: "Career" }],
+    ],
+    [
+      "the club to its couples",
+      { type: "partner_request_to_validate", partnerRequestId: "r1" },
+      "navigate",
+      ["ClubCouples"],
+    ],
+  ] as const)(
+    "routes a couple request notification for %s",
+    async (_l, data, method, call) => {
+      (BackendService.getNotifications as jest.Mock).mockResolvedValue([
+        {
+          id: "n1",
+          title: "Demande de couple",
+          body: "Test",
+          createdAt: new Date().toISOString(),
+          isRead: true,
+          data,
+        },
+      ]);
+      const { getByText } = await renderScreen();
+      await waitFor(() => expect(getByText("Demande de couple")).toBeTruthy());
+
+      await fireEvent.press(getByText("Demande de couple"));
+
+      expect(navigation[method]).toHaveBeenCalledWith(...call);
     },
   );
 

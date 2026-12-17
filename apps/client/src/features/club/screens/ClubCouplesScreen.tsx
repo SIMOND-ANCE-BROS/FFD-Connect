@@ -14,6 +14,8 @@ import { useAuthRepository } from "../../auth/context/AuthContext";
 import { CoupleCard } from "../components/couples/CoupleCard";
 import { CreateCoupleModal } from "../components/couples/CreateCoupleModal";
 import { EndCoupleModal } from "../components/couples/EndCoupleModal";
+import { ClubPartnerRequestsSection } from "../components/couples/ClubPartnerRequestsSection";
+import { useClubPartnerRequests } from "../hooks/useClubPartnerRequests";
 import { styles } from "../components/couples/club-couples.styles";
 import { ClubService, type Partnership } from "../services/ClubService";
 import { formatSuggestedCoupleLevels } from "../../../utils/competitionLevel";
@@ -124,11 +126,20 @@ export const ClubCouplesScreen = () => {
     });
   }, [availableMembers, memberSearchQuery]);
 
+  // Dancers' couple requests waiting for the club (#875).
+  const partnerRequests = useClubPartnerRequests();
+  const refetchPartnerRequests = partnerRequests.refetch;
+
   const refresh = useCallback(() => {
     queryClient
       .invalidateQueries({ queryKey: ["clubPartnerships"] })
       .catch(() => {});
   }, [queryClient]);
+
+  const refreshAll = useCallback(() => {
+    refresh();
+    refetchPartnerRequests().catch(() => {});
+  }, [refresh, refetchPartnerRequests]);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -262,8 +273,18 @@ export const ClubCouplesScreen = () => {
         <FlashList
           data={filteredPartnerships}
           keyExtractor={(p) => p.id}
-          onRefresh={refresh}
+          onRefresh={refreshAll}
           refreshing={isLoading}
+          ListHeaderComponent={
+            activeOnly ? (
+              <ClubPartnerRequestsSection
+                theme={theme}
+                requests={partnerRequests.requests}
+                busyId={partnerRequests.busyId}
+                onValidate={partnerRequests.validateRequest}
+              />
+            ) : null
+          }
           contentContainerStyle={[
             styles.listContent,
             { paddingTop: headerH, paddingBottom: insets.bottom + 100 },

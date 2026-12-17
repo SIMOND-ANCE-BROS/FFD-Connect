@@ -81,4 +81,30 @@ describe("notificationTargetOf", () => {
     expect(() => notificationTargetOf(hostile)).not.toThrow();
     expect(notificationTargetOf(hostile)).toBeNull();
   });
+
+  // Couple requests (#875).
+  it("opens the club's couples for a couple request to validate", () => {
+    expect(
+      notificationTargetOf({
+        type: "partner_request_to_validate",
+        partnerRequestId: "req-1",
+      }),
+    ).toEqual({ screen: "ClubCouples", params: undefined });
+  });
+
+  it.each([
+    "partner_request_received",
+    "partner_request_accepted",
+    "partner_request_declined",
+    "partner_request_validated",
+    "partner_request_rejected_by_club",
+  ])("opens the Career tab for a dancer's %s", (type) => {
+    expect(
+      notificationTargetOf({
+        type,
+        partnerRequestId: "req-1",
+        partnershipId: "p-1",
+      }),
+    ).toEqual({ screen: "Main", params: { screen: "Career" } });
+  });
 });

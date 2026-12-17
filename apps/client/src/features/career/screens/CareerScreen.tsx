@@ -41,6 +41,8 @@ import { BackendService } from "../../../services/BackendService";
 import { theme as themeTokens } from "../../../theme";
 import { getPodiumStyle } from "../../../utils/podium";
 import { useCareerLogic } from "../hooks/useCareerLogic";
+import { usePartnerRequests } from "../hooks/usePartnerRequests";
+import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
 import { formatDiscipline } from "../../../utils/discipline";
 import { joinA11yLabel } from "../../../utils/a11y";
 
@@ -76,6 +78,9 @@ export const CareerScreen = ({ navigation }: Props) => {
     refreshing,
     refresh,
   } = useCareerLogic();
+  // Couple requests (#875): the dancer asks, the partner confirms, the club
+  // validates.
+  const partnerRequests = usePartnerRequests();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<CareerSearchMember[]>([]);
@@ -152,6 +157,7 @@ export const CareerScreen = ({ navigation }: Props) => {
             progressViewOffset={headerH}
             onRefresh={() => {
               refresh().catch(() => {});
+              partnerRequests.refetch().catch(() => {});
             }}
             tintColor={currentTheme.primary}
           />
@@ -178,12 +184,12 @@ export const CareerScreen = ({ navigation }: Props) => {
                 pastPartnerships.length === 0 ? (
                   <AppText
                     variant="body"
-                    style={{ color: currentTheme.textSecondary }}
+                    style={[
+                      styles.emptyPartners,
+                      { color: currentTheme.textSecondary },
+                    ]}
                   >
-                    {/* No-break space before « : », never alone at a line start. */}
-                    {
-                      "Aucun partenaire enregistré. Votre club déclare les couples : demandez-lui de vous associer à votre partenaire pour vous inscrire aux épreuves en couple."
-                    }
+                    Aucun partenaire enregistré.
                   </AppText>
                 ) : (
                   <>
@@ -205,6 +211,16 @@ export const CareerScreen = ({ navigation }: Props) => {
                     ))}
                   </>
                 )}
+                {/* Available with partnerships too: a dancer may change
+                    partner. */}
+                <PartnerRequestsSection
+                  theme={currentTheme}
+                  requests={partnerRequests.requests}
+                  busyId={partnerRequests.busyId}
+                  onCreate={partnerRequests.createRequest}
+                  onRespond={partnerRequests.respondToRequest}
+                  onCancel={partnerRequests.cancelRequest}
+                />
               </View>
 
               {/* Compétitions (inscriptions) */}
@@ -658,4 +674,5 @@ const styles = StyleSheet.create({
   iconLabel: { marginLeft: 4 },
   subCaption: { marginTop: 4 },
   partnerDate: { marginTop: 2 },
+  emptyPartners: { marginBottom: 10 },
 });
