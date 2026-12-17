@@ -745,7 +745,8 @@ jobs:
         with:
           platform: ${{ matrix.platform }}
           profile: preview
-          # ccache + CocoaPods caches (#512). Never on production (#513).
+          # ccache + CocoaPods caches (#512). Never on beta (#520) nor
+          # production (#513): signed binaries distributed outside the team.
           native-cache: 'true'
           firebase-b64: >-
             ${{ matrix.platform == 'ios' && secrets.FIREBASE_IOS_PLIST_PREVIEW_B64
@@ -1154,14 +1155,11 @@ jobs:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # Build sur runner : caches ccache + CocoaPods (iOS, #512 ; sans effet
-      # sur Android), après la sélection de Xcode (clé = version de Xcode).
-      - name: Restore native build caches (GitHub build)
-        if: inputs.action == 'build' && inputs.builder != 'eas'
-        uses: ./.workflow-actions/.github/actions/native-build-cache
-        with:
-          step: restore
-          platform: ${{ matrix.platform }}
+      # PAS de cache ccache/CocoaPods ici (#520), comme build-production : le
+      # binaire bêta est signé et distribué aux testeurs. Une entrée de cache
+      # déposée par une dépendance compromise pendant un build preview de
+      # develop y serait recompilée (repli restore-keys), même après correction
+      # de la dépendance. Preview garde le cache (distribution interne).
 
       # Diagnostic seulement (#512) : l'étape doctor du build est désactivée
       # (EAS_BUILD_DISABLE_EXPO_DOCTOR_STEP) ; résultat dans le résumé du run.
@@ -1645,17 +1643,6 @@ jobs:
             echo "number=$BUILD_NUMBER"
           } >> "$GITHUB_OUTPUT"
           echo "Build $PLATFORM_NAME beta **$BUILD_NUMBER** terminé (runtime \`${FINGERPRINT:0:7}\`) — SHA-256 \`$SHA256\`." >> "$GITHUB_STEP_SUMMARY"
-
-      # Après un build réussi seulement (#512) : sauvegarde ce qui a manqué sa
-      # clé exacte, derrière le garde-fou « fichier sensible » de l'action.
-      - name: Save native build caches (GitHub build)
-        if: >-
-          inputs.action == 'build' && inputs.builder != 'eas'
-          && steps.ghbuild.outcome == 'success'
-        uses: ./.workflow-actions/.github/actions/native-build-cache
-        with:
-          step: save
-          platform: ${{ matrix.platform }}
 
       # PAS d'artefact du binaire : dépôt PUBLIC, les artefacts y sont
       # téléchargeables par tout compte GitHub, et le binaire embarque les
