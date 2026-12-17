@@ -287,6 +287,67 @@ describe("PartnershipService", () => {
   // ----------------------------------------------------------------
   // endPartnership
   // ----------------------------------------------------------------
+  describe("createPartnershipForClub (#875)", () => {
+    it("creates the couple for the given club without an organiser lookup", async () => {
+      prisma.club.findUnique.mockResolvedValue(makeClub() as never);
+      prisma.user.findUnique
+        .mockResolvedValueOnce(
+          makeUser({ id: "user-a", clubId: "club-1" }) as never,
+        )
+        .mockResolvedValueOnce(
+          makeUser({ id: "user-b", clubId: "club-1" }) as never,
+        );
+      prisma.partnership.findFirst.mockResolvedValue(null);
+      prisma.partnership.create.mockResolvedValue(makePartnership() as never);
+
+      await service.createPartnershipForClub("club-1", {
+        user1Id: "user-a",
+        user2Id: "user-b",
+      });
+
+      expect(clubsService.getClubIdForOrganizer).not.toHaveBeenCalled();
+      expect(prisma.partnership.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            clubId: "club-1",
+            status: PartnershipStatus.ACTIVE,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe("notifyClubOrganizersForClub (#875)", () => {
+    it("carries a couple request id instead of a partnership id", async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: "org-1" }] as never);
+
+      await service.notifyClubOrganizersForClub(
+        { id: "club-1", name: "Test Club" },
+        {
+          type: "partner_request_to_validate",
+          title: "t",
+          body: "b",
+          partnerRequestId: "req-1",
+          memberUserIds: ["user-a", "user-b"],
+          push: true,
+        },
+      );
+
+      expect(mockNotifications.sendToUsers).toHaveBeenCalledWith(
+        ["org-1"],
+        expect.anything(),
+        "t",
+        "b",
+        {
+          type: "partner_request_to_validate",
+          partnerRequestId: "req-1",
+          member1UserId: "user-a",
+          member2UserId: "user-b",
+        },
+      );
+    });
+  });
+
   describe("endPartnership", () => {
     it("throws NotFoundException when partnership not found", async () => {
       prisma.partnership.findFirst.mockResolvedValue(null);

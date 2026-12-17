@@ -35,6 +35,15 @@ export class PartnershipService {
   async createPartnership(organizerUserId: string, dto: CreatePartnershipDto) {
     const clubId =
       await this.clubsService.getClubIdForOrganizer(organizerUserId);
+    return this.createPartnershipForClub(clubId, dto);
+  }
+
+  /**
+   * Creates a couple on behalf of `clubId` (the primary club), with the same
+   * checks as a club organiser's creation: also used when a club validates a
+   * licensee's couple request (#875).
+   */
+  async createPartnershipForClub(clubId: string, dto: CreatePartnershipDto) {
     const club = await this.prisma.club.findUnique({
       where: { id: clubId },
       select: { id: true, name: true },
@@ -339,13 +348,15 @@ export class PartnershipService {
     return updated;
   }
 
-  private async notifyClubOrganizersForClub(
+  async notifyClubOrganizersForClub(
     club: { id: string; name: string },
     notification: {
       type: string;
       title: string;
       body: string;
-      partnershipId: string;
+      /** Couple concerned, or the couple request (#875) before it exists. */
+      partnershipId?: string;
+      partnerRequestId?: string;
       /**
        * user1 and user2 ids, in the order of the couple label: they keep the
        * link to each member once the Partnership row is gone, so the account
@@ -374,7 +385,12 @@ export class PartnershipService {
     if (organizers.length === 0) return;
     const data: Record<string, string> = {
       type: notification.type,
-      partnershipId: notification.partnershipId,
+      ...(notification.partnershipId && {
+        partnershipId: notification.partnershipId,
+      }),
+      ...(notification.partnerRequestId && {
+        partnerRequestId: notification.partnerRequestId,
+      }),
       [PARTNERSHIP_MEMBER_DATA_KEYS[0]]: notification.memberUserIds[0],
       [PARTNERSHIP_MEMBER_DATA_KEYS[1]]: notification.memberUserIds[1],
     };

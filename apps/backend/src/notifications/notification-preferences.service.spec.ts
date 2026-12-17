@@ -151,7 +151,6 @@ describe("NotificationPreferencesService", () => {
 
     it.each([
       [UserRole.LICENSEE, NotificationType.CLUB_MEMBER_REGISTRATION],
-      [UserRole.LICENSEE, NotificationType.CLUB_PARTNERSHIP],
       [UserRole.CLUB, NotificationType.TRACK_REPORT],
       [UserRole.CLUB, NotificationType.NEW_COMPETITION],
       [UserRole.STAFF, NotificationType.CLUB_MEMBER_REGISTRATION],
@@ -165,6 +164,8 @@ describe("NotificationPreferencesService", () => {
     it.each([
       [UserRole.CLUB, NotificationType.CLUB_MEMBER_REGISTRATION],
       [UserRole.CLUB, NotificationType.CLUB_PARTNERSHIP],
+      // Couple requests (#875) are sent to licensees too.
+      [UserRole.LICENSEE, NotificationType.CLUB_PARTNERSHIP],
       [UserRole.ADMIN, NotificationType.TRACK_REPORT],
       [UserRole.LICENSEE, NotificationType.NEW_COMPETITION],
       [UserRole.STAFF, NotificationType.REGISTRATION_STATUS],

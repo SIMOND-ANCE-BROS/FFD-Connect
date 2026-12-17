@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -33,6 +34,13 @@ import {
   ClubPaymentProviderStatusDto,
   SetClubPaymentProviderDto,
 } from "./dto/club-payment-provider.dto";
+import {
+  ClubPartnerRequestDto,
+  PartnerRequestValidatedDto,
+  ValidatePartnerRequestDto,
+} from "./dto/partner-request.dto";
+import { PartnerRequestQueryService } from "./partner-request-query.service";
+import { PartnerRequestService } from "./partner-request.service";
 import { PartnershipQueryService } from "./partnership-query.service";
 import { PartnershipService } from "./partnership.service";
 import { SoloTeamService } from "./solo-team.service";
@@ -72,6 +80,8 @@ export class ClubsController {
     private readonly partnershipService: PartnershipService,
     private readonly partnershipQueryService: PartnershipQueryService,
     private readonly soloTeamService: SoloTeamService,
+    private readonly partnerRequestService: PartnerRequestService,
+    private readonly partnerRequestQueryService: PartnerRequestQueryService,
   ) {}
 
   @StoreReviewReadable()
@@ -292,6 +302,43 @@ export class ClubsController {
     @Body() body: ValidatePartnershipDto,
   ) {
     return this.partnershipService.validatePartnership(
+      req.user.userId,
+      id,
+      body.accepted,
+    );
+  }
+
+  @StoreReviewRead(simulatedEmptyList)
+  @Get("me/partner-requests")
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
+  @ApiOperation({
+    summary: "Demandes de couple de licenciés à valider par le club",
+    description:
+      "Demandes acceptées par le partenaire, faites par un licencié du club : les deux danseurs et la suggestion de catégorie et de niveau du couple.",
+  })
+  @ApiResponse({ status: 200, type: [ClubPartnerRequestDto] })
+  async getPartnerRequests(
+    @Request() req: RequestWithUser,
+  ): Promise<ClubPartnerRequestDto[]> {
+    return this.partnerRequestQueryService.getForClub(req.user.userId);
+  }
+
+  @Patch("me/partner-requests/:id/validate")
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
+  @ApiOperation({
+    summary: "Valider ou refuser une demande de couple d'un licencié",
+    description:
+      "Valider crée le couple (en attente du second club si le partenaire est licencié ailleurs). 409 si la demande a déjà été traitée.",
+  })
+  @ApiResponse({ status: 200, type: PartnerRequestValidatedDto })
+  async validatePartnerRequest(
+    @Request() req: RequestWithUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: ValidatePartnerRequestDto,
+  ): Promise<PartnerRequestValidatedDto> {
+    return this.partnerRequestService.validate(
       req.user.userId,
       id,
       body.accepted,

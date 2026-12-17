@@ -35,6 +35,8 @@ import {
   licenseRenewalRequestExportSelect,
   notificationPreferenceExportSelect,
   partnerRegistrationExportSelect,
+  partnerRequestReceivedExportSelect,
+  partnerRequestSentExportSelect,
   refreshTokenExportSelect,
   resultExportSelect,
   seatBookingExportSelect,
@@ -175,6 +177,8 @@ const EXPORT_LIST_LIMITS = {
   registrationsAsPartner: 500,
   partnershipsAsUser1: 100,
   partnershipsAsUser2: 100,
+  partnerRequestsSent: 100,
+  partnerRequestsReceived: 100,
   notifications: 500,
   deviceTokens: 50,
   notificationPrefs: 50,
@@ -589,6 +593,18 @@ export class UsersService {
           select: EXPORT_PARTNERSHIP_SELECT,
           take: EXPORT_LIST_LIMITS.partnershipsAsUser2,
         },
+        // Demandes de couple (#875) : envoyées avec le numéro saisi par
+        // l'utilisateur, reçues sans les données du demandeur (tiers).
+        partnerRequestsSent: {
+          select: partnerRequestSentExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerRequestsSent,
+        },
+        partnerRequestsReceived: {
+          select: partnerRequestReceivedExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerRequestsReceived,
+        },
         notifications: {
           select: { title: true, body: true, isRead: true, createdAt: true },
           orderBy: { createdAt: "desc" },
@@ -669,6 +685,8 @@ export class UsersService {
             registrationsAsPartner: true,
             partnershipsAsUser1: true,
             partnershipsAsUser2: true,
+            partnerRequestsSent: true,
+            partnerRequestsReceived: true,
             notifications: true,
             deviceTokens: true,
             notificationPrefs: true,
