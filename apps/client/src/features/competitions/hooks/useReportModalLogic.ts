@@ -2,6 +2,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { formatAppIdentityInline } from "../../../utils/appIdentity";
+import { compressPickedImage } from "../../../utils/compressImage";
 import { ReportService } from "../services/ReportService";
 
 interface UseReportModalLogicProps {
@@ -49,7 +50,7 @@ export const useReportModalLogic = ({ onClose }: UseReportModalLogicProps) => {
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        setImage(result.assets[0]);
+        setImage(await compressPickedImage(result.assets[0]));
       }
     } catch {
       Alert.alert("Erreur", "Impossible de sélectionner une image.");

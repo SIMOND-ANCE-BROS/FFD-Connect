@@ -15,6 +15,7 @@ import {
   currentSessionGeneration,
   isSameSession,
 } from "../../../utils/sessionGeneration";
+import { compressPickedImage } from "../../../utils/compressImage";
 import { renewalStatusQueryKey } from "./useRenewalPending";
 
 export type RenewalStep = "documents" | "submitted" | "approved" | "rejected";
@@ -128,12 +129,12 @@ export function useLicenseRenewalLogic() {
       setUploadingType(type);
       await withErrorHandling(
         async () => {
+          const photo = await compressPickedImage(result.assets[0]);
           const updated = await BackendService.uploadRenewalDocument(
             config.authToken!,
             req.id,
             type,
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-            result.assets![0].uri,
+            photo.uri,
           );
           applyRequest(updated, startedIn);
         },

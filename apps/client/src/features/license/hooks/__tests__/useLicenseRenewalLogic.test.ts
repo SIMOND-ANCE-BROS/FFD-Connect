@@ -191,7 +191,8 @@ describe("useLicenseRenewalLogic", () => {
       "token-abc",
       "req-1",
       "MEDICAL_CERTIFICATE",
-      "file://medical.jpg",
+      // The compressed copy (#25), never the original photo.
+      "file://medical.jpg-compressed.jpg",
     );
   });
 
@@ -231,7 +232,7 @@ describe("useLicenseRenewalLogic", () => {
       "token-abc",
       "req-1",
       "LICENSE_CERTIFICATE",
-      "file://license.jpg",
+      "file://license.jpg-compressed.jpg",
     );
   });
 
