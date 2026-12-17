@@ -77,5 +77,5 @@ Dans chaque spécialité, par niveau :
 
 ## 4. Fichiers
 
-- **Backend** : `apps/backend/src/common/solo-rules/solo-rules.util.ts` et `apps/backend/src/common/solo-rules/index.ts`.
+- **Backend** : `apps/backend/src/common/solo-rules/solo-rules.util.ts`.
 - **Exports** : regroupements, niveaux, listes de danses, conditions licence/passeport et helpers de calcul (regroupement à partir de la date de naissance ou de la classe d’âge détaillée).

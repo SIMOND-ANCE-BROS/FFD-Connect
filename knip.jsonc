@@ -1,0 +1,77 @@
+// knip: dead code and dependency report (#487). Run with `pnpm knip`.
+// Each entry/ignore below is a verified false positive: knip cannot see the
+// usage (string paths, manual scripts, CLI binaries, git hooks).
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // An export used in its own file is not dead code, only over-exported.
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": [
+        // EAS builds launched from the repo root re-export the client config.
+        "App.tsx",
+        "app.config.js",
+        "metro.config.js",
+        // Manual scripts (package.json scripts, workflows, one-off tools).
+        "scripts/**/*.{ts,mjs,js}",
+        ".github/scripts/*.mjs"
+      ],
+      // lint-staged: .githooks/pre-commit. @eslint/*: required by app eslint
+      // configs through the hoisted root. jest-config/ts-jest: jest presets.
+      "ignoreDependencies": [
+        "lint-staged",
+        "@eslint/eslintrc",
+        "@eslint/js",
+        "@ffd-connect/jest-config",
+        "ts-jest"
+      ],
+      // System tools, installed outside node_modules.
+      "ignoreBinaries": ["osv-scanner", "pg_dump", "watchman", "docker-compose", "eas", "expo"]
+    },
+    "apps/backend": {
+      "entry": [
+        "src/main.ts",
+        // Ops scripts run with tsx (scripts/README.md, docker-entrypoint.sh).
+        "scripts/*.ts",
+        "jest.config.stryker.js",
+        "jest.setup.stryker.js",
+        // k6 load tests, run by the k6 binary.
+        "test/load/**/*.js"
+      ],
+      // pino-pretty: pino transport target string. k6: k6 runtime module.
+      "ignoreDependencies": ["pino-pretty", "@ffd-connect/jest-config", "@stryker-mutator/api", "k6"],
+      "ignoreBinaries": ["openssl"]
+    },
+    "apps/client": {
+      "entry": [
+        "index.js",
+        "index.web.js",
+        "App.web.tsx",
+        // Injected by path in metro.config.js / babel.config.js.
+        "metro-polyfill.js",
+        "src/mocks/merge-options.js",
+        "scripts/*.js",
+        "plugins/**/*.js"
+      ],
+      // client-axios: openapi-ts.config.ts string. a11y plugin: eslint
+      // FlatCompat string. merge-options: required by relative node_modules path.
+      "ignoreDependencies": [
+        "@ffd-connect/jest-config",
+        "@hey-api/client-axios",
+        "eslint-plugin-react-native-a11y",
+        "merge-options"
+      ]
+    },
+    "apps/admin": {
+      "entry": ["scripts/*.js"]
+    },
+    "apps/docs": {
+      // Declared on purpose for astro's prerender (see pnpm-workspace.yaml).
+      "ignoreDependencies": ["cookie"]
+    },
+    "packages/jest-config": {
+      // Referenced as preset/transform strings.
+      "ignoreDependencies": ["jest", "ts-jest"]
+    }
+  }
+}
