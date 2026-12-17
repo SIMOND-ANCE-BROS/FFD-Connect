@@ -4,6 +4,7 @@
   "description": "Application mobile et API pour la gestion des compétitions de danse FFD",
   "packageManager": "pnpm@10.30.0",
   "scripts": {
+    "postinstall": "if [ -f scripts/link-shared-package.mjs ]; then node scripts/link-shared-package.mjs; fi",
     "prepare": "if [ -f scripts/install-git-hooks.sh ]; then sh scripts/install-git-hooks.sh; fi",
     "test": "jest --silent",
     "test:debug": "jest --verbose",
@@ -46,7 +47,8 @@
     "testflight:distribute": "pnpm exec tsx scripts/testflight-distribute.ts",
     "testflight:distribute:test": "pnpm exec tsx scripts/testflight-distribute.test.ts",
     "play:distribute": "pnpm exec tsx scripts/play-distribute.ts",
-    "play:distribute:test": "pnpm exec tsx scripts/play-distribute.test.ts"
+    "play:distribute:test": "pnpm exec tsx scripts/play-distribute.test.ts",
+    "knip": "knip"
   },
   "engines": {
     "node": ">=22",
@@ -59,6 +61,7 @@
     "@types/node": "^26.4.0",
     "eslint": "^9.25.1",
     "jest": "^29.7.0",
+    "knip": "~6.55.0",
     "lint-staged": "^16.0.0",
     "prettier": "^3.8.1",
     "ts-jest": "^29.3.0",

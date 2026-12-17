@@ -16,12 +16,14 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { UserRole } from "@prisma/client";
+import { Throttle } from "@nestjs/throttler";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import type { RequestWithUser } from "../auth/interfaces/jwt-payload.interface";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { NoImpersonationGuard } from "../auth/no-impersonation.guard";
 import { ApiCommonErrorResponses } from "../common/decorators/api-error-responses.decorator";
+import { ThrottlerUserGuard } from "../common/guards/throttler-user.guard";
 import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
 import { ClubMembersPageDto } from "./dto/club-members-page.dto";
 import { DeleteAccountDto } from "./dto/delete-account.dto";
@@ -286,7 +288,7 @@ export class UsersController {
   @ApiOperation({
     summary: "Export RGPD des données personnelles (portabilité)",
     description:
-      "Retourne en un seul JSON les données personnelles de l'utilisateur connecté actuellement couvertes par l'export (profil dont date de désactivation, licence, demandes de renouvellement de licence, inscriptions y compris en tant que partenaire, résultats de compétition, partenariats, équipes solo, réservations de places, notifications, appareils, préférences, propositions de correction, musiques proposées, signalements, sessions de connexion en métadonnées, sessions d'impersonation reçues avec le seul rôle de leur auteur, accès à ses données de santé avec la seule qualité de leur auteur) — droit à la portabilité, RGPD art. 20. Ne contient jamais de secrets ni de données de tiers ; le journal d'audit d'administration en est exclu.",
+      "Retourne en un seul JSON les données personnelles de l'utilisateur connecté actuellement couvertes par l'export (profil dont date de désactivation, licence, demandes de renouvellement de licence, inscriptions y compris en tant que partenaire, résultats de compétition, partenariats, équipes solo, réservations de places, notifications, appareils, préférences, propositions de correction, musiques proposées, signalements, sessions de connexion en métadonnées, sessions d'impersonation reçues avec le seul rôle de leur auteur, accès à ses données de santé avec la seule qualité de leur auteur) — droit à la portabilité, RGPD art. 20. Ne contient jamais de secrets ni de données de tiers ; le journal d'audit d'administration en est exclu. Chaque liste est plafonnée à ses entrées les plus récentes : une liste qui dépasse son plafond figure dans `truncatedLists` avec le nombre exporté et son total.",
   })
   @ApiResponse({
     status: 200,
@@ -298,7 +300,10 @@ export class UsersController {
   }
 
   @Delete("me")
-  @UseGuards(JwtAuthGuard, NoImpersonationGuard)
+  @UseGuards(JwtAuthGuard, NoImpersonationGuard, ThrottlerUserGuard)
+  // Guessing the current password with a stolen access token: 5 tries/min
+  // per account, whatever the IP — as change-password (#633, #1041).
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   @ApiBearerAuth("JWT-auth")
   @ApiOperation({
     summary: "Suppression définitive du compte (droit à l'oubli)",
@@ -307,7 +312,12 @@ export class UsersController {
   })
   @ApiBody({ type: DeleteAccountDto })
   @ApiResponse({ status: 200, description: "Compte supprimé" })
-  @ApiResponse({ status: 401, description: "Mot de passe incorrect" })
+  @ApiResponse({
+    status: 403,
+    description:
+      "Mot de passe incorrect (`code: WRONG_PASSWORD`), impersonation ou compte de revue store",
+  })
+  @ApiResponse({ status: 401, description: "Session invalide ou expirée" })
   async deleteMyAccount(
     @Request() req: RequestWithUser,
     @Body() payload: DeleteAccountDto,

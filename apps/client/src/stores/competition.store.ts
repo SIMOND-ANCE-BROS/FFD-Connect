@@ -9,6 +9,7 @@ import type {
 } from "@ffd-connect/shared";
 import { create } from "zustand";
 import api from "../services/api";
+import { sessionConfig } from "../utils/sessionGeneration";
 import { createLogger } from "../utils/logger";
 
 const logger = createLogger("competition.store");
@@ -77,6 +78,8 @@ export interface CompetitionRepository {
     competitionId: string,
     eventId: string,
     partnerName?: string,
+    /** Identity the action started under (#902), see `sessionConfig`. */
+    sessionGeneration?: number,
   ) => Promise<RegistrationStatus | undefined>;
   getResults: (competitionId: string) => Promise<Result[]>;
   getEventRegistrations: (
@@ -85,6 +88,8 @@ export interface CompetitionRepository {
   unregisterFromEvent: (
     competitionId: string,
     eventId: string,
+    /** Identity the action started under (#902), see `sessionConfig`. */
+    sessionGeneration?: number,
   ) => Promise<void>;
   getUserRegistrations: () => Promise<CompetitionRegistration[]>;
   getCompetitions: (
@@ -150,11 +155,16 @@ export const defaultCompetitionRepository: CompetitionRepository = {
     competitionId: string,
     eventId: string,
     partnerName?: string,
+    sessionGeneration?: number,
   ) => {
     // Untrusted shape: an older backend may not return the registration.
     const res: { data?: { status?: unknown } } = await api.post<{
       status?: unknown;
-    }>(`/competitions/${competitionId}/register`, { eventId, partnerName });
+    }>(
+      `/competitions/${competitionId}/register`,
+      { eventId, partnerName },
+      sessionConfig(sessionGeneration),
+    );
     const status = res.data?.status;
     return REGISTRATION_STATUSES.find((known) => known === status);
   },
@@ -173,10 +183,16 @@ export const defaultCompetitionRepository: CompetitionRepository = {
     return res.data;
   },
 
-  unregisterFromEvent: async (competitionId: string, eventId: string) => {
-    await api.post(`/competitions/${competitionId}/unregister`, {
-      eventId,
-    });
+  unregisterFromEvent: async (
+    competitionId: string,
+    eventId: string,
+    sessionGeneration?: number,
+  ) => {
+    await api.post(
+      `/competitions/${competitionId}/unregister`,
+      { eventId },
+      sessionConfig(sessionGeneration),
+    );
   },
 
   getUserRegistrations: async () => {

@@ -1,6 +1,6 @@
 /**
- * #893 — a request started under one identity never goes out again under
- * another. Every retry/replay of the axios instance (wake, 401, 429,
+ * #893 / #902 — a request started under one identity never goes out (again)
+ * under another. Every retry/replay of the axios instance (wake, 401, 429,
  * network/5xx) re-reads the token; after a login, a logout, an expired
  * session or either end of a support access, it must be cancelled instead,
  * and never fall back to the offline queue.
@@ -13,6 +13,7 @@ import axios, {
 import api from "../api";
 import { submitRegistrationAction } from "../../features/competitions/services/registrationQueue";
 import { enqueueMutation } from "../offlineQueueStorage";
+import { sessionConfig } from "../../utils/sessionGeneration";
 
 jest.mock("../../config", () => ({
   API_URL: "http://test.local",
@@ -40,16 +41,13 @@ const mockGetAccessToken = jest.fn<Promise<string | undefined>, []>();
 jest.mock("../../api/tokenStore", () => ({
   getAccessToken: () => mockGetAccessToken(),
   getSessionGeneration: () => mockGeneration,
+  getSessionOwner: async () => (mockGeneration === 0 ? "user-a" : "user-b"),
 }));
 
+const mockNetInfoFetch = jest.fn();
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
-  default: {
-    fetch: jest.fn(async () => ({
-      isConnected: true,
-      isInternetReachable: true,
-    })),
-  },
+  default: { fetch: () => mockNetInfoFetch() as unknown },
 }));
 
 jest.mock("../offlineQueueStorage", () => ({
@@ -58,6 +56,11 @@ jest.mock("../offlineQueueStorage", () => ({
 
 /** The admin starts a support access on B (or anyone logs in/out). */
 function identityChanges(): void {
+  mockGeneration += 2;
+}
+
+/** An identity change starts (odd generation) — not finished yet. */
+function identityChangeStarts(): void {
   mockGeneration += 1;
 }
 
@@ -102,6 +105,10 @@ beforeEach(() => {
   mockGetAccessToken.mockImplementation(async () =>
     mockGeneration === 0 ? "token-A" : "token-B",
   );
+  mockNetInfoFetch.mockResolvedValue({
+    isConnected: true,
+    isInternetReachable: true,
+  });
   mockWakeBackend.mockResolvedValue(false);
   mockRefreshSession.mockResolvedValue(null);
   adapter = jest.fn((config: InternalAxiosRequestConfig) =>
@@ -235,5 +242,176 @@ describe("offline-queue fallback (#893)", () => {
 
     expect(outcome).toEqual({ status: "queued" });
     expect(enqueueMutation).toHaveBeenCalledTimes(1);
+    // Marked with its account, and re-checked under the queue lock (#902).
+    const [input, isCurrent] = (enqueueMutation as jest.Mock).mock.calls[0] as [
+      { owner?: string | null },
+      () => boolean,
+    ];
+    expect(input.owner).toBe("user-a");
+    expect(isCurrent()).toBe(true);
+    identityChanges();
+    expect(isCurrent()).toBe(false);
+  });
+
+  it("a network error landing after an identity change is not queued (#902)", async () => {
+    const startedIn = mockGeneration;
+    const send = async () => {
+      identityChanges();
+      throw Object.assign(new Error("Network Error"), { isAxiosError: true });
+    };
+
+    await expect(
+      submitRegistrationAction(
+        "register",
+        { competitionId: "c1", eventId: "e1" },
+        send,
+        [],
+        startedIn,
+      ),
+    ).rejects.toMatchObject({ name: "SessionChangedError" });
+    expect(enqueueMutation).not.toHaveBeenCalled();
+  });
+});
+
+describe("an action is bound to the identity it started under (#902)", () => {
+  /** What the registration hook does: generation recorded at the tap. */
+  const register = (startedIn: number) =>
+    submitRegistrationAction(
+      "register",
+      { competitionId: "c1", eventId: "e1", partnerName: "A's partner" },
+      () =>
+        api.post(
+          "/competitions/c1/register",
+          { eventId: "e1" },
+          sessionConfig(startedIn),
+        ),
+      [],
+      startedIn,
+    );
+
+  it("a change between the tap and the send: neither sent nor queued", async () => {
+    const startedIn = mockGeneration; // the tap (onMutate)
+    identityChanges(); // a logout lands while the cache is cancelled
+
+    await expect(register(startedIn)).rejects.toMatchObject({
+      name: "SessionChangedError",
+    });
+
+    expect(adapter).not.toHaveBeenCalled();
+    expect(enqueueMutation).not.toHaveBeenCalled();
+  });
+
+  it("a change during the connectivity check: neither sent nor queued", async () => {
+    mockNetInfoFetch.mockImplementationOnce(async () => {
+      identityChanges();
+      return { isConnected: true, isInternetReachable: true };
+    });
+
+    await expect(register(mockGeneration)).rejects.toMatchObject({
+      name: "SessionChangedError",
+    });
+
+    expect(adapter).not.toHaveBeenCalled();
+    expect(enqueueMutation).not.toHaveBeenCalled();
+  });
+
+  it("offline: a change during the connectivity check is not queued", async () => {
+    mockNetInfoFetch.mockImplementationOnce(async () => {
+      identityChanges();
+      return { isConnected: false };
+    });
+
+    await expect(register(mockGeneration)).rejects.toMatchObject({
+      name: "SessionChangedError",
+    });
+
+    expect(enqueueMutation).not.toHaveBeenCalled();
+  });
+
+  it("the request keeps the stamp it was given instead of taking a new one", async () => {
+    const startedIn = mockGeneration;
+    identityChanges();
+
+    await expectCancelled(
+      api.post("/competitions/c1/register", {}, sessionConfig(startedIn)),
+    );
+
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it("same identity throughout: sent once, as that identity", async () => {
+    await expect(register(mockGeneration)).resolves.toMatchObject({
+      status: "sent",
+    });
+
+    expect(sentTokens()).toEqual(["Bearer token-A"]);
+  });
+});
+
+describe("nothing goes out while an identity change is under way (#902)", () => {
+  it("a request started mid-change is cancelled before any token read", async () => {
+    identityChangeStarts();
+
+    await expectCancelled(api.get("/users/me"));
+
+    expect(mockGetAccessToken).not.toHaveBeenCalled();
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it("a token read that ends mid-change is never sent", async () => {
+    mockGetAccessToken.mockImplementationOnce(async () => {
+      identityChangeStarts();
+      return "token-A";
+    });
+
+    await expectCancelled(api.get("/users/me"));
+
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it("a stamp recorded mid-change is refused even once the change is over", async () => {
+    identityChangeStarts();
+    const startedIn = mockGeneration;
+    identityChangeStarts(); // the change completes
+
+    await expectCancelled(
+      api.post("/competitions/c1/register", {}, sessionConfig(startedIn)),
+    );
+
+    expect(adapter).not.toHaveBeenCalled();
+  });
+});
+
+describe("controls: retries within the same identity still go out", () => {
+  it("429: retried once after Retry-After, with the same token", async () => {
+    adapter.mockImplementationOnce((config) =>
+      failWith(config, 429, { "retry-after": "0" }),
+    );
+
+    await expect(
+      api.post("/competitions/c1/register", {}, sessionConfig(0)),
+    ).resolves.toMatchObject({ status: 200 });
+
+    expect(sentTokens()).toEqual(["Bearer token-A", "Bearer token-A"]);
+  });
+
+  it("network error: retried with the same token", async () => {
+    adapter.mockImplementationOnce((config) => failWith(config));
+
+    await expect(
+      api.post("/competitions/c1/register", {}, sessionConfig(0)),
+    ).resolves.toMatchObject({ status: 200 });
+
+    expect(sentTokens()).toEqual(["Bearer token-A", "Bearer token-A"]);
+  });
+
+  it("5xx: retried with the same token", async () => {
+    adapter.mockImplementationOnce((config) => failWith(config, 500));
+
+    await expect(
+      api.post("/competitions/c1/register", {}, sessionConfig(0)),
+    ).resolves.toMatchObject({ status: 200 });
+
+    expect(sentTokens()).toEqual(["Bearer token-A", "Bearer token-A"]);
   });
 });

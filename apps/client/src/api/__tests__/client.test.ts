@@ -1,6 +1,6 @@
 /**
- * Generated OpenAPI client wiring (api/client.ts): its 401 replay never
- * crosses an identity change (#893).
+ * Generated OpenAPI client wiring (api/client.ts): neither its first send
+ * (#902) nor its 401 replay (#893) crosses an identity change.
  */
 type RequestFn = (request: Request) => Promise<Request>;
 type ResponseFn = (response: Response, request: Request) => Promise<Response>;
@@ -27,8 +27,9 @@ jest.mock("../sessionRefresh", () => ({
 }));
 
 let mockGeneration = 0;
+const mockGetAccessToken = jest.fn<Promise<string>, []>();
 jest.mock("../tokenStore", () => ({
-  getAccessToken: async () => (mockGeneration === 0 ? "token-A" : "token-B"),
+  getAccessToken: () => mockGetAccessToken(),
   getSessionGeneration: () => mockGeneration,
 }));
 
@@ -51,6 +52,9 @@ async function getThat401(): Promise<Response> {
 beforeEach(() => {
   jest.clearAllMocks();
   mockGeneration = 0;
+  mockGetAccessToken.mockImplementation(async () =>
+    mockGeneration === 0 ? "token-A" : "token-B",
+  );
   global.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockResolvedValue({ status: 200, ok: true } as Response);
 });
@@ -70,13 +74,74 @@ describe("generated client 401 replay (#893)", () => {
 
   it("does not replay when the identity changed during the refresh", async () => {
     mockRefreshSession.mockImplementation(async () => {
-      mockGeneration += 1;
+      mockGeneration += 2;
       return "token-B";
     });
 
     const response = await getThat401();
 
     expect(response).toBe(unauthorized);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("generated client first send (#902)", () => {
+  const send = () =>
+    mockRequestFns[0](
+      new Request("https://api.example/users/me", { method: "DELETE" }),
+    );
+
+  it("is aborted when its token read straddles an identity change", async () => {
+    mockGetAccessToken.mockImplementationOnce(async () => {
+      mockGeneration += 2; // logout, or either end of a support access
+      return "token-B";
+    });
+
+    await expect(send()).rejects.toMatchObject({
+      name: "SessionChangedError",
+    });
+  });
+
+  it("is aborted when its token read ends while a change is under way", async () => {
+    mockGetAccessToken.mockImplementationOnce(async () => {
+      mockGeneration += 1;
+      return "token-A";
+    });
+
+    await expect(send()).rejects.toMatchObject({
+      name: "SessionChangedError",
+    });
+  });
+
+  it("is aborted, without reading a token, when started mid-change", async () => {
+    mockGeneration = 1;
+
+    await expect(send()).rejects.toMatchObject({
+      name: "SessionChangedError",
+    });
+    expect(mockGetAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("goes out with the token of a settled identity (control)", async () => {
+    mockGeneration = 2;
+
+    const sent = await send();
+
+    expect(sent.headers.get("Authorization")).toBe("Bearer token-B");
+  });
+});
+
+describe("generated client wrong password (#937)", () => {
+  it("does not refresh on a 403 WRONG_PASSWORD from DELETE /users/me", async () => {
+    const sent = await mockRequestFns[0](
+      new Request("https://api.example/users/me", { method: "DELETE" }),
+    );
+    const forbidden = { status: 403, ok: false } as Response;
+
+    const response = await mockResponseFns[0](forbidden, sent);
+
+    expect(response).toBe(forbidden);
+    expect(mockRefreshSession).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,13 @@ import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { createLogger } from "../utils/logger";
 import api from "../services/api";
+import { getSessionOwner } from "../api/tokenStore";
+import { isTokenStoreUnavailable } from "../api/tokenStoreErrors";
+import {
+  currentSessionGeneration,
+  isSameSession,
+  sessionConfig,
+} from "../utils/sessionGeneration";
 import { queryClient } from "../services/queryClient";
 import {
   bumpAttempts,
@@ -30,9 +37,21 @@ export const MAX_REPLAY_ATTEMPTS = 5;
 /** What to do with an entry whose replay failed. */
 export type ReplayDecision = "drop" | "retry";
 
+/** What one replay sends. */
+export interface ReplayRequest {
+  endpoint: string;
+  payload: unknown;
+  /**
+   * Identity generation the replay batch started under (#902). The request
+   * must carry it (services/api `sessionConfig`): sent under another identity
+   * — or during a change — it is cancelled instead.
+   */
+  sessionGeneration?: number;
+}
+
 interface UseOfflineQueueOptions {
   mutationFn?: (
-    m: { endpoint: string; payload: unknown },
+    m: ReplayRequest,
     mutation: PendingMutation,
   ) => Promise<unknown>;
   onConflict?: () => void;
@@ -71,14 +90,12 @@ function httpStatusOf(err: unknown): number | null {
 }
 
 /** Default dispatch: "METHOD /path" through the shared axios instance. */
-export async function dispatchMutation(m: {
-  endpoint: string;
-  payload: unknown;
-}): Promise<void> {
+export async function dispatchMutation(m: ReplayRequest): Promise<void> {
   const [method, path] = m.endpoint.split(" ");
-  if (method === "POST") await api.post(path, m.payload);
-  else if (method === "PATCH") await api.patch(path, m.payload);
-  else if (method === "DELETE") await api.delete(path);
+  const config = sessionConfig(m.sessionGeneration);
+  if (method === "POST") await api.post(path, m.payload, config);
+  else if (method === "PATCH") await api.patch(path, m.payload, config);
+  else if (method === "DELETE") await api.delete(path, config);
 }
 
 async function invalidate(mutation: PendingMutation): Promise<void> {
@@ -98,14 +115,35 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
 
   useEffect(() => {
     const runQueue = async () => {
+      // Identity the whole batch speaks for (#902), captured before anything
+      // is read: an identity change purges the queue, and nothing read before
+      // it may go out after it. A change under way: the next trigger replays.
+      const sessionGeneration = currentSessionGeneration();
+      if (!isSameSession(sessionGeneration)) return;
       const queue = await loadQueue();
       if (queue.length === 0) return;
+      let owner: string | null;
+      try {
+        owner = await getSessionOwner();
+      } catch (err: unknown) {
+        // Token store unreadable (locked iPhone, #582): the next trigger
+        // replays. Anything else is unexpected.
+        if (isTokenStoreUnavailable(err)) return;
+        throw err;
+      }
+      if (!isSameSession(sessionGeneration)) return;
 
       log.info(`Processing ${queue.length} queued mutation(s) after reconnect`);
 
       const settled: string[] = [];
+      /** Stopped by an identity change: nothing more of this batch runs. */
+      let sessionChanged = false;
       for (const mutation of queue) {
         const opts = optionsRef.current;
+        if (!isSameSession(sessionGeneration)) {
+          sessionChanged = true;
+          break;
+        }
         // `queue` is a snapshot and it goes stale while we await: a producer
         // can collapse an entry we have not reached yet. Collapsing only skips
         // in-flight ids, and only the CURRENT entry is in-flight — so an entry
@@ -116,19 +154,41 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
           log.info(`Skipping ${mutation.endpoint}: cancelled while replaying`);
           continue;
         }
+        // Queued for another account (#902): never sent under this one.
+        // Entries of older versions carry no owner (the queue is purged at
+        // every identity change since #416).
+        if (mutation.owner !== undefined && mutation.owner !== owner) {
+          log.warn(`Dropping ${mutation.endpoint}: queued by another account`);
+          settled.push(mutation.id);
+          continue;
+        }
         markInFlight([mutation.id], true);
         try {
-          const request = {
+          const request: ReplayRequest = {
             endpoint: mutation.endpoint,
             payload: mutation.payload,
+            sessionGeneration,
           };
           if (opts.mutationFn) await opts.mutationFn(request, mutation);
           else await dispatchMutation(request);
           settled.push(mutation.id);
+          // Sent under its own identity, but the identity changed since:
+          // no outcome shown to the next account, no cache touched for it.
+          if (!isSameSession(sessionGeneration)) {
+            sessionChanged = true;
+            break;
+          }
           await invalidate(mutation);
           opts.onReplaySuccess?.(mutation);
           log.info(`Mutation replayed successfully: ${mutation.endpoint}`);
         } catch (err: unknown) {
+          // Dropped by the session guard, or the identity changed while it
+          // ran: not this entry's failure — no attempt counted, no outcome
+          // shown, and the batch stops.
+          if (!isSameSession(sessionGeneration)) {
+            sessionChanged = true;
+            break;
+          }
           let decision = opts.onReplayError?.(mutation, err);
           if (decision === undefined) {
             const isConflict = httpStatusOf(err) === 409;
@@ -174,6 +234,7 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
       }
 
       await removeMutations(settled);
+      if (sessionChanged) return;
 
       // Entries enqueued WHILE this batch ran are not in the snapshot, and no
       // NetInfo event will fire for them. Pick them up now instead of leaving
@@ -244,7 +305,13 @@ export function useOfflineQueue(options: UseOfflineQueueOptions = {}) {
    * until the user backgrounds the app. Kick the replay right away instead.
    */
   const enqueue = async (mutation: EnqueueInput): Promise<EnqueueResult> => {
-    const result = await enqueueMutation(mutation);
+    // Bound to the current account (#902); throws a SessionChangedError if
+    // the identity changes before the entry is written.
+    const sessionGeneration = currentSessionGeneration();
+    const owner = await getSessionOwner();
+    const result = await enqueueMutation({ owner, ...mutation }, () =>
+      isSameSession(sessionGeneration),
+    );
     if (result === "enqueued" && connectedRef.current?.()) {
       processQueueRef.current?.();
     }

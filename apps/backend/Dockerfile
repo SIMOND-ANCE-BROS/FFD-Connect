@@ -88,7 +88,14 @@ WORKDIR /app/apps/backend
 # them at runtime, and their bundled deps carried every HIGH the Trivy gate
 # found in the first scan (#486: brace-expansion, pacote, sigstore,
 # ip-address, picomatch inside npm). Removed rather than patched or ignored.
-RUN apk add --no-cache ffmpeg && \
+# `apk upgrade`: the node:22-alpine base lags behind Alpine security fixes and
+# the Trivy gate blocks on them (#1066: OpenSSL CVE-2026-124709, then
+# CVE-2026-107494 and busybox CVE-2026-140044 within a day). Upgrading every
+# OS package of the base, rather than a hand-kept list, picks up each fix the
+# Alpine 3.24 repo has published at build time. Same Alpine release, so no
+# major version change.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache ffmpeg && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
       /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v*

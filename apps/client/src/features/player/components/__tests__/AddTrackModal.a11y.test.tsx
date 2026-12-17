@@ -1,7 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 import { AddTrackModal } from "../AddTrackModal";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // Screen-reader contract of the track editor modal (RGAA, issue #22).
 
@@ -28,8 +27,6 @@ jest.mock("../../../../context/ThemeContext", () => ({
     isDark: false,
   }),
 }));
-
-preloadReactNative("Modal", "Animated", "TextInput");
 
 const editTrack = {
   id: "track-1",

@@ -4,7 +4,6 @@ import { mockUseTheme } from "../../../../__tests__/mocks/mockTheme";
 import { createMockScreenProps } from "../../../../utils/testUtils";
 import { useLoginLogic } from "../../hooks/useLoginLogic";
 import { LoginScreen } from "../LoginScreen";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // Screen-reader contract of the login screen (RGAA, issue #22): French
 // names on every control, no technical testID read aloud.
@@ -32,8 +31,6 @@ jest.mock("../../../../utils/biometrics-adapter", () => ({
 jest.mock("../../../../components/AnimatedComponents", () => ({
   FadeInView: ({ children }: { children: React.ReactNode }) => children,
 }));
-
-preloadReactNative("ScrollView", "TextInput", "KeyboardAvoidingView");
 
 const actions = {
   setUsername: jest.fn(),

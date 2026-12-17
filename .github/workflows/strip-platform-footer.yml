@@ -1,0 +1,21 @@
+name: Strip platform footer
+
+on:
+  pull_request:
+    types: [opened, edited]
+  issues: # optional: also strip it from issue bodies
+    types: [opened, edited]
+
+permissions: {}
+
+concurrency:
+  # PRs and issues share one number space.
+  group: strip-platform-footer-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  strip:
+    permissions:
+      pull-requests: write
+      issues: write # only with the `issues` trigger
+    uses: GabinSMD/shared-workflows/.github/workflows/strip-platform-footer.yml@main

@@ -280,9 +280,12 @@ export const useCompetitionDetailLogic = (
     mutationFn: ({
       eventId,
       partnerName,
+      sessionGeneration,
     }: {
       eventId: string;
       partnerName?: string;
+      /** Identity the user acted under (#902): recorded at the tap. */
+      sessionGeneration: number;
     }) =>
       submitRegistrationAction(
         "register",
@@ -293,12 +296,19 @@ export const useCompetitionDetailLogic = (
           registrationDeadline: details?.registrationDeadline,
           ...recapLabelsFor(eventId),
         },
-        () => registerForEvent(competitionId, eventId, partnerName),
+        () =>
+          registerForEvent(
+            competitionId,
+            eventId,
+            partnerName,
+            sessionGeneration,
+          ),
         useOfflineQueueStore.getState().items,
+        sessionGeneration,
       ),
-    onMutate: async ({ eventId }) => {
-      // Identity the cache writes below belong to (#892).
-      const sessionGeneration = currentSessionGeneration();
+    onMutate: async ({ eventId, sessionGeneration }) => {
+      // Identity the cache writes below — and the request — belong to
+      // (#892, #902).
       await queryClient.cancelQueries({ queryKey: ["myRegistrations"] });
       const previousRegistrations =
         queryClient.getQueryData<CompetitionRegistration[]>([
@@ -359,16 +369,24 @@ export const useCompetitionDetailLogic = (
 
   const unregisterMutation = useMutation({
     networkMode: "always",
-    mutationFn: (eventId: string) =>
+    mutationFn: ({
+      eventId,
+      sessionGeneration,
+    }: {
+      eventId: string;
+      /** Identity the user acted under (#902): recorded at the tap. */
+      sessionGeneration: number;
+    }) =>
       submitRegistrationAction(
         "unregister",
         { competitionId, eventId, ...recapLabelsFor(eventId) },
-        () => unregisterFromEvent(competitionId, eventId),
+        () => unregisterFromEvent(competitionId, eventId, sessionGeneration),
         useOfflineQueueStore.getState().items,
+        sessionGeneration,
       ),
-    onMutate: async (eventId) => {
-      // Identity the cache writes below belong to (#892).
-      const sessionGeneration = currentSessionGeneration();
+    onMutate: async ({ eventId, sessionGeneration }) => {
+      // Identity the cache writes below — and the request — belong to
+      // (#892, #902).
       await queryClient.cancelQueries({ queryKey: ["myRegistrations"] });
       const previousRegistrations =
         queryClient.getQueryData<CompetitionRegistration[]>([
@@ -382,7 +400,7 @@ export const useCompetitionDetailLogic = (
       }
       return { previousRegistrations, sessionGeneration };
     },
-    onError: (_err, _eventId, context) => {
+    onError: (_err, _variables, context) => {
       // Session over since (#892): see registerMutation.
       if (!isSameSession(context?.sessionGeneration)) return;
       queryClient.setQueryData(
@@ -391,13 +409,13 @@ export const useCompetitionDetailLogic = (
       );
       Alert.alert("Erreur", ERROR_MESSAGES.UNREGISTRATION_FAILED);
     },
-    onSettled: (_data, _error, _eventId, context) => {
+    onSettled: (_data, _error, _variables, context) => {
       if (!isSameSession(context?.sessionGeneration)) return;
       queryClient
         .invalidateQueries({ queryKey: ["myRegistrations"] })
         .catch(() => {});
     },
-    onSuccess: (outcome, _eventId, context) => {
+    onSuccess: (outcome, _variables, context) => {
       if (!isSameSession(context.sessionGeneration)) return;
       if (outcome.status !== "sent") {
         onQueuedOutcome("unregister", outcome, context.previousRegistrations);
@@ -490,7 +508,10 @@ export const useCompetitionDetailLogic = (
       setPartnerInputEvent(event);
       return;
     }
-    registerMutation.mutate({ eventId: event.id });
+    registerMutation.mutate({
+      eventId: event.id,
+      sessionGeneration: currentSessionGeneration(),
+    });
   };
 
   const handleConfirmPartnerRegistration = (partnerName: string) => {
@@ -503,6 +524,7 @@ export const useCompetitionDetailLogic = (
     registerMutation.mutate({
       eventId: partnerInputEvent.id,
       partnerName: trimmed,
+      sessionGeneration: currentSessionGeneration(),
     });
     setPartnerInputEvent(null);
   };
@@ -510,7 +532,10 @@ export const useCompetitionDetailLogic = (
   const clearPartnerInput = () => setPartnerInputEvent(null);
 
   const handleUnregister = (event: Event) => {
-    unregisterMutation.mutate(event.id);
+    unregisterMutation.mutate({
+      eventId: event.id,
+      sessionGeneration: currentSessionGeneration(),
+    });
   };
 
   const handleRegisterMembers = async (

@@ -3,7 +3,6 @@ import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 import { StyleSheet, TextStyle, ViewStyle } from "react-native";
 import { TrackCorrectionModal } from "../TrackCorrectionModal";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // Screen-reader contract of the correction modal (RGAA, issue #22).
 
@@ -30,8 +29,6 @@ jest.mock("../../../../context/ThemeContext", () => ({
     isDark: false,
   }),
 }));
-
-preloadReactNative("Modal", "Animated", "TextInput");
 
 const track = {
   id: "track-1",

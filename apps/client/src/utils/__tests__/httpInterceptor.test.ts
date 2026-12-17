@@ -7,6 +7,7 @@ import {
   HttpError,
 } from "../httpInterceptor";
 import { ERROR_MESSAGES } from "../../constants/errorMessages";
+import { SessionChangedError } from "../../api/tokenStoreErrors";
 
 function mockFetch(response: Partial<Response> & { ok: boolean }) {
   global.fetch = jest.fn().mockResolvedValue(response);
@@ -197,6 +198,19 @@ describe("httpRequest — network errors", () => {
     expect(err).toBeInstanceOf(HttpError);
     expect(err.statusCode).toBe(408);
     expect(err.message).toBe(ERROR_MESSAGES.TIMEOUT_ERROR);
+  });
+
+  it("passes a session-guard refusal through: never a 408, never retried (#902)", async () => {
+    const fetchMock = jest.fn().mockRejectedValue(new SessionChangedError());
+    global.fetch = fetchMock;
+
+    const err: unknown = await httpRequest("/api/me", {
+      retry: { maxRetries: 2, initialDelay: 0 },
+    }).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(SessionChangedError);
+    expect(err).not.toBeInstanceOf(HttpError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("throws HttpError(0) on fetch TypeError (network error)", async () => {

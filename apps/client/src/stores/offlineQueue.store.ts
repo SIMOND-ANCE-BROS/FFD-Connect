@@ -28,6 +28,12 @@ export interface PendingMutation {
   collapseKey?: string;
   /** Client-only data for UI/handlers — never sent to the API. */
   meta?: Record<string, string>;
+  /**
+   * Account the entry was queued for (#902): JWT subject, null when queued
+   * without a session. Replayed only under that same account; an entry of
+   * another account is dropped. Absent on entries queued by older versions.
+   */
+  owner?: string | null;
 }
 
 /**

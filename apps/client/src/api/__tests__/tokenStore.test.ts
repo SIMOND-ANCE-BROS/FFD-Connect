@@ -8,6 +8,7 @@ import {
   getAccessToken,
   getImpersonationBackupRefreshToken,
   getSessionGeneration,
+  getSessionOwner,
   getTokens,
   restoreFromImpersonation,
   setImpersonationBackupTokens,
@@ -815,5 +816,67 @@ describe("identity generation (#892, #893)", () => {
     // A request stamped mid-switch is told apart from both sides of it.
     expect(during).not.toBe(before);
     expect(getSessionGeneration()).not.toBe(during);
+  });
+
+  it("is even when settled and odd while a change is under way (#902)", async () => {
+    keychain(SESSION);
+    // Every write or delete of a SESSION token happens mid-change (the
+    // impersonation backup is not the session: written before the switch).
+    const parities: number[] = [];
+    const record = (key: string) => {
+      if (!key.startsWith("ffd.impersonation.")) {
+        parities.push(getSessionGeneration() % 2);
+      }
+      return Promise.resolve();
+    };
+    setItemAsync.mockImplementation(record);
+    deleteItemAsync.mockImplementation(record);
+    expect(getSessionGeneration() % 2).toBe(0);
+    await setTokens({ authToken: "b", refreshToken: "rb" });
+    await clearTokens();
+    await switchToImpersonation("target");
+    await restoreFromImpersonation();
+    expect(parities.length).toBeGreaterThan(0);
+    expect(new Set(parities)).toEqual(new Set([1]));
+    expect(getSessionGeneration() % 2).toBe(0);
+  });
+
+  it("runs a login's cleanup inside the change, before the first token write (#902)", async () => {
+    keychain({});
+    const before = getSessionGeneration();
+    const order: string[] = [];
+    let duringCleanup = before;
+    setItemAsync.mockImplementation((key: string) => {
+      order.push(`write:${key}`);
+      return Promise.resolve();
+    });
+    await setTokens({ authToken: "b", refreshToken: "rb" }, async () => {
+      duringCleanup = getSessionGeneration();
+      order.push("cleanup");
+    });
+    // A request of the previous session settling after the purge no
+    // longer passes for current: the generation already moved (and is odd).
+    expect(duringCleanup).not.toBe(before);
+    expect(duringCleanup % 2).toBe(1);
+    expect(order[0]).toBe("cleanup");
+    expect(order).toContain("write:ffd.session.access");
+  });
+});
+
+describe("getSessionOwner (#902)", () => {
+  /** Unsigned JWT with the given payload: only `sub` is read. */
+  const jwt = (payload: object) =>
+    `h.${btoa(JSON.stringify(payload)).replace(/=+$/, "")}.s`;
+
+  it("is the subject of the stored access token", async () => {
+    keychain({ "ffd.session.access": jwt({ sub: "user-a" }) });
+    await expect(getSessionOwner()).resolves.toBe("user-a");
+  });
+
+  it("is null without a session or a readable subject", async () => {
+    keychain({});
+    await expect(getSessionOwner()).resolves.toBeNull();
+    keychain({ "ffd.session.access": "not-a-jwt" });
+    await expect(getSessionOwner()).resolves.toBeNull();
   });
 });

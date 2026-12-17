@@ -21,10 +21,7 @@
     "forceConsistentCasingInFileNames": true,
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "paths": {
-      "@ffd-connect/shared": ["../../packages/shared"]
-    }
+    "noUnusedParameters": true
   },
   "include": ["src/**/*", "src/types.d.ts", "scripts/**/*", "jest.config.js"],
   "exclude": ["node_modules", "dist", "**/*.spec.ts", "test/**/*"]

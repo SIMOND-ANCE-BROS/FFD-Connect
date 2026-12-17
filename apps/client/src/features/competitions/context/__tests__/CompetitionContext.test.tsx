@@ -33,6 +33,36 @@ describe("CompetitionContext", () => {
     expect(api.post).toHaveBeenCalledWith(
       "/competitions/comp-1/register",
       expect.objectContaining({ eventId: "event-1", partnerName: "Partner" }),
+      {},
+    );
+  });
+
+  it("binds register/unregister to the identity the action started under (#902)", async () => {
+    (api.post as jest.Mock).mockResolvedValue({ data: {} });
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <CompetitionProvider>{children}</CompetitionProvider>
+    );
+    const { result } = await renderHook(() => useCompetitionRepository(), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await result.current.registerForEvent("comp-1", "event-1", undefined, 4);
+      await result.current.unregisterFromEvent("comp-1", "event-1", 4);
+    });
+
+    expect(api.post).toHaveBeenNthCalledWith(
+      1,
+      "/competitions/comp-1/register",
+      expect.anything(),
+      { _sessionGeneration: 4 },
+    );
+    expect(api.post).toHaveBeenNthCalledWith(
+      2,
+      "/competitions/comp-1/unregister",
+      expect.anything(),
+      { _sessionGeneration: 4 },
     );
   });
 
@@ -135,6 +165,7 @@ describe("CompetitionContext", () => {
     expect(api.post).toHaveBeenCalledWith(
       "/competitions/comp-1/unregister",
       expect.objectContaining({ eventId: "event-1" }),
+      {},
     );
   });
 
@@ -383,6 +414,7 @@ describe("CompetitionContext", () => {
     expect(api.post).toHaveBeenCalledWith(
       "/competitions/comp-1/register",
       expect.objectContaining({ eventId: "event-1" }),
+      {},
     );
   });
 });

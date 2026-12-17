@@ -3,7 +3,6 @@ import React from "react";
 import { AppTheme } from "../../../../../context/ThemeContext";
 import { TrackData } from "../../../context/PlayerContext";
 import { TrackActionsSheet } from "../TrackActionsSheet";
-import { preloadReactNative } from "../../../../../__tests__/mocks/preloadReactNative";
 
 // Screen-reader contract of the track actions sheet (RGAA, issue #22).
 
@@ -13,8 +12,6 @@ jest.mock("../../../../../context/ThemeContext", () => ({
     isDark: false,
   }),
 }));
-
-preloadReactNative("Modal");
 
 const theme = {
   surface: "#fff",

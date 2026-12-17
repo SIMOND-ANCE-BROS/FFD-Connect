@@ -1,4 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
+import { CanceledError } from "axios";
+import { SessionChangedError } from "../../../../api/tokenStoreErrors";
+import { clearTokens } from "../../../../api/tokenStore";
 import { Alert } from "react-native";
 import { CheckinService } from "../../../license/services/CheckinService";
 import {
@@ -60,6 +63,50 @@ describe("useVolunteerCheckinLogic", () => {
     );
   });
 
+  it("shows nothing when the identity changes while the scan is queued (#902)", async () => {
+    checkInAsVolunteer.mockRejectedValue(
+      Object.assign(new Error("Network Error"), { isAxiosError: true }),
+    );
+    (checkInOffline as jest.Mock).mockRejectedValue(new SessionChangedError());
+    const { result } = await renderHook(() =>
+      useVolunteerCheckinLogic("c1", "tok"),
+    );
+
+    await act(async () => {
+      await result.current.actions.handleBarCodeScanned("qr-v3");
+    });
+
+    expect(checkInOffline).toHaveBeenCalledTimes(1);
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a request cancelled by the session guard", false],
+    ["a network error after an identity change", true],
+  ])(
+    "never falls back to the offline queue on %s (#902)",
+    async (_label, changesIdentity) => {
+      checkInAsVolunteer.mockImplementation(async () => {
+        if (changesIdentity) {
+          await clearTokens(); // logout, or either end of a support access
+          throw Object.assign(new Error("Network Error"), {
+            isAxiosError: true,
+          });
+        }
+        throw new CanceledError("Identity changed since the request was sent");
+      });
+      const { result } = await renderHook(() =>
+        useVolunteerCheckinLogic("c1", "tok"),
+      );
+
+      await act(async () => {
+        await result.current.actions.handleBarCodeScanned("qr-v3");
+      });
+
+      expect(checkInOffline).not.toHaveBeenCalled();
+    },
+  );
+
   it("verifies offline and queues the volunteer check-in without network", async () => {
     checkInAsVolunteer.mockRejectedValue({
       isAxiosError: true,
@@ -82,6 +129,8 @@ describe("useVolunteerCheckinLogic", () => {
       endpoint: "POST /competitions/checkin/volunteer",
       payload: { competitionId: "c1", token: "tok" },
       competitionId: "c1",
+      // The identity the scan started under (#902).
+      sessionGeneration: expect.any(Number),
     });
     expect(Alert.alert).toHaveBeenCalledWith(
       "LICENCE VÉRIFIÉE (HORS LIGNE)",

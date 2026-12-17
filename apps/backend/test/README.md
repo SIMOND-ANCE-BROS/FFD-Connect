@@ -1,47 +1,46 @@
-# Tests E2E Backend
+# Tests e2e et d’intégration backend
 
-## Prérequis
+Deux suites Jest vivent dans ce dossier, séparées par le nom des fichiers :
 
-- **Variable d’environnement** : `DATABASE_URL` doit pointer vers une base de test (ex. `postgresql://.../ffd_connect_test`). La config Jest utilise une URL par défaut si non définie (voir `test/jest-e2e.json`).
+| Suite                      | Config                       | Fichiers                                                                 | Base / Redis              | Commande                |
+| -------------------------- | ---------------------------- | ------------------------------------------------------------------------ | ------------------------- | ----------------------- |
+| **E2E mockés (HTTP)**      | `test/jest-e2e.json`         | `*.e2e-spec.ts` (sauf les deux suffixes ci-dessous)                      | Aucune : Prisma est mocké | `pnpm test:e2e`         |
+| **Intégration (vraie DB)** | `test/jest-integration.json` | `*.integration-spec.ts`, `*-db.e2e-spec.ts`, `*-integration.e2e-spec.ts` | PostgreSQL + Redis réels  | `pnpm test:integration` |
 
-## Stratégie : DB réelle vs mocks
+**Règle de nommage** : une spec e2e qui lit ou écrit la vraie base porte le suffixe `-db.e2e-spec.ts`. La suite e2e mockée remplace `DATABASE_URL` par une adresse injoignable (`test/setup/e2e-env.ts`) : toute requête y échoue, en local comme en CI. Une spec mal nommée dont les assertions dépendent d'une requête échoue ; une requête dont l'application rattrape l'erreur (tâche de fond, écriture « au mieux ») journalise seulement `Can't reach database server`. Les passes de démarrage qui interrogent la base sont coupées dans `applyE2EOverrides` (`test/test-app.factory.ts`) : un passage propre n'en journalise aucun, et une nouvelle occurrence signale une spec qui touche la base.
 
-| Fichier                                                                                                           | Base de données | Remarque                                                            |
-| ----------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------- |
-| `competitions.e2e-spec.ts`                                                                                        | **Réelle**      | Cleanup + seed user + JWT à chaque test. Nécessite Postgres.        |
-| `auth-db.e2e-spec.ts`                                                                                             | **Réelle**      | Crée/supprime un utilisateur pour tester le login avec DB.          |
-| `auth.e2e-spec.ts`                                                                                                | **Mockée**      | `PrismaService` remplacé par un mock. Pas besoin de DB.             |
-| `auth-additional.e2e-spec.ts`                                                                                     | **Mockée**      | Idem.                                                               |
-| `health.e2e-spec.ts`                                                                                              | **Mockée**      | Prisma + Redis mockés.                                              |
-| `competitions-additional.e2e-spec.ts`                                                                             | **Mockée**      | Prisma, Redis, HttpService mockés.                                  |
-| `tracks.e2e-spec.ts`, `tracks-additional.e2e-spec.ts`                                                             | **Réelle**      | Seul `TracksService` est overridé ; Prisma reste réel.              |
-| `tts.e2e-spec.ts`, `wdsf.e2e-spec.ts`, `notifications.e2e-spec.ts`, `licenses.e2e-spec.ts`, `reports.e2e-spec.ts` | **Réelle**      | Un service métier est mocké, pas Prisma. DB utilisée pour le reste. |
+## E2E mockés : rien à préparer
 
-En résumé : tous les E2E **sauf** `auth*`, `health`, `competitions-additional` touchent à une base réelle. Pour lancer toute la suite E2E, avoir Postgres (et si besoin Redis) disponibles.
-
-## Lancer les tests
+Aucune base, aucun Redis, aucun `.env.test`. `test/setup/e2e-env.ts` fournit des valeurs factices aux variables que l’application valide au démarrage.
 
 ```bash
 # Depuis la racine du monorepo
-pnpm --filter backend test:e2e
-
-# Depuis apps/backend
-pnpm test:e2e
+pnpm --filter backend test:e2e                    # toute la suite
+pnpm --filter backend test:e2e -- auth.e2e-spec   # un fichier
 ```
+
+## Intégration : base et Redis jetables
+
+Le `globalSetup` (`test/setup/global-setup.ts`) lit `apps/backend/.env.test` si `DATABASE_URL` n’est pas déjà défini (la CI l’injecte directement), puis prépare la base. Sans `DATABASE_URL`, il s’arrête tout de suite avec un message qui renvoie ici.
+
+Recette locale, sur une base et un Redis **jetables** uniquement (jamais la base de dev : les suites effacent leurs tables) :
+
+```bash
+cd apps/backend
+cp .env.test.example .env.test   # valeurs factices, identiques au job CI
+docker run -d --rm --name ffd-test-pg -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test -p 5440:5432 postgres:15
+docker run -d --rm --name ffd-test-redis -p 6390:6379 redis:7
+pnpm test:integration                                  # toute la suite
+pnpm test:integration -- competitions-db.e2e-spec      # un fichier
+docker stop ffd-test-pg ffd-test-redis
+```
+
+Les ports 5440 et 6390 évitent la Postgres et le Redis de `docker compose --profile infra`. Sans Redis, une suite peut échouer au teardown alors que tous ses tests passent.
 
 ## Base de test : migrations réelles (#272)
 
-Le `globalSetup` des suites intégration et e2e (`test/setup/global-setup.ts`) construit la base avec **`prisma migrate deploy`**, comme le conteneur au démarrage, puis vérifie avec `prisma migrate diff --exit-code` que le schéma Prisma n'a aucun changement sans migration. Toute migration (schéma et données écrites à la main) est donc rejouée à chaque PR ; une migration cassée ou oubliée fait échouer la CI.
+Le `globalSetup` de la suite d’intégration construit la base avec **`prisma migrate deploy`**, comme le conteneur au démarrage, puis vérifie avec `prisma migrate diff --exit-code` que le schéma Prisma n’a aucun changement sans migration. Toute migration (schéma et données écrites à la main) est donc rejouée à chaque PR ; une migration cassée ou oubliée fait échouer la CI.
 
-- Idempotent : sur une base à jour, `migrate deploy` ne fait rien (verrou consultatif Postgres en cas d'exécutions concurrentes).
-- Une base créée par l'ancien `prisma db push` n'a pas d'historique de migrations : `migrate deploy` la refuse (P3005). Utiliser une base neuve.
-
-Reproduire en local, sur une base **jetable** uniquement (jamais la base de dev partagée) :
-
-```bash
-docker run -d --rm --name ffd-test-pg -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=test -p 5440:5432 postgres:15
-export DATABASE_URL=postgresql://test:test@localhost:5440/test
-pnpm --filter backend test:db:prepare      # migrations + contrôle de dérive seuls
-pnpm --filter backend test:integration     # le globalSetup refait la même préparation
-docker stop ffd-test-pg
-```
+- Idempotent : sur une base à jour, `migrate deploy` ne fait rien (verrou consultatif Postgres en cas d’exécutions concurrentes).
+- Une base créée par l’ancien `prisma db push` n’a pas d’historique de migrations : `migrate deploy` la refuse (P3005). Utiliser une base neuve.
+- Préparer la base seule, sans lancer de test : `pnpm --filter backend test:db:prepare` (avec `DATABASE_URL` exporté).

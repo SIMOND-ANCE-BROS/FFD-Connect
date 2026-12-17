@@ -8,6 +8,8 @@ import { BACKEND_URL } from "../config";
 import { client } from "./generated/client.gen";
 import { refreshSession } from "./sessionRefresh";
 import { getAccessToken, getSessionGeneration } from "./tokenStore";
+import { SessionChangedError } from "./tokenStoreErrors";
+import { isSameSession } from "../utils/sessionGeneration";
 import { usage } from "../services/analytics/usage";
 
 /** Identity generation each request was sent under (see services/api.ts). */
@@ -24,15 +26,19 @@ client.setConfig({
 // store is unreadable (locked iPhone, #582) getAccessToken throws a
 // TokenStoreUnavailableError: the request is aborted (returned as `error`)
 // rather than sent anonymously — never treated as "logged out".
+// Same for a request started while an identity change is under way, or whose
+// token read straddles one (#902): the token read may be the previous
+// account's, none or the next one's — it is aborted with a
+// SessionChangedError, never sent.
 client.interceptors.request.use(async (request) => {
   const startedIn = getSessionGeneration();
+  if (!isSameSession(startedIn)) throw new SessionChangedError();
   const token = await getAccessToken();
+  if (!isSameSession(startedIn)) throw new SessionChangedError();
   if (token) {
     request.headers.set("Authorization", `Bearer ${token}`);
   }
-  // Only a request whose token read did not straddle an identity change
-  // may be replayed below (#893).
-  if (startedIn === getSessionGeneration()) sentUnder.set(request, startedIn);
+  sentUnder.set(request, startedIn);
   return request;
 });
 
@@ -56,7 +62,7 @@ client.interceptors.response.use(async (response, request) => {
   // Identity changed since the request was sent (login, logout, support
   // access, #893): its replay would read the next account's data for a
   // screen of the previous one. The 401 is returned as is.
-  if (sentUnder.get(request) !== getSessionGeneration()) return response;
+  if (!isSameSession(sentUnder.get(request))) return response;
 
   const retried = new Request(request, {});
   retried.headers.set("Authorization", `Bearer ${newToken}`);

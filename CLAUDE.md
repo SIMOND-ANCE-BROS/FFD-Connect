@@ -5,7 +5,7 @@
 FFD-Connect is a monorepo for the French Dance Federation (FFD). It manages competitions, licenses, clubs, partnerships, and music for ballroom/latin dancers.
 
 **Apps:** backend (NestJS 11), client (React Native 0.86 / Expo SDK 57), landing (Vite/React), admin (Vite/React back-office), docs (Astro/Starlight)
-**Packages:** @ffd-connect/shared (types), eslint-config, jest-config
+**Packages:** @ffd-connect/shared (types + runtime values; how each app resolves it: `packages/shared/README.md`), eslint-config, jest-config
 
 ## Key commands
 

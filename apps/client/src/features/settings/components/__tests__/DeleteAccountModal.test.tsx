@@ -3,7 +3,6 @@ import React from "react";
 import { Alert } from "react-native";
 import { expectSiblingBackdrop } from "../../../../__tests__/mocks/modalA11y";
 import { DeleteAccountModal } from "../DeleteAccountModal";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 import { deleteMyAccount } from "../../services/PrivacyService";
 
 jest.mock("../../../../context/ThemeContext", () => ({
@@ -21,10 +20,6 @@ jest.mock("../../../../context/ThemeContext", () => ({
 jest.mock("../../services/PrivacyService", () => ({
   deleteMyAccount: jest.fn(),
 }));
-
-// One-off react-native module loading, out of the first test's budget
-// (flaky under load otherwise, #546).
-preloadReactNative("Modal", "TextInput");
 
 describe("DeleteAccountModal", () => {
   const onClose = jest.fn();
@@ -74,6 +69,13 @@ describe("DeleteAccountModal", () => {
     it("says the password is wrong", async () => {
       await expect(submit(new Error("WRONG_PASSWORD"))).resolves.toBe(
         "Mot de passe incorrect.",
+      );
+    });
+
+    // #1041: refused before any processing — nothing to "confirm".
+    it("asks to wait when too many tries were made", async () => {
+      await expect(submit(new Error("RATE_LIMITED"))).resolves.toBe(
+        "Trop de tentatives. Patientez une minute avant de réessayer.",
       );
     });
 
