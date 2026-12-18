@@ -33,6 +33,17 @@ describe("foldSearchText (#566)", () => {
     expect(foldSearchText("한국")).toHaveLength(2);
   });
 
+  it("rewrites typographic punctuation and ligatures like unaccent", () => {
+    // Typed on an iPhone (typographic apostrophe), pasted in the search box.
+    expect(foldSearchText("N’Diaye")).toBe("n'diaye");
+    expect(foldSearchText("“Zoé” — „Ana“ …")).toBe('"zoe" - ,,ana" ...');
+    expect(foldSearchText("ﬁﬂ ﬀ ﬃ ﬄ")).toBe("fifl ff ffi ffl");
+  });
+
+  it("drops a combining accent, like unaccent", () => {
+    expect(foldSearchText("Zoe\u0301")).toBe("zoe");
+  });
+
   it("keeps everything else, LIKE metacharacters included", () => {
     expect(foldSearchText("club_a 100% \\ 2027")).toBe("club_a 100% \\ 2027");
     expect(foldSearchText("")).toBe("");

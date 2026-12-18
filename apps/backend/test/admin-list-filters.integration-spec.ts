@@ -4,6 +4,7 @@ import { JwtService } from "@nestjs/jwt";
 import { UserRole } from "@prisma/client";
 import request from "supertest";
 import { foldSearchText } from "../src/common/list-filters/search-fold";
+import { UNACCENT_RULES } from "../src/common/list-filters/unaccent-rules";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { buildHttpApp } from "./integration-app.builder";
 
@@ -152,24 +153,28 @@ describe("Admin list filters (integration, real DB)", () => {
     expect(body.data.map((u) => u.lastName)).toEqual(["MARTIN"]);
   });
 
-  it("folds values like ffd_search_fold: Latin-1, Latin Extended-A, Greek, Cyrillic, kana, hangul (#566)", async () => {
-    const letters = Array.from({ length: 0x17f - 0xc0 + 1 }, (_, i) =>
-      String.fromCodePoint(0xc0 + i),
-    )
-      .filter((c) => c !== "×" && c !== "÷")
-      // Scripts unaccent handles differently: Greek accents dropped, Cyrillic
-      // marks kept but for ё, kana and hangul untouched.
-      .concat(["ά", "Ώ", "ΐ", "ϋ", "й", "Й", "ё", "Ё", "ї", "が", "한", "ẞ"])
+  it("folds values like ffd_search_fold, on every unaccent rule and beyond (#566)", async () => {
+    const latin = Array.from({ length: 0x24f - 0xa0 + 1 }, (_, i) =>
+      String.fromCodePoint(0xa0 + i),
+    );
+    const values = [
+      ...Object.keys(UNACCENT_RULES),
+      ...latin,
+      // Kept by unaccent: Cyrillic but ё, kana, hangul.
+      ...["й", "Й", "ї", "が", "한국"],
       // Whole words: lower() of a word-final Σ (σ) vs a written final ς.
-      .concat(["ΓΙΑΝΝΑΚΟΣ", "Γιαννάκος", "ΣΑΣ σας"]);
-    const rows = await prisma.$queryRaw<{ letter: string; folded: string }[]>`
-      SELECT letter, ffd_search_fold(letter) AS folded
-      FROM unnest(${letters}::text[]) AS letter`;
+      ...["ΓΙΑΝΝΑΚΟΣ", "Γιαννάκος", "ΣΑΣ σας"],
+      // Typed on a phone: typographic apostrophe, quotes, dashes, ligatures.
+      ...["N’Diaye", "“Zoé” — „Ana“ …", "ﬁﬂ ﬀ ﬃ ﬄ", "Zoe\u0301"],
+    ];
+    const rows = await prisma.$queryRaw<{ value: string; folded: string }[]>`
+      SELECT value, ffd_search_fold(value) AS folded
+      FROM unnest(${values}::text[]) AS value`;
     const mismatches = rows
-      .filter((r) => foldSearchText(r.letter) !== r.folded)
-      .map((r) => `${r.letter}: ${foldSearchText(r.letter)} ≠ ${r.folded}`);
+      .filter((r) => foldSearchText(r.value) !== r.folded)
+      .map((r) => `${r.value}: ${foldSearchText(r.value)} ≠ ${r.folded}`);
     expect(mismatches).toEqual([]);
-    expect(rows).toHaveLength(letters.length);
+    expect(rows).toHaveLength(values.length);
   });
 
   it("a name filter can use the trigram indexes (#566)", async () => {
