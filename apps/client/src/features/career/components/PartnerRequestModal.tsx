@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Modal, StyleSheet, TextInput, View } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
@@ -41,6 +41,9 @@ export function PartnerRequestModal({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState<PartnerRequestCreatedDto | null>(null);
+  // Synchronous guard: `submitting` is render state, so the button and the
+  // keyboard « Envoyer » pressed in the same frame would both pass it.
+  const inFlight = useRef(false);
 
   const close = () => {
     setLicenseNumber("");
@@ -51,7 +54,8 @@ export function PartnerRequestModal({
 
   const submit = async () => {
     const number = licenseNumber.trim();
-    if (!number || submitting) return;
+    if (!number || inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -66,6 +70,7 @@ export function PartnerRequestModal({
       setError(message);
       announce(message);
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };

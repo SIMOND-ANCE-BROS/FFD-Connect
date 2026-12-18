@@ -186,6 +186,12 @@ describe("couple requests in the privacy policy (#875)", () => {
     );
     const body = (heading: string) =>
       privacy.sections.find((s) => s.heading === heading)?.body;
+    // The explicit refusal tells an adult that a number is a minor's: the
+    // text must not promise the same answer for every number.
+    expect(section?.body).toContain(
+      "sauf si vous êtes majeur et que le numéro est celui d'un licencié mineur",
+    );
+    expect(section?.body).toContain("après 5 refus en 24 heures");
     expect(body("Durées de conservation")).toContain("Demandes de couple");
     expect(body("Vos droits (RGPD)")).toContain("vos demandes de couple");
   });

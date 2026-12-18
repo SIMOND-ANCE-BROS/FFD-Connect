@@ -1967,3 +1967,8 @@ export const partnerRequestReceivedExportSelect = {
   clubRespondedAt: true,
   createdAt: true,
 } as const;
+
+/** RGPD export: refusals of a request to a minor (#875), the date only. */
+export const partnerRequestRefusalExportSelect = {
+  createdAt: true,
+} as const;

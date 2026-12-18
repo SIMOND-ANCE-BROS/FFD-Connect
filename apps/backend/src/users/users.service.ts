@@ -36,6 +36,7 @@ import {
   notificationPreferenceExportSelect,
   partnerRegistrationExportSelect,
   partnerRequestReceivedExportSelect,
+  partnerRequestRefusalExportSelect,
   partnerRequestSentExportSelect,
   refreshTokenExportSelect,
   resultExportSelect,
@@ -179,6 +180,7 @@ const EXPORT_LIST_LIMITS = {
   partnershipsAsUser2: 100,
   partnerRequestsSent: 100,
   partnerRequestsReceived: 100,
+  partnerRequestRefusals: 50,
   notifications: 500,
   deviceTokens: 50,
   notificationPrefs: 50,
@@ -607,6 +609,12 @@ export class UsersService {
           orderBy: { createdAt: "desc" },
           take: EXPORT_LIST_LIMITS.partnerRequestsReceived,
         },
+        // Refus d'une demande vers un mineur (#875) : la date seulement.
+        partnerRequestRefusals: {
+          select: partnerRequestRefusalExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerRequestRefusals,
+        },
         notifications: {
           select: { title: true, body: true, isRead: true, createdAt: true },
           orderBy: { createdAt: "desc" },
@@ -689,6 +697,7 @@ export class UsersService {
             partnershipsAsUser2: true,
             partnerRequestsSent: true,
             partnerRequestsReceived: true,
+            partnerRequestRefusals: true,
             notifications: true,
             deviceTokens: true,
             notificationPrefs: true,

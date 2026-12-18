@@ -67,6 +67,8 @@ export function usePartnerRequests() {
   return {
     requests: query.data ?? EMPTY,
     isLoading: query.isLoading,
+    /** Loading failed (network, 5xx): the lists are empty but not known. */
+    isError: query.isError,
     refetch: query.refetch,
     createRequest: create.mutateAsync,
     respondToRequest: respond.mutateAsync,

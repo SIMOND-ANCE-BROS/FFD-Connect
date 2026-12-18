@@ -143,3 +143,17 @@ model PartnerRequest {
   @@index([clubId, status])
   @@index([partnershipId])
 }
+
+/// Couple request refused because an adult designated a minor (#875): one row
+/// per refusal, keyed by the REQUESTER only (never the number typed nor the
+/// minor's account). Counts the refusals of the last 24 hours to bound the
+/// probing of minors' licence numbers; older rows are deleted at the
+/// requester's next such refusal, and all of them with the account.
+model PartnerRequestRefusal {
+  id          String   @id @default(uuid())
+  requesterId String
+  createdAt   DateTime @default(now())
+  requester   User     @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+
+  @@index([requesterId, createdAt])
+}

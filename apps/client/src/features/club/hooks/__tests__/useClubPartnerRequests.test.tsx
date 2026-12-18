@@ -63,6 +63,30 @@ describe("useClubPartnerRequests (#875)", () => {
     await waitFor(() => expect(result.current.requests).toEqual([request]));
   });
 
+  it("flags a failed load, then clears it once a retry succeeds", async () => {
+    api.getClubRequests.mockRejectedValueOnce(new Error("boom"));
+    const { result } = await renderHook(() => useClubPartnerRequests(), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.requests).toEqual([]);
+
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(false));
+    expect(result.current.requests).toEqual([request]);
+  });
+
+  it("is not in error after a successful load", async () => {
+    const { result } = await renderHook(() => useClubPartnerRequests(), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.requests).toEqual([request]));
+    expect(result.current.isError).toBe(false);
+  });
+
   it("does not load when disabled", async () => {
     const { result } = await renderHook(() => useClubPartnerRequests(false), {
       wrapper,

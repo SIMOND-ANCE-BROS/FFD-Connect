@@ -3,7 +3,11 @@ import React from "react";
 import { Alert, type AlertButton } from "react-native";
 import type { AppTheme } from "../../../../../context/ThemeContext";
 import type { ClubPartnerRequestDto } from "../../../../../services/api/partner-request-api";
-import { ClubPartnerRequestsSection } from "../ClubPartnerRequestsSection";
+import { ERROR_MESSAGES } from "../../../../../constants/errorMessages";
+import {
+  CLUB_PARTNER_REQUESTS_LOAD_ERROR,
+  ClubPartnerRequestsSection,
+} from "../ClubPartnerRequestsSection";
 
 // AppText / AppButton read the theme from the context.
 jest.mock("../../../../../context/ThemeContext", () => ({
@@ -77,6 +81,8 @@ describe("ClubPartnerRequestsSection (#875)", () => {
         theme={theme}
         requests={[]}
         busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
         onValidate={jest.fn()}
       />,
     );
@@ -89,6 +95,8 @@ describe("ClubPartnerRequestsSection (#875)", () => {
         theme={theme}
         requests={[request()]}
         busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
         onValidate={jest.fn()}
       />,
     );
@@ -118,6 +126,8 @@ describe("ClubPartnerRequestsSection (#875)", () => {
           }),
         ]}
         busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
         onValidate={jest.fn()}
       />,
     );
@@ -138,6 +148,8 @@ describe("ClubPartnerRequestsSection (#875)", () => {
         theme={theme}
         requests={[request()]}
         busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
         onValidate={onValidate}
       />,
     );
@@ -165,6 +177,8 @@ describe("ClubPartnerRequestsSection (#875)", () => {
         theme={theme}
         requests={[request({ interClub: true })]}
         busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
         onValidate={onValidate}
       />,
     );
@@ -191,6 +205,8 @@ describe("ClubPartnerRequestsSection (#875)", () => {
         theme={theme}
         requests={[request()]}
         busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
         onValidate={onValidate}
       />,
     );
@@ -211,6 +227,8 @@ describe("ClubPartnerRequestsSection (#875)", () => {
         theme={theme}
         requests={[request()]}
         busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
         onValidate={onValidate}
       />,
     );
@@ -223,5 +241,62 @@ describe("ClubPartnerRequestsSection (#875)", () => {
         "Cette demande a déjà été traitée.",
       ),
     );
+  });
+
+  it("falls back to the generic message when the error has none", async () => {
+    const onValidate = jest.fn().mockRejectedValue(new Error(""));
+    const { getByText } = await render(
+      <ClubPartnerRequestsSection
+        theme={theme}
+        requests={[request()]}
+        busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
+        onValidate={onValidate}
+      />,
+    );
+
+    await fireEvent.press(getByText("Valider"));
+
+    await waitFor(() =>
+      expect(alertSpy).toHaveBeenCalledWith(
+        "Erreur",
+        ERROR_MESSAGES.OPERATION_FAILED,
+      ),
+    );
+  });
+
+  it("shows an error row with « Réessayer » when loading failed", async () => {
+    const onRetry = jest.fn();
+    const { getByTestId, getByText } = await render(
+      <ClubPartnerRequestsSection
+        theme={theme}
+        requests={[]}
+        busyId={null}
+        loadError
+        onRetry={onRetry}
+        onValidate={jest.fn()}
+      />,
+    );
+
+    expect(getByText("Demandes des danseurs")).toBeTruthy();
+    expect(getByText(CLUB_PARTNER_REQUESTS_LOAD_ERROR)).toBeTruthy();
+    await fireEvent.press(getByTestId("club-partner-requests-retry"));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no error row when loading succeeded", async () => {
+    const { queryByTestId } = await render(
+      <ClubPartnerRequestsSection
+        theme={theme}
+        requests={[request()]}
+        busyId={null}
+        loadError={false}
+        onRetry={jest.fn()}
+        onValidate={jest.fn()}
+      />,
+    );
+
+    expect(queryByTestId("club-partner-requests-error")).toBeNull();
   });
 });

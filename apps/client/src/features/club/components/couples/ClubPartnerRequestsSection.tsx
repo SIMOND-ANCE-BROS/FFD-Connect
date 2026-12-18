@@ -2,6 +2,7 @@ import React from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
+import { ERROR_MESSAGES } from "../../../../constants/errorMessages";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import type {
   ClubPartnerRequestDto,
@@ -32,10 +33,16 @@ export function partnerRequestSuggestion(r: ClubPartnerRequestDto) {
   };
 }
 
+export const CLUB_PARTNER_REQUESTS_LOAD_ERROR =
+  "Impossible de charger les demandes des danseurs.";
+
 interface ClubPartnerRequestsSectionProps {
   theme: AppTheme;
   requests: ClubPartnerRequestDto[];
   busyId: string | null;
+  /** Loading the requests failed: the list shown is not known. */
+  loadError: boolean;
+  onRetry: () => void;
   onValidate: (args: {
     id: string;
     accepted: boolean;
@@ -51,9 +58,11 @@ export function ClubPartnerRequestsSection({
   theme,
   requests,
   busyId,
+  loadError,
+  onRetry,
   onValidate,
 }: ClubPartnerRequestsSectionProps) {
-  if (requests.length === 0) return null;
+  if (requests.length === 0 && !loadError) return null;
 
   const decide = (r: ClubPartnerRequestDto, accepted: boolean) => {
     onValidate({ id: r.id, accepted })
@@ -72,7 +81,9 @@ export function ClubPartnerRequestsSection({
       .catch((e: unknown) =>
         Alert.alert(
           "Erreur",
-          e instanceof Error && e.message ? e.message : "Action impossible.",
+          e instanceof Error && e.message
+            ? e.message
+            : ERROR_MESSAGES.OPERATION_FAILED,
         ),
       );
   };
@@ -101,6 +112,26 @@ export function ClubPartnerRequestsSection({
       >
         Demandes des danseurs
       </AppText>
+      {loadError && (
+        <View style={styles.errorRow} testID="club-partner-requests-error">
+          <AppText
+            variant="body"
+            accessibilityLiveRegion="polite"
+            style={[styles.flex1, { color: theme.textSecondary }]}
+          >
+            {CLUB_PARTNER_REQUESTS_LOAD_ERROR}
+          </AppText>
+          <AppButton
+            title="Réessayer"
+            variant="outline"
+            size="compact"
+            onPress={onRetry}
+            testID="club-partner-requests-retry"
+            accessibilityLabel="Réessayer de charger les demandes des danseurs"
+            accessibilityHint="Recharge la liste des demandes"
+          />
+        </View>
+      )}
       {requests.map((r) => {
         const couple = `${fullName(r.requester)} et ${fullName(r.partner)}`;
         const suggestion = partnerRequestSuggestion(r);
@@ -210,6 +241,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   mt4: { marginTop: 4 },
+  errorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
   actions: {
     flexDirection: "row",
     justifyContent: "flex-end",

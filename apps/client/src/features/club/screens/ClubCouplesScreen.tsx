@@ -281,6 +281,10 @@ export const ClubCouplesScreen = () => {
                 theme={theme}
                 requests={partnerRequests.requests}
                 busyId={partnerRequests.busyId}
+                loadError={partnerRequests.isError}
+                onRetry={() => {
+                  refetchPartnerRequests().catch(() => {});
+                }}
                 onValidate={partnerRequests.validateRequest}
               />
             ) : null

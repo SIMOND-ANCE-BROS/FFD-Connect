@@ -1,6 +1,6 @@
 -- #875: couple request made by a licensee (partner by exact licence number,
 -- then the requester's club validates). Additive only (ADR-0017): one new
--- enum and one new table, nothing read by the previous image. The partial
+-- enum and two new tables, nothing read by the previous image. The partial
 -- unique index keeps one OPEN request per requester and typed number.
 
 -- CreateEnum
@@ -49,3 +49,19 @@ ALTER TABLE "PartnerRequest" ADD CONSTRAINT "PartnerRequest_clubId_fkey" FOREIGN
 
 -- AddForeignKey
 ALTER TABLE "PartnerRequest" ADD CONSTRAINT "PartnerRequest_partnershipId_fkey" FOREIGN KEY ("partnershipId") REFERENCES "Partnership"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Minor-refusal counter (keyed by the requester only, no number stored).
+-- CreateTable
+CREATE TABLE "PartnerRequestRefusal" (
+    "id" TEXT NOT NULL,
+    "requesterId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "PartnerRequestRefusal_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "PartnerRequestRefusal_requesterId_createdAt_idx" ON "PartnerRequestRefusal"("requesterId", "createdAt");
+
+-- AddForeignKey
+ALTER TABLE "PartnerRequestRefusal" ADD CONSTRAINT "PartnerRequestRefusal_requesterId_fkey" FOREIGN KEY ("requesterId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;

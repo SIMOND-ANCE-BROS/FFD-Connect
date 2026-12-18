@@ -217,6 +217,10 @@ export const CareerScreen = ({ navigation }: Props) => {
                   theme={currentTheme}
                   requests={partnerRequests.requests}
                   busyId={partnerRequests.busyId}
+                  loadError={partnerRequests.isError}
+                  onRetry={() => {
+                    partnerRequests.refetch().catch(() => {});
+                  }}
                   onCreate={partnerRequests.createRequest}
                   onRespond={partnerRequests.respondToRequest}
                   onCancel={partnerRequests.cancelRequest}

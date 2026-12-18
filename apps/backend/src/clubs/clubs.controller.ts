@@ -325,12 +325,13 @@ export class ClubsController {
   }
 
   @Patch("me/partner-requests/:id/validate")
-  @UseGuards(RolesGuard)
+  // Creates a couple: never from a support session.
+  @UseGuards(NoImpersonationGuard, RolesGuard)
   @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
   @ApiOperation({
     summary: "Valider ou refuser une demande de couple d'un licencié",
     description:
-      "Valider crée le couple (en attente du second club si le partenaire est licencié ailleurs). 409 si la demande a déjà été traitée.",
+      "Valider crée le couple (en attente du second club si le partenaire est licencié ailleurs). 409 si la demande a déjà été traitée. Refusé (403) pendant un accès support.",
   })
   @ApiResponse({ status: 200, type: PartnerRequestValidatedDto })
   async validatePartnerRequest(

@@ -1,3 +1,6 @@
+import { GUARDS_METADATA } from "@nestjs/common/constants";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { NoImpersonationGuard } from "../auth/no-impersonation.guard";
 import { Test, TestingModule } from "@nestjs/testing";
 import { PaymentProvider } from "@prisma/client";
 import { ClubPaymentProviderQueryService } from "./club-payment-provider.query-service";
@@ -431,6 +434,15 @@ describe("ClubsController", () => {
   });
 
   describe("validatePartnerRequest", () => {
+    it("is refused during a support session", () => {
+      expect(
+        Reflect.getMetadata(
+          GUARDS_METADATA,
+          ClubsController.prototype.validatePartnerRequest,
+        ),
+      ).toEqual([NoImpersonationGuard, RolesGuard]);
+    });
+
     it("delegates the decision to the service", async () => {
       const validated = {
         id: "req-1",

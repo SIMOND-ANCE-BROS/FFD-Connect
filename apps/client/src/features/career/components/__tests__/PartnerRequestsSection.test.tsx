@@ -1,11 +1,16 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { Alert, type AlertButton } from "react-native";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import type { MyPartnerRequestsDto } from "../../../../services/api/partner-request-api";
 import { PartnerRequestApiError } from "../../../../services/api/partner-request-api";
+import { ERROR_MESSAGES } from "../../../../constants/errorMessages";
+import { announce } from "../../../../utils/announce";
 import { PARTNER_REQUEST_FORM_COPY } from "../PartnerRequestModal";
-import { PartnerRequestsSection } from "../PartnerRequestsSection";
+import {
+  PARTNER_REQUESTS_COPY,
+  PartnerRequestsSection,
+} from "../PartnerRequestsSection";
 
 // AppText / AppButton read the theme from the context.
 jest.mock("../../../../context/ThemeContext", () => ({
@@ -22,6 +27,7 @@ jest.mock("../../../../context/ThemeContext", () => ({
   }),
 }));
 jest.mock("../../../../api/client", () => ({}));
+jest.mock("../../../../utils/announce", () => ({ announce: jest.fn() }));
 jest.mock("../../../../api/generated", () => ({}));
 
 const theme = {
@@ -70,8 +76,12 @@ const renderSection = (
     theme,
     requests,
     busyId: null,
+    loadError: false,
+    onRetry: jest.fn(),
     onCreate: jest.fn(),
-    onRespond: jest.fn().mockResolvedValue({}),
+    onRespond: jest
+      .fn()
+      .mockResolvedValue({ id: "r1", status: "PENDING_CLUB" as const }),
     onCancel: jest.fn().mockResolvedValue({}),
     ...overrides,
   };
@@ -113,6 +123,73 @@ describe("PartnerRequestsSection (#875)", () => {
         getByTestId("partner-request-sent-number").props.children,
       ).toContain("FFD-77");
       expect(queryByTestId("partner-request-license-input")).toBeNull();
+    });
+
+    it("sends once when the button and the keyboard fire in the same frame", async () => {
+      let resolve: (value: unknown) => void = () => {};
+      const onCreate = jest.fn(
+        () =>
+          new Promise((r) => {
+            resolve = r;
+          }),
+      );
+      const { view } = renderSection(EMPTY, { onCreate });
+      const { getByTestId, getByText } = await view;
+
+      await fireEvent.press(getByTestId("partner-request-open"));
+      await fireEvent.changeText(
+        getByTestId("partner-request-license-input"),
+        "FFD-77",
+      );
+      const input = getByTestId("partner-request-license-input");
+      // Same render, no re-render in between: only a ref can block the 2nd.
+      await act(async () => {
+        input.props.onSubmitEditing();
+        input.props.onSubmitEditing();
+      });
+      expect(onCreate).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        resolve({
+          id: "s9",
+          partnerLicenseNumber: "FFD-77",
+          status: "PENDING_PARTNER",
+          createdAt: "2026-12-01T10:00:00.000Z",
+        });
+      });
+      await waitFor(() =>
+        expect(getByText(PARTNER_REQUEST_FORM_COPY.SENT_TITLE)).toBeTruthy(),
+      );
+    });
+
+    it("lets the dancer send again once a failed send has settled", async () => {
+      const onCreate = jest
+        .fn()
+        .mockRejectedValueOnce(new Error("Erreur réseau"))
+        .mockResolvedValueOnce({
+          id: "s9",
+          partnerLicenseNumber: "FFD-77",
+          status: "PENDING_PARTNER",
+          createdAt: "2026-12-01T10:00:00.000Z",
+        });
+      const { view } = renderSection(EMPTY, { onCreate });
+      const { getByTestId, getByText } = await view;
+
+      await fireEvent.press(getByTestId("partner-request-open"));
+      await fireEvent.changeText(
+        getByTestId("partner-request-license-input"),
+        "FFD-77",
+      );
+      await fireEvent.press(getByTestId("partner-request-submit"));
+      await waitFor(() =>
+        expect(getByTestId("partner-request-error")).toBeTruthy(),
+      );
+      await fireEvent.press(getByTestId("partner-request-submit"));
+
+      await waitFor(() =>
+        expect(getByText(PARTNER_REQUEST_FORM_COPY.SENT_TITLE)).toBeTruthy(),
+      );
+      expect(onCreate).toHaveBeenCalledTimes(2);
     });
 
     it("does not send an empty number", async () => {
@@ -227,7 +304,7 @@ describe("PartnerRequestsSection (#875)", () => {
       ).toBeTruthy();
     });
 
-    it("accepts without confirmation", async () => {
+    it("accepts without confirmation and says so", async () => {
       const { view, props } = renderSection({ sent: [], received: [received] });
       const { getByText } = await view;
 
@@ -237,6 +314,49 @@ describe("PartnerRequestsSection (#875)", () => {
         id: "r1",
         accepted: true,
       });
+      await waitFor(() =>
+        expect(announce).toHaveBeenCalledWith("Demande acceptée"),
+      );
+      expect(alertSpy).not.toHaveBeenCalled();
+    });
+
+    it("says the request is no longer current when the server closed it", async () => {
+      const onRespond = jest
+        .fn()
+        .mockResolvedValue({ id: "r1", status: "CANCELLED" });
+      const { view } = renderSection(
+        { sent: [], received: [received] },
+        { onRespond },
+      );
+      const { getByText } = await view;
+
+      await fireEvent.press(getByText("Accepter"));
+
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(
+          PARTNER_REQUESTS_COPY.NO_LONGER_CURRENT_TITLE,
+          "Cette demande n'est plus d'actualité.",
+        ),
+      );
+      expect(announce).not.toHaveBeenCalledWith("Demande acceptée");
+    });
+
+    it("falls back to the generic message when the error has none", async () => {
+      const onRespond = jest.fn().mockRejectedValue("boom");
+      const { view } = renderSection(
+        { sent: [], received: [received] },
+        { onRespond },
+      );
+      const { getByText } = await view;
+
+      await fireEvent.press(getByText("Accepter"));
+
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(
+          "Erreur",
+          ERROR_MESSAGES.OPERATION_FAILED,
+        ),
+      );
     });
 
     it("declines only after confirmation", async () => {
@@ -272,6 +392,27 @@ describe("PartnerRequestsSection (#875)", () => {
           "Cette demande a déjà été traitée.",
         ),
       );
+    });
+  });
+
+  describe("loading error", () => {
+    it("shows an error row and retries on « Réessayer »", async () => {
+      const onRetry = jest.fn();
+      const { view } = renderSection(EMPTY, { loadError: true, onRetry });
+      const { getByTestId, getByText } = await view;
+
+      expect(getByText(PARTNER_REQUESTS_COPY.LOAD_ERROR)).toBeTruthy();
+      await fireEvent.press(getByTestId("partner-requests-retry"));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      // The entry to send a request stays available.
+      expect(getByTestId("partner-request-open")).toBeTruthy();
+    });
+
+    it("shows no error row when loading succeeded", async () => {
+      const { view } = renderSection();
+      const { queryByTestId } = await view;
+
+      expect(queryByTestId("partner-requests-error")).toBeNull();
     });
   });
 });

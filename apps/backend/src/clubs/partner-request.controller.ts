@@ -67,7 +67,7 @@ export class PartnerRequestController {
   @ApiOperation({
     summary: "Demander à former un couple (partenaire par n° de licence)",
     description:
-      "Même réponse que le numéro désigne un compte ou non. Idempotent : une demande en cours pour le même numéro (ou le même compte) est renvoyée telle quelle. 400 sans club, pour son propre numéro, au-delà de 5 demandes en cours, ou d'un majeur vers un mineur (c'est alors le club qui déclare le couple). Refusé (403) pendant un accès support.",
+      "Même réponse que le numéro désigne un compte ou non. Idempotent : une demande en cours pour le même numéro (ou le même compte) est renvoyée telle quelle. 400 sans club, pour son propre numéro, au-delà de 5 demandes en cours, ou d'un majeur vers un mineur (c'est alors le club qui déclare le couple). Après 5 refus de ce dernier type en 24 heures, toute demande est refusée (400) jusqu'au lendemain, quel que soit le numéro. Refusé (403) pendant un accès support.",
   })
   @ApiResponse({ status: 201, type: PartnerRequestCreatedDto })
   create(

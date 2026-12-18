@@ -7609,7 +7609,7 @@
     },
     "/users/me/export": {
       "get": {
-        "description": "Retourne en un seul JSON les données personnelles de l'utilisateur connecté actuellement couvertes par l'export (profil dont date de désactivation, licence, demandes de renouvellement de licence, inscriptions y compris en tant que partenaire, résultats de compétition, partenariats, demandes de couple envoyées et reçues, équipes solo, réservations de places, notifications, appareils, préférences, propositions de correction, musiques proposées, signalements, sessions de connexion en métadonnées, sessions d'impersonation reçues avec le seul rôle de leur auteur, accès à ses données de santé avec la seule qualité de leur auteur) — droit à la portabilité, RGPD art. 20. Ne contient jamais de secrets ni de données de tiers, hormis le numéro de licence que l'utilisateur a lui-même saisi dans ses demandes de couple envoyées ; le journal d'audit d'administration en est exclu. Chaque liste est plafonnée à ses entrées les plus récentes : une liste qui dépasse son plafond figure dans `truncatedLists` avec le nombre exporté et son total.",
+        "description": "Retourne en un seul JSON les données personnelles de l'utilisateur connecté actuellement couvertes par l'export (profil dont date de désactivation, licence, demandes de renouvellement de licence, inscriptions y compris en tant que partenaire, résultats de compétition, partenariats, demandes de couple envoyées et reçues, dates des demandes refusées car adressées à un mineur, équipes solo, réservations de places, notifications, appareils, préférences, propositions de correction, musiques proposées, signalements, sessions de connexion en métadonnées, sessions d'impersonation reçues avec le seul rôle de leur auteur, accès à ses données de santé avec la seule qualité de leur auteur) — droit à la portabilité, RGPD art. 20. Ne contient jamais de secrets ni de données de tiers, hormis le numéro de licence que l'utilisateur a lui-même saisi dans ses demandes de couple envoyées ; le journal d'audit d'administration en est exclu. Chaque liste est plafonnée à ses entrées les plus récentes : une liste qui dépasse son plafond figure dans `truncatedLists` avec le nombre exporté et son total.",
         "operationId": "UsersController_exportMyData",
         "parameters": [],
         "responses": {
@@ -15287,7 +15287,7 @@
     },
     "/clubs/me/partner-requests/{id}/validate": {
       "patch": {
-        "description": "Valider crée le couple (en attente du second club si le partenaire est licencié ailleurs). 409 si la demande a déjà été traitée.",
+        "description": "Valider crée le couple (en attente du second club si le partenaire est licencié ailleurs). 409 si la demande a déjà été traitée. Refusé (403) pendant un accès support.",
         "operationId": "ClubsController_validatePartnerRequest",
         "parameters": [
           {
@@ -16889,7 +16889,7 @@
     },
     "/partner-requests": {
       "post": {
-        "description": "Même réponse que le numéro désigne un compte ou non. Idempotent : une demande en cours pour le même numéro (ou le même compte) est renvoyée telle quelle. 400 sans club, pour son propre numéro, au-delà de 5 demandes en cours, ou d'un majeur vers un mineur (c'est alors le club qui déclare le couple). Refusé (403) pendant un accès support.",
+        "description": "Même réponse que le numéro désigne un compte ou non. Idempotent : une demande en cours pour le même numéro (ou le même compte) est renvoyée telle quelle. 400 sans club, pour son propre numéro, au-delà de 5 demandes en cours, ou d'un majeur vers un mineur (c'est alors le club qui déclare le couple). Après 5 refus de ce dernier type en 24 heures, toute demande est refusée (400) jusqu'au lendemain, quel que soit le numéro. Refusé (403) pendant un accès support.",
         "operationId": "PartnerRequestController_create",
         "parameters": [],
         "requestBody": {

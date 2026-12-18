@@ -3,6 +3,7 @@ import React, { useRef, useState } from "react";
 import { Alert, StyleSheet, TouchableOpacity, View } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { ERROR_MESSAGES } from "../../../constants/errorMessages";
 import type { AppTheme } from "../../../context/ThemeContext";
 import type {
   MyPartnerRequestsDto,
@@ -10,6 +11,7 @@ import type {
   PartnerRequestReceivedDto,
   PartnerRequestSentDto,
   PartnerRequestStatus,
+  PartnerRequestStatusDto,
 } from "../../../services/api/partner-request-api";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { useRestoreFocusOnClose } from "../../../utils/a11yFocus";
@@ -45,14 +47,27 @@ const fullName = (p: { firstName: string; lastName: string }) =>
   `${p.firstName} ${p.lastName}`.trim();
 
 const errorMessage = (e: unknown) =>
-  e instanceof Error && e.message ? e.message : "Action impossible.";
+  e instanceof Error && e.message ? e.message : ERROR_MESSAGES.OPERATION_FAILED;
+
+export const PARTNER_REQUESTS_COPY = {
+  LOAD_ERROR: "Impossible de charger vos demandes de couple.",
+  /** Accepted too late: the requester left their club meanwhile. */
+  NO_LONGER_CURRENT_TITLE: "Demande close",
+  NO_LONGER_CURRENT: "Cette demande n'est plus d'actualité.",
+} as const;
 
 interface PartnerRequestsSectionProps {
   theme: AppTheme;
   requests: MyPartnerRequestsDto;
   busyId: string | null;
+  /** Loading the requests failed: the lists shown are not known. */
+  loadError: boolean;
+  onRetry: () => void;
   onCreate: (licenseNumber: string) => Promise<PartnerRequestCreatedDto>;
-  onRespond: (args: { id: string; accepted: boolean }) => Promise<unknown>;
+  onRespond: (args: {
+    id: string;
+    accepted: boolean;
+  }) => Promise<PartnerRequestStatusDto>;
   onCancel: (id: string) => Promise<unknown>;
 }
 
@@ -65,6 +80,8 @@ export function PartnerRequestsSection({
   theme,
   requests,
   busyId,
+  loadError,
+  onRetry,
   onCreate,
   onRespond,
   onCancel,
@@ -78,7 +95,23 @@ export function PartnerRequestsSection({
 
   const respond = (request: PartnerRequestReceivedDto, accepted: boolean) => {
     onRespond({ id: request.id, accepted })
-      .then(() => announce(accepted ? "Demande acceptée" : "Demande refusée"))
+      .then((res) => {
+        if (!accepted) {
+          announce("Demande refusée");
+          return;
+        }
+        // An acceptance waits for the club; any other status (CANCELLED: the
+        // requester left their club) means the request is over. Shown, not
+        // only announced, since the request disappears from the list.
+        if (res.status === "PENDING_CLUB") {
+          announce("Demande acceptée");
+          return;
+        }
+        Alert.alert(
+          PARTNER_REQUESTS_COPY.NO_LONGER_CURRENT_TITLE,
+          PARTNER_REQUESTS_COPY.NO_LONGER_CURRENT,
+        );
+      })
       .catch((e: unknown) => Alert.alert("Erreur", errorMessage(e)));
   };
 
@@ -123,6 +156,26 @@ export function PartnerRequestsSection({
 
   return (
     <View testID="partner-requests-section">
+      {loadError && (
+        <View style={styles.errorRow} testID="partner-requests-error">
+          <AppText
+            variant="body"
+            accessibilityLiveRegion="polite"
+            style={[styles.flex1, { color: theme.textSecondary }]}
+          >
+            {PARTNER_REQUESTS_COPY.LOAD_ERROR}
+          </AppText>
+          <AppButton
+            title="Réessayer"
+            variant="outline"
+            size="compact"
+            onPress={onRetry}
+            testID="partner-requests-retry"
+            accessibilityLabel="Réessayer de charger les demandes de couple"
+            accessibilityHint="Recharge la liste des demandes"
+          />
+        </View>
+      )}
       {requests.received.map((r) => {
         const sentence = `${fullName(r.requester)} (${r.requesterClubName}) souhaite former un couple avec vous`;
         const busy = busyId === r.id;
@@ -278,6 +331,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   mt4: { marginTop: 4 },
+  errorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
   actions: {
     flexDirection: "row",
     justifyContent: "flex-end",

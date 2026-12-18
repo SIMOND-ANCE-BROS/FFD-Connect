@@ -69,13 +69,38 @@ describe("usePartnerRequests (#875)", () => {
     expect(api.getMine).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps empty lists when loading fails", async () => {
+  it("flags a failed load (lists unknown, not empty)", async () => {
     api.getMine.mockRejectedValue(new Error("boom"));
     const { result } = await renderHook(() => usePartnerRequests(), {
       wrapper,
     });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isError).toBe(true);
     expect(result.current.requests).toEqual({ sent: [], received: [] });
+  });
+
+  it("clears the error once a retry succeeds", async () => {
+    api.getMine.mockRejectedValueOnce(new Error("boom"));
+    const { result } = await renderHook(() => usePartnerRequests(), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(false));
+    expect(result.current.requests).toEqual(mine);
+  });
+
+  it("is not in error when the API reads as empty (store review, 404)", async () => {
+    api.getMine.mockResolvedValue({ sent: [], received: [] });
+    const { result } = await renderHook(() => usePartnerRequests(), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isError).toBe(false);
   });
 
   it("creates a request and reloads the list", async () => {

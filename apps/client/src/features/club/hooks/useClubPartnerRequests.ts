@@ -59,6 +59,8 @@ export function useClubPartnerRequests(enabled = true) {
 
   return {
     requests: query.data ?? [],
+    /** Loading failed (network, 5xx): the list is empty but not known. */
+    isError: query.isError,
     refetch: query.refetch,
     validateRequest: validate.mutateAsync,
     busyId: validate.isPending ? validate.variables.id : null,
