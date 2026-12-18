@@ -1870,3 +1870,105 @@ export const disciplineCodeSelect = {
   id: true,
   code: true,
 } as const;
+
+/** First and last name only (no id, no e-mail): a name shown to someone else. */
+export const personNameSelect = {
+  firstName: true,
+  lastName: true,
+} as const;
+
+/**
+ * Couple request (#875): the account a licence number designates, its club,
+ * and its birth date (an adult cannot ask a minor from the app).
+ */
+export const partnerRequestCandidateSelect = {
+  id: true,
+  clubId: true,
+  birthDate: true,
+} as const;
+
+/** Couple request (#875): who may act on it, and at which step. */
+export const partnerRequestStateSelect = {
+  id: true,
+  requesterId: true,
+  partnerId: true,
+  clubId: true,
+  status: true,
+} as const;
+
+/** Couple request as returned to its requester (#875). */
+export const partnerRequestResponseSelect = {
+  id: true,
+  partnerLicenseNumber: true,
+  status: true,
+  createdAt: true,
+} as const;
+
+/**
+ * Couple request sent, as listed for its requester (#875). The partner's name
+ * is read here but returned only once the partner has accepted.
+ */
+export const partnerRequestSentSelect = {
+  ...partnerRequestResponseSelect,
+  partner: { select: personNameSelect },
+} as const;
+
+/** Couple request received, as listed for the partner (#875). */
+export const partnerRequestReceivedSelect = {
+  id: true,
+  status: true,
+  createdAt: true,
+  requester: { select: personNameSelect },
+  club: { select: { name: true } },
+} as const;
+
+/** Dancer of a couple request seen by the club: name, club and suggestion inputs. */
+const partnerRequestDancerSelect = {
+  ...userNameSelect,
+  ...partnershipCandidateSelect,
+  club: { select: clubIdNameSelect },
+} as const;
+
+/** Couple request waiting for the club (#875): both dancers + suggestion inputs. */
+export const partnerRequestClubSelect = {
+  id: true,
+  createdAt: true,
+  partnerRespondedAt: true,
+  requester: { select: partnerRequestDancerSelect },
+  partner: { select: partnerRequestDancerSelect },
+} as const;
+
+/** Club decision on a couple request (#875): the two dancers and the club. */
+export const partnerRequestValidationSelect = {
+  id: true,
+  requesterId: true,
+  partnerId: true,
+  requester: { select: personNameSelect },
+  partner: { select: { ...personNameSelect, clubId: true } },
+  club: { select: clubIdNameSelect },
+} as const;
+
+/**
+ * RGPD export: couple requests sent. Holds the licence number the user typed
+ * (their own input), and nothing else about the other person.
+ */
+export const partnerRequestSentExportSelect = {
+  partnerLicenseNumber: true,
+  status: true,
+  partnerRespondedAt: true,
+  clubRespondedAt: true,
+  createdAt: true,
+} as const;
+
+/** RGPD export: couple requests received (no requester data — third party). */
+export const partnerRequestReceivedExportSelect = {
+  status: true,
+  partnerRespondedAt: true,
+  clubRespondedAt: true,
+  createdAt: true,
+} as const;
+
+/** RGPD export: refusals of a request to a minor (#875), the date only. */
+export const partnerRequestRefusalExportSelect = {
+  createdAt: true,
+} as const;

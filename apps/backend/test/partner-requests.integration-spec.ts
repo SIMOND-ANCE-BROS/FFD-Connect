@@ -1,0 +1,179 @@
+import { randomUUID } from "crypto";
+import { ConflictException } from "@nestjs/common";
+import { TestingModule } from "@nestjs/testing";
+import {
+  PartnerRequestStatus,
+  PartnershipStatus,
+  UserRole,
+} from "@prisma/client";
+import { PartnerRequestService } from "../src/clubs/partner-request.service";
+import { PrismaService } from "../src/prisma/prisma.service";
+import { buildServiceModule } from "./integration-app.builder";
+
+/**
+ * Couple requests of licensees (#875) on a real database: the guarantees
+ * that mocks cannot show — the partial unique index (one OPEN request per
+ * requester and number), the conditional claim of a club validation, and
+ * the claim + couple creation rolled back together. Fictitious names only.
+ */
+describe("Couple requests (integration, real DB)", () => {
+  let moduleRef: TestingModule;
+  let prisma: PrismaService;
+  let service: PartnerRequestService;
+  const userIds: string[] = [];
+  const clubIds: string[] = [];
+  const licenseNumbers: string[] = [];
+
+  beforeAll(async () => {
+    const built = await buildServiceModule();
+    moduleRef = built.module;
+    prisma = built.prisma;
+    service = moduleRef.get(PartnerRequestService);
+  });
+
+  afterEach(async () => {
+    await prisma.notification.deleteMany({
+      where: { userId: { in: userIds } },
+    });
+    await prisma.partnership.deleteMany({
+      where: { clubId: { in: clubIds } },
+    });
+    // Cascades to the couple requests.
+    await prisma.license.deleteMany({
+      where: { number: { in: licenseNumbers } },
+    });
+    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await prisma.club.deleteMany({ where: { id: { in: clubIds } } });
+    userIds.length = 0;
+    clubIds.length = 0;
+    licenseNumbers.length = 0;
+  });
+
+  afterAll(async () => {
+    await moduleRef.close();
+  });
+
+  const club = async () => {
+    const c = await prisma.club.create({
+      data: { name: `Club ${randomUUID()}` },
+    });
+    clubIds.push(c.id);
+    return c;
+  };
+
+  const user = async (
+    clubId: string,
+    role: UserRole,
+    licenseNumber?: string,
+  ) => {
+    const u = await prisma.user.create({
+      data: {
+        email: `${randomUUID()}@test.local`,
+        password: "x",
+        firstName: "Test",
+        lastName: "Couple",
+        role,
+        clubId,
+        birthDate: new Date("1990-01-01T00:00:00Z"),
+      },
+    });
+    userIds.push(u.id);
+    if (licenseNumber) {
+      licenseNumbers.push(licenseNumber);
+      await prisma.license.create({
+        data: {
+          number: licenseNumber,
+          validUntil: new Date("2099-12-31T00:00:00Z"),
+          category: "Latin",
+          clubName: "Test",
+          userId: u.id,
+        },
+      });
+    }
+    return u;
+  };
+
+  /** A requester, a partner of the same club and the club's account. */
+  const setup = async () => {
+    const c = await club();
+    const requester = await user(c.id, UserRole.LICENSEE);
+    const number = `T-${randomUUID().slice(0, 8)}`;
+    const partner = await user(c.id, UserRole.LICENSEE, number);
+    const organiser = await user(c.id, UserRole.CLUB);
+    return { club: c, requester, partner, number, organiser };
+  };
+
+  it("two parallel requests with one number make one open request", async () => {
+    const { requester, number } = await setup();
+
+    const [a, b] = await Promise.all([
+      service.create(requester.id, number),
+      service.create(requester.id, number),
+    ]);
+
+    expect(a.id).toBe(b.id);
+    expect(
+      await prisma.partnerRequest.count({
+        where: { requesterId: requester.id },
+      }),
+    ).toBe(1);
+  });
+
+  it("two parallel club validations create one couple, the other gets 409", async () => {
+    const { requester, partner, number, organiser } = await setup();
+    const { id } = await service.create(requester.id, number);
+    await service.respond(partner.id, id, true);
+
+    const outcomes = await Promise.allSettled([
+      service.validate(organiser.id, id, true),
+      service.validate(organiser.id, id, true),
+    ]);
+
+    expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+    const rejected = outcomes.find((o) => o.status === "rejected");
+    expect((rejected as PromiseRejectedResult).reason).toBeInstanceOf(
+      ConflictException,
+    );
+    const couples = await prisma.partnership.findMany({
+      where: { user1Id: { in: [requester.id, partner.id] } },
+      select: { id: true, status: true },
+      take: 10,
+    });
+    expect(couples).toHaveLength(1);
+    expect(couples[0].status).toBe(PartnershipStatus.ACTIVE);
+    const request = await prisma.partnerRequest.findUniqueOrThrow({
+      where: { id },
+      select: { status: true, partnershipId: true },
+    });
+    expect(request).toEqual({
+      status: PartnerRequestStatus.ACCEPTED,
+      partnershipId: couples[0].id,
+    });
+  });
+
+  it("a couple refused by the club checks leaves the request with the club", async () => {
+    const { club: c, requester, partner, number, organiser } = await setup();
+    const { id } = await service.create(requester.id, number);
+    await service.respond(partner.id, id, true);
+    // An active couple already exists between them.
+    const [user1Id, user2Id] = [requester.id, partner.id].sort();
+    await prisma.partnership.create({
+      data: { clubId: c.id, user1Id, user2Id },
+    });
+
+    await expect(service.validate(organiser.id, id, true)).rejects.toThrow(
+      "Un couple actif existe déjà",
+    );
+
+    // The claim was rolled back with the transaction.
+    const request = await prisma.partnerRequest.findUniqueOrThrow({
+      where: { id },
+      select: { status: true, partnershipId: true, clubRespondedAt: true },
+    });
+    expect(request).toEqual({
+      status: PartnerRequestStatus.PENDING_CLUB,
+      partnershipId: null,
+      clubRespondedAt: null,
+    });
+  });
+});

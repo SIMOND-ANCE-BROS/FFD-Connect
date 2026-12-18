@@ -145,6 +145,28 @@ export const simulatedPartnership: SimulatedResponseBuilder = (ctx) => ({
   simulated: true,
 });
 
+/**
+ * POST /partner-requests (#875): the shape the client reads, the number
+ * echoed as typed, waiting for the partner.
+ */
+export const simulatedPartnerRequest: SimulatedResponseBuilder = (ctx) => {
+  const { licenseNumber } = asRecord(ctx.body);
+  return {
+    id: ctx.newId(),
+    partnerLicenseNumber:
+      typeof licenseNumber === "string" ? licenseNumber : "",
+    status: "PENDING_PARTNER",
+    createdAt: iso(ctx.now),
+    simulated: true,
+  };
+};
+
+/** GET /partner-requests/me (#875): no request sent nor received. */
+export const simulatedNoPartnerRequests: SimulatedResponseBuilder = () => ({
+  sent: [],
+  received: [],
+});
+
 /** Paginated read the store-review account may not do: an empty page. */
 export const simulatedEmptyPage: SimulatedResponseBuilder = () => ({
   data: [],

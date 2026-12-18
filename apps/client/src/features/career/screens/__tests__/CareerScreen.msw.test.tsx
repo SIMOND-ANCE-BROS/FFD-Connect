@@ -20,6 +20,7 @@ import { useWakeStore } from "../../../../stores/wake.store";
 
 jest.mock("../../hooks/useCareerLogic");
 jest.mock("../../hooks/useCareerUserLogic");
+jest.mock("../../hooks/usePartnerRequests");
 
 jest.mock("../../../../context/ThemeContext", () => ({
   useTheme: () =>
@@ -80,6 +81,7 @@ jest.mock("lucide-react-native", () => {
     Search: () => <Text>Search</Text>,
     Trophy: () => <Text>Trophy</Text>,
     User: () => <Text>User</Text>,
+    UserPlus: () => <Text>UserPlus</Text>,
     Users: () => <Text>Users</Text>,
     X: () => <Text>X</Text>,
   };
@@ -97,6 +99,25 @@ jest.mock("react-native-safe-area-context", () => ({
 const { useCareerLogic } = require("../../hooks/useCareerLogic") as {
   useCareerLogic: jest.Mock;
 };
+
+const { usePartnerRequests } = require("../../hooks/usePartnerRequests") as {
+  usePartnerRequests: jest.Mock;
+};
+
+const makePartnerRequestsState = (overrides = {}) => ({
+  requests: { sent: [], received: [] },
+  isLoading: false,
+  refetch: jest.fn().mockResolvedValue(undefined),
+  createRequest: jest.fn(),
+  respondToRequest: jest.fn().mockResolvedValue({}),
+  cancelRequest: jest.fn().mockResolvedValue({}),
+  busyId: null,
+  ...overrides,
+});
+
+beforeEach(() => {
+  usePartnerRequests.mockReturnValue(makePartnerRequestsState());
+});
 
 const makeCareerState = (overrides = {}) => ({
   partnerships: mockCareer.partnerships,
@@ -430,5 +451,77 @@ describe("CareerScreen (MSW)", () => {
     expect(parentNavigate).toHaveBeenCalledWith("LiveResults", {
       competitionId: "c1",
     });
+  });
+
+  // ─── Demandes de couple (#875) ────────────────────────────────────────────
+
+  it("propose la demande d'ajout du partenaire sans partenariat", async () => {
+    useCareerLogic.mockReturnValue(makeCareerState({ partnerships: [] }));
+
+    const { getByText, getByTestId, queryByText } = await render(
+      <CareerScreen {...props} />,
+    );
+
+    expect(getByText("Aucun partenaire enregistré.")).toBeTruthy();
+    expect(queryByText(/Votre club déclare les couples/)).toBeNull();
+    expect(getByTestId("partner-request-open")).toBeTruthy();
+  });
+
+  it("garde la demande disponible avec des partenariats (changement de partenaire)", async () => {
+    useCareerLogic.mockReturnValue(makeCareerState());
+
+    const { getByTestId } = await render(<CareerScreen {...props} />);
+
+    expect(getByTestId("partner-request-open")).toBeTruthy();
+  });
+
+  it("affiche les demandes envoyées et reçues", async () => {
+    useCareerLogic.mockReturnValue(makeCareerState({ partnerships: [] }));
+    usePartnerRequests.mockReturnValue(
+      makePartnerRequestsState({
+        requests: {
+          sent: [
+            {
+              id: "s1",
+              partnerLicenseNumber: "FFD-2",
+              status: "PENDING_PARTNER",
+              createdAt: "2026-12-01T10:00:00.000Z",
+              partner: null,
+            },
+          ],
+          received: [
+            {
+              id: "r1",
+              status: "PENDING_PARTNER",
+              createdAt: "2026-12-01T10:00:00.000Z",
+              requester: { firstName: "Léa", lastName: "Martin" },
+              requesterClubName: "Danse Club",
+            },
+          ],
+        },
+      }),
+    );
+
+    const { getByText } = await render(<CareerScreen {...props} />);
+
+    expect(getByText("Licence FFD-2")).toBeTruthy();
+    expect(
+      getByText("Léa Martin (Danse Club) souhaite former un couple avec vous"),
+    ).toBeTruthy();
+  });
+
+  it("recharge aussi les demandes de couple au pull-to-refresh", async () => {
+    const refresh = jest.fn().mockResolvedValue(undefined);
+    const state = makePartnerRequestsState();
+    usePartnerRequests.mockReturnValue(state);
+    useCareerLogic.mockReturnValue(makeCareerState({ refresh }));
+
+    const { getByTestId } = await render(<CareerScreen {...props} />);
+    await act(async () => {
+      getByTestId("career-scroll").props.refreshControl.props.onRefresh();
+    });
+
+    expect(refresh).toHaveBeenCalled();
+    expect(state.refetch).toHaveBeenCalled();
   });
 });

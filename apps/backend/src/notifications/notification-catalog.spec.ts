@@ -148,8 +148,9 @@ describe("catalogue des notifications", () => {
       [NotificationType.NEW_COMPETITION]: [UserRole.LICENSEE],
       // notifyClubOrganizers : where { role: CLUB }
       [NotificationType.CLUB_MEMBER_REGISTRATION]: [UserRole.CLUB],
-      // notifyClubOrganizersForClub : where { role: "CLUB" }
-      [NotificationType.CLUB_PARTNERSHIP]: [UserRole.CLUB],
+      // notifyClubOrganizersForClub : where { role: "CLUB" } ; demandes de
+      // couple (#875) : les deux licenciés, withActiveRole(LICENSEE).
+      [NotificationType.CLUB_PARTNERSHIP]: [UserRole.LICENSEE, UserRole.CLUB],
       // Organizer club's managers: withActiveRole(CLUB).
       [NotificationType.CLUB_PAYMENT_RECEIVED]: [UserRole.CLUB],
       // reportTrack : where { role: ADMIN }
@@ -211,6 +212,7 @@ describe("catalogue des notifications", () => {
         NotificationType.REGISTRATION_STATUS,
         NotificationType.COMPETITION_RESULTS,
         NotificationType.NEW_COMPETITION,
+        NotificationType.CLUB_PARTNERSHIP,
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
       ]);

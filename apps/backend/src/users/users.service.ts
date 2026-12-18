@@ -35,6 +35,9 @@ import {
   licenseRenewalRequestExportSelect,
   notificationPreferenceExportSelect,
   partnerRegistrationExportSelect,
+  partnerRequestReceivedExportSelect,
+  partnerRequestRefusalExportSelect,
+  partnerRequestSentExportSelect,
   refreshTokenExportSelect,
   resultExportSelect,
   seatBookingExportSelect,
@@ -175,6 +178,9 @@ const EXPORT_LIST_LIMITS = {
   registrationsAsPartner: 500,
   partnershipsAsUser1: 100,
   partnershipsAsUser2: 100,
+  partnerRequestsSent: 100,
+  partnerRequestsReceived: 100,
+  partnerRequestRefusals: 50,
   notifications: 500,
   deviceTokens: 50,
   notificationPrefs: 50,
@@ -519,7 +525,9 @@ export class UsersService {
   /**
    * Export RGPD (portabilité des données, art. 20) : toutes les données
    * personnelles de l'utilisateur en un seul JSON. Jamais de secrets
-   * (password, valeur des tokens) ni de données de tiers (partenaires).
+   * (password, valeur des tokens) ni de données de tiers (partenaires),
+   * hormis le numéro de licence que l'utilisateur a saisi dans ses demandes
+   * de couple envoyées (#875).
    *
    * Les appareils enregistrés pour le push apparaissent en métadonnées
    * (plateforme, dates) : la donnée personnelle est déclarée, sans exposer la
@@ -588,6 +596,24 @@ export class UsersService {
         partnershipsAsUser2: {
           select: EXPORT_PARTNERSHIP_SELECT,
           take: EXPORT_LIST_LIMITS.partnershipsAsUser2,
+        },
+        // Demandes de couple (#875) : envoyées avec le numéro saisi par
+        // l'utilisateur, reçues sans les données du demandeur (tiers).
+        partnerRequestsSent: {
+          select: partnerRequestSentExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerRequestsSent,
+        },
+        partnerRequestsReceived: {
+          select: partnerRequestReceivedExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerRequestsReceived,
+        },
+        // Refus d'une demande vers un mineur (#875) : la date seulement.
+        partnerRequestRefusals: {
+          select: partnerRequestRefusalExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerRequestRefusals,
         },
         notifications: {
           select: { title: true, body: true, isRead: true, createdAt: true },
@@ -669,6 +695,9 @@ export class UsersService {
             registrationsAsPartner: true,
             partnershipsAsUser1: true,
             partnershipsAsUser2: true,
+            partnerRequestsSent: true,
+            partnerRequestsReceived: true,
+            partnerRequestRefusals: true,
             notifications: true,
             deviceTokens: true,
             notificationPrefs: true,

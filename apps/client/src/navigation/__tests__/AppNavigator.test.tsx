@@ -42,7 +42,7 @@ const mockAuthState: {
   impersonating: boolean;
   impersonatedName: string | null;
   refreshAuth: jest.Mock;
-  pendingDeepLink: null;
+  pendingDeepLink: { screen: string; params: unknown } | null;
   setPendingDeepLink: jest.Mock;
 } = {
   isLoggedIn: true,
@@ -640,6 +640,49 @@ describe("AppNavigator", () => {
     it("does nothing without a pending target", async () => {
       await render(<AppNavigator />);
       expect(mockDispatch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("push notification deep link", () => {
+    beforeEach(() => {
+      (useAuthRepository as jest.Mock).mockReturnValue({
+        user: { id: "1", role: "LICENSEE" },
+        isLoading: false,
+      });
+    });
+
+    afterEach(() => {
+      mockAuthState.pendingDeepLink = null;
+    });
+
+    // Couple request (#875): the Career tab opens in the existing tabs.
+    it("opens a tab by popping back to the existing tabs", async () => {
+      mockAuthState.pendingDeepLink = {
+        screen: "Main",
+        params: { screen: "Career" },
+      };
+
+      await render(<AppNavigator />);
+
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: "NAVIGATE",
+        payload: { name: "Main", params: { screen: "Career" }, pop: true },
+      });
+      expect(mockAuthState.setPendingDeepLink).toHaveBeenCalledWith(null);
+    });
+
+    it("pushes any other screen", async () => {
+      mockAuthState.pendingDeepLink = {
+        screen: "ClubCouples",
+        params: undefined,
+      };
+
+      await render(<AppNavigator />);
+
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: "NAVIGATE",
+        payload: { name: "ClubCouples", params: undefined, pop: false },
+      });
     });
   });
 });

@@ -1635,6 +1635,36 @@ describe("UsersService", () => {
       expect(sessions.take).toBe(720);
     });
 
+    it("exporte les demandes de couple sans données du demandeur ni du partenaire (#875)", async () => {
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+
+      await service.exportMyData("u1");
+
+      const sent = exportSelect().partnerRequestsSent as {
+        select: Record<string, unknown>;
+        take: number;
+      };
+      const received = exportSelect().partnerRequestsReceived as {
+        select: Record<string, unknown>;
+        take: number;
+      };
+      // The number typed by the user is theirs; the partner's account is not.
+      expect(sent.select).toHaveProperty("partnerLicenseNumber", true);
+      expect(sent.select).not.toHaveProperty("partner");
+      expect(sent.select).not.toHaveProperty("partnerId");
+      expect(received.select).not.toHaveProperty("requester");
+      expect(received.select).not.toHaveProperty("requesterId");
+      expect(received.select).not.toHaveProperty("partnerLicenseNumber");
+      expect(sent.take).toBe(100);
+      expect(received.take).toBe(100);
+      // Refusals of a request to a minor: the date only, never a number.
+      expect(exportSelect().partnerRequestRefusals).toEqual({
+        select: { createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      });
+    });
+
     describe("listes tronquées (#1048)", () => {
       /** `_count` of the user select: every capped relation at 0. */
       const zeroCounts = () => ({
@@ -1642,6 +1672,9 @@ describe("UsersService", () => {
         registrationsAsPartner: 0,
         partnershipsAsUser1: 0,
         partnershipsAsUser2: 0,
+        partnerRequestsSent: 0,
+        partnerRequestsReceived: 0,
+        partnerRequestRefusals: 0,
         notifications: 0,
         deviceTokens: 0,
         notificationPrefs: 0,
