@@ -8,6 +8,7 @@ import {
 import { AxiosError } from "axios";
 import { useOfflineQueueStore } from "../../../../stores/offlineQueue.store";
 import { loadQueue } from "../../../../services/offlineQueueStorage";
+import { clearTokens } from "../../../../api/tokenStore";
 import { QUEUE_MESSAGES } from "../../services/registrationQueue";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
@@ -373,6 +374,35 @@ describe("useCompetitionDetailLogic", () => {
       },
     );
 
+    it("registers a couple with the partner name, bound to the identity of the confirm tap (#902)", async () => {
+      const { result } = await renderHook(
+        () =>
+          useCompetitionDetailLogic(mockCompetitionId, mockNavigation as never),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => expect(result.current.state.loading).toBe(false));
+
+      await act(async () => {
+        // eslint-disable-next-line @typescript-eslint/await-thenable
+        await result.current.actions.handleRegister(
+          createPartialEvent({ id: "evt-1", eventType: "COUPLE" } as never),
+        );
+      });
+      await act(async () => {
+        // eslint-disable-next-line @typescript-eslint/await-thenable
+        await result.current.actions.handleConfirmPartnerRegistration(
+          "  Jean  ",
+        );
+      });
+
+      expect(mockRegisterForEvent).toHaveBeenCalledWith(
+        "comp-1",
+        "evt-1",
+        "Jean",
+        expect.any(Number),
+      );
+    });
+
     it("should register for an event", async () => {
       const { result } = await renderHook(
         () =>
@@ -393,6 +423,8 @@ describe("useCompetitionDetailLogic", () => {
         "comp-1",
         "evt-1",
         undefined,
+        // The identity recorded at the tap, for the request config (#902).
+        expect.any(Number),
       );
       expect(Alert.alert).toHaveBeenCalledWith(
         "Succès",
@@ -477,7 +509,11 @@ describe("useCompetitionDetailLogic", () => {
         );
       });
 
-      expect(mockUnregisterFromEvent).toHaveBeenCalledWith("comp-1", "evt-1");
+      expect(mockUnregisterFromEvent).toHaveBeenCalledWith(
+        "comp-1",
+        "evt-1",
+        expect.any(Number),
+      );
       expect(Alert.alert).toHaveBeenCalledWith(
         "Succès",
         "Désinscription confirmée",
@@ -562,6 +598,32 @@ describe("useCompetitionDetailLogic", () => {
       expect(result.current.state.myRegistrations).toContain("evt-1");
     });
 
+    it.each([
+      ["online", true],
+      ["offline", false],
+    ])(
+      "%s: an identity change between the tap and the send neither sends nor queues it (#902)",
+      async (_label, isConnected) => {
+        const { result } = await setup();
+        (NetInfo.fetch as jest.Mock).mockImplementationOnce(async () => {
+          // A logout (or either end of a support access) lands while the
+          // action awaits the connectivity check.
+          await clearTokens();
+          return { isConnected };
+        });
+
+        await act(async () => {
+          // eslint-disable-next-line @typescript-eslint/await-thenable
+          await result.current.actions.handleRegister(soloEvent());
+        });
+
+        expect(mockRegisterForEvent).not.toHaveBeenCalled();
+        expect(await loadQueue()).toEqual([]);
+        // The screen belongs to the previous session: nothing is said.
+        expect(Alert.alert).not.toHaveBeenCalled();
+      },
+    );
+
     it("names the queued action for the reconnection recap (#859)", async () => {
       (NetInfo.fetch as jest.Mock).mockResolvedValue({ isConnected: false });
       mockGetCompetitionDetailsForUser.mockResolvedValue({
@@ -599,8 +661,12 @@ describe("useCompetitionDetailLogic", () => {
         onlineManager.setOnline(false);
         (NetInfo.fetch as jest.Mock).mockResolvedValue({ isConnected: false });
       });
-      afterEach(() => {
-        onlineManager.setOnline(true);
+      // Back online resumes the paused queries of the still-mounted hook: let
+      // their re-renders settle inside act before the cleanup unmounts it.
+      afterEach(async () => {
+        await act(async () => {
+          onlineManager.setOnline(true);
+        });
       });
 
       it("still queues a register instead of pausing the mutation", async () => {

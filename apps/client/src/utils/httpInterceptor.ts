@@ -1,3 +1,4 @@
+import { isSessionChanged } from "../api/tokenStoreErrors";
 import { ERROR_MESSAGES } from "../constants/errorMessages";
 import { createLogger } from "./logger";
 import { retry, RetryOptions } from "./retry";
@@ -250,6 +251,10 @@ export async function httpRequest<T = unknown>(
       if (timeoutId) {
         clearTimeout(timeoutId);
       }
+
+      // Dropped by the session guard (#902): nothing was sent. Never a
+      // timeout — a 408 would be retried with `retry`.
+      if (isSessionChanged(error)) throw error;
 
       // Gérer les erreurs d'abort (timeout)
       if (error instanceof Error && error.name === "AbortError") {

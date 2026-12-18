@@ -3,7 +3,7 @@
  * Utilise `select` au lieu de `include` pour limiter les champs récupérés
  */
 
-import { TrackCorrectionStatus } from "@prisma/client";
+import { Prisma, TrackCorrectionStatus } from "@prisma/client";
 
 /** Niveaux de compétition par discipline (source de vérité, #239). */
 export const competitionLevelsPerDisciplineSelect = {
@@ -1360,6 +1360,18 @@ export const accountStatusSelect = {
   club: { select: { disabledAt: true } },
 } as const;
 
+/** Password hash re-read under the user lock at login (#886). Never returned. */
+export const passwordOnlySelect = { password: true } as const;
+
+/** Password-reset stamp (#886). */
+export const tokensValidAfterSelect = { tokensValidAfter: true } as const;
+
+/** Status plus reset stamp, re-read under the user lock at rotation (#884, #886). */
+export const rotationStatusSelect = {
+  ...accountStatusSelect,
+  ...tokensValidAfterSelect,
+} as const;
+
 /**
  * Refresh-token rotation (#884): the token's own state and, for the response
  * and the status check, its user. The status is read again under the user
@@ -1372,6 +1384,7 @@ export const refreshTokenRotationSelect = {
   revoked: true,
   revokedAt: true,
   expiresAt: true,
+  createdAt: true,
   user: {
     select: {
       ...accountStatusSelect,
@@ -1408,6 +1421,18 @@ export const adminUserDeletionTargetSelect = {
   email: true,
   role: true,
   isStoreReview: true,
+} as const;
+
+/**
+ * Inactive-account purge (#991): what the warning e-mail needs (address,
+ * first name) and the dates its deletion date is computed from.
+ */
+export const inactiveAccountWarningSelect = {
+  id: true,
+  email: true,
+  firstName: true,
+  createdAt: true,
+  lastLoginAt: true,
 } as const;
 
 /** Back-office clubs table. Never select HelloAsso credentials. */
@@ -1791,4 +1816,57 @@ export const competitionTopTurnierIndexMatchSelect = {
     select: idOnlySelect,
     take: 1,
   },
+} as const;
+
+/**
+ * Upper bound of the active disciplines read per dance domain (#1022). The
+ * catalog holds a handful per domain (ADR-0026 lists at most six styles per
+ * federation family); the bound only keeps the nested read finite.
+ */
+export const DISCIPLINE_CATALOG_MAX_PER_DOMAIN = 100;
+
+/** A discipline as served by the public catalog (#1022). */
+export const disciplineCatalogSelect = {
+  code: true,
+  label: true,
+  aliases: true,
+} as const;
+
+/**
+ * A dance domain of the public catalog (#1022, ADR-0026): its capabilities
+ * and its ACTIVE disciplines in display order (code as tie-breaker, so the
+ * order is stable).
+ */
+export const danceDomainCatalogSelect = {
+  code: true,
+  label: true,
+  capabilities: true,
+  disciplines: {
+    where: { active: true },
+    orderBy: [{ position: "asc" }, { code: "asc" }],
+    select: disciplineCatalogSelect,
+    take: DISCIPLINE_CATALOG_MAX_PER_DOMAIN,
+  },
+  // `satisfies` rather than `as const`: Prisma rejects a readonly `orderBy`
+  // array, and the literals still narrow the result type.
+} satisfies Prisma.DanceDomainSelect;
+
+/**
+ * Legacy discipline columns of a user (#1023): the source of the
+ * `UserDiscipline` rows during the dual-write step (ADR-0026 §5, step 2).
+ */
+export const userDisciplineSourceSelect = {
+  category: true,
+  passportLevelLatin: true,
+  passportLevelStandard: true,
+  competitionLevelLatin: true,
+  competitionLevelStandard: true,
+  // Deprecated single level (#239): still read as a fallback, so mirrored.
+  competitionLevel: true,
+} as const;
+
+/** Discipline id and stable code, to resolve codes to ids (#1023). */
+export const disciplineCodeSelect = {
+  id: true,
+  code: true,
 } as const;

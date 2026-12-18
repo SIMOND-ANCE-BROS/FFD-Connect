@@ -10,10 +10,10 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/react": "^7.0.1",
-    "@astrojs/starlight": "^0.42.6",
-    "astro": "^7.4.1",
-    "cookie": "^2.0.1",
+    "@astrojs/react": "^7.1.4",
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.14",
+    "cookie": "^2.0.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

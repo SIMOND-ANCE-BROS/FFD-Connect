@@ -14,6 +14,9 @@ import { ThrottlerUserGuard } from "./../src/common/guards/throttler-user.guard"
 import { MetricsService } from "./../src/common/metrics/metrics.service";
 import { SyncProcessor } from "./../src/competitions/sync.processor";
 import { UPLOADS_FALLBACK_PREFIX_EXCLUDE } from "./../src/tracks/uploads-fallback.controller";
+import { UsageRetentionService } from "./../src/analytics/usage-retention.service";
+import { HealthDataRetentionService } from "./../src/licenses/health-data-retention.service";
+import { InactiveAccountPurgeService } from "./../src/users/inactive-account-purge.service";
 
 /**
  * Configure l'application de test avec la même configuration que main.ts
@@ -40,6 +43,26 @@ const mockQueue = {
 };
 
 /**
+ * Retention and purge passes that query the database when the app boots
+ * (#1113). Only their boot trigger is switched off: the services stay real,
+ * so a spec can still call their methods (e.g. `aggregatedUntil`). Their
+ * hourly `@Cron` never fires during a test run.
+ */
+const BOOT_PASS_SERVICES = [
+  UsageRetentionService,
+  HealthDataRetentionService,
+  InactiveAccountPurgeService,
+];
+
+function disableBootPasses(): void {
+  for (const service of BOOT_PASS_SERVICES) {
+    jest
+      .spyOn(service.prototype, "onModuleInit")
+      .mockImplementation(() => undefined);
+  }
+}
+
+/**
  * Applies standard overrides to prevent background services and
  * open handles from interfering with e2e tests.
  * BullMQ uses real Redis (available in CI) — we only mock the queues
@@ -48,13 +71,13 @@ const mockQueue = {
 export function applyE2EOverrides(
   builder: TestingModuleBuilder,
 ): TestingModuleBuilder {
+  disableBootPasses();
   return (
     builder
       .overrideProvider(SessionCleanupService)
       .useValue({
         onModuleInit: jest.fn(),
         cleanupExpiredSessions: jest.fn(),
-        cleanupUserSessions: jest.fn(),
         manualCleanup: jest.fn(),
       })
       // Results notification pass (#713): no boot pass against the test DB.

@@ -43,3 +43,22 @@ export function isTokenStoreUnavailable(
     (error instanceof Error && error.name === "TokenStoreUnavailableError")
   );
 }
+
+/**
+ * A request or queued action dropped by the session guard (#902): it was
+ * started under another identity than the current one, or while the identity
+ * was being changed (login, logout, either end of a support access). Nothing
+ * was sent. Never a timeout nor a network error: callers must not retry it,
+ * wake the backend for it, nor fall back to the offline queue.
+ */
+export class SessionChangedError extends Error {
+  constructor() {
+    super("Identity changed since the action started");
+    this.name = "SessionChangedError";
+  }
+}
+
+/** Structural check, like isTokenStoreUnavailable. */
+export function isSessionChanged(error: unknown): error is SessionChangedError {
+  return error instanceof Error && error.name === "SessionChangedError";
+}

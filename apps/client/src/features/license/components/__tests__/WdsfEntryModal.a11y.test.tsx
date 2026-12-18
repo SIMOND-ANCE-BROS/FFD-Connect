@@ -2,7 +2,6 @@ import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 import { announce } from "../../../../utils/announce";
 import { WdsfEntryModal } from "../WdsfEntryModal";
-import { preloadReactNative } from "../../../../__tests__/mocks/preloadReactNative";
 
 // Screen-reader contract of the WDSF licence modal (RGAA, issue #22).
 
@@ -23,8 +22,6 @@ const theme = {
   dark: false,
   colors: { ffdBlue: "#004fe3", error: "#d00" },
 } as never;
-
-preloadReactNative("Modal", "TextInput");
 
 describe("WdsfEntryModal accessibility", () => {
   const onClose = jest.fn();

@@ -21,6 +21,7 @@ import { usage } from "./analytics/usage";
 import { refreshSession } from "../api/sessionRefresh";
 import { getAccessToken, getSessionGeneration } from "../api/tokenStore";
 import { isTokenStoreUnavailable } from "../api/tokenStoreErrors";
+import { isSameSession } from "../utils/sessionGeneration";
 
 const logger = createLogger("api");
 
@@ -30,25 +31,17 @@ const api: AxiosInstance = axios.create({
 });
 
 /**
- * Identity generation (tokenStore) the request was first sent under (#893).
- * Kept on the config, so every retry/replay below — which re-sends that same
- * config — carries it.
- */
-interface SessionStamp {
-  _sessionGeneration?: number;
-}
-
-/**
  * Cancels a request that would go out under another identity than the one it
  * was started for (#893): a wake replay, 401 replay, 429 retry or network/5xx
  * retry landing after a login, a logout, an expired session or either end of
  * a support access. Without it the replay would re-read the token and send
- * account A's write (registration, partner name…) as account B. A cancel
+ * account A's write (registration, partner name…) as account B. A stamp taken
+ * while an identity change was under way is refused too (#902). A cancel
  * (ERR_CANCELED) is never retried, woken for, nor queued offline
  * (registrationQueue `isNetworkError`).
  */
-function assertSameSession(config: SessionStamp): void {
-  if (config._sessionGeneration !== getSessionGeneration()) {
+function assertSameSession(config: AxiosRequestConfig): void {
+  if (!isSameSession(config._sessionGeneration)) {
     throw new CanceledError("Identity changed since the request was sent");
   }
 }
@@ -69,9 +62,8 @@ api.interceptors.request.use(
 
     // First dispatch: stamp it with the current identity generation. A retry
     // or replay keeps its stamp and is cancelled once the identity moved on.
-    const stamped = config as typeof config & SessionStamp;
-    stamped._sessionGeneration ??= getSessionGeneration();
-    assertSameSession(stamped);
+    config._sessionGeneration ??= getSessionGeneration();
+    assertSameSession(config);
 
     // Inject Auth Token (from SecureStore via tokenStore)
     try {
@@ -88,7 +80,7 @@ api.interceptors.request.use(
     }
     // The token read is async: an identity change landing meanwhile may have
     // handed over the next account's token (or none). Never send it as such.
-    assertSameSession(stamped);
+    assertSameSession(config);
 
     return config;
   },

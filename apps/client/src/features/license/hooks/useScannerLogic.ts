@@ -7,6 +7,11 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { analytics } from "../../../services/analytics";
 import { createLogger } from "../../../utils/logger";
+import { isSessionChanged } from "../../../api/tokenStoreErrors";
+import {
+  currentSessionGeneration,
+  isSameSession,
+} from "../../../utils/sessionGeneration";
 import { CheckinResponse, CheckinService } from "../services/CheckinService";
 import {
   checkInOffline,
@@ -120,9 +125,12 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
       setIsActive(false);
       setIsLoading(true);
       setError(null);
+      // Identity the scan belongs to (#902): never queued for the next one.
+      const sessionGeneration = currentSessionGeneration();
 
       try {
-        logger.debug("Processing Code:", data);
+        // Not the payload: it identifies the licensee (#990).
+        logger.debug("Processing code");
         const response = await CheckinService.checkIn(competitionId, data);
         setResult(response);
         const hasSuccess = response.registrations.some(
@@ -138,14 +146,23 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
         // status code 404 » d'axios.
         // No answer at all (gym without network): verify the rotating QR
         // offline and queue the check-in for the next reconnect (#24).
-        if (axios.isAxiosError(err) && !err.response) {
-          setOfflineResult(
-            await checkInOffline({
-              qrData: data,
-              endpoint: `POST /competitions/${competitionId}/checkin`,
-              competitionId,
-            }),
-          );
+        // Identity changed since the scan (#902): the screen belongs to the
+        // previous session — nothing to queue, nothing to show. A cancelled
+        // request is not a network failure.
+        if (!isSameSession(sessionGeneration)) return;
+        if (axios.isAxiosError(err) && !err.response && !axios.isCancel(err)) {
+          try {
+            setOfflineResult(
+              await checkInOffline({
+                qrData: data,
+                endpoint: `POST /competitions/${competitionId}/checkin`,
+                competitionId,
+                sessionGeneration,
+              }),
+            );
+          } catch (offlineError) {
+            if (!isSessionChanged(offlineError)) throw offlineError;
+          }
           return;
         }
         let message = "Une erreur est survenue lors du scan.";

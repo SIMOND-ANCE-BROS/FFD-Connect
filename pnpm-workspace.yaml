@@ -53,14 +53,36 @@ overrides:
   axios: '^1.20.0'
   fast-xml-builder: '>=1.1.7'
   fast-uri: '^4.2.3'
-  astro: '^7.2.8'
+  # astro ^7.4.7: GHSA-mh32-jxcr-mh9f (XSS, fixed in 7.4.5). The 7.4 line needs
+  # Node >=22.23.4 (.nvmrc, apps/client/eas.json) or `astro build` refuses to run.
+  astro: '^7.4.7'
   # shell-quote GHSA-pqg4-j6r4-53mv (CRITICAL, 2026-10) — quote() injection, fixed in 1.11.0.
   # Dependents: launch-editor (^1.8.4), react-devtools-core (^1.6.1).
   'shell-quote@<1.11.0': '^1.11.0'
   devalue: '^5.9.2'
   form-data: '>=4.0.6'
   '@grpc/grpc-js': '^1.14.5'
-  ws: '>=8.21.0'
+  # ws GHSA-37g9-w4hg-h9qr (high, 2026-12, unbounded automatic pong -> memory
+  # exhaustion) fixed in 8.23.0 (#1069). Was `>=8.21.0`: every copy (including
+  # dependents asking for ws 6/7) already resolved to 8.x; `^8.23.1` keeps that
+  # and bounds the line, so no jump to a future 9.x.
+  ws: '^8.23.1'
+  # minimatch GHSA-g3hv-75wg-m249 (>=7.0.0 <11.0.1), GHSA-c859-jr93-m5j4
+  # (>=7.4.0 <11.0.8), GHSA-3924-r96c-gp9w (>=11.0.6 <11.0.10). Every 7.x-11.0.9
+  # copy goes to the 11 line; 3.x (eslint 9, glob 7...) is outside the ranges and
+  # stays. Direct users kept on 10.x by their range (@expo/fingerprint,
+  # @stryker-mutator/core) only use minimatch(), Minimatch#match/hasMagic,
+  # .pattern/.negate, all still in 11.
+  'minimatch@>=7.0.0 <11.0.10': '^11.0.10'
+  # glob 10/13 read Minimatch#set entries as RegExp, which minimatch 11 no longer
+  # produces -> globs with wildcards would match nothing. glob 14 is the first
+  # line built on minimatch 11 with the same named API (glob, globSync, Glob,
+  # hasMagic). Dependents: @expo/* and @nestjs/cli (^13), rimraf 5 (^10, via
+  # google-gax, not loaded at runtime). glob 9.3.5 (babel-plugin-module-resolver)
+  # is left out on purpose: the plugin uses glob's default export, gone since
+  # glob 10, and only calls it for a wildcard `root` option, which the client
+  # babel config does not set.
+  'glob@>=10.0.0 <14': '^14.0.6'
   # Planchers de sécurité Dependabot (2026-07) — deps transitives/dev.
   # Volontairement absents (le correctif casse plus qu'il ne répare) :
   #  - (ajv : exclusion levee le 2026-10-22, voir plus bas)
@@ -77,7 +99,10 @@ overrides:
   # websocket-driver GHSA-xv26-6w52-cph6 (CRITICAL, 2026) — transitive via
   # faye-websocket <- @firebase/database (firebase-admin + @react-native-firebase).
   # 0.7.5 (2026-06) is the patched release and satisfies faye-websocket's >=0.5.1 range.
-  websocket-driver: '>=0.7.5'
+  # 2026-12 (#1069): five more advisories on 0.7.5 (GHSA-v36f-rjg3-3v46 CRITICAL,
+  # GHSA-9g4r-f5gq-qjrr, GHSA-c4gv-fww2-jp3r, GHSA-7487-9gcw-9w8w,
+  # GHSA-v674-7268-hvqh), fixed in 0.8.0/0.8.1 only. Still within faye-websocket's range.
+  'websocket-driver@<0.8.3': '0.8.3'
 
   # Planchers de sécurité ajoutés le 2026-08-29 — tous transitifs, tous avec un
   # correctif publié en amont. Ce qui reste non couvert (`image-size`, aucun
@@ -107,7 +132,12 @@ overrides:
   # ligne ne corrigeait rien et cassait la suite. Meme classe de piege que
   # l'exclusion `uuid` documentee plus haut.
   'deepmerge-ts@<8.0.0': '8.0.0'
-  'engine.io@>=4.1.0 <6.6.10': '6.6.10'
+  # engine.io GHSA-v775-f652-7rv6 (high, 2026-11, DoS via unhandled upgrade
+  # error) fixed in 6.6.12 — same 6.6 line (#1064).
+  'engine.io@>=4.1.0 <6.6.13': '6.6.13'
+  # cross-spawn GHSA-ghv9-86vm-4v8m (critical, 2026-11, command injection on
+  # Windows batch files) fixed in 7.1.0 — stay on the 7.x line (8.0.0 exists).
+  'cross-spawn@>=7.0.0 <7.1.2': '7.1.2'
   'nanoid@<3.3.18': '3.3.18'
   'postcss@<=8.5.22': '8.5.23'
   'sharp@<0.35.4': '0.35.4'
@@ -298,12 +328,11 @@ overrides:
   # GHSA-f72v-6w45-q472 moderates) : corrige en 8.12.2 dans la ligne 8.
   'undici@>=8.0.0 <8.12.2': '^8.12.2'
   #
-  # zod (GHSA-mrhx-c7xc-m3w5 high) : corrige en 4.6.6, apps/client declare
-  # ^4.6.6. La copie 3.25.76 tiree par @expo/cli (^3.25.76, y compris dans la
-  # derniere 57.0.x) n'a AUCUN correctif dans la ligne 3 : la forcer en 4.x
-  # casserait l'outillage Expo (API differente). Exception datee dans
-  # audit-exceptions.json, comme @azure/msal-node (correctif uniquement en
-  # 7.1.0, alors que @azure/identity 4.x declare ^6.0.0).
+  # zod : corrige en 4.6.6, apps/client declare ^4.6.6. La copie 3.25.76
+  # (aucun correctif dans la ligne 3) n'etait tiree que par @expo/cli, qui
+  # n'en depend plus depuis la 57.0.33 (lockfile re-resolu en 57.0.35, #1086).
+  # Pas d'override : si une copie 3.x revient, ne pas la forcer en 4.x (API
+  # differente), mais remonter le paquet parent.
 
   # Planchers ajoutes le 2026-10-28 (issue #828) — exceptions arrivant a
   # echeance dans audit-exceptions.json.

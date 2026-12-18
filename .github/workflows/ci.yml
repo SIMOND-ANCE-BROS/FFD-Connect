@@ -823,6 +823,16 @@ jobs:
             ffd-connect-backend:ci-scan \
             node /check/check.mjs /app/apps/backend/node_modules /check/pnpm-lock.yaml
 
+      # Value imports of @ffd-connect/shared resolve in the image (#1035). Loads
+      # a compiled module that imports the package at runtime: fails if the
+      # build rewrites the import into a relative path (tsconfig `paths` alias)
+      # or if the deploy stage stops copying the package's dist. A few seconds,
+      # no network.
+      - name: Shared package resolves in the image
+        run: |
+          docker run --rm --network none ffd-connect-backend:ci-scan \
+            node -e 'const { knownCapabilities } = require("./dist/src/disciplines/dance-capabilities.js"); const got = knownCapabilities(["COUPLE", "BATTLE"]); if (got.join() !== "COUPLE") { console.error("Shared package check failed: expected [COUPLE], got " + JSON.stringify(got)); process.exit(1); }'
+
       # Trivy (#486) on the image built above. Two passes, one vulnerability DB:
       # 1. GATE (blocking): HIGH/CRITICAL with a fix available, on everything
       #    EXCEPT the backend's own node_modules — Alpine packages (apk) and the
@@ -881,7 +891,7 @@ jobs:
           && steps.trivy-report.outcome == 'success'
           && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
+        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           sarif_file: ${{ runner.temp }}/trivy-backend.sarif
           category: trivy-backend-image

@@ -11,7 +11,7 @@ import { applyE2EOverrides, configureTestApp } from "./test-app.factory";
 
 /**
  * Tests E2E supplémentaires pour les compétitions
- * Scénarios critiques supplémentaires non couverts dans competitions.e2e-spec.ts
+ * Scénarios critiques supplémentaires non couverts dans competitions-db.e2e-spec.ts
  */
 describe("CompetitionsController - Additional Scenarios (e2e)", () => {
   let app: INestApplication;

@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from "@nestjs/common";
 import {
   LicenseRenewalDocumentType,
@@ -12,6 +11,7 @@ import {
 } from "@prisma/client";
 import { effectiveImpersonationEnd } from "../auth/impersonation-session";
 import { hasRole, rolesOf, withActiveRole } from "../auth/roles";
+import { wrongPasswordRefusal } from "../auth/wrong-password";
 import { userRolesClubSelect } from "../utils/prisma-selects";
 import { clubMembersScopeOf } from "../competitions/competition-organizer";
 import * as bcrypt from "bcrypt";
@@ -163,6 +163,53 @@ function totalParticipantsOf(details: Prisma.JsonValue): number | null {
     return typeof total === "number" ? total : null;
   }
   return null;
+}
+
+/**
+ * Cap of each list of the RGPD export (#1048). A list over its cap is cut to
+ * its most recent rows and reported in `truncatedLists` with its real total,
+ * never cut silently. Keys are the list names as they appear in `data`.
+ */
+const EXPORT_LIST_LIMITS = {
+  registrations: 500,
+  registrationsAsPartner: 500,
+  partnershipsAsUser1: 100,
+  partnershipsAsUser2: 100,
+  notifications: 500,
+  deviceTokens: 50,
+  notificationPrefs: 50,
+  trackCorrectionsProposed: 500,
+  licenseRenewalRequests: 100,
+  soloTeamMemberships: 100,
+  seatBookings: 500,
+  submittedTracks: 500,
+  // Worst case for ONE device: revoked refresh tokens are kept until they
+  // expire (#885, 30 days) and the client rotates only when its 60 min access
+  // token is refused, so at most 30 d x 24 h = 720 rows per device in
+  // continuous use. The number of devices has no bound: beyond one device
+  // used around the clock, the list is reported as truncated.
+  refreshTokens: 720,
+  parentalConsents: 100,
+  results: 1000,
+  bugReports: 200,
+  impersonationsReceived: 200,
+  healthDataAccesses: 500,
+} as const;
+
+type ExportList = keyof typeof EXPORT_LIST_LIMITS;
+
+/** Lists whose total exceeds their cap, with the number exported and the total. */
+function truncatedListsOf(
+  totals: Record<ExportList, number>,
+): Partial<Record<ExportList, { exported: number; total: number }>> {
+  return Object.fromEntries(
+    (Object.keys(EXPORT_LIST_LIMITS) as ExportList[])
+      .filter((list) => totals[list] > EXPORT_LIST_LIMITS[list])
+      .map((list) => [
+        list,
+        { exported: EXPORT_LIST_LIMITS[list], total: totals[list] },
+      ]),
+  );
 }
 
 @Injectable()
@@ -525,21 +572,27 @@ export class UsersService {
         registrations: {
           select: EXPORT_REGISTRATION_SELECT,
           orderBy: { createdAt: "desc" },
-          take: 500,
+          take: EXPORT_LIST_LIMITS.registrations,
         },
         // Inscriptions où l'utilisateur est le partenaire (#251) : contexte
         // de l'épreuve, sans les données du licencié qui a inscrit le couple.
         registrationsAsPartner: {
           select: partnerRegistrationExportSelect,
           orderBy: { createdAt: "desc" },
-          take: 500,
+          take: EXPORT_LIST_LIMITS.registrationsAsPartner,
         },
-        partnershipsAsUser1: { select: EXPORT_PARTNERSHIP_SELECT, take: 100 },
-        partnershipsAsUser2: { select: EXPORT_PARTNERSHIP_SELECT, take: 100 },
+        partnershipsAsUser1: {
+          select: EXPORT_PARTNERSHIP_SELECT,
+          take: EXPORT_LIST_LIMITS.partnershipsAsUser1,
+        },
+        partnershipsAsUser2: {
+          select: EXPORT_PARTNERSHIP_SELECT,
+          take: EXPORT_LIST_LIMITS.partnershipsAsUser2,
+        },
         notifications: {
           select: { title: true, body: true, isRead: true, createdAt: true },
           orderBy: { createdAt: "desc" },
-          take: 500,
+          take: EXPORT_LIST_LIMITS.notifications,
         },
         // Appareils enregistrés pour les notifications push : un token FCM est
         // un identifiant d'appareil, donc une donnée personnelle au sens de
@@ -549,7 +602,7 @@ export class UsersService {
         deviceTokens: {
           select: deviceTokenExportSelect,
           orderBy: { lastSeenAt: "desc" },
-          take: 50,
+          take: EXPORT_LIST_LIMITS.deviceTokens,
         },
         // Réglages de notification explicitement enregistrés. L'absence de
         // ligne n'est pas une donnée manquante : elle signifie « défaut du
@@ -558,14 +611,14 @@ export class UsersService {
         notificationPrefs: {
           select: notificationPreferenceExportSelect,
           orderBy: { updatedAt: "desc" },
-          take: 50,
+          take: EXPORT_LIST_LIMITS.notificationPrefs,
         },
         // Propositions de correction de musiques : le contenu soumis (valeurs,
         // commentaire) et la décision, sans l'identité de l'administrateur.
         trackCorrectionsProposed: {
           select: trackCorrectionExportSelect,
           orderBy: { createdAt: "desc" },
-          take: 500,
+          take: EXPORT_LIST_LIMITS.trackCorrectionsProposed,
         },
         // Demandes de renouvellement de licence (#241) : statut, dates et,
         // par document, type, date de dépôt et données lues — filtrées plus
@@ -574,30 +627,31 @@ export class UsersService {
         licenseRenewalRequests: {
           select: licenseRenewalRequestExportSelect,
           orderBy: { createdAt: "desc" },
-          take: 100,
+          take: EXPORT_LIST_LIMITS.licenseRenewalRequests,
         },
         soloTeamMemberships: {
           select: soloTeamMembershipExportSelect,
           orderBy: { createdAt: "desc" },
-          take: 100,
+          take: EXPORT_LIST_LIMITS.soloTeamMemberships,
         },
         seatBookings: {
           select: seatBookingExportSelect,
           orderBy: { createdAt: "desc" },
-          take: 500,
+          take: EXPORT_LIST_LIMITS.seatBookings,
         },
         // Musiques proposées (#251) : nom filtré plus bas (publicTrackName).
         submittedTracks: {
           select: submittedTrackExportSelect,
           orderBy: { createdAt: "desc" },
-          take: 500,
+          take: EXPORT_LIST_LIMITS.submittedTracks,
         },
         // Sessions de connexion (#251) : métadonnées seulement, jamais le
-        // hash du token (secret d'authentification).
+        // hash du token (secret d'authentification). Plafond calé sur le pire
+        // cas d'un appareil : cf. EXPORT_LIST_LIMITS.
         refreshTokens: {
           select: refreshTokenExportSelect,
           orderBy: { createdAt: "desc" },
-          take: 100,
+          take: EXPORT_LIST_LIMITS.refreshTokens,
         },
         // Consentement parental (#61) : statut, dates, version des CGU et
         // adresse MASQUÉE du parent. Ni le hash du jeton (secret), ni
@@ -605,48 +659,84 @@ export class UsersService {
         parentalConsents: {
           select: parentalConsentExportSelect,
           orderBy: { requestedAt: "desc" },
-          take: 100,
+          take: EXPORT_LIST_LIMITS.parentalConsents,
         },
         // AdminAuditLog volontairement absent : cf. arbitrages ci-dessus.
+        // Totals of the capped lists, to report truncation (#1048).
+        _count: {
+          select: {
+            registrations: true,
+            registrationsAsPartner: true,
+            partnershipsAsUser1: true,
+            partnershipsAsUser2: true,
+            notifications: true,
+            deviceTokens: true,
+            notificationPrefs: true,
+            trackCorrectionsProposed: true,
+            licenseRenewalRequests: true,
+            soloTeamMemberships: true,
+            seatBookings: true,
+            submittedTracks: true,
+            refreshTokens: true,
+            parentalConsents: true,
+          },
+        },
       },
     });
     if (!user) {
       throw new NotFoundException("Utilisateur introuvable");
     }
     // Tables sans relation Prisma vers User : requêtes dédiées, bornées.
-    const [results, bugReports, impersonations, healthDataAccesses] =
-      await Promise.all([
-        this.prisma.result.findMany({
-          // Held, or as the couple's recognised second member (#652).
-          where: { OR: [{ userId }, { partnerUserId: userId }] },
-          select: resultExportSelect,
-          orderBy: { createdAt: "desc" },
-          take: 1000,
-        }),
-        this.prisma.bugReport.findMany({
-          where: { userId },
-          select: bugReportExportSelect,
-          orderBy: { createdAt: "desc" },
-          take: 200,
-        }),
-        // Impersonations ciblant l'utilisateur : rôle de l'auteur, jamais son
-        // identité (cf. arbitrages ci-dessus).
-        this.prisma.impersonationLog.findMany({
-          where: { targetUserId: userId },
-          select: impersonationLogExportSelect,
-          orderBy: { startedAt: "desc" },
-          take: 200,
-        }),
-        // Accès à ses données de santé (#732, art. 15) : qualité de l'auteur,
-        // jamais son identité. Lu AVANT la trace de cet export, qui figurera
-        // donc dans l'export suivant. Rétention 1 an : 500 lignes suffisent.
-        this.prisma.healthDataAccessLog.findMany({
-          where: { subjectUserId: userId },
-          select: healthDataAccessLogExportSelect,
-          orderBy: { createdAt: "desc" },
-          take: 500,
-        }),
-      ]);
+    const [
+      results,
+      bugReports,
+      impersonations,
+      healthDataAccesses,
+      resultsTotal,
+      bugReportsTotal,
+      impersonationsTotal,
+      healthDataAccessesTotal,
+    ] = await Promise.all([
+      this.prisma.result.findMany({
+        // Held, or as the couple's recognised second member (#652).
+        where: { OR: [{ userId }, { partnerUserId: userId }] },
+        select: resultExportSelect,
+        orderBy: { createdAt: "desc" },
+        take: EXPORT_LIST_LIMITS.results,
+      }),
+      this.prisma.bugReport.findMany({
+        where: { userId },
+        select: bugReportExportSelect,
+        orderBy: { createdAt: "desc" },
+        take: EXPORT_LIST_LIMITS.bugReports,
+      }),
+      // Impersonations ciblant l'utilisateur : rôle de l'auteur, jamais son
+      // identité (cf. arbitrages ci-dessus).
+      this.prisma.impersonationLog.findMany({
+        where: { targetUserId: userId },
+        select: impersonationLogExportSelect,
+        orderBy: { startedAt: "desc" },
+        take: EXPORT_LIST_LIMITS.impersonationsReceived,
+      }),
+      // Accès à ses données de santé (#732, art. 15) : qualité de l'auteur,
+      // jamais son identité. Lu AVANT la trace de cet export, qui figurera
+      // donc dans l'export suivant. Rétention 1 an : 500 lignes suffisent.
+      this.prisma.healthDataAccessLog.findMany({
+        where: { subjectUserId: userId },
+        select: healthDataAccessLogExportSelect,
+        orderBy: { createdAt: "desc" },
+        take: EXPORT_LIST_LIMITS.healthDataAccesses,
+      }),
+      // Totals of the lists above, to report truncation (#1048).
+      this.prisma.result.count({
+        where: { OR: [{ userId }, { partnerUserId: userId }] },
+      }),
+      this.prisma.bugReport.count({ where: { userId } }),
+      this.prisma.impersonationLog.count({ where: { targetUserId: userId } }),
+      this.prisma.healthDataAccessLog.count({
+        where: { subjectUserId: userId },
+      }),
+    ]);
     // Nom des pistes visées par les propositions : filtré comme partout côté
     // non-admin. L'export ne doit pas démasquer une piste modérée (titre
     // masqué ou piste blacklistée) que l'utilisateur a pu cibler.
@@ -654,8 +744,16 @@ export class UsersService {
       trackCorrectionsProposed,
       licenseRenewalRequests,
       submittedTracks,
+      _count: totals,
       ...rest
     } = user;
+    const truncatedLists = truncatedListsOf({
+      ...totals,
+      results: resultsTotal,
+      bugReports: bugReportsTotal,
+      impersonationsReceived: impersonationsTotal,
+      healthDataAccesses: healthDataAccessesTotal,
+    });
     // Each exported medical certificate reading is traced (#63) before the
     // export leaves; no trace, no export.
     await this.healthAccess.record(
@@ -678,6 +776,9 @@ export class UsersService {
     return {
       format: "ffd-connect-export-v1",
       exportedAt: new Date().toISOString(),
+      // Capped lists cut to their most recent rows (#1048): list name ->
+      // { exported, total }. Empty when the export is complete.
+      truncatedLists,
       data: {
         ...rest,
         licenseRenewalRequests: licenseRenewalRequests.map(
@@ -741,7 +842,7 @@ export class UsersService {
     }
     const passwordValid = await bcrypt.compare(password, user.password);
     if (!passwordValid) {
-      throw new UnauthorizedException("Mot de passe incorrect");
+      throw wrongPasswordRefusal("Mot de passe incorrect");
     }
     await this.accountDeletion.deleteAccount(userId);
   }

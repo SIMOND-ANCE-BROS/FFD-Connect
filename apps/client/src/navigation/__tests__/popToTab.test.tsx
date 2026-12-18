@@ -12,7 +12,6 @@ import { act, render } from "@testing-library/react-native";
 import React from "react";
 import { Text } from "react-native";
 import { create } from "zustand";
-import { preloadReactNative } from "../../__tests__/mocks/preloadReactNative";
 
 /**
  * #858: the competition detail opens the Career tab with
@@ -72,8 +71,6 @@ const Tab = createTabs<ParamListBase>();
 const Home = () => <Text>home-tab</Text>;
 const Career = () => <Text>career-tab</Text>;
 const Detail = () => <Text>detail</Text>;
-
-preloadReactNative("Animated");
 
 describe("popTo a tab, then a profile switch (#858)", () => {
   it("re-mounted tabs open on their first tab, not on the consumed param", async () => {

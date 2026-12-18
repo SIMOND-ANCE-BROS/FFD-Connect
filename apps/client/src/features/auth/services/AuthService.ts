@@ -19,6 +19,7 @@ import {
   type Tokens,
 } from "../../../api/tokenStore";
 import { isTokenStoreUnavailable } from "../../../api/tokenStoreErrors";
+import { isWrongPasswordRefusal } from "../../../api/wrongPassword";
 import {
   devicePreferencesOf,
   loggedOutConfigOf,
@@ -26,6 +27,7 @@ import {
 } from "./accountData";
 import { clearLicenseSnapshot } from "../../license/utils/licenseSnapshot";
 import { runSessionEndCleanups } from "../../../services/sessionCleanup";
+import { subjectOf } from "../../../utils/jwtSubject";
 import { revokeRefreshTokenInBackground } from "./refreshTokenRevocation";
 import {
   deleteLocalPushToken,
@@ -435,18 +437,22 @@ export const AuthService = {
       const currentConfig = await AuthService.getAuthConfig();
       const roles = rolesFrom(user);
 
-      // Defence in depth (#892): the new account starts from an empty server
-      // cache (memory + persisted copy) and per-account state, whatever a
-      // previous session left behind. Only once the credentials are accepted
-      // — a failed attempt changes nothing — and before the new tokens, so
-      // nothing refetched in between can be this account's. Never throws.
-      await runSessionEndCleanups();
       // Another account than the previous one (#940): none of its local
       // profile nor device-side data crosses over. Before the new tokens.
       const base = await sessionBaseFor(currentConfig, user.id);
       // Tokens first, explicitly (saveAuthConfig writes preferences only):
       // isLoggedIn must never be persisted without the session behind it.
-      await setTokens({ authToken: access_token, refreshToken: refresh_token });
+      // Defence in depth (#892): the new account starts from an empty server
+      // cache (memory + persisted copy) and per-account state, whatever a
+      // previous session left behind. Only once the credentials are accepted
+      // — a failed attempt changes nothing — and before the new tokens, so
+      // nothing refetched in between can be this account's. Inside the
+      // identity change (#902): a request of the previous session settling
+      // after the purge no longer passes for current. Never throws.
+      await setTokens(
+        { authToken: access_token, refreshToken: refresh_token },
+        runSessionEndCleanups,
+      );
       // The refresh token a biometric lock kept for this same account is now
       // unreachable (#942); another account's went in sessionBaseFor.
       if (isSameAccount(currentConfig, user.id)) {
@@ -505,7 +511,8 @@ export const AuthService = {
         message = "Identifiant ou mot de passe incorrect";
       }
 
-      logger.info("Login attempt", { email: username });
+      // Never the identifier: it is an e-mail, personal data (#990).
+      logger.info("Login attempt failed", { status });
       throw new Error(message); // Propagate to UI with friendly message
     }
   },
@@ -538,11 +545,14 @@ export const AuthService = {
       const currentConfig = await AuthService.getAuthConfig();
       const roles = rolesFrom(user);
 
-      // Same as login (#892): a new account starts from an empty cache.
-      await runSessionEndCleanups();
       // A new account is never the previous one (#940).
       const base = await sessionBaseFor(currentConfig, user.id);
-      await setTokens({ authToken: access_token, refreshToken: refresh_token });
+      // Same as login (#892, #902): a new account starts from an empty
+      // cache, purged inside the identity change.
+      await setTokens(
+        { authToken: access_token, refreshToken: refresh_token },
+        runSessionEndCleanups,
+      );
       if (isSameAccount(currentConfig, user.id)) {
         revokeReplacedRefreshToken(currentConfig, refresh_token);
       }
@@ -579,7 +589,8 @@ export const AuthService = {
       // repasser par login(), donc sans cet appel il n'enregistrerait son
       // appareil qu'à sa deuxième session.
       void registerDeviceTokenForPush();
-      logger.info(`User registered: ${email} (Role: ${user.role})`);
+      // Role only: the e-mail is personal data (#990).
+      logger.info(`User registered (Role: ${user.role})`);
     } catch (error: unknown) {
       let message = "Erreur lors de l'inscription";
 
@@ -699,7 +710,8 @@ export const AuthService = {
     // copy) and per-account state go, like at a logout. After the token
     // switch, so a refetch can only bring the target's data back.
     await runSessionEndCleanups();
-    logger.info(`Impersonation started → ${targetName}`);
+    // Not the target's name: personal data (#990).
+    logger.info("Impersonation started");
   },
 
   /**
@@ -1150,7 +1162,7 @@ export const AuthService = {
   forgotPassword: async (email: string): Promise<void> => {
     try {
       await api.post("/auth/forgot-password", { email });
-      logger.info(`Password reset requested for ${email}`);
+      logger.info("Password reset requested");
     } catch (error: unknown) {
       logger.error("Failed to request password reset", error);
       let message = "Erreur lors de la demande de réinitialisation.";
@@ -1217,7 +1229,8 @@ export const AuthService = {
         const status = error.response?.status;
         const errorData = error.response?.data as ApiErrorData | undefined;
 
-        if (status === 401) {
+        if (isWrongPasswordRefusal(status, errorData)) {
+          // 403 + code, not 401: no session refresh for a typo (#937).
           message = "Mot de passe actuel incorrect.";
         } else if (errorData?.errors && Array.isArray(errorData.errors)) {
           // Afficher les erreurs de validation du mot de passe
@@ -1277,22 +1290,6 @@ async function wipeDeletedAccountData(accessToken?: string): Promise<void> {
   // Server cache, per-account stores, Sentry user, export file… Never throws.
   await runSessionEndCleanups();
   logger.info("Deleted account's local data wiped");
-}
-
-/**
- * `sub` of a JWT, read WITHOUT verifying it: only to name a local key to
- * delete, never to trust anything. Undefined when unreadable.
- */
-function subjectOf(token: string | undefined): string | undefined {
-  try {
-    const payload = token?.split(".")[1];
-    if (!payload) return undefined;
-    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const { sub } = JSON.parse(atob(base64)) as { sub?: unknown };
-    return typeof sub === "string" && sub.length > 0 ? sub : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /**

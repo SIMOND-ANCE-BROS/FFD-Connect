@@ -1,9 +1,20 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      // Bundled from source (#1035): the package is linked into node_modules
+      // as CommonJS `dist`, which Vite would not pre-bundle (linked packages
+      // count as source). Same path as `paths` in tsconfig.json.
+      '@ffd-connect/shared': fileURLToPath(
+        new URL('../../packages/shared/src/index.ts', import.meta.url),
+      ),
+    },
+  },
   build: { sourcemap: false },
   test: {
     environment: 'jsdom',

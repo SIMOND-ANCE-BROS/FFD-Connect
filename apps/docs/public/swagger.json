@@ -1309,10 +1309,7 @@
             }
           },
           "401": {
-            "description": "Mot de passe actuel incorrect"
-          },
-          "403": {
-            "description": "Accès interdit - Permissions insuffisantes",
+            "description": "Non authentifié - Token manquant ou invalide",
             "content": {
               "application/json": {
                 "schema": {
@@ -1320,20 +1317,23 @@
                   "properties": {
                     "statusCode": {
                       "type": "number",
-                      "example": 403
+                      "example": 401
                     },
                     "message": {
                       "type": "string",
-                      "example": "Forbidden resource"
+                      "example": "Unauthorized"
                     },
                     "error": {
                       "type": "string",
-                      "example": "Forbidden"
+                      "example": "Unauthorized"
                     }
                   }
                 }
               }
             }
+          },
+          "403": {
+            "description": "Mot de passe actuel incorrect (`code: WRONG_PASSWORD`), impersonation ou compte de revue store"
           },
           "404": {
             "description": "Ressource non trouvée",
@@ -7496,31 +7496,10 @@
             }
           },
           "401": {
-            "description": "Mot de passe incorrect"
+            "description": "Session invalide ou expirée"
           },
           "403": {
-            "description": "Accès interdit - Permissions insuffisantes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "statusCode": {
-                      "type": "number",
-                      "example": 403
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "Forbidden resource"
-                    },
-                    "error": {
-                      "type": "string",
-                      "example": "Forbidden"
-                    }
-                  }
-                }
-              }
-            }
+            "description": "Mot de passe incorrect (`code: WRONG_PASSWORD`), impersonation ou compte de revue store"
           },
           "404": {
             "description": "Ressource non trouvée",
@@ -7630,7 +7609,7 @@
     },
     "/users/me/export": {
       "get": {
-        "description": "Retourne en un seul JSON les données personnelles de l'utilisateur connecté actuellement couvertes par l'export (profil dont date de désactivation, licence, demandes de renouvellement de licence, inscriptions y compris en tant que partenaire, résultats de compétition, partenariats, équipes solo, réservations de places, notifications, appareils, préférences, propositions de correction, musiques proposées, signalements, sessions de connexion en métadonnées, sessions d'impersonation reçues avec le seul rôle de leur auteur, accès à ses données de santé avec la seule qualité de leur auteur) — droit à la portabilité, RGPD art. 20. Ne contient jamais de secrets ni de données de tiers ; le journal d'audit d'administration en est exclu.",
+        "description": "Retourne en un seul JSON les données personnelles de l'utilisateur connecté actuellement couvertes par l'export (profil dont date de désactivation, licence, demandes de renouvellement de licence, inscriptions y compris en tant que partenaire, résultats de compétition, partenariats, équipes solo, réservations de places, notifications, appareils, préférences, propositions de correction, musiques proposées, signalements, sessions de connexion en métadonnées, sessions d'impersonation reçues avec le seul rôle de leur auteur, accès à ses données de santé avec la seule qualité de leur auteur) — droit à la portabilité, RGPD art. 20. Ne contient jamais de secrets ni de données de tiers ; le journal d'audit d'administration en est exclu. Chaque liste est plafonnée à ses entrées les plus récentes : une liste qui dépasse son plafond figure dans `truncatedLists` avec le nombre exporté et son total.",
         "operationId": "UsersController_exportMyData",
         "parameters": [],
         "responses": {
@@ -22359,6 +22338,30 @@
         "tags": ["admin"]
       }
     },
+    "/disciplines": {
+      "get": {
+        "description": "Domaines (familles de danses de la fédération) dans l'ordre d'affichage, chacun avec ses capacités et ses disciplines actives. Public, sans authentification ; à garder en cache (Cache-Control : 1 h).",
+        "operationId": "DisciplinesController_getCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisciplineCatalogDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes (limite globale de débit)"
+          }
+        },
+        "summary": "Référentiel des domaines de danse et de leurs disciplines",
+        "tags": ["disciplines"]
+      }
+    },
     "/reports": {
       "post": {
         "description": "Permet de signaler un problème, bug ou suggestion avec une image optionnelle.",
@@ -34089,6 +34092,86 @@
           }
         },
         "required": ["competitionId", "eventCount", "eventsWithResults", "resultsStatus"]
+      },
+      "DanceCapability": {
+        "type": "string",
+        "enum": [
+          "COUPLE",
+          "TEAM",
+          "PASSPORT",
+          "COMPETITION_LEVELS",
+          "TEMPO_PLAYER",
+          "COMPETITION_SKATING"
+        ],
+        "description": "Fonctionnalités utilisées par le domaine. Une capacité inconnue de cette version du serveur n'est pas servie."
+      },
+      "DisciplineCatalogItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "LATIN",
+            "description": "Code stable de la discipline, clé utilisée par le code et les API"
+          },
+          "label": {
+            "type": "string",
+            "example": "Danses latines",
+            "description": "Libellé français, pour l'affichage seulement"
+          },
+          "aliases": {
+            "example": ["latin", "latins", "latine", "latines"],
+            "description": "Saisies libres et imports reconnus pour cette discipline, normalisés : minuscules, sans accents ni caractère non alphanumérique (« 10 danses » → « 10danses »)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["code", "label", "aliases"]
+      },
+      "DanceDomainCatalogItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "LATINES_STANDARDS",
+            "description": "Code stable du domaine (famille de danses)"
+          },
+          "label": {
+            "type": "string",
+            "example": "Latines & standards",
+            "description": "Libellé français, pour l'affichage seulement"
+          },
+          "capabilities": {
+            "type": "array",
+            "example": ["COUPLE", "PASSPORT"],
+            "description": "Fonctionnalités utilisées par le domaine. Une capacité inconnue de cette version du serveur n'est pas servie.",
+            "items": {
+              "$ref": "#/components/schemas/DanceCapability"
+            }
+          },
+          "disciplines": {
+            "description": "Disciplines actives du domaine, dans l'ordre d'affichage",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisciplineCatalogItemDto"
+            }
+          }
+        },
+        "required": ["code", "label", "capabilities", "disciplines"]
+      },
+      "DisciplineCatalogDto": {
+        "type": "object",
+        "properties": {
+          "domains": {
+            "description": "Domaines de danse dans l'ordre d'affichage, même ceux sans discipline active",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DanceDomainCatalogItemDto"
+            }
+          }
+        },
+        "required": ["domains"]
       },
       "NotificationPreferenceDto": {
         "type": "object",

@@ -117,7 +117,6 @@ describe("Results import HTTP access (integration, real DB)", () => {
       .useValue({
         onModuleInit: jest.fn(),
         cleanupExpiredSessions: jest.fn(),
-        cleanupUserSessions: jest.fn(),
         manualCleanup: jest.fn(),
       })
       .overrideGuard(ThrottlerGuard)

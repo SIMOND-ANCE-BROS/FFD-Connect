@@ -14,7 +14,10 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": ["vitest/globals", "@testing-library/jest-dom"]
+    "types": ["vitest/globals", "@testing-library/jest-dom"],
+    "paths": {
+      "@ffd-connect/shared": ["../../packages/shared/src/index.ts"]
+    }
   },
   "include": ["src", "vitest.setup.ts"]
 }

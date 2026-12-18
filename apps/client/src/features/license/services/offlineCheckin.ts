@@ -1,5 +1,8 @@
 import { Alert } from "react-native";
-import type { ReplayDecision } from "../../../hooks/useOfflineQueue";
+import type {
+  ReplayDecision,
+  ReplayRequest,
+} from "../../../hooks/useOfflineQueue";
 import { competitionsControllerFindOne } from "../../../api/generated";
 import api from "../../../services/api";
 import { EntryQrApi } from "../../../services/api/entry-qr-api";
@@ -10,6 +13,13 @@ import {
   type PendingMutation,
 } from "../../../services/offlineQueueStorage";
 import { createLogger } from "../../../utils/logger";
+import { getSessionOwner } from "../../../api/tokenStore";
+import { SessionChangedError } from "../../../api/tokenStoreErrors";
+import {
+  currentSessionGeneration,
+  isSameSession,
+  sessionConfig,
+} from "../../../utils/sessionGeneration";
 import {
   loadCheckinPolicy,
   saveCheckinPolicy,
@@ -124,13 +134,17 @@ interface ReplayResponse {
  * is told so.
  */
 export async function replayCheckin(
-  request: { endpoint: string; payload: unknown },
+  request: ReplayRequest,
   m: PendingMutation,
   now: Date = new Date(),
 ): Promise<void> {
   if (isExpired(m, now.getTime())) throw new OfflineCheckinExpiredError();
   const [, path] = request.endpoint.split(" ");
-  const response = await api.post<ReplayResponse>(path, request.payload);
+  const response = await api.post<ReplayResponse>(
+    path,
+    request.payload,
+    sessionConfig(request.sessionGeneration),
+  );
   const already = (response.data.registrations ?? []).some(
     (r) => r.status === "ALREADY_CHECKED_IN",
   );
@@ -187,14 +201,21 @@ interface OfflineCheckinRequest {
   payload?: Record<string, string>;
   competitionId?: string | null;
   now?: Date;
+  /**
+   * Identity the scan started under (#902): the check-in is queued only if it
+   * is still the current one, never for the next account.
+   */
+  sessionGeneration?: number;
 }
 
+/** @throws {SessionChangedError} when the identity changed since the scan. */
 export async function checkInOffline({
   qrData,
   endpoint,
   payload = {},
   competitionId,
   now = new Date(),
+  sessionGeneration = currentSessionGeneration(),
 }: OfflineCheckinRequest): Promise<OfflineCheckinResult> {
   // Rotating QR mandatory (#668): a static QR is refused whatever the keys.
   if (competitionId && !claimsEntryQr(qrData)) {
@@ -219,15 +240,24 @@ export async function checkInOffline({
   }
   let queued = false;
   if (endpoint && competitionId) {
-    const result = await enqueueMutation({
-      endpoint,
-      payload: { ...payload, qrData, scannedAt: now.toISOString() },
-      queryKeysToInvalidate: [],
-      kind: CHECKIN_KIND,
-      // Scanning the same licence twice offline queues it once.
-      collapseKey: `checkin:${competitionId}:${verdict.licenseId}`,
-      meta: { holderName: verdict.holderName },
-    });
+    const isCurrent = () => isSameSession(sessionGeneration);
+    if (!isCurrent()) throw new SessionChangedError();
+    const owner = await getSessionOwner();
+    // Re-checked under the queue lock (#902): an identity change purges the
+    // queue, an entry added after it would go out with the next token.
+    const result = await enqueueMutation(
+      {
+        endpoint,
+        payload: { ...payload, qrData, scannedAt: now.toISOString() },
+        queryKeysToInvalidate: [],
+        kind: CHECKIN_KIND,
+        // Scanning the same licence twice offline queues it once.
+        collapseKey: `checkin:${competitionId}:${verdict.licenseId}`,
+        meta: { holderName: verdict.holderName },
+        owner,
+      },
+      isCurrent,
+    );
     queued = result !== "collapsed";
     log.info(`Offline check-in ${result}`);
   }

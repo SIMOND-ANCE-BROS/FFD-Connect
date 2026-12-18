@@ -23,6 +23,8 @@ import { clearOfflineQueue } from "../services/offlineQueueStorage";
 import * as SecureStore from "expo-secure-store";
 import { AppState } from "react-native";
 
+import { subjectOf } from "../utils/jwtSubject";
+
 import {
   TokenStoreUnavailableError,
   isTokenStoreUnavailable,
@@ -136,7 +138,11 @@ let tokenWriteGeneration = 0;
  */
 let identityGeneration = 0;
 
-/** Current identity generation (see above). Synchronous on purpose. */
+/**
+ * Current identity generation (see above). Synchronous on purpose. Even when
+ * the identity is settled, odd while a change is under way (#902): every
+ * change runs under the lock between two bumps, so changes never overlap.
+ */
 export function getSessionGeneration(): number {
   return identityGeneration;
 }
@@ -372,13 +378,36 @@ export async function getAccessToken(): Promise<string | undefined> {
 }
 
 /**
+ * Account the session speaks for (#902): the subject of the stored access
+ * token, null without one. Marks offline-queue entries with their owner.
+ * Mêmes erreurs que getTokens.
+ */
+export async function getSessionOwner(): Promise<string | null> {
+  return subjectOf(await getAccessToken()) ?? null;
+}
+
+/**
  * Écrit les tokens d'une connexion/inscription. N'efface JAMAIS sur undefined
  * (voir clearTokens). Bumps the identity generation.
+ *
+ * `prepare` runs INSIDE the identity change, before the first token write
+ * (#902): the login's cleanup of the previous session's cache. Run before the
+ * first bump, a request of the previous session settling in between would
+ * still pass for current and write its data back into the emptied cache. It
+ * must not touch the token store (the lock is held).
  */
-export function setTokens(tokens: Tokens): Promise<void> {
+export function setTokens(
+  tokens: Tokens,
+  prepare?: () => Promise<void>,
+): Promise<void> {
   // Login/register only (a refresh goes through setTokensIfRefreshIs): a new
   // identity, even when it is the same account signing in again.
-  return withLock(() => changeIdentity(() => writeSessionTokens(tokens)));
+  return withLock(() =>
+    changeIdentity(async () => {
+      await prepare?.();
+      await writeSessionTokens(tokens);
+    }),
+  );
 }
 
 /** setTokens' body, for callers already holding the lock. */

@@ -1,3 +1,4 @@
+import { ForbiddenException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import {
   emailLookupFor,
@@ -489,7 +490,17 @@ describe("AuthPasswordService", () => {
       (bcrypt.hash as jest.Mock).mockResolvedValue("hashed");
       mockPrismaService.user.update.mockResolvedValue({});
       mockPrismaService.passwordResetToken.update.mockResolvedValue({});
-      mockAuthTokenService.revokeAllUserTokens.mockResolvedValue(0);
+      // Runs the in-transaction writes against the same mock, as the real
+      // transaction would.
+      mockAuthTokenService.revokeAllUserTokens.mockImplementation(
+        async (
+          _userId: string,
+          options: { beforeRevoke?: (tx: unknown) => Promise<void> },
+        ) => {
+          await options.beforeRevoke?.(mockPrismaService);
+          return 0;
+        },
+      );
 
       const result = await service.resetPassword(plainToken, "ValidPass1!");
 
@@ -501,9 +512,20 @@ describe("AuthPasswordService", () => {
           where: { token: hashToken(plainToken) },
         }),
       );
-      expect(mockPrismaService.user.update).toHaveBeenCalled();
+      expect(mockPrismaService.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "u1" },
+          data: { password: "hashed" },
+        }),
+      );
+      expect(mockPrismaService.passwordResetToken.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { used: true, usedAt: expect.any(Date) as unknown },
+        }),
+      );
       expect(mockAuthTokenService.revokeAllUserTokens).toHaveBeenCalledWith(
         "u1",
+        expect.objectContaining({ stampTokensValidAfter: true }),
       );
     });
 
@@ -544,9 +566,13 @@ describe("AuthPasswordService", () => {
         password: "hashed",
       });
       (bcrypt.compare as jest.Mock).mockResolvedValue(false);
-      await expect(
-        service.changePassword("u1", "WrongPass1!", "NewValid1!"),
-      ).rejects.toThrow("Mot de passe actuel incorrect");
+      const refusal = service.changePassword("u1", "WrongPass1!", "NewValid1!");
+      await expect(refusal).rejects.toThrow("Mot de passe actuel incorrect");
+      // #937: 403 + code, not 401 (no pointless token refresh in the app).
+      await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refusal).rejects.toMatchObject({
+        response: { code: "WRONG_PASSWORD" },
+      });
     });
 
     it("should change password when valid", async () => {

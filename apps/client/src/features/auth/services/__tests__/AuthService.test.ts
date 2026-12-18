@@ -41,6 +41,7 @@ jest.mock("../../../settings/services/pushRegistration", () => ({
 const mockRunSessionEndCleanups = jest.fn();
 jest.mock("../../../../services/sessionCleanup", () => ({
   runSessionEndCleanups: () => mockRunSessionEndCleanups() as unknown,
+  onSessionEnd: () => () => undefined,
 }));
 
 const mockClearOfflineQueue = jest.fn();
@@ -51,7 +52,12 @@ jest.mock("../../../../services/offlineQueueStorage", () => ({
 jest.mock("../../../../api/tokenStore", () => ({
   clearTokens: () => mockClearTokens() as unknown,
   getTokens: jest.fn(async () => ({})),
-  setTokens: jest.fn(async () => {}),
+  // Runs the login's cleanup inside the identity change, like the real one.
+  setTokens: jest.fn(
+    async (_tokens: unknown, prepare?: () => Promise<void>) => {
+      await prepare?.();
+    },
+  ),
   setImpersonationBackupTokens: jest.fn(async () => {}),
   clearImpersonationBackupTokens: jest.fn(async () => {}),
   switchToImpersonation: (t: string) => mockSwitch(t),
@@ -98,6 +104,14 @@ describe("AuthService", () => {
     jest.clearAllMocks();
   });
 
+  // #990: personal data (e-mail, name) must never reach the logs, whatever
+  // the level or the argument it is passed in.
+  const loggedText = (): string =>
+    [mockLogger.info, mockLogger.error, mockLogger.debug]
+      .flatMap((fn) => fn.mock.calls)
+      .map((args) => JSON.stringify(args))
+      .join("\n");
+
   it("returns default config when storage is empty", async () => {
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
     const result = await AuthService.getAuthConfig();
@@ -136,25 +150,41 @@ describe("AuthService", () => {
     expect(mockLogger.info).toHaveBeenCalled();
   });
 
-  it("empties the previous session's cache before writing the new tokens (#892)", async () => {
-    const order: string[] = [];
-    mockRunSessionEndCleanups.mockImplementationOnce(async () => {
-      order.push("cleanups");
-    });
-    (setTokens as jest.Mock).mockImplementationOnce(async () => {
-      order.push("setTokens");
-    });
-    (api.post as jest.Mock).mockResolvedValue({
-      data: {
-        access_token: "token",
-        user: { role: "LICENSEE", email: "u@test.com" },
-      },
-    });
+  it.each([
+    ["login", () => AuthService.login("u@test.com", "secret")],
+    [
+      "register",
+      () => AuthService.register("u@test.com", "secret", "L1", "Doe", "Jo"),
+    ],
+  ])(
+    "%s empties the previous session's cache inside the identity change, before the new tokens (#892, #902)",
+    async (_label, run) => {
+      const order: string[] = [];
+      mockRunSessionEndCleanups.mockImplementationOnce(async () => {
+        order.push("cleanups");
+      });
+      (setTokens as jest.Mock).mockImplementationOnce(
+        async (_tokens: unknown, prepare?: () => Promise<void>) => {
+          order.push("change:start");
+          await prepare?.();
+          order.push("tokens");
+        },
+      );
+      (api.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: "token",
+          user: { role: "LICENSEE", email: "u@test.com" },
+        },
+      });
 
-    await AuthService.login("u@test.com", "secret");
+      await run();
 
-    expect(order).toEqual(["cleanups", "setTokens"]);
-  });
+      // Not before the change starts: a request of the previous session
+      // settling in between would still pass for current.
+      expect(order).toEqual(["change:start", "cleanups", "tokens"]);
+      expect(mockRunSessionEndCleanups).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("keeps the cache when the credentials are refused (#892)", async () => {
     (api.post as jest.Mock).mockRejectedValue({
@@ -177,7 +207,10 @@ describe("AuthService", () => {
     await expect(AuthService.login("u@test.com", "bad")).rejects.toThrow(
       "Identifiant ou mot de passe incorrect",
     );
-    expect(mockLogger.info).toHaveBeenCalled();
+    expect(mockLogger.info).toHaveBeenCalledWith("Login attempt failed", {
+      status: 401,
+    });
+    expect(loggedText()).not.toContain("u@test.com");
   });
 
   it("logs out and updates storage", async () => {
@@ -285,8 +318,9 @@ describe("AuthService", () => {
         expect.stringContaining('"isLoggedIn":true'),
       );
       expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.stringContaining("new@test.com"),
+        "User registered (Role: LICENSEE)",
       );
+      expect(loggedText()).not.toContain("new@test.com");
     });
 
     // #894: the new account's id replaces the previous session's (Sentry id,
@@ -608,21 +642,8 @@ describe("AuthService", () => {
       expect(api.post).toHaveBeenCalledWith("/auth/forgot-password", {
         email: "test@example.com",
       });
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.stringContaining("test@example.com"),
-      ); // This one might be tricky if add calls were removed in source. Source now uses .info or .error.
-      // Wait, in AuthService I changed it to .info or .error.
-      // Line 166 in source: logger.info('Login attempt', { email: username });
-      // Line 363 (forgot password): logger.add(`Password reset requested for ${email}`); -> NEED TO CHECK SOURCE.
-      // I will check source first or just assume I replaced it with info.
-      // In step 132/138 I replaced usages in AuthService.ts.
-      // login success: .info
-      // login failed: .error -> wait, step 138 shows logger.info for login attempt.
-      // I replaced 3 chunks in step 132.
-      // Chunk 1: Login attempt -> logger.info
-      // Chunk 2: Login successful -> logger.info
-      // Chunk 3: Login failed -> logger.error
-      // I need to be careful with line numbers.
+      expect(mockLogger.info).toHaveBeenCalledWith("Password reset requested");
+      expect(loggedText()).not.toContain("test@example.com");
     });
 
     it("handles forgotPassword error", async () => {
@@ -748,6 +769,36 @@ describe("AuthService", () => {
     );
   });
 
+  // #937: the backend answers a wrong current password with 403 + code.
+  it("maps a 403 WRONG_PASSWORD on changePassword to the French message", async () => {
+    (api.post as jest.Mock).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 403,
+        data: {
+          code: "WRONG_PASSWORD",
+          message: "Mot de passe actuel incorrect",
+        },
+      },
+    });
+    await expect(AuthService.changePassword("o", "n")).rejects.toThrow(
+      "Mot de passe actuel incorrect.",
+    );
+  });
+
+  it("does not read another 403 on changePassword as a wrong password", async () => {
+    (api.post as jest.Mock).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 403,
+        data: { message: "Action interdite en impersonation" },
+      },
+    });
+    await expect(AuthService.changePassword("o", "n")).rejects.toThrow(
+      "Action interdite en impersonation",
+    );
+  });
+
   it("handles changePassword with missing response data message", async () => {
     (api.post as jest.Mock).mockRejectedValueOnce({
       isAxiosError: true,
@@ -784,6 +835,8 @@ describe("AuthService", () => {
 
       await AuthService.impersonate("target-1", "Test Club");
 
+      expect(mockLogger.info).toHaveBeenCalledWith("Impersonation started");
+      expect(loggedText()).not.toContain("Test Club");
       expect(api.post).toHaveBeenCalledWith("/auth/impersonate", {
         targetUserId: "target-1",
         reason: undefined,
@@ -1438,10 +1491,10 @@ describe("AuthService", () => {
 
         await run();
 
-        expect(setTokens).toHaveBeenCalledWith({
-          authToken: "a2",
-          refreshToken: "r2",
-        });
+        expect(setTokens).toHaveBeenCalledWith(
+          { authToken: "a2", refreshToken: "r2" },
+          expect.any(Function),
+        );
         // A first login wipes the unknown previous account's data (#940),
         // which writes other keys (presets…): only these two are ordered.
         expect(
