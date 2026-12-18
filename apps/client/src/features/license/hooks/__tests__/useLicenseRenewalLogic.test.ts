@@ -529,6 +529,31 @@ describe("useLicenseRenewalLogic", () => {
     expect(result.current.step).toBe("approved");
   });
 
+  // 12b. Next season (#1131): the backend no longer returns last season's
+  // accepted request, so the member can start a new one.
+  it("offers a new request once last season's accepted request is no longer returned", async () => {
+    queryClient.clear();
+    queryClient.setQueryData(renewalStatusQueryKey(), "APPROVED");
+    mockGetMyRenewal.mockResolvedValue(null);
+
+    const { result } = await renderHook(() => useLicenseRenewalLogic());
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(renewalStatusQueryKey())).toBeNull(),
+    );
+    expect(result.current.request).toBeNull();
+    expect(result.current.step).toBe("documents");
+
+    await act(async () => {
+      await result.current.startOrGetDraft();
+    });
+
+    expect(mockStartRenewal).toHaveBeenCalledWith("token-abc");
+    expect(result.current.request?.status).toBe("DRAFT");
+    expect(result.current.step).toBe("documents");
+    queryClient.clear();
+  });
+
   // 13. Request status REJECTED → step is 'rejected'
   it("should have step 'rejected' when request status is REJECTED", async () => {
     mockGetMyRenewal.mockResolvedValue(

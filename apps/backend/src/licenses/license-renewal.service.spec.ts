@@ -304,6 +304,75 @@ describe("LicenseRenewalService", () => {
       expect(result).toBeNull();
     });
 
+    describe("accepted request of a past season (#1131)", () => {
+      const approved = {
+        id: "req-approved",
+        userId: "user-1",
+        status: LicenseRenewalStatus.APPROVED,
+        documents: [],
+      };
+      // Accepted during season 2026-2027: the license runs until 31/08/2027.
+      const validUntil = new Date("2027-08-31T21:59:59.999Z");
+
+      beforeEach(() => {
+        mockPrisma.licenseRenewalRequest.findFirst
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(approved);
+        mockPrisma.user.findUnique.mockResolvedValue({
+          license: { validUntil },
+        });
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it("still returns it while its season runs", async () => {
+        jest.useFakeTimers({
+          now: new Date("2027-03-15T10:00:00Z"),
+          doNotFake: ["nextTick", "setImmediate"],
+        });
+
+        const result = await service.getMyRenewalRequest("user-1");
+
+        expect(result).toEqual(approved);
+        expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
+          where: { id: "user-1" },
+          select: { license: { select: { validUntil: true } } },
+        });
+      });
+
+      it("returns null once renewal opens for the next season", async () => {
+        jest.useFakeTimers({
+          now: new Date("2027-07-01T10:00:00Z"),
+          doNotFake: ["nextTick", "setImmediate"],
+        });
+
+        await expect(service.getMyRenewalRequest("user-1")).resolves.toBeNull();
+      });
+
+      it("returns null when the user has no license left", async () => {
+        mockPrisma.user.findUnique.mockResolvedValue({ license: null });
+
+        await expect(service.getMyRenewalRequest("user-1")).resolves.toBeNull();
+      });
+    });
+
+    it("does not read the license for a request that is not accepted", async () => {
+      mockPrisma.licenseRenewalRequest.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: "req-rejected",
+          userId: "user-1",
+          status: LicenseRenewalStatus.REJECTED,
+          documents: [],
+        });
+
+      await service.getMyRenewalRequest("user-1");
+
+      expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    });
+
     it("selects the decision the licensee is shown (#268)", async () => {
       mockPrisma.licenseRenewalRequest.findFirst.mockResolvedValue(null);
 
