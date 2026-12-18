@@ -3,13 +3,14 @@ import { INestApplication } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { UserRole } from "@prisma/client";
 import request from "supertest";
+import { foldSearchText } from "../src/common/list-filters/search-fold";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { buildHttpApp } from "./integration-app.builder";
 
 /**
  * Column filters with operators on a real database (#557): the Prisma where
  * built from `filters` is run by PostgreSQL, on the user list (search narrows
- * every request to the rows of this run).
+ * every request to the rows of this run). Accent folding (#566) included.
  */
 describe("Admin list filters (integration, real DB)", () => {
   let app: INestApplication;
@@ -117,6 +118,67 @@ describe("Admin list filters (integration, real DB)", () => {
     expect(
       await names([{ field: "club", op: "equals", value: "paris danse" }]),
     ).toEqual(["MARTIN"]);
+  });
+
+  it("text ignores accents, in the value and in the column (#566)", async () => {
+    // MARTIN's first name is « Zoé ».
+    expect(
+      await names([{ field: "name", op: "contains", value: "zoe" }]),
+    ).toEqual(["MARTIN"]);
+    expect(
+      await names([{ field: "name", op: "equals", value: "ZOÉ" }]),
+    ).toEqual(["MARTIN"]);
+    expect(
+      await names([{ field: "club", op: "startsWith", value: "pàris dânse" }]),
+    ).toEqual(["MARTIN"]);
+    expect(
+      await names([{ field: "name", op: "notContains", value: "zoè" }]),
+    ).toEqual(["Durand", "Petit"]);
+  });
+
+  it("the search box ignores accents on names (#566)", async () => {
+    const res = await request(server())
+      .get("/api/v1/admin/users")
+      .query({
+        search: "zoe",
+        take: 100,
+        filters: JSON.stringify([
+          { field: "email", op: "contains", value: marker },
+        ]),
+      })
+      .set("Authorization", `Bearer ${adminToken}`)
+      .expect(200);
+    const body = res.body as { data: { lastName: string }[] };
+    expect(body.data.map((u) => u.lastName)).toEqual(["MARTIN"]);
+  });
+
+  it("folds values like ffd_search_fold on every Latin-1 and Latin Extended-A letter (#566)", async () => {
+    const letters = Array.from({ length: 0x17f - 0xc0 + 1 }, (_, i) =>
+      String.fromCodePoint(0xc0 + i),
+    ).filter((c) => c !== "×" && c !== "÷");
+    const rows = await prisma.$queryRaw<{ letter: string; folded: string }[]>`
+      SELECT letter, ffd_search_fold(letter) AS folded
+      FROM unnest(${letters}::text[]) AS letter`;
+    const mismatches = rows
+      .filter((r) => foldSearchText(r.letter) !== r.folded)
+      .map((r) => `${r.letter}: ${foldSearchText(r.letter)} ≠ ${r.folded}`);
+    expect(mismatches).toEqual([]);
+    expect(rows).toHaveLength(letters.length);
+  });
+
+  it("a name filter can use the trigram indexes (#566)", async () => {
+    // Same predicate as the « name contains » filter. Seq scan disabled: on
+    // a test table this small the planner would rightly read it all.
+    const plan = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL enable_seqscan = off`;
+      return tx.$queryRaw<{ "QUERY PLAN": string }[]>`
+        EXPLAIN SELECT id FROM "User"
+        WHERE "lastNameSearch" ILIKE ${"%martin%"}
+           OR "firstNameSearch" ILIKE ${"%martin%"}`;
+    });
+    const text = plan.map((row) => row["QUERY PLAN"]).join("\n");
+    expect(text).toContain("User_lastNameSearch_idx");
+    expect(text).toContain("User_firstNameSearch_idx");
   });
 
   it("text: « ne contient pas » keeps the users without a club", async () => {

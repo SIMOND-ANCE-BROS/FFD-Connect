@@ -57,7 +57,7 @@ export class AdminRefundsDuePageDto {
 }
 
 const nameMatches = (c: TextCondition) => ({
-  user: { is: { OR: [{ lastName: c }, { firstName: c }] } },
+  user: { is: { OR: [{ lastNameSearch: c }, { firstNameSearch: c }] } },
 });
 
 /**
@@ -73,8 +73,8 @@ export const ADMIN_REFUNDS_DUE_FILTER_COLUMNS: FilterColumns<Prisma.SeatBookingW
         competition: {
           is: {
             OR: [
-              { organizerClub: { is: { name: c } } },
-              { organizerClubId: null, organizer: c },
+              { organizerClub: { is: { nameSearch: c } } },
+              { organizerClubId: null, organizerSearch: c },
             ],
           },
         },
@@ -86,7 +86,7 @@ export const ADMIN_REFUNDS_DUE_FILTER_COLUMNS: FilterColumns<Prisma.SeatBookingW
     },
     competition: {
       kind: "text",
-      where: (c) => ({ competition: { is: { title: c } } }),
+      where: (c) => ({ competition: { is: { titleSearch: c } } }),
     },
     competitionDate: {
       kind: "date",

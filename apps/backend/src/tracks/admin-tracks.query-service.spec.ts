@@ -64,7 +64,7 @@ describe("AdminTracksQueryService", () => {
     prisma.track.findMany.mockResolvedValue([]);
 
     await service.list({
-      q: "paso",
+      q: "Pasó",
       status: TrackStatus.ERROR,
       blacklisted: false,
       style: "Paso Doble",
@@ -79,8 +79,8 @@ describe("AdminTracksQueryService", () => {
           AND: [
             {
               OR: [
-                { title: { contains: "paso", mode: "insensitive" } },
-                { artist: { contains: "paso", mode: "insensitive" } },
+                { titleSearch: { contains: "paso", mode: "insensitive" } },
+                { artistSearch: { contains: "paso", mode: "insensitive" } },
               ],
             },
             { status: TrackStatus.ERROR },

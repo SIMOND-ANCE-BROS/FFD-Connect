@@ -74,7 +74,7 @@ export const AUDIT_FILTER_COLUMNS: FilterColumns<Prisma.AdminAuditLogWhereInput>
     actor: {
       kind: "text",
       where: (c) => ({
-        actor: { is: { OR: [{ lastName: c }, { firstName: c }] } },
+        actor: { is: { OR: [{ lastNameSearch: c }, { firstNameSearch: c }] } },
       }),
       // A deleted administrator's rows keep no actor.
       whereNull: { actorId: null },
