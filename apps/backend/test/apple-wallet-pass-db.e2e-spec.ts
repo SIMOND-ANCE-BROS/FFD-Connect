@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { Test, TestingModule } from "@nestjs/testing";
 import { UserRole } from "@prisma/client";
+import { Stream } from "stream";
 import request from "supertest";
 import { AppModule } from "./../src/app.module";
 import { LicenseQrService } from "./../src/licenses/qr/license-qr.service";
@@ -35,7 +36,7 @@ describe("Apple Wallet license pass (e2e)", () => {
   const server = () => app.getHttpServer() as Parameters<typeof request>[0];
 
   const binary = (
-    res: NodeJS.ReadableStream,
+    res: Stream,
     callback: (err: Error | null, body: Buffer) => void,
   ) => {
     const chunks: Buffer[] = [];

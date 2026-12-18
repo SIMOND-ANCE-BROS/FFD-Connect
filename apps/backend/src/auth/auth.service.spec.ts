@@ -33,6 +33,7 @@ describe("AuthService", () => {
     user: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
     impersonationLog: {
       create: jest.fn(),

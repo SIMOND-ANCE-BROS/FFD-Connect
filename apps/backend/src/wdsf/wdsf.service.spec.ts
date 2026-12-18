@@ -145,11 +145,12 @@ describe("WdsfService", () => {
       const err = await service
         .getAthleteByMin("unknown")
         .catch((e: unknown) => e);
-      expect(err.getResponse()).toEqual({
+      expect(err).toBeInstanceOf(HttpException);
+      expect((err as HttpException).getResponse()).toEqual({
         message: "Numéro MIN invalide ou introuvable.",
         code: "WDSF_ATHLETE_NOT_FOUND",
       });
-      expect(err.getStatus()).toBe(404);
+      expect((err as HttpException).getStatus()).toBe(404);
     });
 
     it("propagates ServiceUnavailableException from circuit breaker", async () => {

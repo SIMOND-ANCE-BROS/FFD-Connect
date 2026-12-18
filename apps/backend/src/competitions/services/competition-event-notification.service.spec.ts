@@ -17,9 +17,8 @@ import {
 describe("CompetitionEventNotificationService", () => {
   let service: CompetitionEventNotificationService;
   let prisma: DeepMockProxy<PrismaClient>;
-  let notifications: jest.Mocked<
-    Pick<NotificationsService, "createManyForUsers">
-  >;
+  // The service only ever calls sendToUsers (feed + push in one call).
+  let notifications: jest.Mocked<Pick<NotificationsService, "sendToUsers">>;
 
   const licensee = (
     id: string,
@@ -37,8 +36,6 @@ describe("CompetitionEventNotificationService", () => {
     prisma.result.findMany.mockResolvedValue([]);
 
     notifications = {
-      createManyForUsers: jest.fn().mockResolvedValue({ count: 0 }),
-      sendToUser: jest.fn(),
       sendToUsers: jest.fn(),
     };
 

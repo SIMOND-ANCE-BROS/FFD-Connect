@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { competitionOrganizerBackfillSelect } from "../src/utils/prisma-selects";
 import { backfillCompetitionOrganizerClub } from "./backfill-competition-organizer-club.utils";
 
@@ -10,7 +10,7 @@ const comp = (id: string, organizer: string | null) => ({
 });
 
 describe("backfillCompetitionOrganizerClub (#408)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
 
   beforeEach(() => {
     prisma = mockDeep<PrismaClient>();

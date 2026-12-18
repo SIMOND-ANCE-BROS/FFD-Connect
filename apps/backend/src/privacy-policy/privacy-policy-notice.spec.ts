@@ -1,6 +1,6 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { PrismaService } from "../prisma/prisma.service";
 import { privacyPolicyNotice } from "./privacy-policy-notice";
 import { PrivacyPolicyNoticeQueryService } from "./privacy-policy-notice.query-service";
@@ -11,7 +11,7 @@ import {
 } from "./privacy-policy-version";
 
 describe("privacy policy notice (#734)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
 
   beforeEach(() => {
     prisma = mockDeep<PrismaClient>();
@@ -54,7 +54,7 @@ describe("privacy policy notice (#734)", () => {
     it("reads only the acknowledged version of the user", async () => {
       prisma.user.findUnique.mockResolvedValue({
         privacyPolicySeenVersion: null,
-      });
+      } as never);
 
       const notice = await service().getNotice("u1");
 
@@ -81,7 +81,7 @@ describe("privacy policy notice (#734)", () => {
     it("records the current version", async () => {
       prisma.user.update.mockResolvedValue({
         privacyPolicySeenVersion: PRIVACY_POLICY_VERSION,
-      });
+      } as never);
 
       const notice = await service().acknowledge("u1", PRIVACY_POLICY_VERSION);
 

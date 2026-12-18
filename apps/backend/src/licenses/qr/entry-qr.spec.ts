@@ -32,7 +32,7 @@ const STEP = GOLDEN.step;
 /** Middle of the golden step. */
 const AT_STEP = new Date((STEP * ENTRY_QR_STEP_SECONDS + 15) * 1000);
 
-function payloadFor(step = STEP, subject = SUBJECT): EntryQrPayload {
+function payloadFor(step: number = STEP, subject = SUBJECT): EntryQrPayload {
   const parsed = parseEntryQr(
     buildEntryQr(
       KID,
