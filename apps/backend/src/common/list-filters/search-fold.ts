@@ -9,10 +9,9 @@
  * « Zoé » and « eloise » finds « Éloïse ». Queries stay plain Prisma filters:
  * no raw SQL.
  *
- * Parity with unaccent is checked on every letter of Latin-1 and Latin
- * Extended-A against the real database
- * (test/admin-list-filters.integration-spec.ts). A rarer letter that unaccent
- * maps differently only fails to match, as before #566.
+ * Parity with unaccent is checked against the real database on every letter
+ * of Latin-1 and Latin Extended-A plus Greek, Cyrillic, kana and hangul
+ * samples (test/admin-list-filters.integration-spec.ts).
  */
 
 /** Letters unaccent rewrites that have no Unicode decomposition. */
@@ -46,13 +45,23 @@ const UNACCENT_LETTERS: Readonly<Record<string, string>> = {
   Ŧ: "T",
   ŧ: "t",
   ſ: "s",
+  ẞ: "SS",
+  // Cyrillic: unaccent only rewrites ё.
+  Ё: "Е",
+  ё: "е",
 };
 
-/** `value` without accents nor case, like `ffd_search_fold` in PostgreSQL. */
+/**
+ * `value` without accents nor case, like `ffd_search_fold` in PostgreSQL.
+ * unaccent only strips the marks of Latin and Greek letters: a Cyrillic,
+ * kana or hangul letter keeps its marks (« й », « が », « 한 ») and is put
+ * back together (NFC), so an exact search for it still matches.
+ */
 export function foldSearchText(value: string): string {
   return value
     .normalize("NFD")
-    .replace(/\p{M}/gu, "")
+    .replace(/([\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu, "$1")
+    .normalize("NFC")
     .replace(/[^\u0000-\u007f]/g, (char) => UNACCENT_LETTERS[char] ?? char)
     .toLowerCase();
 }

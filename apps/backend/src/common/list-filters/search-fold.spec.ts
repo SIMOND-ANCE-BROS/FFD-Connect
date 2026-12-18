@@ -15,6 +15,18 @@ describe("foldSearchText (#566)", () => {
     expect(foldSearchText("Łódź Ørsted Þór")).toBe("lodz orsted thor");
   });
 
+  it("drops Greek accents like unaccent", () => {
+    expect(foldSearchText("Άλφα ΐ ϋ")).toBe("αλφα ι υ");
+  });
+
+  it("keeps the marks unaccent keeps: Cyrillic (but ё), kana, hangul", () => {
+    expect(foldSearchText("Йод")).toBe("йод");
+    expect(foldSearchText("Ёлка")).toBe("елка");
+    expect(foldSearchText("が")).toBe("が");
+    expect(foldSearchText("한국")).toBe("한국");
+    expect(foldSearchText("한국")).toHaveLength(2);
+  });
+
   it("keeps everything else, LIKE metacharacters included", () => {
     expect(foldSearchText("club_a 100% \\ 2027")).toBe("club_a 100% \\ 2027");
     expect(foldSearchText("")).toBe("");

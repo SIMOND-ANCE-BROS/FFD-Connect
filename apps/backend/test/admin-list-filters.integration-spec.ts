@@ -152,10 +152,14 @@ describe("Admin list filters (integration, real DB)", () => {
     expect(body.data.map((u) => u.lastName)).toEqual(["MARTIN"]);
   });
 
-  it("folds values like ffd_search_fold on every Latin-1 and Latin Extended-A letter (#566)", async () => {
+  it("folds values like ffd_search_fold: Latin-1, Latin Extended-A, Greek, Cyrillic, kana, hangul (#566)", async () => {
     const letters = Array.from({ length: 0x17f - 0xc0 + 1 }, (_, i) =>
       String.fromCodePoint(0xc0 + i),
-    ).filter((c) => c !== "×" && c !== "÷");
+    )
+      .filter((c) => c !== "×" && c !== "÷")
+      // Scripts unaccent handles differently: Greek accents dropped, Cyrillic
+      // marks kept but for ё, kana and hangul untouched.
+      .concat(["ά", "Ώ", "ΐ", "ϋ", "й", "Й", "ё", "Ё", "ї", "が", "한", "ẞ"]);
     const rows = await prisma.$queryRaw<{ letter: string; folded: string }[]>`
       SELECT letter, ffd_search_fold(letter) AS folded
       FROM unnest(${letters}::text[]) AS letter`;
