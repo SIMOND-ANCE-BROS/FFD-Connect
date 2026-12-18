@@ -134,6 +134,7 @@ module.exports = {
     "^expo-device$": "<rootDir>/__mocks__/expo-device.js",
     "^expo-secure-store$": "<rootDir>/__mocks__/expo-secure-store.js",
     "^expo-image-picker$": "<rootDir>/__mocks__/expo-image-picker.js",
+    "^expo-image-manipulator$": "<rootDir>/__mocks__/expo-image-manipulator.js",
     "^expo-camera$": "<rootDir>/__mocks__/expo-camera.js",
     "^react-native-tts$": "<rootDir>/__mocks__/react-native-tts.js",
     "^msw/node$": "<rootDir>/../../node_modules/msw/lib/node/index.js",

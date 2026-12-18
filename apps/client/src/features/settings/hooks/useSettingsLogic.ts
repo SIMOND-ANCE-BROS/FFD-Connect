@@ -22,6 +22,10 @@ import type {
 import { ClubService } from "../../club/services/ClubService";
 import { usage } from "../../../services/analytics/usage";
 import {
+  AVATAR_MAX_DIMENSION,
+  compressPickedImage,
+} from "../../../utils/compressImage";
+import {
   PaymentProviderApi,
   PaymentProviderApiError,
   type ClubPaymentProviderStatusDto,
@@ -277,7 +281,11 @@ export const useSettingsLogic = ({
         result.assets.length > 0 &&
         result.assets[0].uri
       ) {
-        const newUri = result.assets[0].uri;
+        const photo = await compressPickedImage(
+          result.assets[0],
+          AVATAR_MAX_DIMENSION,
+        );
+        const newUri = photo.uri;
         await auth.setLicensePhoto(newUri);
         setPhotoUri(newUri);
         Alert.alert("Succès", "Photo mise à jour.");

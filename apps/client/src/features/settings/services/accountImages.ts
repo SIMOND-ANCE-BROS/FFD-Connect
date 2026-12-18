@@ -14,6 +14,12 @@ const logger = createLogger("accountImages");
 const IMAGE_PICKER_DIR = "ImagePicker/";
 
 /**
+ * Where expo-image-manipulator writes each photo compressed before upload
+ * (#25): licence photo, renewal documents (medical certificate), bug report.
+ */
+const IMAGE_MANIPULATOR_DIR = "ImageManipulator/";
+
+/**
  * A file in the app's own folders, never a gallery original, a URL, nor a
  * folder (a corrupted URI equal to a root folder must not wipe it).
  */
@@ -26,15 +32,20 @@ function isAppFile(uri: string | undefined): uri is string {
 
 /**
  * Account deleted (#936): the local images of the account (licence photo,
- * club logo — the photo of a licensee, maybe a minor) and every image picker
- * copy. The stored URI may point at an older app container after an update,
+ * club logo — the photo of a licensee, maybe a minor), every image picker
+ * copy and every compressed copy. The stored URI may point at an older app container after an update,
  * hence the picker folder too. Never throws.
  */
 export async function deleteAccountImages(
   uris: readonly (string | undefined)[],
 ): Promise<void> {
   const targets = uris.filter(isAppFile);
-  if (cacheDirectory) targets.push(`${cacheDirectory}${IMAGE_PICKER_DIR}`);
+  if (cacheDirectory) {
+    targets.push(
+      `${cacheDirectory}${IMAGE_PICKER_DIR}`,
+      `${cacheDirectory}${IMAGE_MANIPULATOR_DIR}`,
+    );
+  }
   for (const uri of targets) {
     try {
       await deleteAsync(uri, { idempotent: true });
