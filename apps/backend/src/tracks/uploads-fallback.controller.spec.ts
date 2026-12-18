@@ -24,7 +24,7 @@ function url(name: string): string {
 }
 
 function binaryParser(
-  r: NodeJS.ReadableStream,
+  r: request.Response,
   cb: (err: Error | null, body: Buffer) => void,
 ): void {
   const chunks: Buffer[] = [];

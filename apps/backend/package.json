@@ -30,7 +30,7 @@
     "sync:compete": "tsx scripts/sync-licensees-from-compete.ts",
     "kill-port": "tsx scripts/kill-port.ts",
     "docs:export": "pnpm run build && tsx scripts/export-swagger.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.spec.json",
     "test:mutation": "stryker run",
     "test:mutation:ci": "stryker run --reporters progress,html"
   },

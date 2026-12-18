@@ -38,11 +38,12 @@ describe("sort params", () => {
 });
 
 describe("listOrderBy", () => {
-  const orders = {
+  type OrderBy = Partial<Record<"name" | "id" | "createdAt", SortOrder>>;
+  const orders: Record<"name" | "createdAt", (o: SortOrder) => OrderBy[]> = {
     name: (o: SortOrder) => [{ name: o }, { id: o }],
     createdAt: (o: SortOrder) => [{ createdAt: o }],
   };
-  const fallback = [{ id: "desc" as SortOrder }];
+  const fallback: OrderBy[] = [{ id: "desc" }];
 
   it("uses the default order without sortBy, even with a sortOrder", () => {
     expect(listOrderBy(undefined, "asc", orders, fallback)).toBe(fallback);

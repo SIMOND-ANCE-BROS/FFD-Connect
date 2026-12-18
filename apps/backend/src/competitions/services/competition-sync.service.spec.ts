@@ -1,8 +1,13 @@
 import { BadRequestException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { HttpService } from "@nestjs/axios";
+import {
+  AxiosHeaders,
+  type AxiosResponse,
+  type RawAxiosResponseHeaders,
+} from "axios";
 import { ConfigService } from "@nestjs/config";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { DeepMockProxy, mockDeep } from "jest-mock-extended";
 import { of, throwError } from "rxjs";
 import { CompetitionSyncService } from "./competition-sync.service";
@@ -27,12 +32,28 @@ const makeFFDItem = (
   ...overrides,
 });
 
-const makeDetailResponse = (item: FFDCompetitionItem) => ({
-  data: item,
+/** A complete AxiosResponse, as HttpService.get emits it. */
+const axiosResponse = <T>({
+  data,
+  status = 200,
+  headers = {},
+}: {
+  data: T;
+  status?: number;
+  headers?: RawAxiosResponseHeaders;
+}): AxiosResponse<T> => ({
+  data,
+  status,
+  statusText: "",
+  headers,
+  config: { headers: new AxiosHeaders() },
 });
 
+const makeDetailResponse = (item: FFDCompetitionItem) =>
+  axiosResponse({ data: item });
+
 const makeListResponse = (items: FFDCompetitionItem[]) =>
-  of({ data: { "hydra:member": items } });
+  of(axiosResponse({ data: { "hydra:member": items } }));
 
 describe("CompetitionSyncService", () => {
   let service: CompetitionSyncService;
@@ -148,33 +169,39 @@ describe("CompetitionSyncService", () => {
       httpService.get
         // 1) un-cookied list hit → JS redirect challenge (HTML) + cookie
         .mockReturnValueOnce(
-          of({
-            status: 200,
-            headers: {
-              "content-type": "text/html",
-              "set-cookie": ["bot_mitigation_cookie=AAA; Path=/"],
-            },
-            data: "<script>window.location.href='/redirect_TOKEN====/api/competitions?page=1'</script>",
-          }),
+          of(
+            axiosResponse({
+              status: 200,
+              headers: {
+                "content-type": "text/html",
+                "set-cookie": ["bot_mitigation_cookie=AAA; Path=/"],
+              },
+              data: "<script>window.location.href='/redirect_TOKEN====/api/competitions?page=1'</script>",
+            }),
+          ),
         )
         // 2) the /redirect_ path → 307 back to the resource + validated cookie
         .mockReturnValueOnce(
-          of({
-            status: 307,
-            headers: {
-              location: "https://api.ffd.fr/api/competitions?page=1",
-              "set-cookie": ["bot_mitigation_cookie=BBB; Path=/"],
-            },
-            data: "",
-          }),
+          of(
+            axiosResponse({
+              status: 307,
+              headers: {
+                location: "https://api.ffd.fr/api/competitions?page=1",
+                "set-cookie": ["bot_mitigation_cookie=BBB; Path=/"],
+              },
+              data: "",
+            }),
+          ),
         )
         // 3) resource now returns the real JSON list
         .mockReturnValueOnce(
-          of({
-            status: 200,
-            headers: { "content-type": "application/ld+json" },
-            data: { "hydra:member": items },
-          }),
+          of(
+            axiosResponse({
+              status: 200,
+              headers: { "content-type": "application/ld+json" },
+              data: { "hydra:member": items },
+            }),
+          ),
         )
         // 4) detail (cookie already validated, returns JSON directly)
         .mockReturnValueOnce(of(makeDetailResponse(items[0])));
@@ -554,22 +581,28 @@ describe("CompetitionSyncService", () => {
     it("follows the anti-bot redirects and returns the PDF bytes", async () => {
       httpService.get
         .mockReturnValueOnce(
-          of({
-            status: 200,
-            headers: { "set-cookie": ["bot_mitigation_cookie=AAA; Path=/"] },
-            data: Buffer.from(
-              "<script>window.location.href='/redirect_TOKEN====/uploads/c.pdf'</script>",
-            ),
-          }),
+          of(
+            axiosResponse({
+              status: 200,
+              headers: { "set-cookie": ["bot_mitigation_cookie=AAA; Path=/"] },
+              data: Buffer.from(
+                "<script>window.location.href='/redirect_TOKEN====/uploads/c.pdf'</script>",
+              ),
+            }),
+          ),
         )
         .mockReturnValueOnce(
-          of({
-            status: 307,
-            headers: { location: "https://api.ffd.fr/uploads/c.pdf" },
-            data: Buffer.alloc(0),
-          }),
+          of(
+            axiosResponse({
+              status: 307,
+              headers: { location: "https://api.ffd.fr/uploads/c.pdf" },
+              data: Buffer.alloc(0),
+            }),
+          ),
         )
-        .mockReturnValueOnce(of({ status: 200, headers: {}, data: pdf }));
+        .mockReturnValueOnce(
+          of(axiosResponse({ status: 200, headers: {}, data: pdf })),
+        );
 
       const result = await service.downloadFfdDocument(
         "https://api.ffd.fr/uploads/c.pdf",
@@ -613,7 +646,13 @@ describe("CompetitionSyncService", () => {
 
     it("rejects an HTTP error instead of returning the error page", async () => {
       httpService.get.mockReturnValueOnce(
-        of({ status: 404, headers: {}, data: Buffer.from("Not found") }),
+        of(
+          axiosResponse({
+            status: 404,
+            headers: {},
+            data: Buffer.from("Not found"),
+          }),
+        ),
       );
 
       await expect(
@@ -629,7 +668,9 @@ describe("CompetitionSyncService", () => {
       httpService.get
         .mockReturnValueOnce(makeListResponse(items))
         .mockReturnValueOnce(of(makeDetailResponse(items[0])))
-        .mockReturnValueOnce(of({ status: 200, headers: {}, data: pdf }));
+        .mockReturnValueOnce(
+          of(axiosResponse({ status: 200, headers: {}, data: pdf })),
+        );
       prisma.competition.upsert.mockResolvedValueOnce(mockCompetition as any);
       prisma.event.findMany.mockResolvedValue([]);
 
@@ -659,10 +700,7 @@ describe("CompetitionSyncService", () => {
       // findUnique(null) → competition did not exist → treated as new
       prisma.competition.findUnique.mockResolvedValue(null);
       prisma.competition.findMany.mockImplementation(
-        (args?: {
-          select?: { events?: unknown };
-          where?: { events?: { some?: { results?: unknown } } };
-        }) => {
+        (args?: Prisma.CompetitionFindManyArgs) => {
           // new-competition dispatch loads events; results dispatch loads ids
           if (args?.select?.events) {
             return Promise.resolve([
@@ -704,10 +742,7 @@ describe("CompetitionSyncService", () => {
     it("notifies participants when a synced competition has results", async () => {
       prisma.competition.findUnique.mockResolvedValue(mockCompetition as any);
       prisma.competition.findMany.mockImplementation(
-        (args?: {
-          select?: { events?: unknown };
-          where?: { events?: { some?: { results?: unknown } } };
-        }) => {
+        (args?: Prisma.CompetitionFindManyArgs) => {
           // results dispatch: competitions that have at least one result row
           if (args?.where?.events?.some?.results) {
             return Promise.resolve([{ id: mockCompetition.id }]) as any;

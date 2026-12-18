@@ -1207,10 +1207,10 @@ describe("PaymentService", () => {
             ...bookingForCheck,
             expiresAt: new Date(Date.now() - 1),
           } as any);
-        prisma.seatBooking.updateMany.mockImplementationOnce(async () => {
+        prisma.seatBooking.updateMany.mockImplementationOnce((async () => {
           await new Promise((resolve) => setTimeout(resolve, 20));
           return { count: 0 };
-        });
+        }) as never);
 
         await service.handleOrderWebhook(paidOrder());
 

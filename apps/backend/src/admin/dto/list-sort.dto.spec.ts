@@ -1,4 +1,4 @@
-import { plainToInstance } from "class-transformer";
+import { type ClassConstructor, plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
 import { ListAdminLicenseRenewalsQueryDto } from "../../licenses/dto/admin-license-renewal.dto";
 import { ListTrackCorrectionsQueryDto } from "../../track-corrections/dto/track-correction.dto";
@@ -18,7 +18,7 @@ const LISTS = [
   ["renewals", ListAdminLicenseRenewalsQueryDto, "submittedAt"],
 ] as const;
 
-type ListDto = (typeof LISTS)[number][1];
+type ListDto = ClassConstructor<object>;
 
 const errors = (dto: ListDto, plain: Record<string, unknown>) =>
   validateSync(plainToInstance(dto, plain)).map((e) => e.property);

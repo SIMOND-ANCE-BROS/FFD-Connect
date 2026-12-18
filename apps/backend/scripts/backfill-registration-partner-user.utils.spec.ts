@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { registrationPartnerBackfillSelect } from "../src/utils/prisma-selects";
 import {
   BACKFILL_MAX_MIRRORS,
@@ -23,7 +23,7 @@ const reg = (
 });
 
 describe("backfillRegistrationPartnerUsers", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
   const sam = reg("ra", "sam", ["Sam", "PETIT"], "Alex MARTIN");
   const alex = reg("rb", "alex", ["Alex", "MARTIN"], "Sam PETIT");
 
@@ -125,7 +125,7 @@ describe("backfillRegistrationPartnerUsers", () => {
     const mirrors = Array.from({ length: BACKFILL_MAX_MIRRORS }, () => alex);
     prisma.registration.findMany
       .mockResolvedValueOnce([sam] as never)
-      .mockResolvedValueOnce(mirrors)
+      .mockResolvedValueOnce(mirrors as never)
       .mockResolvedValueOnce([]);
 
     const report = await backfillRegistrationPartnerUsers(prisma, true);

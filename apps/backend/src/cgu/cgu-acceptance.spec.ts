@@ -1,6 +1,6 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { PARENTAL_CONSENT_CGU_VERSION } from "../parental-consent/parental-consent.policy";
 import { PrismaService } from "../prisma/prisma.service";
 import { cguAcceptance } from "./cgu-acceptance";
@@ -9,7 +9,7 @@ import { CguAcceptanceService } from "./cgu-acceptance.service";
 import { CGU_VERSION, CGU_VERSION_PATTERN } from "./cgu-version";
 
 describe("CGU acceptance per account (#894)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
 
   beforeEach(() => {
     prisma = mockDeep<PrismaClient>();
@@ -71,7 +71,7 @@ describe("CGU acceptance per account (#894)", () => {
       prisma.user.findUnique.mockResolvedValue({
         cguAcceptedVersion: null,
         cguAcceptedAt: null,
-      });
+      } as never);
       const acceptance = await service().getAcceptance("u1");
       expect(prisma.user.findUnique).toHaveBeenCalledWith({
         where: { id: "u1" },
@@ -98,7 +98,7 @@ describe("CGU acceptance per account (#894)", () => {
       prisma.user.findUnique.mockResolvedValue({
         cguAcceptedVersion: CGU_VERSION,
         cguAcceptedAt: at,
-      });
+      } as never);
 
       const acceptance = await service().accept("u1", CGU_VERSION);
 

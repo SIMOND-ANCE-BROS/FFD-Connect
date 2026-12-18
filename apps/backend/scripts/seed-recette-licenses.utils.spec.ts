@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { isLicenseCoveredForRenewal } from "../src/licenses/license-season";
 import {
   idOnlySelect,
@@ -54,7 +54,7 @@ describe("isRecetteSeedEnabled", () => {
 });
 
 describe("applyRecetteLicenseState (#887)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
   const target = parisLastInstantOfDay(RENEWABLE.validUntilDay);
   const yearLong = new Date("2027-10-20T10:00:00Z");
 
@@ -83,7 +83,7 @@ describe("applyRecetteLicenseState (#887)", () => {
       id: "lic-1",
       userId: "user-1",
       validUntil: yearLong,
-    });
+    } as never);
     prisma.licenseRenewalRequest.findFirst.mockResolvedValue(null);
 
     await expect(applyRecetteLicenseState(prisma, RENEWABLE)).resolves.toBe(
@@ -111,7 +111,7 @@ describe("applyRecetteLicenseState (#887)", () => {
       id: "lic-1",
       userId: null,
       validUntil: yearLong,
-    });
+    } as never);
 
     await expect(applyRecetteLicenseState(prisma, RENEWABLE)).resolves.toBe(
       "updated",
@@ -124,10 +124,10 @@ describe("applyRecetteLicenseState (#887)", () => {
       id: "lic-1",
       userId: "user-1",
       validUntil: yearLong,
-    });
+    } as never);
     prisma.licenseRenewalRequest.findFirst.mockResolvedValue({
       id: "req-1",
-    });
+    } as never);
 
     await expect(applyRecetteLicenseState(prisma, RENEWABLE)).resolves.toBe(
       "renewal-requested",
@@ -140,7 +140,7 @@ describe("applyRecetteLicenseState (#887)", () => {
       id: "lic-1",
       userId: "user-1",
       validUntil: new Date(target.getTime()),
-    });
+    } as never);
     prisma.licenseRenewalRequest.findFirst.mockResolvedValue(null);
 
     await expect(applyRecetteLicenseState(prisma, RENEWABLE)).resolves.toBe(
@@ -154,7 +154,7 @@ describe("applyRecetteLicenseState (#887)", () => {
       id: "lic-1",
       userId: "user-1",
       validUntil: yearLong,
-    });
+    } as never);
     prisma.licenseRenewalRequest.findFirst.mockResolvedValue(null);
     prisma.license.updateMany.mockResolvedValue({ count: 0 });
 
