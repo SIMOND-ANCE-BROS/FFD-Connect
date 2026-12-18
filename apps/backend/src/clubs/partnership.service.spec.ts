@@ -317,6 +317,31 @@ describe("PartnershipService", () => {
     });
   });
 
+  it("links the couple request in the couple's own write (#875)", async () => {
+    prisma.club.findUnique.mockResolvedValue(makeClub() as never);
+    prisma.user.findUnique
+      .mockResolvedValueOnce(
+        makeUser({ id: "user-a", clubId: "club-1" }) as never,
+      )
+      .mockResolvedValueOnce(
+        makeUser({ id: "user-b", clubId: "club-1" }) as never,
+      );
+    prisma.partnership.findFirst.mockResolvedValue(null);
+    prisma.partnership.create.mockResolvedValue(makePartnership() as never);
+
+    await service.createPartnershipForClub(
+      "club-1",
+      { user1Id: "user-a", user2Id: "user-b" },
+      { partnerRequestId: "req-1" },
+    );
+
+    expect(prisma.partnership.create.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({
+        partnerRequests: { connect: { id: "req-1" } },
+      }),
+    );
+  });
+
   describe("notifyClubOrganizersForClub (#875)", () => {
     it("carries a couple request id instead of a partnership id", async () => {
       prisma.user.findMany.mockResolvedValue([{ id: "org-1" }] as never);

@@ -72,7 +72,12 @@ export class PartnerRequestQueryService {
     const clubId =
       await this.clubsService.getClubIdForOrganizer(organizerUserId);
     const requests = await this.prisma.partnerRequest.findMany({
-      where: { clubId, status: PartnerRequestStatus.PENDING_CLUB },
+      where: {
+        clubId,
+        status: PartnerRequestStatus.PENDING_CLUB,
+        // The requester's CURRENT club: a club they left no longer sees it.
+        requester: { clubId },
+      },
       select: partnerRequestClubSelect,
       orderBy: { partnerRespondedAt: "asc" },
       take: PARTNER_REQUEST_LIST_LIMIT,

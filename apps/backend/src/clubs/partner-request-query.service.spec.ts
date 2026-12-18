@@ -149,6 +149,8 @@ describe("PartnerRequestQueryService", () => {
           where: {
             clubId: "club-1",
             status: PartnerRequestStatus.PENDING_CLUB,
+            // A club the requester has left no longer sees it.
+            requester: { clubId: "club-1" },
           },
           take: PARTNER_REQUEST_LIST_LIMIT,
         }),

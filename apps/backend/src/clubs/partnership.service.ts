@@ -41,9 +41,14 @@ export class PartnershipService {
   /**
    * Creates a couple on behalf of `clubId` (the primary club), with the same
    * checks as a club organiser's creation: also used when a club validates a
-   * licensee's couple request (#875).
+   * licensee's couple request (#875): `partnerRequestId` is then linked to
+   * the new couple in the same write (nested connect, one transaction).
    */
-  async createPartnershipForClub(clubId: string, dto: CreatePartnershipDto) {
+  async createPartnershipForClub(
+    clubId: string,
+    dto: CreatePartnershipDto,
+    options: { partnerRequestId?: string } = {},
+  ) {
     const club = await this.prisma.club.findUnique({
       where: { id: clubId },
       select: { id: true, name: true },
@@ -142,6 +147,9 @@ export class PartnershipService {
         startDate,
         status,
         managementMode,
+        ...(options.partnerRequestId && {
+          partnerRequests: { connect: { id: options.partnerRequestId } },
+        }),
       },
       include: {
         user1: { select: { id: true, firstName: true, lastName: true } },

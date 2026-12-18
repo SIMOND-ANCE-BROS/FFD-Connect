@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -16,6 +17,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ClubsService } from "./clubs.service";
 import {
   MAX_OPEN_PARTNER_REQUESTS,
+  PARTNER_REQUEST_COOLDOWN_DAYS,
   PartnerRequestService,
 } from "./partner-request.service";
 import { PartnershipService } from "./partnership.service";
@@ -65,11 +67,131 @@ describe("PartnerRequestService", () => {
         clubId: "club-1",
       } as never);
       prisma.partnerRequest.findMany.mockResolvedValue([]);
+      prisma.partnerRequest.count.mockResolvedValue(0);
       prisma.partnerRequest.create.mockResolvedValue(created() as never);
     });
 
+    it("answers without waiting for the partner's notification (no timing oracle)", async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: "bob",
+        clubId: "club-2",
+      } as never);
+      // Never settles: a slow push must not delay the answer.
+      notifications.sendToUser.mockReturnValue(new Promise(() => undefined));
+
+      await expect(service.create("alice", "FFD-2")).resolves.toEqual(
+        created(),
+      );
+      expect(notifications.sendToUser).toHaveBeenCalledTimes(1);
+    });
+
+    it("answers normally when the notification fails, logging no name nor number", async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: "bob",
+        clubId: "club-2",
+      } as never);
+      notifications.sendToUser.mockRejectedValue(new Error("push down"));
+      const warn = jest
+        .spyOn(Logger.prototype, "warn")
+        .mockImplementation(() => undefined);
+
+      await expect(service.create("alice", "FFD-2")).resolves.toEqual(
+        created(),
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      const message = String(warn.mock.calls[0][0]);
+      expect(message).toContain("req-1");
+      expect(message).not.toMatch(/Alice|Martin|FFD-2|bob/);
+      warn.mockRestore();
+    });
+
+    it("treats a partner without a club like an unknown number", async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: "bob",
+        clubId: null,
+      } as never);
+
+      const result = await service.create("alice", "FFD-2");
+
+      expect(result).toEqual(created());
+      expect(prisma.partnerRequest.create.mock.calls[0][0].data).toEqual(
+        expect.objectContaining({ partnerId: null }),
+      );
+      expect(notifications.sendToUser).not.toHaveBeenCalled();
+    });
+
+    describe(`cooldown of ${PARTNER_REQUEST_COOLDOWN_DAYS} days after a decline or a cancel`, () => {
+      beforeEach(() => {
+        prisma.user.findFirst.mockResolvedValue({
+          id: "bob",
+          clubId: "club-2",
+        } as never);
+      });
+
+      it.each([
+        PartnerRequestStatus.DECLINED_BY_PARTNER,
+        PartnerRequestStatus.CANCELLED,
+      ])(
+        "re-asking after %s: same answer, partner neither linked nor notified",
+        async () => {
+          // A recent declined/cancelled request to the same account exists.
+          prisma.partnerRequest.count.mockResolvedValue(1);
+
+          const result = await service.create("alice", "FFD-2");
+
+          expect(result).toEqual(created());
+          expect(prisma.partnerRequest.create.mock.calls[0][0].data).toEqual({
+            requesterId: "alice",
+            partnerId: null,
+            partnerLicenseNumber: "FFD-2",
+            clubId: "club-1",
+          });
+          expect(notifications.sendToUser).not.toHaveBeenCalled();
+        },
+      );
+
+      it("looks for a decline or cancel of this pair within the cooldown", async () => {
+        const before = Date.now();
+        await service.create("alice", "FFD-2");
+
+        const where = prisma.partnerRequest.count.mock.calls[0][0]?.where;
+        expect(where).toEqual({
+          requesterId: "alice",
+          partnerId: "bob",
+          status: {
+            in: [
+              PartnerRequestStatus.DECLINED_BY_PARTNER,
+              PartnerRequestStatus.CANCELLED,
+            ],
+          },
+          updatedAt: { gte: expect.any(Date) },
+        });
+        const since = (where?.updatedAt as { gte: Date }).gte.getTime();
+        const cooldownMs = PARTNER_REQUEST_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+        expect(since).toBeGreaterThanOrEqual(before - cooldownMs);
+        expect(since).toBeLessThanOrEqual(Date.now() - cooldownMs);
+      });
+
+      it("after the cooldown: the partner is notified again", async () => {
+        // The old decline is older than the window: the count finds nothing.
+        prisma.partnerRequest.count.mockResolvedValue(0);
+
+        await service.create("alice", "FFD-2");
+
+        expect(prisma.partnerRequest.create.mock.calls[0][0].data).toEqual(
+          expect.objectContaining({ partnerId: "bob" }),
+        );
+        expect(notifications.sendToUser).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it("gives the same answer whether the number designates an account or not", async () => {
-      prisma.user.findFirst.mockResolvedValueOnce({ id: "bob" } as never);
+      prisma.user.findFirst.mockResolvedValueOnce({
+        id: "bob",
+        clubId: "club-2",
+      } as never);
       const found = await service.create("alice", " FFD-2 ");
       prisma.user.findFirst.mockResolvedValueOnce(null);
       const unknown = await service.create("alice", "FFD-2");
@@ -103,7 +225,10 @@ describe("PartnerRequestService", () => {
     });
 
     it("notifies the partner with the requester's name only, never the requester about the partner", async () => {
-      prisma.user.findFirst.mockResolvedValue({ id: "bob" } as never);
+      prisma.user.findFirst.mockResolvedValue({
+        id: "bob",
+        clubId: "club-2",
+      } as never);
       await service.create("alice", "FFD-2");
 
       expect(notifications.sendToUser).toHaveBeenCalledTimes(1);
@@ -127,7 +252,10 @@ describe("PartnerRequestService", () => {
     });
 
     it("refuses a request to oneself", async () => {
-      prisma.user.findFirst.mockResolvedValue({ id: "alice" } as never);
+      prisma.user.findFirst.mockResolvedValue({
+        id: "alice",
+        clubId: "club-1",
+      } as never);
       await expect(service.create("alice", "FFD-1")).rejects.toThrow(
         BadRequestException,
       );
@@ -159,7 +287,10 @@ describe("PartnerRequestService", () => {
     });
 
     it("returns the open request for the same account typed differently", async () => {
-      prisma.user.findFirst.mockResolvedValue({ id: "bob" } as never);
+      prisma.user.findFirst.mockResolvedValue({
+        id: "bob",
+        clubId: "club-2",
+      } as never);
       prisma.partnerRequest.findMany.mockResolvedValue([
         {
           ...created({ id: "req-0", partnerLicenseNumber: "OLD-2" }),
@@ -338,6 +469,8 @@ describe("PartnerRequestService", () => {
         id: "req-1",
         clubId: "club-1",
         status: PartnerRequestStatus.PENDING_CLUB,
+        // A club the requester has left can no longer validate it.
+        requester: { clubId: "club-1" },
       });
     });
 
@@ -351,14 +484,13 @@ describe("PartnerRequestService", () => {
 
       const result = await service.validate("org", "req-1", true);
 
+      // The link is written with the couple itself, not in a second query.
       expect(partnerships.createPartnershipForClub).toHaveBeenCalledWith(
         "club-1",
         { user1Id: "alice", user2Id: "bob" },
+        { partnerRequestId: "req-1" },
       );
-      expect(prisma.partnerRequest.update).toHaveBeenCalledWith({
-        where: { id: "req-1" },
-        data: { partnershipId: "p-1" },
-      });
+      expect(prisma.partnerRequest.update).not.toHaveBeenCalled();
       expect(result).toEqual({
         id: "req-1",
         status: PartnerRequestStatus.ACCEPTED,
@@ -398,6 +530,7 @@ describe("PartnerRequestService", () => {
       expect(partnerships.createPartnershipForClub).toHaveBeenCalledWith(
         "club-1",
         { user1Id: "alice", user2Id: "bob", secondaryClubId: "club-2" },
+        { partnerRequestId: "req-1" },
       );
       expect(result.partnershipStatus).toBe(
         PartnershipStatus.PENDING_SECOND_CLUB,

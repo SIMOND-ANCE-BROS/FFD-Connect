@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import {
@@ -19,7 +20,7 @@ import {
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
-  idOnlySelect,
+  partnerRequestCandidateSelect,
   partnerRequestResponseSelect,
   partnerRequestStateSelect,
   partnerRequestValidationSelect,
@@ -38,6 +39,16 @@ import { PartnershipService } from "./partnership.service";
  * licence numbers (the answer never says whether a number exists anyway).
  */
 export const MAX_OPEN_PARTNER_REQUESTS = 5;
+
+/**
+ * After the partner declined a request, or the requester cancelled one, the
+ * same requester cannot notify the same partner again for this long: a new
+ * request is answered as usual but nobody is notified (no harassment, and
+ * the requester cannot tell). PRODUCT CHOICE, to be confirmed by the owner.
+ */
+export const PARTNER_REQUEST_COOLDOWN_DAYS = 30;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const OPEN_STATUSES = [
   PartnerRequestStatus.PENDING_PARTNER,
@@ -58,6 +69,8 @@ type PersonName = { firstName: string; lastName: string };
  */
 @Injectable()
 export class PartnerRequestService {
+  private readonly logger = new Logger(PartnerRequestService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly clubsService: ClubsService,
@@ -93,14 +106,16 @@ export class PartnerRequestService {
           { disabledAt: null, license: { is: { number } } },
         ],
       },
-      select: idOnlySelect,
+      select: partnerRequestCandidateSelect,
     });
     if (partner?.id === requesterId) {
       throw new BadRequestException(
         "Vous ne pouvez pas former un couple avec vous-même.",
       );
     }
-    const partnerId = partner?.id ?? null;
+    // A partner without a club can never be validated into a couple: treated
+    // like an unknown number (same answer, nobody notified).
+    const partnerId = partner?.clubId ? partner.id : null;
 
     const open = await this.prisma.partnerRequest.findMany({
       where: { requesterId, status: { in: OPEN_STATUSES } },
@@ -127,23 +142,52 @@ export class PartnerRequestService {
       );
     }
 
+    // Declined or cancelled recently: the request is recorded like one to an
+    // unknown number (no partner, never shown to them, nobody notified), so
+    // the answer cannot reveal that a cooldown applied.
+    const coolingDown =
+      partnerId !== null &&
+      (await this.prisma.partnerRequest.count({
+        where: {
+          requesterId,
+          partnerId,
+          status: {
+            in: [
+              PartnerRequestStatus.DECLINED_BY_PARTNER,
+              PartnerRequestStatus.CANCELLED,
+            ],
+          },
+          updatedAt: {
+            gte: new Date(Date.now() - PARTNER_REQUEST_COOLDOWN_DAYS * DAY_MS),
+          },
+        },
+      })) > 0;
+    const notifiedPartnerId = coolingDown ? null : partnerId;
+
     const created = await this.prisma.partnerRequest.create({
       data: {
         requesterId,
-        partnerId,
+        partnerId: notifiedPartnerId,
         partnerLicenseNumber: number,
         clubId: requester.clubId,
       },
       select: partnerRequestResponseSelect,
     });
 
-    if (partnerId) {
-      // The requester consents to showing their name by sending the request.
-      await this.notifyDancer(partnerId, requesterId, requester, {
+    if (notifiedPartnerId) {
+      // Not awaited: the push (preferences, devices) would make an existing
+      // number answer slower than an unknown one (timing oracle). The
+      // requester consents to showing their name by sending the request.
+      void this.notifyDancer(notifiedPartnerId, requesterId, requester, {
         type: "partner_request_received",
         title: "Demande de couple",
         body: "nouvelle demande pour former un couple. Répondez-y depuis l'onglet Carrière.",
         partnerRequestId: created.id,
+      }).catch(() => {
+        // No name, no licence number: the request id only.
+        this.logger.warn(
+          `Couple request ${created.id}: partner notification failed`,
+        );
       });
     }
     return created;
@@ -241,6 +285,8 @@ export class PartnerRequestService {
         id: requestId,
         clubId,
         status: PartnerRequestStatus.PENDING_CLUB,
+        // The requester's CURRENT club: a club they left no longer decides.
+        requester: { clubId },
       },
       select: partnerRequestValidationSelect,
     });
@@ -264,12 +310,17 @@ export class PartnerRequestService {
       const partnerClubId = request.partner.clubId;
       try {
         const { partnership } =
-          await this.partnershipService.createPartnershipForClub(clubId, {
-            user1Id: request.requesterId,
-            user2Id: partnerId,
-            ...(partnerClubId &&
-              partnerClubId !== clubId && { secondaryClubId: partnerClubId }),
-          });
+          await this.partnershipService.createPartnershipForClub(
+            clubId,
+            {
+              user1Id: request.requesterId,
+              user2Id: partnerId,
+              ...(partnerClubId &&
+                partnerClubId !== clubId && { secondaryClubId: partnerClubId }),
+            },
+            // Linked to the request in the couple's own write.
+            { partnerRequestId: requestId },
+          );
         partnershipId = partnership.id;
         partnershipStatus = partnership.status;
       } catch (error: unknown) {
@@ -284,10 +335,6 @@ export class PartnerRequestService {
         });
         throw error;
       }
-      await this.prisma.partnerRequest.update({
-        where: { id: requestId },
-        data: { partnershipId },
-      });
     }
 
     const decision = accepted

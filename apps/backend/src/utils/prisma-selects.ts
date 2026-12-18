@@ -1877,6 +1877,12 @@ export const personNameSelect = {
   lastName: true,
 } as const;
 
+/** Couple request (#875): the account a licence number designates, and its club. */
+export const partnerRequestCandidateSelect = {
+  id: true,
+  clubId: true,
+} as const;
+
 /** Couple request (#875): who may act on it, and at which step. */
 export const partnerRequestStateSelect = {
   id: true,
