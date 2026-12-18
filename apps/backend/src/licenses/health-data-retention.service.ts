@@ -52,8 +52,13 @@ export interface HealthDataPurgeReport {
  * Sentry Crons (#489). The free Developer plan includes ONE cron monitor
  * (decision of 2026-12-17): it watches this pass, the most critical of the
  * in-process `@Cron` jobs — a legal obligation on article 9 health data, and
- * nobody would notice if it stopped. Being a `@Cron` like the others, its
- * check-ins also stop if `@nestjs/schedule` itself breaks.
+ * nobody would notice if it stopped.
+ *
+ * Limit: boot passes check in too (they bypass the scheduler), so a broken
+ * `@nestjs/schedule` goes unnoticed as long as the app restarts at least once
+ * a week. What is caught: this purge no longer running, failing, or stuck for
+ * more than 30 min. Checking in on `cron` passes only is not an option: a
+ * replica awake for less than an hour often sees no hourly pass (false alert).
  *
  * The task sends its own check-ins (outbound only): no inbound probe, so
  * nothing wakes the scale-to-zero app. The pass runs at every boot and every
