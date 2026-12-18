@@ -28,8 +28,9 @@ inputs:
   native-cache:
     description: >-
       true to restore/save the ccache + CocoaPods caches (iOS). Preview only:
-      production never builds from a restored cache (#513 security review),
-      so its signed store binary depends on nothing a cache writer controls.
+      production (#513 security review) and beta (#520, built by promote-beta
+      without this action) never build from a restored cache, so their signed
+      binaries depend on nothing a cache writer controls.
     required: false
     default: 'false'
 

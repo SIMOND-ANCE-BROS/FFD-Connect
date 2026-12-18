@@ -5,11 +5,21 @@ import {
   LicenseRenewalStatus,
   Prisma,
 } from "@prisma/client";
+import * as Sentry from "@sentry/nestjs";
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { BlobStorageService } from "../storage/blob-storage.service";
 import { RenewalDocumentFileCleaner } from "../storage/renewal-document-file-cleaner.service";
-import { HealthDataRetentionService } from "./health-data-retention.service";
+import {
+  HEALTH_DATA_RETENTION_MONITOR_CONFIG,
+  HEALTH_DATA_RETENTION_MONITOR_SLUG,
+  HealthDataRetentionService,
+} from "./health-data-retention.service";
+
+jest.mock("@sentry/nestjs", () => ({
+  captureMessage: jest.fn(),
+  captureCheckIn: jest.fn(),
+}));
 
 const NOW = new Date("2027-06-01T12:00:00Z");
 
@@ -380,6 +390,94 @@ describe("HealthDataRetentionService", () => {
         );
         errored.mockRestore();
         logged.mockRestore();
+      });
+    });
+
+    /**
+     * Sentry Crons (#489) : le seul moniteur de l'offre gratuite. La tâche
+     * signale elle-même début et fin — aucune requête entrante, donc aucun
+     * réveil de l'app en scale-to-zero.
+     */
+    describe("check-ins Sentry Crons (#489)", () => {
+      const checkIn = Sentry.captureCheckIn as jest.Mock;
+
+      beforeEach(() => {
+        checkIn.mockReturnValue("check-in-1");
+        jest.spyOn(Logger.prototype, "log").mockImplementation(() => {});
+        jest.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+        jest.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+      });
+
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      it("ouvre le check-in avec la config du moniteur, puis le clôt en ok", async () => {
+        whenFindMany([], []);
+
+        await service.handleCron();
+
+        expect(checkIn).toHaveBeenNthCalledWith(
+          1,
+          {
+            monitorSlug: HEALTH_DATA_RETENTION_MONITOR_SLUG,
+            status: "in_progress",
+          },
+          HEALTH_DATA_RETENTION_MONITOR_CONFIG,
+        );
+        expect(checkIn).toHaveBeenNthCalledWith(2, {
+          checkInId: "check-in-1",
+          monitorSlug: HEALTH_DATA_RETENTION_MONITOR_SLUG,
+          status: "ok",
+          duration: expect.any(Number),
+        });
+      });
+
+      it("clôt en error quand la purge des certificats échoue", async () => {
+        mockPrisma.licenseRenewalDocument.findMany.mockRejectedValue(
+          new Error("DB down"),
+        );
+
+        await service.handleCron();
+
+        expect(checkIn).toHaveBeenLastCalledWith(
+          expect.objectContaining({ checkInId: "check-in-1", status: "error" }),
+        );
+      });
+
+      it("clôt en error quand seule la purge du journal échoue", async () => {
+        whenFindMany([], []);
+        mockHealthAccess.purgeExpired.mockRejectedValue(new Error("DB down"));
+
+        await service.handleCron();
+
+        expect(checkIn).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status: "error" }),
+        );
+      });
+
+      // Sans stockage, aucun certificat n'est purgé : la rétention promise
+      // n'est pas appliquée, le moniteur doit le montrer.
+      it("clôt en error quand la purge est sautée faute de stockage", async () => {
+        mockBlobStorage.isEnabled.mockReturnValue(false);
+
+        await service.handleCron();
+
+        expect(checkIn).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status: "error" }),
+        );
+      });
+
+      // Scale-to-zero : l'app peut dormir des jours sans que ce soit une
+      // panne. Le moniteur n'alerte qu'après une semaine sans passage.
+      it("tolère une semaine de sommeil avant d'alerter", () => {
+        const { schedule, checkinMargin, maxRuntime } =
+          HEALTH_DATA_RETENTION_MONITOR_CONFIG;
+        expect(schedule).toEqual({ type: "interval", value: 1, unit: "day" });
+        // 1 jour d'intervalle + marge = 7 jours.
+        expect(checkinMargin).toBe(6 * 24 * 60);
+        // Sentry plafonne max_runtime à 10 080 min (7 jours).
+        expect(maxRuntime).toBeLessThanOrEqual(10_080);
       });
     });
 

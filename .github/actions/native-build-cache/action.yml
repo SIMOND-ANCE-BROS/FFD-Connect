@@ -11,7 +11,8 @@ description: >-
   compile a secret into native code (Objective-C/C++ source, preprocessor
   define, generated header) — secrets go through Info.plist / runtime config.
   Caches written from develop are readable by any PR run, forks included.
-  Preview and beta only: production never restores these caches (#513).
+  Preview only: beta (#520) and production (#513), signed binaries
+  distributed outside the team, never restore these caches.
   Steps stay bash 3.2 compatible (/bin/bash on macOS).
 
 inputs:
