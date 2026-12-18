@@ -13,11 +13,13 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;
 
 -- lower(unaccent(text)) with an explicit dictionary and schema: unaccent() alone
 -- is STABLE (it depends on search_path), and a generated column or an index
--- needs an IMMUTABLE expression. The backend folds search values the same way
+-- needs an IMMUTABLE expression. The Greek final sigma ς becomes σ: lower()
+-- turns Σ into σ wherever it stands, while a typed or stored word ends in ς.
+-- The backend folds search values the same way
 -- (src/common/list-filters/search-fold.ts).
 CREATE OR REPLACE FUNCTION public.ffd_search_fold(value TEXT) RETURNS TEXT
   LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
-  AS $$ SELECT lower(public.unaccent('public.unaccent'::regdictionary, value)) $$;
+  AS $$ SELECT translate(lower(public.unaccent('public.unaccent'::regdictionary, value)), 'ς', 'σ') $$;
 
 -- AlterTable: folded copies of the searchable text columns of "User"
 ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "firstNameSearch" TEXT GENERATED ALWAYS AS (public.ffd_search_fold("firstName")) STORED;

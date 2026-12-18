@@ -55,13 +55,19 @@ const UNACCENT_LETTERS: Readonly<Record<string, string>> = {
  * `value` without accents nor case, like `ffd_search_fold` in PostgreSQL.
  * unaccent only strips the marks of Latin and Greek letters: a Cyrillic,
  * kana or hangul letter keeps its marks (« й », « が », « 한 ») and is put
- * back together (NFC), so an exact search for it still matches.
+ * back together (NFC), so an exact search for it still matches. The final
+ * sigma ς is written σ, like ffd_search_fold does.
  */
 export function foldSearchText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/([\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu, "$1")
-    .normalize("NFC")
-    .replace(/[^\u0000-\u007f]/g, (char) => UNACCENT_LETTERS[char] ?? char)
-    .toLowerCase();
+  return (
+    value
+      .normalize("NFD")
+      .replace(/([\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu, "$1")
+      .normalize("NFC")
+      .replace(/[^\u0000-\u007f]/g, (char) => UNACCENT_LETTERS[char] ?? char)
+      .toLowerCase()
+      // JavaScript lower-cases a word-final Σ to ς, PostgreSQL to σ: both sides
+      // use σ (ffd_search_fold translates ς too).
+      .replace(/ς/g, "σ")
+  );
 }

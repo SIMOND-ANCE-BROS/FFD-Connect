@@ -159,7 +159,9 @@ describe("Admin list filters (integration, real DB)", () => {
       .filter((c) => c !== "×" && c !== "÷")
       // Scripts unaccent handles differently: Greek accents dropped, Cyrillic
       // marks kept but for ё, kana and hangul untouched.
-      .concat(["ά", "Ώ", "ΐ", "ϋ", "й", "Й", "ё", "Ё", "ї", "が", "한", "ẞ"]);
+      .concat(["ά", "Ώ", "ΐ", "ϋ", "й", "Й", "ё", "Ё", "ї", "が", "한", "ẞ"])
+      // Whole words: lower() of a word-final Σ (σ) vs a written final ς.
+      .concat(["ΓΙΑΝΝΑΚΟΣ", "Γιαννάκος", "ΣΑΣ σας"]);
     const rows = await prisma.$queryRaw<{ letter: string; folded: string }[]>`
       SELECT letter, ffd_search_fold(letter) AS folded
       FROM unnest(${letters}::text[]) AS letter`;

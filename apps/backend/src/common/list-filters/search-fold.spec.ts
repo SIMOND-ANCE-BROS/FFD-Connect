@@ -19,6 +19,12 @@ describe("foldSearchText (#566)", () => {
     expect(foldSearchText("Άλφα ΐ ϋ")).toBe("αλφα ι υ");
   });
 
+  it("writes the Greek final sigma σ, whatever the case", () => {
+    expect(foldSearchText("ΓΙΑΝΝΑΚΟΣ")).toBe("γιαννακοσ");
+    expect(foldSearchText("Γιαννάκος")).toBe("γιαννακοσ");
+    expect(foldSearchText("ΣΑΣ")).toBe("σασ");
+  });
+
   it("keeps the marks unaccent keeps: Cyrillic (but ё), kana, hangul", () => {
     expect(foldSearchText("Йод")).toBe("йод");
     expect(foldSearchText("Ёлка")).toBe("елка");
