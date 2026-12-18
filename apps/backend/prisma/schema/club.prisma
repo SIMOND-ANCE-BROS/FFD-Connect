@@ -42,8 +42,13 @@ model Club {
   partnershipsAsSecondary    Partnership[]              @relation("PartnershipSecondaryClub")
   soloTeams                  SoloTeam[]
   organizedCompetitions      Competition[]              @relation("CompetitionOrganizerClub")
+  // Copies sans casse ni accents (#566) pour la recherche et les filtres du back-office : colonnes
+  // GÉNÉRÉES par PostgreSQL (ffd_search_fold), jamais écrites. Le dbgenerated reflète l'expression de
+  // génération pour que Prisma ne voie pas de dérive.
+  nameSearch String? @default(dbgenerated("ffd_search_fold(name)"))
 
   @@index([name])
+  @@index([nameSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)
 }
 
 /// Partenariat (couple) : deux licenciés. clubId = club initiateur ; secondaryClubId = autre club si inter-club.

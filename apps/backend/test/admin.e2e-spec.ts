@@ -227,8 +227,8 @@ describe("Admin routes (e2e) — role matrix", () => {
           reason: { in: ["MPM", "TITLE", "DANCE"] },
           track: {
             OR: [
-              { title: { contains: "paso", mode: "insensitive" } },
-              { artist: { contains: "paso", mode: "insensitive" } },
+              { titleSearch: { contains: "paso", mode: "insensitive" } },
+              { artistSearch: { contains: "paso", mode: "insensitive" } },
             ],
           },
         },
@@ -281,8 +281,8 @@ describe("Admin routes (e2e) — role matrix", () => {
           AND: [
             {
               OR: [
-                { title: { contains: "paso", mode: "insensitive" } },
-                { artist: { contains: "paso", mode: "insensitive" } },
+                { titleSearch: { contains: "paso", mode: "insensitive" } },
+                { artistSearch: { contains: "paso", mode: "insensitive" } },
               ],
             },
             { status: "ERROR" },
@@ -446,8 +446,8 @@ describe("Admin routes (e2e) — role matrix", () => {
         AND: [
           {
             OR: [
-              { lastName: { contains: "mar", mode: "insensitive" } },
-              { firstName: { contains: "mar", mode: "insensitive" } },
+              { lastNameSearch: { contains: "mar", mode: "insensitive" } },
+              { firstNameSearch: { contains: "mar", mode: "insensitive" } },
             ],
           },
           { lastLoginAt: null },

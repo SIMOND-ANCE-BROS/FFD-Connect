@@ -40,11 +40,19 @@ model Track {
   /// Propositions de correction des métadonnées soumises par les utilisateurs.
   corrections   TrackCorrection[]
   createdAt     DateTime    @default(now())
+  // Copies sans casse ni accents (#566) pour la recherche et les filtres du back-office : colonnes
+  // GÉNÉRÉES par PostgreSQL (ffd_search_fold), jamais écrites. Le dbgenerated reflète l'expression de
+  // génération pour que Prisma ne voie pas de dérive.
+  titleSearch  String? @default(dbgenerated("ffd_search_fold(title)"))
+  artistSearch String? @default(dbgenerated("ffd_search_fold(artist)"))
+  styleSearch  String? @default(dbgenerated("ffd_search_fold(style)"))
 
   @@index([submittedById])
   @@index([sourceKey, status])
   @@index([createdAt]) // back-office : catalogue trié par date d'ajout (défaut)
   @@index([title]) // back-office : tri par titre
+  @@index([titleSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)
+  @@index([artistSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)
 }
 
 /// Motif d'une proposition de correction : la métadonnée que l'utilisateur
@@ -118,6 +126,10 @@ model TrackCorrection {
   reviewedAt             DateTime?
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
+  // Copies sans casse ni accents (#566) pour la recherche et les filtres du back-office : colonnes
+  // GÉNÉRÉES par PostgreSQL (ffd_search_fold), jamais écrites. Le dbgenerated reflète l'expression de
+  // génération pour que Prisma ne voie pas de dérive.
+  messageSearch String? @default(dbgenerated("ffd_search_fold(message)"))
 
   // File de modération : GET /track-corrections?status=PENDING trié par date.
   @@index([status, createdAt])

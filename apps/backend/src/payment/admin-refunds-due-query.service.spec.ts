@@ -101,7 +101,7 @@ describe("AdminRefundsDueQueryService (#627)", () => {
       sortBy: "club",
       sortOrder: "desc",
       filters: [
-        { field: "club", op: "contains", value: "lyon" },
+        { field: "club", op: "contains", value: "Lyon Étoile" },
         { field: "refundOwedAt", op: "lt", value: "2026-10-12" },
       ],
     });
@@ -123,12 +123,20 @@ describe("AdminRefundsDueQueryService (#627)", () => {
               OR: [
                 {
                   organizerClub: {
-                    is: { name: { contains: "lyon", mode: "insensitive" } },
+                    is: {
+                      nameSearch: {
+                        contains: "lyon etoile",
+                        mode: "insensitive",
+                      },
+                    },
                   },
                 },
                 {
                   organizerClubId: null,
-                  organizer: { contains: "lyon", mode: "insensitive" },
+                  organizerSearch: {
+                    contains: "lyon etoile",
+                    mode: "insensitive",
+                  },
                 },
               ],
             },
@@ -166,13 +174,18 @@ describe("AdminRefundsDueQueryService (#627)", () => {
       filters: [{ field: "dancer", op: "equals", value: "Martin" }],
     });
 
-    const condition = { equals: "Martin", mode: "insensitive" };
+    const condition = { equals: "martin", mode: "insensitive" };
     expect(prisma.seatBooking.findMany.mock.calls[0][0]?.where).toEqual({
       refundOwedAt: { not: null },
       AND: [
         {
           user: {
-            is: { OR: [{ lastName: condition }, { firstName: condition }] },
+            is: {
+              OR: [
+                { lastNameSearch: condition },
+                { firstNameSearch: condition },
+              ],
+            },
           },
         },
       ],

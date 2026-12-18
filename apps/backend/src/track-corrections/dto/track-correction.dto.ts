@@ -197,7 +197,7 @@ export class RejectTrackCorrectionDto {
 }
 
 const peopleNamed = (c: TextCondition): Prisma.UserWhereInput => ({
-  OR: [{ lastName: c }, { firstName: c }],
+  OR: [{ lastNameSearch: c }, { firstNameSearch: c }],
 });
 
 /** Columns the moderation queue can be filtered on, with operators (#557). */
@@ -206,7 +206,7 @@ export const TRACK_CORRECTION_FILTER_COLUMNS: FilterColumns<Prisma.TrackCorrecti
     track: {
       kind: "text",
       where: (c) => ({
-        track: { is: { OR: [{ title: c }, { artist: c }] } },
+        track: { is: { OR: [{ titleSearch: c }, { artistSearch: c }] } },
       }),
     },
     reason: enumColumn(Object.values(TrackCorrectionReason), (reason) => ({
@@ -220,7 +220,7 @@ export const TRACK_CORRECTION_FILTER_COLUMNS: FilterColumns<Prisma.TrackCorrecti
     createdAt: { kind: "date", where: (c) => ({ createdAt: c }) },
     message: {
       kind: "text",
-      where: (c) => ({ message: c }),
+      where: (c) => ({ messageSearch: c }),
       whereNull: { message: null },
     },
     reviewedAt: {

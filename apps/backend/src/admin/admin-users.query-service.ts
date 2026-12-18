@@ -21,6 +21,7 @@ import {
   LicenseStatus,
   ListAdminUsersQueryDto,
 } from "./dto/admin-users.dto";
+import { foldSearchText } from "../common/list-filters/search-fold";
 
 const DEFAULT_TAKE = 50;
 const DAY_MS = 86_400_000;
@@ -82,8 +83,19 @@ export class AdminUsersQueryService {
       ...(search && {
         OR: [
           { email: { contains: search, mode: "insensitive" } },
-          { firstName: { contains: search, mode: "insensitive" } },
-          { lastName: { contains: search, mode: "insensitive" } },
+          // Names ignore accents too (#566).
+          {
+            firstNameSearch: {
+              contains: foldSearchText(search),
+              mode: "insensitive",
+            },
+          },
+          {
+            lastNameSearch: {
+              contains: foldSearchText(search),
+              mode: "insensitive",
+            },
+          },
         ],
       }),
       // AND, never next to the search OR: withRole is itself an OR.
