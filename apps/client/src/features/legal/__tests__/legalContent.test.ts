@@ -36,7 +36,7 @@ describe("privacy policy in the app", () => {
       "accès officiel aux données de résultats de la FFD",
     );
     expect(section?.body).toContain("sinon par votre dossard");
-    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("17 novembre 2026");
+    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("18 décembre 2026");
   });
 
   it("states what the Face ID / Touch ID lock keeps on the phone (#943)", () => {
@@ -167,6 +167,27 @@ describe("privacy policy in the app", () => {
     expect(retention?.body).toContain(
       "Journal des modifications faites par l'administration : 1 an, puis suppression automatique",
     );
+  });
+});
+
+describe("couple requests in the privacy policy (#875)", () => {
+  it("states the recipients, the minor rule, the retention and the export", () => {
+    const privacy = LEGAL_DOCUMENTS.privacy;
+    const section = privacy.sections.find(
+      (s) => s.heading === "Demandes de couple",
+    );
+    expect(section?.body).toContain("numéro de licence exact");
+    expect(section?.body).toContain(
+      "votre nom, votre prénom et le nom de votre club",
+    );
+    expect(section?.body).toContain("les noms des deux danseurs");
+    expect(section?.body).toContain(
+      "Un adulte ne peut pas envoyer de demande à un mineur",
+    );
+    const body = (heading: string) =>
+      privacy.sections.find((s) => s.heading === heading)?.body;
+    expect(body("Durées de conservation")).toContain("Demandes de couple");
+    expect(body("Vos droits (RGPD)")).toContain("vos demandes de couple");
   });
 });
 

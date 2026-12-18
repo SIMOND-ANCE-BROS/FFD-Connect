@@ -1,6 +1,7 @@
 -- #875: couple request made by a licensee (partner by exact licence number,
 -- then the requester's club validates). Additive only (ADR-0017): one new
--- enum and one new table, nothing read by the previous image.
+-- enum and one new table, nothing read by the previous image. The partial
+-- unique index keeps one OPEN request per requester and typed number.
 
 -- CreateEnum
 CREATE TYPE "PartnerRequestStatus" AS ENUM ('PENDING_PARTNER', 'PENDING_CLUB', 'ACCEPTED', 'DECLINED_BY_PARTNER', 'REJECTED_BY_CLUB', 'CANCELLED');
@@ -33,6 +34,9 @@ CREATE INDEX "PartnerRequest_clubId_status_idx" ON "PartnerRequest"("clubId", "s
 
 -- CreateIndex
 CREATE INDEX "PartnerRequest_partnershipId_idx" ON "PartnerRequest"("partnershipId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PartnerRequest_open_number_key" ON "PartnerRequest"("requesterId", "partnerLicenseNumber") WHERE (status = ANY (ARRAY['PENDING_PARTNER'::"PartnerRequestStatus", 'PENDING_CLUB'::"PartnerRequestStatus"]));
 
 -- AddForeignKey
 ALTER TABLE "PartnerRequest" ADD CONSTRAINT "PartnerRequest_requesterId_fkey" FOREIGN KEY ("requesterId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;

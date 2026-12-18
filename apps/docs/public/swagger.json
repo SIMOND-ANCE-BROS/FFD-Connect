@@ -7609,7 +7609,7 @@
     },
     "/users/me/export": {
       "get": {
-        "description": "Retourne en un seul JSON les données personnelles de l'utilisateur connecté actuellement couvertes par l'export (profil dont date de désactivation, licence, demandes de renouvellement de licence, inscriptions y compris en tant que partenaire, résultats de compétition, partenariats, demandes de couple envoyées et reçues, équipes solo, réservations de places, notifications, appareils, préférences, propositions de correction, musiques proposées, signalements, sessions de connexion en métadonnées, sessions d'impersonation reçues avec le seul rôle de leur auteur, accès à ses données de santé avec la seule qualité de leur auteur) — droit à la portabilité, RGPD art. 20. Ne contient jamais de secrets ni de données de tiers ; le journal d'audit d'administration en est exclu. Chaque liste est plafonnée à ses entrées les plus récentes : une liste qui dépasse son plafond figure dans `truncatedLists` avec le nombre exporté et son total.",
+        "description": "Retourne en un seul JSON les données personnelles de l'utilisateur connecté actuellement couvertes par l'export (profil dont date de désactivation, licence, demandes de renouvellement de licence, inscriptions y compris en tant que partenaire, résultats de compétition, partenariats, demandes de couple envoyées et reçues, équipes solo, réservations de places, notifications, appareils, préférences, propositions de correction, musiques proposées, signalements, sessions de connexion en métadonnées, sessions d'impersonation reçues avec le seul rôle de leur auteur, accès à ses données de santé avec la seule qualité de leur auteur) — droit à la portabilité, RGPD art. 20. Ne contient jamais de secrets ni de données de tiers, hormis le numéro de licence que l'utilisateur a lui-même saisi dans ses demandes de couple envoyées ; le journal d'audit d'administration en est exclu. Chaque liste est plafonnée à ses entrées les plus récentes : une liste qui dépasse son plafond figure dans `truncatedLists` avec le nombre exporté et son total.",
         "operationId": "UsersController_exportMyData",
         "parameters": [],
         "responses": {
@@ -16889,7 +16889,7 @@
     },
     "/partner-requests": {
       "post": {
-        "description": "Même réponse que le numéro désigne un compte ou non. Idempotent : une demande en cours pour le même numéro (ou le même compte) est renvoyée telle quelle. 400 sans club, pour son propre numéro, ou au-delà de 5 demandes en cours. Refusé (403) pendant un accès support.",
+        "description": "Même réponse que le numéro désigne un compte ou non. Idempotent : une demande en cours pour le même numéro (ou le même compte) est renvoyée telle quelle. 400 sans club, pour son propre numéro, au-delà de 5 demandes en cours, ou d'un majeur vers un mineur (c'est alors le club qui déclare le couple). Refusé (403) pendant un accès support.",
         "operationId": "PartnerRequestController_create",
         "parameters": [],
         "requestBody": {
@@ -17293,7 +17293,7 @@
     },
     "/partner-requests/{id}/respond": {
       "patch": {
-        "description": "Réservé au partenaire désigné, tant que la demande attend sa réponse (404 sinon). Accepter la transmet au club du demandeur.",
+        "description": "Réservé au partenaire désigné, tant que la demande attend sa réponse (404 sinon). Accepter la transmet au club du demandeur ; si le demandeur a quitté ce club entre-temps, la demande est annulée (CANCELLED) sans notification.",
         "operationId": "PartnerRequestController_respond",
         "parameters": [
           {
@@ -17509,7 +17509,7 @@
     },
     "/partner-requests/{id}/cancel": {
       "patch": {
-        "description": "Réservé au demandeur, tant que la demande n'est ni validée ni refusée (404 sinon).",
+        "description": "Réservé au demandeur, tant que la demande n'est ni validée ni refusée (404 sinon). Refusé (403) pendant un accès support.",
         "operationId": "PartnerRequestController_cancel",
         "parameters": [
           {

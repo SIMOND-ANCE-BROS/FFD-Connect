@@ -523,7 +523,9 @@ export class UsersService {
   /**
    * Export RGPD (portabilité des données, art. 20) : toutes les données
    * personnelles de l'utilisateur en un seul JSON. Jamais de secrets
-   * (password, valeur des tokens) ni de données de tiers (partenaires).
+   * (password, valeur des tokens) ni de données de tiers (partenaires),
+   * hormis le numéro de licence que l'utilisateur a saisi dans ses demandes
+   * de couple envoyées (#875).
    *
    * Les appareils enregistrés pour le push apparaissent en métadonnées
    * (plateforme, dates) : la donnée personnelle est déclarée, sans exposer la

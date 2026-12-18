@@ -1877,10 +1877,14 @@ export const personNameSelect = {
   lastName: true,
 } as const;
 
-/** Couple request (#875): the account a licence number designates, and its club. */
+/**
+ * Couple request (#875): the account a licence number designates, its club,
+ * and its birth date (an adult cannot ask a minor from the app).
+ */
 export const partnerRequestCandidateSelect = {
   id: true,
   clubId: true,
+  birthDate: true,
 } as const;
 
 /** Couple request (#875): who may act on it, and at which step. */
@@ -1944,7 +1948,10 @@ export const partnerRequestValidationSelect = {
   club: { select: clubIdNameSelect },
 } as const;
 
-/** RGPD export: couple requests sent (the number typed by the user, no partner data). */
+/**
+ * RGPD export: couple requests sent. Holds the licence number the user typed
+ * (their own input), and nothing else about the other person.
+ */
 export const partnerRequestSentExportSelect = {
   partnerLicenseNumber: true,
   status: true,

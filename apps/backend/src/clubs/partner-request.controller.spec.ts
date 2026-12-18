@@ -37,7 +37,7 @@ describe("PartnerRequestController", () => {
     ]);
   });
 
-  it.each(["create", "respond"] as const)(
+  it.each(["create", "respond", "cancel"] as const)(
     "%s is refused during a support session",
     (method) => {
       const handler = PartnerRequestController.prototype[method];
