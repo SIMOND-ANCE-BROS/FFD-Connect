@@ -509,8 +509,13 @@ describe("useSettingsLogic", () => {
         await result.current.actions.handleSelectPhoto();
       });
 
-      expect(mockAuth.setLicensePhoto).toHaveBeenCalledWith("new-photo-uri");
-      expect(result.current.state.photoUri).toBe("new-photo-uri");
+      // The compressed copy (#25) is stored, not the gallery original.
+      expect(mockAuth.setLicensePhoto).toHaveBeenCalledWith(
+        "new-photo-uri-compressed.jpg",
+      );
+      expect(result.current.state.photoUri).toBe(
+        "new-photo-uri-compressed.jpg",
+      );
     });
 
     it("updates library filter", async () => {

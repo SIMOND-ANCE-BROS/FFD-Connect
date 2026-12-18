@@ -53,8 +53,9 @@ describe("useReportModalLogic", () => {
       await result.current.actions.handlePickImage();
     });
 
-    expect(result.current.state.image).toEqual({
-      uri: "test-uri",
+    // The compressed JPEG copy (#25) is what gets attached to the report.
+    expect(result.current.state.image).toMatchObject({
+      uri: "test-uri-compressed.jpg",
       fileName: "test.jpg",
       mimeType: "image/jpeg",
     });

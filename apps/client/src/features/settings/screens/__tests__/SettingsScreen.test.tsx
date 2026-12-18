@@ -699,8 +699,9 @@ describe("SettingsScreen", () => {
     await fireEvent.press(getByTestId("settings-avatar-button"));
 
     await waitFor(() => {
+      // The compressed copy (#25) is stored, not the gallery original.
       expect(mockAuthStore.current.setLicensePhoto).toHaveBeenCalledWith(
-        "new/pht",
+        "new/pht-compressed.jpg",
       );
       expect(Alert.alert).toHaveBeenCalledWith("Succès", "Photo mise à jour.");
     });
