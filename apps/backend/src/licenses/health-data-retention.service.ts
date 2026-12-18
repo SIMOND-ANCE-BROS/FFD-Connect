@@ -48,6 +48,31 @@ export interface HealthDataPurgeReport {
   readonly skipped: boolean;
 }
 
+/**
+ * Sentry Crons (#489). The free Developer plan includes ONE cron monitor
+ * (decision of 2026-12-17): it watches this pass, the most critical of the
+ * in-process `@Cron` jobs — a legal obligation on article 9 health data, and
+ * nobody would notice if it stopped. Being a `@Cron` like the others, its
+ * check-ins also stop if `@nestjs/schedule` itself breaks.
+ *
+ * The task sends its own check-ins (outbound only): no inbound probe, so
+ * nothing wakes the scale-to-zero app. The pass runs at every boot and every
+ * hour while awake, but the app may sleep for days without being broken:
+ * expected every day, missed only after 6 more days (7 days without any
+ * pass). Deploys and beta testers wake staging well within that.
+ */
+type MonitorConfig = NonNullable<Parameters<typeof Sentry.captureCheckIn>[1]>;
+
+export const HEALTH_DATA_RETENTION_MONITOR_SLUG = "health-data-retention";
+export const HEALTH_DATA_RETENTION_MONITOR_CONFIG = {
+  schedule: { type: "interval", value: 1, unit: "day" },
+  checkinMargin: 6 * 24 * 60,
+  // A pass takes seconds (batches of 25): 30 min means it is stuck.
+  maxRuntime: 30,
+  failureIssueThreshold: 1,
+  recoveryThreshold: 1,
+} as const satisfies MonitorConfig;
+
 const EMPTY_REPORT: HealthDataPurgeReport = {
   dated: 0,
   due: 0,
@@ -120,11 +145,28 @@ export class HealthDataRetentionService implements OnModuleInit {
    * passer inaperçu.
    */
   private async runPass(trigger: "boot" | "cron"): Promise<void> {
-    await this.purgeCertificates(trigger);
-    await this.purgeAccessLog(trigger);
+    const monitorSlug = HEALTH_DATA_RETENTION_MONITOR_SLUG;
+    const checkInId = Sentry.captureCheckIn(
+      { monitorSlug, status: "in_progress" },
+      HEALTH_DATA_RETENTION_MONITOR_CONFIG,
+    );
+    const startedAt = Date.now();
+    // Both run even if the first fails: they are independent.
+    const certificatesOk = await this.purgeCertificates(trigger);
+    const accessLogOk = await this.purgeAccessLog(trigger);
+    Sentry.captureCheckIn({
+      checkInId,
+      monitorSlug,
+      status: certificatesOk && accessLogOk ? "ok" : "error",
+      duration: (Date.now() - startedAt) / 1000,
+    });
   }
 
-  private async purgeCertificates(trigger: "boot" | "cron"): Promise<void> {
+  /**
+   * True when the retention was applied. A pass skipped for lack of storage
+   * counts as a failure for the monitor: no certificate was purged.
+   */
+  private async purgeCertificates(trigger: "boot" | "cron"): Promise<boolean> {
     try {
       const report = await this.purgeExpiredHealthData();
       // Journalisé À CHAQUE PASSAGE, y compris quand il n'y a rien à faire :
@@ -140,6 +182,7 @@ export class HealthDataRetentionService implements OnModuleInit {
           `Health data retention: ${report.retryLater} document(s) past due whose file could not be deleted`,
         );
       }
+      return !report.skipped;
     } catch (error) {
       const message = getErrorMessage(error);
       this.logger.error(`Health data retention pass failed: ${message}`);
@@ -148,6 +191,7 @@ export class HealthDataRetentionService implements OnModuleInit {
         tags: { rgpd: "retention-purge-failed", trigger },
         extra: { error: message },
       });
+      return false;
     }
   }
 
@@ -157,7 +201,7 @@ export class HealthDataRetentionService implements OnModuleInit {
    * des certificats — pas de nouvelle planification. Indépendante du stockage
    * blob, et son échec n'empêche pas la purge des certificats.
    */
-  private async purgeAccessLog(trigger: "boot" | "cron"): Promise<void> {
+  private async purgeAccessLog(trigger: "boot" | "cron"): Promise<boolean> {
     try {
       const removed = await this.healthAccess.purgeExpired();
       if (removed > 0) {
@@ -165,6 +209,7 @@ export class HealthDataRetentionService implements OnModuleInit {
           `Health data access log retention (${trigger}): ${removed} row(s) purged`,
         );
       }
+      return true;
     } catch (error) {
       const message = getErrorMessage(error);
       this.logger.error(`Health data access log purge failed: ${message}`);
@@ -173,6 +218,7 @@ export class HealthDataRetentionService implements OnModuleInit {
         tags: { rgpd: "access-log-purge-failed", trigger },
         extra: { error: message },
       });
+      return false;
     }
   }
 
