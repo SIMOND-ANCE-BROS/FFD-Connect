@@ -72,7 +72,7 @@ describe("AdminClubsQueryService", () => {
         .mockResolvedValueOnce([{ clubId: "c1", _count: { _all: 4 } }]);
 
       const page = await service.list({
-        search: " club ",
+        search: " Clüb ",
         status: "active",
         skip: 0,
         take: 50,
@@ -80,7 +80,7 @@ describe("AdminClubsQueryService", () => {
 
       expect(prisma.club.findMany).toHaveBeenNthCalledWith(1, {
         where: {
-          name: { contains: "club", mode: "insensitive" },
+          nameSearch: { contains: "club", mode: "insensitive" },
           disabledAt: null,
         },
         orderBy: [{ name: "asc" }, { id: "asc" }],

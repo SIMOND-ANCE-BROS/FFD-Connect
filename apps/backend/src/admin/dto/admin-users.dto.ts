@@ -52,7 +52,7 @@ export const ADMIN_USERS_FILTER_COLUMNS: FilterColumns<Prisma.UserWhereInput> =
   {
     name: {
       kind: "text",
-      where: (c) => ({ OR: [{ lastName: c }, { firstName: c }] }),
+      where: (c) => ({ OR: [{ lastNameSearch: c }, { firstNameSearch: c }] }),
     },
     email: { kind: "text", where: (c) => ({ email: c }) },
     // Main or extra role, like the `role` parameter.
@@ -62,17 +62,17 @@ export const ADMIN_USERS_FILTER_COLUMNS: FilterColumns<Prisma.UserWhereInput> =
     })),
     club: {
       kind: "text",
-      where: (c) => ({ clubName: c }),
+      where: (c) => ({ clubNameSearch: c }),
       whereNull: { clubName: null },
     },
     category: {
       kind: "text",
-      where: (c) => ({ category: c }),
+      where: (c) => ({ categorySearch: c }),
       whereNull: { category: null },
     },
     ageGroup: {
       kind: "text",
-      where: (c) => ({ ageGroup: c }),
+      where: (c) => ({ ageGroupSearch: c }),
       whereNull: { ageGroup: null },
     },
     licenseNumber: {

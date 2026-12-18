@@ -143,6 +143,7 @@ GitHub issues are the single source of truth for work. Full conventions (titles,
 - Don't add new API calls to `BackendService.ts` — use domain-specific modules in `services/api/` (TrackApi, CareerApi, LicenseApi, NotificationApi, HealthApi). New endpoints should use the generated OpenAPI client (`src/api/generated/`) when available; manual httpGet/httpPost only as fallback.
 - Don't inline Prisma `select` objects — use shared constants from `src/utils/prisma-selects.ts` (userRolesClubSelect, userNameSelect, idOnlySelect, etc.)
 - Don't compare user.role directly in the backend — use hasRole / withRole / withActiveRole from src/auth/roles.ts (multi-profile, lot 1c)
+- Don't write the `…Search` columns (`firstNameSearch`, `titleSearch`…): PostgreSQL generates them from `ffd_search_fold` (#566); filter on them with a value folded by `foldSearchText`
 - Don't schedule high-frequency crons/probes against the API — every request wakes a scale-to-zero app (cost + churn); see "Runtime & costs"
 
 ## Subagent routing (.claude/agents/)

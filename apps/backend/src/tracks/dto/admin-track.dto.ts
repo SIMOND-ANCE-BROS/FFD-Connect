@@ -33,11 +33,11 @@ export const ADMIN_TRACK_SEARCH_MAX_LENGTH = 100;
 /** Columns the back-office catalogue can be filtered on, with operators (#557). */
 export const ADMIN_TRACKS_FILTER_COLUMNS: FilterColumns<Prisma.TrackWhereInput> =
   {
-    title: { kind: "text", where: (c) => ({ title: c }) },
-    artist: { kind: "text", where: (c) => ({ artist: c }) },
+    title: { kind: "text", where: (c) => ({ titleSearch: c }) },
+    artist: { kind: "text", where: (c) => ({ artistSearch: c }) },
     style: {
       kind: "text",
-      where: (c) => ({ style: c }),
+      where: (c) => ({ styleSearch: c }),
       whereNull: { style: null },
     },
     bpm: { kind: "number", where: (c) => ({ bpm: c }) },
