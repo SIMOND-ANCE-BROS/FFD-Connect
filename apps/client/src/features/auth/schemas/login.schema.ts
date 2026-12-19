@@ -10,8 +10,3 @@ export const loginSchema = z.object({
     .min(6, "Le mot de passe doit contenir au moins 6 caractères")
     .max(100, "Le mot de passe est trop long"),
 });
-
-/**
- * Type inféré du schéma de connexion
- */
-export type LoginFormData = z.infer<typeof loginSchema>;

@@ -38,7 +38,6 @@ export const PARENTAL_CONSENT_STATUSES = [
   "REVOKED",
   "SUPERSEDED",
 ] as const;
-export type ParentalConsentStatus = (typeof PARENTAL_CONSENT_STATUSES)[number];
 
 /**
  * Whether an account needs a parent's consent, from its birth date alone.

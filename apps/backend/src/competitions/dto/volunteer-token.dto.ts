@@ -13,30 +13,6 @@ export class GenerateVolunteerTokenDto {
   name?: string;
 }
 
-export class VolunteerTokenResponseDto {
-  @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000" })
-  id!: string;
-
-  @ApiProperty({ example: "abc123xyz..." })
-  token!: string;
-
-  @ApiProperty({ example: "comp-123" })
-  competitionId!: string;
-
-  @ApiProperty({ example: "2026-02-24T12:00:00.000Z" })
-  expiresAt!: Date;
-
-  @ApiProperty({ example: "Bénévole" })
-  name!: string;
-
-  @ApiProperty({
-    example:
-      "https://ffd-connect.fr/volunteer/checkin?token=abc123xyz&id=comp-123",
-    description: "Lien d'accès direct pour le bénévole",
-  })
-  accessUrl!: string;
-}
-
 export class VolunteerCheckInDto {
   @ApiProperty({ description: "Jeton d'accès bénévole" })
   @IsString()

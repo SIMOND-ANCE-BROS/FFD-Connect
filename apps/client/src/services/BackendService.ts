@@ -18,7 +18,6 @@ import { TrackApi } from "./api/track-api";
 export type {
   CareerPartnership,
   CareerRegistration,
-  CareerResponse,
   CareerResult,
   CareerSearchMember,
 } from "./api/career-api";

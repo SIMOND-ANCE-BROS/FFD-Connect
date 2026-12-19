@@ -28,10 +28,6 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ navigate: mockNavigate }),
 }));
 
-jest.mock("react-native-track-player", () => ({
-  useProgress: () => ({ position: 10, duration: 100 }),
-}));
-
 const { usePlayer } = require("../../context/PlayerContext");
 
 describe("MiniPlayer", () => {

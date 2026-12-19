@@ -23,7 +23,10 @@
         "@eslint/eslintrc",
         "@eslint/js",
         "@ffd-connect/jest-config",
-        "ts-jest"
+        "ts-jest",
+        // tsconfig.json extends expo/tsconfig.base for the root EAS proxy
+        // (App.tsx re-exports apps/client, which declares expo).
+        "expo"
       ],
       // System tools, installed outside node_modules.
       "ignoreBinaries": ["osv-scanner", "pg_dump", "watchman", "docker-compose", "eas", "expo"]
@@ -44,8 +47,6 @@
     },
     "apps/client": {
       "entry": [
-        "index.js",
-        "index.web.js",
         "App.web.tsx",
         // Injected by path in metro.config.js / babel.config.js.
         "metro-polyfill.js",
@@ -55,11 +56,17 @@
       ],
       // client-axios: openapi-ts.config.ts string. a11y plugin: eslint
       // FlatCompat string. merge-options: required by relative node_modules path.
+      // @env: react-native-dotenv virtual module. @expo/*: deep imports of
+      // expo's own dependencies, versioned by the expo SDK.
+      // Items still reported by knip are tracked in #1141.
       "ignoreDependencies": [
         "@ffd-connect/jest-config",
         "@hey-api/client-axios",
         "eslint-plugin-react-native-a11y",
-        "merge-options"
+        "merge-options",
+        "@env",
+        "@expo/fingerprint",
+        "@expo/metro-config"
       ]
     },
     "apps/admin": {

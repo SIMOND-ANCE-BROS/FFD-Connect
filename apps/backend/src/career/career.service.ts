@@ -4,13 +4,7 @@ import { withActiveRole } from "../auth/roles";
 import { PrismaService } from "../prisma/prisma.service";
 import { CareerQueryService } from "./career-query.service";
 
-export type {
-  CareerPartnership,
-  CareerRegistration,
-  CareerResult,
-  CareerResponse,
-  CareerSearchMember,
-} from "./career.types";
+export type { CareerResponse, CareerSearchMember } from "./career.types";
 
 @Injectable()
 export class CareerService {

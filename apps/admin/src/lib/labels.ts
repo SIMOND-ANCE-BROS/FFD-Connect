@@ -33,11 +33,3 @@ export const paymentConfigured = (club: {
   paymentProvider: string;
   helloAssoConfigured: boolean;
 }): boolean | null => (club.paymentProvider === 'HELLOASSO' ? club.helloAssoConfigured : null);
-
-export type StatusChoice = 'all' | 'active' | 'disabled';
-
-export const STATUS_FILTER_OPTIONS: { value: StatusChoice; label: string }[] = [
-  { value: 'all', label: 'Tous' },
-  { value: 'active', label: 'Actifs' },
-  { value: 'disabled', label: 'Désactivés' },
-];
