@@ -11,9 +11,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "lucide-react": "1.88.0",
+    "lucide-react": "1.89.0",
     "marked": "^18.3.0",
-    "radix-ui": "1.8.3",
+    "radix-ui": "1.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
