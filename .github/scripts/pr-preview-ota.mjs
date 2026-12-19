@@ -27,6 +27,9 @@ export const APP_SCHEME = 'ffdconnect';
 /** Branches of the long-lived channels: a PR never publishes on them. */
 export const PROTECTED_BRANCHES = ['production', 'beta', 'preview', 'development'];
 
+/** Page size of `eas channel:list --limit` in the workflow (eas-cli's maximum). */
+export const CHANNEL_PAGE_LIMIT = 25;
+
 /** Paths whose change makes the client bundle differ (apps/client + the shared package it bundles). */
 const CLIENT_PATTERN = /^(apps\/client\/|packages\/shared\/)/;
 /**
@@ -106,6 +109,14 @@ export function branchId(branchView, branch) {
  * is an error, never "no channel".
  */
 export function assertNoChannelServes(branch, channelList, id = null) {
+  // `eas channel:list --limit 25` reads one page (25 = eas-cli's maximum): a
+  // full page may hide more channels, so it is a refusal, not a pass.
+  const page = channelList?.currentPage;
+  if (Array.isArray(page) && page.length >= CHANNEL_PAGE_LIMIT) {
+    throw new Error(
+      `${page.length} canaux EAS ou plus : liste peut-être tronquée (limite ${CHANNEL_PAGE_LIMIT}), publication refusée`,
+    );
+  }
   const strings = collectStrings(channelList);
   if (!strings.includes('production')) {
     throw new Error(

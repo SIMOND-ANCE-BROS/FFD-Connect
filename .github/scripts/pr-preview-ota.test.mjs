@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import {
   assertNoChannelServes,
   branchId,
+  CHANNEL_PAGE_LIMIT,
   classifyFiles,
   COMMENT_MARKER,
   devClientQrUrl,
@@ -95,6 +96,18 @@ test('assertNoChannelServes: refuses a channel pointing at the PR branch (name o
 test('assertNoChannelServes: fails closed on an unreadable list', () => {
   assert.throws(() => assertNoChannelServes('pr-12', {}), /illisible/);
   assert.throws(() => assertNoChannelServes('pr-12', { error: 'unauthorized' }), /illisible/);
+});
+
+test('assertNoChannelServes: refuses a full page (list may be truncated)', () => {
+  const full = {
+    currentPage: Array.from({ length: CHANNEL_PAGE_LIMIT }, (_, i) => ({
+      id: `c${i}`,
+      name: i === 0 ? 'production' : `ch-${i}`,
+    })),
+  };
+  assert.throws(() => assertNoChannelServes('pr-12', full), /tronquée/);
+  full.currentPage.pop();
+  assert.doesNotThrow(() => assertNoChannelServes('pr-12', full));
 });
 
 test('branchId: finds the id of the named branch', () => {

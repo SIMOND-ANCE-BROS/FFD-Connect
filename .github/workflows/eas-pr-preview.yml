@@ -31,9 +31,17 @@ on:
 permissions: {}
 
 concurrency:
-  # One run at a time per PR, queued in order (unlabel → relabel must delete
-  # then publish, not the other way round).
-  group: eas-pr-preview-${{ github.event.pull_request.number }}
+  # Only the runs that concern the OTA (label `ota-preview` added/removed, PR
+  # closed) share the PR's group, so they never overlap. Concurrency is decided
+  # before the jobs' `if:`: any other label event gets a group of its own
+  # (run_id), otherwise it would take the group's single pending slot and
+  # silently cancel a pending publish or cleanup. GitHub keeps ONE pending run
+  # per group: labeled → unlabeled → labeled in quick succession may drop the
+  # middle cleanup, which leaves a republished branch (acceptable).
+  group: >-
+    eas-pr-preview-${{ github.event.pull_request.number }}-${{
+    (github.event.action == 'closed' || github.event.label.name == 'ota-preview')
+    && 'ota' || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -171,7 +179,11 @@ jobs:
           [[ "$BRANCH" =~ ^pr-[1-9][0-9]*$ ]] || { echo "::error::branche EAS refusée : $BRANCH"; exit 1; }
           eas update --branch "$BRANCH" --message "PR #$PR @ ${SHA:0:7}" \
             --json --non-interactive > "$RUNNER_TEMP/eas-update.json"
-          rm -f .env.local
+
+      - name: Remove the pulled environment
+        if: always()
+        working-directory: apps/client
+        run: rm -f .env.local
 
       - name: Render the PR comment
         id: comment
@@ -272,9 +284,17 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$BRANCH" =~ ^pr-[1-9][0-9]*$ ]] || { echo "::error::branche EAS refusée : $BRANCH"; exit 1; }
-          if ! eas branch:view "$BRANCH" --json --non-interactive > /dev/null 2>&1; then
-            echo "::notice::Branche EAS $BRANCH absente (jamais publiée ou déjà supprimée) : rien à faire."
-            exit 0
+          # Success only when EAS says the branch does not exist (eas-cli:
+          # `Could not find branch "<name>"`); any other failure (token, network,
+          # EAS down) fails the job, so an orphan branch never goes unnoticed.
+          if ! eas branch:view "$BRANCH" --json --non-interactive > /dev/null 2> "$RUNNER_TEMP/view.err"; then
+            if grep -qF "Could not find branch \"$BRANCH\"" "$RUNNER_TEMP/view.err"; then
+              echo "::notice::Branche EAS $BRANCH absente (jamais publiée ou déjà supprimée) : rien à faire."
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/view.err" >&2
+            echo "::error::Lecture de la branche EAS $BRANCH impossible : suppression non faite, relancer le job."
+            exit 1
           fi
           eas branch:delete "$BRANCH" --json --non-interactive
           echo "Branche EAS \`$BRANCH\` supprimée." >> "$GITHUB_STEP_SUMMARY"
