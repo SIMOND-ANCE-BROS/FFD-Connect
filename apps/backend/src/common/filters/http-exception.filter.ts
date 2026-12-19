@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import * as Sentry from "@sentry/nestjs";
 import { PinoLogger } from "nestjs-pino";
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
 import {
   redactSecretsDeep,
   redactSecretsInText,

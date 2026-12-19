@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { Observable } from "rxjs";
 import { tap } from "rxjs/operators";
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
 import { PinoLogger } from "nestjs-pino";
 import { redactSecretsInText, redactUrl } from "../logger/redact-url";
 import { logCodeOf } from "../errors/coded-bad-request.exception";

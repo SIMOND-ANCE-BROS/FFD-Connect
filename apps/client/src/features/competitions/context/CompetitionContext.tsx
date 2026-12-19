@@ -1,9 +1,5 @@
 // Re-exports from Zustand store for backwards compatibility
-export {
-  useCompetitionRepository,
-  useCompetitionStore,
-  defaultCompetitionRepository,
-} from "../../../stores/competition.store";
+export { useCompetitionRepository } from "../../../stores/competition.store";
 export type {
   CompetitionRepository,
   Competition,
@@ -11,9 +7,7 @@ export type {
   ScheduleItem,
   Result,
   CompetitionRegistration,
-  PaginationMeta,
   ClubPendingRegistration,
-  PaginatedResponse,
 } from "../../../stores/competition.store";
 
 import React, { useEffect } from "react";

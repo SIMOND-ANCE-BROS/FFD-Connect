@@ -1,9 +1,5 @@
 import axios from "axios";
-import {
-  useCameraPermissions,
-  type BarcodeScanningResult,
-  type PermissionResponse,
-} from "expo-camera";
+import { useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import { useCallback, useEffect, useState } from "react";
 import { analytics } from "../../../services/analytics";
 import { createLogger } from "../../../utils/logger";
@@ -22,27 +18,6 @@ import {
 } from "../services/offlineCheckin";
 
 const logger = createLogger("useScannerLogic");
-
-export interface ScannerState {
-  hasPermission: boolean;
-  /** iOS ne re-demande pas après un refus : false → il faut ouvrir Réglages. */
-  canAskAgain: boolean;
-  torch: "off" | "on";
-  isActive: boolean;
-  isLoading: boolean;
-  result: CheckinResponse | null;
-  /** Scan verified without network (#24): shown instead of `result`. */
-  offlineResult: OfflineCheckinResult | null;
-  error: string | null;
-}
-
-export interface ScannerActions {
-  requestPermission: () => Promise<PermissionResponse>;
-  toggleTorch: () => void;
-  resetScan: () => void;
-  handleBarcodeScanned: (result: BarcodeScanningResult) => void;
-  simulateScan: (success: boolean) => void;
-}
 
 export const useScannerLogic = (initialCompetitionId?: string) => {
   const [permission, requestPermission] = useCameraPermissions();

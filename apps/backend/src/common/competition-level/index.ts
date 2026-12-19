@@ -1,6 +1,5 @@
 export {
   COMPETITION_LEVEL_ORDER,
-  DISCIPLINES,
   competitionLevelRank,
   deriveLegacyCompetitionLevel,
   disciplineLabel,
@@ -14,7 +13,5 @@ export {
   practisesDiscipline,
   toCompetitionLevel,
   withDerivedCompetitionLevel,
-  type CompetitionLevelWrite,
   type CompetitionLevelProfile,
-  type Discipline,
 } from "./competition-level.util";

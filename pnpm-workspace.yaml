@@ -363,8 +363,6 @@ onlyBuiltDependencies:
   - 'prisma'
   - 'protobufjs'
   - 'unrs-resolver'
-  - '@sentry/profiling-node'
-  - '@sentry-internal/node-cpu-profiler'
   - '@sentry/cli'
 
 patchedDependencies:

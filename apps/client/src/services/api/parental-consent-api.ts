@@ -5,7 +5,6 @@ import {
 } from "../../api/generated";
 import { ERROR_MESSAGES } from "../../constants/errorMessages";
 
-export type ParentalConsentState = ParentalConsentStateDto["state"];
 export type { ParentalConsentStateDto };
 
 /**
