@@ -190,6 +190,7 @@ describe("couple requests in the privacy policy (#875)", () => {
     );
     expect(section?.body).not.toContain("5 refus");
     expect(body("Durées de conservation")).toContain("Demandes de couple");
+    expect(body("Durées de conservation")).not.toContain("refus comptés");
     expect(body("Vos droits (RGPD)")).toContain("vos demandes de couple");
   });
 });

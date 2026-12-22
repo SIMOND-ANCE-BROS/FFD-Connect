@@ -292,7 +292,7 @@ describe("PartnerRequestService", () => {
         );
 
         await expect(service.create("alice", "FFD-2")).rejects.toThrow(
-          BadRequestException,
+          `Vous avez déjà ${MAX_OPEN_PARTNER_REQUESTS} demandes de couple en cours`,
         );
         expect(prisma.partnerRequest.create).not.toHaveBeenCalled();
       });

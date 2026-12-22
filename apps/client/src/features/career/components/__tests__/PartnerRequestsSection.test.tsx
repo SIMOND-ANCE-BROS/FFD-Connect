@@ -109,6 +109,11 @@ describe("PartnerRequestsSection (#875)", () => {
 
       await fireEvent.press(getByTestId("partner-request-open"));
       expect(getByText(PARTNER_REQUEST_FORM_COPY.EXPLANATION)).toBeTruthy();
+      // The only hint for an adult whose partner is a minor (#875): the
+      // answer itself never says so.
+      expect(
+        getByText(/demandez à votre club de déclarer le couple/),
+      ).toBeTruthy();
       await fireEvent.changeText(
         getByTestId("partner-request-license-input"),
         "  FFD-77 ",
@@ -118,6 +123,9 @@ describe("PartnerRequestsSection (#875)", () => {
       await waitFor(() =>
         expect(getByText(PARTNER_REQUEST_FORM_COPY.SENT_TITLE)).toBeTruthy(),
       );
+      expect(
+        getByText(/adressez-vous à votre club, qui déclare le couple/),
+      ).toBeTruthy();
       expect(onCreate).toHaveBeenCalledWith("FFD-77");
       expect(
         getByTestId("partner-request-sent-number").props.children,

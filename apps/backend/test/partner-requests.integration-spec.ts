@@ -65,6 +65,7 @@ describe("Couple requests (integration, real DB)", () => {
     clubId: string,
     role: UserRole,
     licenseNumber?: string,
+    birthDate = new Date("1990-01-01T00:00:00Z"),
   ) => {
     const u = await prisma.user.create({
       data: {
@@ -74,7 +75,7 @@ describe("Couple requests (integration, real DB)", () => {
         lastName: "Couple",
         role,
         clubId,
-        birthDate: new Date("1990-01-01T00:00:00Z"),
+        birthDate,
       },
     });
     userIds.push(u.id);
@@ -117,6 +118,32 @@ describe("Couple requests (integration, real DB)", () => {
         where: { requesterId: requester.id },
       }),
     ).toBe(1);
+  });
+
+  it("an adult's request to a minor looks like one to an unknown number and never reaches the minor", async () => {
+    const { club: c, requester } = await setup();
+    const number = `T-${randomUUID().slice(0, 8)}`;
+    const birthDate = new Date();
+    birthDate.setUTCFullYear(birthDate.getUTCFullYear() - 15);
+    const minor = await user(c.id, UserRole.LICENSEE, number, birthDate);
+
+    const toMinor = await service.create(requester.id, number);
+    const toUnknown = await service.create(
+      requester.id,
+      `T-${randomUUID().slice(0, 8)}`,
+    );
+
+    expect(Object.keys(toMinor)).toEqual(Object.keys(toUnknown));
+    expect(toMinor.status).toBe(toUnknown.status);
+    const rows = await prisma.partnerRequest.findMany({
+      where: { requesterId: requester.id },
+      select: { partnerId: true },
+      take: 10,
+    });
+    expect(rows).toEqual([{ partnerId: null }, { partnerId: null }]);
+    expect(
+      await prisma.notification.count({ where: { userId: minor.id } }),
+    ).toBe(0);
   });
 
   it("two parallel club validations create one couple, the other gets 409", async () => {
