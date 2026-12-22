@@ -96,13 +96,14 @@ export function PartnerRequestsSection({
   const respond = (request: PartnerRequestReceivedDto, accepted: boolean) => {
     onRespond({ id: request.id, accepted })
       .then((res) => {
-        if (!accepted) {
+        if (res.status === "DECLINED_BY_PARTNER") {
           announce("Demande refusée");
           return;
         }
         // An acceptance waits for the club; any other status (CANCELLED: the
-        // requester left their club) means the request is over. Shown, not
-        // only announced, since the request disappears from the list.
+        // requester left their club, or came of age while the partner is a
+        // minor) means the request was already over. Shown, not only
+        // announced, since the request disappears from the list.
         if (res.status === "PENDING_CLUB") {
           announce("Demande acceptée");
           return;

@@ -1913,12 +1913,16 @@ export const partnerRequestSentSelect = {
   partner: { select: personNameSelect },
 } as const;
 
-/** Couple request received, as listed for the partner (#875). */
+/**
+ * Couple request received, as listed for the partner (#875). The birth dates
+ * only serve the adult-to-minor rule and are never returned.
+ */
 export const partnerRequestReceivedSelect = {
   id: true,
   status: true,
   createdAt: true,
-  requester: { select: personNameSelect },
+  requester: { select: { ...personNameSelect, birthDate: true } },
+  partner: { select: { birthDate: true } },
   club: { select: { name: true } },
 } as const;
 
@@ -1965,10 +1969,5 @@ export const partnerRequestReceivedExportSelect = {
   status: true,
   partnerRespondedAt: true,
   clubRespondedAt: true,
-  createdAt: true,
-} as const;
-
-/** RGPD export: refusals of a request to a minor (#875), the date only. */
-export const partnerRequestRefusalExportSelect = {
   createdAt: true,
 } as const;

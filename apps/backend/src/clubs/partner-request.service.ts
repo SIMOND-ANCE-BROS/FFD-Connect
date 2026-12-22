@@ -13,7 +13,6 @@ import {
   UserRole,
 } from "@prisma/client";
 import { withActiveRole } from "../auth/roles";
-import { assessLegalAge } from "../common/birth-date/legal-age.util";
 import {
   coupleNotificationLabel,
   coupleWithYouNotificationLabel,
@@ -22,7 +21,6 @@ import {
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
-  idOnlySelect,
   partnerRequestCandidateSelect,
   partnerRequestResponseSelect,
   partnerRequestStateSelect,
@@ -35,6 +33,10 @@ import type {
   PartnerRequestStatusDto,
   PartnerRequestValidatedDto,
 } from "./dto/partner-request.dto";
+import {
+  becameAdultToMinorRequest,
+  isAdultToMinorRequest,
+} from "./partner-request-age.util";
 import { PartnershipService } from "./partnership.service";
 
 /**
@@ -64,25 +66,6 @@ const COOLDOWN_STATUSES = [
  * real user id (those are UUIDs).
  */
 const NO_PARTNER_ID = "no-partner";
-
-/** Refusal of an adult's request to a minor (#875): the club declares it. */
-export const MINOR_PARTNER_MESSAGE =
-  "Cette demande ne peut pas être envoyée depuis l'app : pour ce partenaire, c'est votre club qui déclare le couple.";
-
-/**
- * The refusal above tells an adult that a number is a minor's. To bound the
- * probing of minors' licence numbers, a requester gets at most this many such
- * refusals over 24 hours (same value as the open-request cap); beyond, EVERY
- * request is refused the same way, whatever the number (no oracle). Counted
- * by requester only: the number typed and the minor are never stored.
- */
-export const MAX_MINOR_REFUSALS_PER_DAY = MAX_OPEN_PARTNER_REQUESTS;
-
-/** Window of the counter above (rolling, no time zone involved). */
-const MINOR_REFUSAL_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-export const MINOR_REFUSALS_LIMIT_MESSAGE =
-  "Trop de demandes refusées aujourd'hui. Réessayez demain.";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -139,16 +122,6 @@ export class PartnerRequestService {
       );
     }
 
-    // Before any lookup of the number: once the requester has used up their
-    // "minor" refusals, every request is refused alike (no oracle).
-    const windowStart = new Date(Date.now() - MINOR_REFUSAL_WINDOW_MS);
-    const minorRefusals = await this.prisma.partnerRequestRefusal.count({
-      where: { requesterId, createdAt: { gte: windowStart } },
-    });
-    if (minorRefusals >= MAX_MINOR_REFUSALS_PER_DAY) {
-      throw new BadRequestException(MINOR_REFUSALS_LIMIT_MESSAGE);
-    }
-
     // Only an active licensee account holding this exact number counts.
     const partner = await this.prisma.user.findFirst({
       where: {
@@ -165,28 +138,17 @@ export class PartnerRequestService {
       );
     }
     // An adult cannot reach a minor from the app: their club declares the
-    // couple. Unknown partner age = not a minor; unknown requester age =
+    // couple (the form says so to everyone). The answer stays the usual one,
+    // so that nobody learns that a number is a minor's (owner's decision,
+    // #875). Unknown partner age = not a minor; unknown requester age =
     // adult. Between two minors the request stays allowed.
-    if (
-      partner &&
-      assessLegalAge(partner.birthDate).status === "MINOR" &&
-      assessLegalAge(requester.birthDate).status !== "MINOR"
-    ) {
-      // Counted against the requester only; rows out of the window go.
-      await this.prisma.$transaction([
-        this.prisma.partnerRequestRefusal.deleteMany({
-          where: { requesterId, createdAt: { lt: windowStart } },
-        }),
-        this.prisma.partnerRequestRefusal.create({
-          data: { requesterId },
-          select: idOnlySelect,
-        }),
-      ]);
-      throw new BadRequestException(MINOR_PARTNER_MESSAGE);
-    }
-    // A partner without a club can never be validated into a couple: treated
-    // like an unknown number (same answer, nobody notified).
-    const partnerId = partner?.clubId ? partner.id : null;
+    const adultToMinor =
+      partner !== null &&
+      isAdultToMinorRequest(requester.birthDate, partner.birthDate);
+    // A partner without a club can never be validated into a couple. Both
+    // cases are treated like an unknown number (same answer and queries, no
+    // link to the account, nobody notified).
+    const partnerId = partner?.clubId && !adultToMinor ? partner.id : null;
 
     const open = await this.prisma.partnerRequest.findMany({
       where: { requesterId, status: { in: OPEN_STATUSES } },
@@ -289,8 +251,11 @@ export class PartnerRequestService {
       },
       select: {
         ...partnerRequestStateSelect,
-        requester: { select: { ...personNameSelect, clubId: true } },
-        partner: { select: personNameSelect },
+        createdAt: true,
+        requester: {
+          select: { ...personNameSelect, clubId: true, birthDate: true },
+        },
+        partner: { select: { ...personNameSelect, birthDate: true } },
         club: { select: { id: true, name: true } },
       },
     });
@@ -300,7 +265,17 @@ export class PartnerRequestService {
     // The requester left the club the request was made in: that club must
     // not receive the two names, and no other club would ever see the
     // request. It is closed, nobody is notified.
-    if (accepted && request.requester.clubId !== request.clubId) {
+    const leftClub = accepted && request.requester.clubId !== request.clubId;
+    // Sent between two minors, but the requester came of age while the
+    // partner was still one: over for good, whatever the answer, and nobody is
+    // notified (owner's decision, #875). Already hidden from the partner's
+    // list, so only a stale screen gets here.
+    const cameOfAge = becameAdultToMinorRequest({
+      createdAt: request.createdAt,
+      requester: request.requester,
+      partner,
+    });
+    if (leftClub || cameOfAge) {
       const { count } = await this.prisma.partnerRequest.updateMany({
         where: { id: requestId, status: PartnerRequestStatus.PENDING_PARTNER },
         data: { status: PartnerRequestStatus.CANCELLED },

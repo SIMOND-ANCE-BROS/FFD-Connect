@@ -181,18 +181,16 @@ describe("couple requests in the privacy policy (#875)", () => {
       "votre nom, votre prénom et le nom de votre club",
     );
     expect(section?.body).toContain("les noms des deux danseurs");
-    expect(section?.body).toContain(
-      "Un adulte ne peut pas envoyer de demande à un mineur",
-    );
+    expect(section?.body).toContain("Un adulte ne peut pas joindre un mineur");
     const body = (heading: string) =>
       privacy.sections.find((s) => s.heading === heading)?.body;
-    // The explicit refusal tells an adult that a number is a minor's: the
-    // text must not promise the same answer for every number.
+    // Nobody learns from the answer that a number is a minor's.
     expect(section?.body).toContain(
-      "sauf si vous êtes majeur et que le numéro est celui d'un licencié mineur",
+      "y compris s'il est celui d'un licencié mineur",
     );
-    expect(section?.body).toContain("après 5 refus en 24 heures");
+    expect(section?.body).not.toContain("5 refus");
     expect(body("Durées de conservation")).toContain("Demandes de couple");
+    expect(body("Durées de conservation")).not.toContain("refus comptés");
     expect(body("Vos droits (RGPD)")).toContain("vos demandes de couple");
   });
 });

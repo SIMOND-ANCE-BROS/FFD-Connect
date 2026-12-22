@@ -119,7 +119,8 @@ enum PartnerRequestStatus {
 
 /// Demande de couple d'un licencié (#875). Le partenaire est désigné par son
 /// numéro de licence exact : `partnerId` est null quand le numéro ne désigne
-/// aucun compte (le demandeur n'en sait rien, pas d'énumération). Supprimée
+/// aucun compte joignable (inconnu, sans club, ou mineur demandé par un majeur ;
+/// le demandeur n'en sait rien, pas d'énumération). Supprimée
 /// avec le compte de l'un ou l'autre et avec le club du demandeur.
 model PartnerRequest {
   id                   String               @id @default(uuid())
@@ -147,18 +148,4 @@ model PartnerRequest {
   @@index([partnerId])
   @@index([clubId, status])
   @@index([partnershipId])
-}
-
-/// Couple request refused because an adult designated a minor (#875): one row
-/// per refusal, keyed by the REQUESTER only (never the number typed nor the
-/// minor's account). Counts the refusals of the last 24 hours to bound the
-/// probing of minors' licence numbers; older rows are deleted at the
-/// requester's next such refusal, and all of them with the account.
-model PartnerRequestRefusal {
-  id          String   @id @default(uuid())
-  requesterId String
-  createdAt   DateTime @default(now())
-  requester   User     @relation(fields: [requesterId], references: [id], onDelete: Cascade)
-
-  @@index([requesterId, createdAt])
 }

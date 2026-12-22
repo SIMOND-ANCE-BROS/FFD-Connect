@@ -79,7 +79,12 @@ describe("PartnerRequestQueryService", () => {
             id: "req-1",
             status: PartnerRequestStatus.PENDING_PARTNER,
             createdAt: NOW,
-            requester: { firstName: "Alice", lastName: "Martin" },
+            requester: {
+              firstName: "Alice",
+              lastName: "Martin",
+              birthDate: new Date("1990-01-01T00:00:00Z"),
+            },
+            partner: { birthDate: new Date("1991-01-01T00:00:00Z") },
             club: { name: "Club A" },
           },
         ] as never);
@@ -112,6 +117,36 @@ describe("PartnerRequestQueryService", () => {
           take: PARTNER_REQUEST_LIST_LIMIT,
         }),
       );
+    });
+  });
+
+  describe("getMine, requests to a minor", () => {
+    const birth = (age: number) =>
+      new Date(Date.UTC(new Date().getUTCFullYear() - age, 0, 1));
+    it.each([
+      ["hides a request whose requester has come of age", 18, 0],
+      ["keeps a request between two minors", 16, 1],
+    ])("%s", async (_label, requesterAge, listed) => {
+      prisma.partnerRequest.findMany
+        .mockResolvedValueOnce([] as never)
+        .mockResolvedValueOnce([
+          {
+            id: "req-1",
+            status: PartnerRequestStatus.PENDING_PARTNER,
+            createdAt: NOW,
+            requester: {
+              firstName: "Alice",
+              lastName: "Martin",
+              birthDate: birth(requesterAge),
+            },
+            partner: { birthDate: birth(15) },
+            club: { name: "Club A" },
+          },
+        ] as never);
+
+      const { received } = await service.getMine("bob");
+
+      expect(received).toHaveLength(listed);
     });
   });
 

@@ -11,6 +11,7 @@ import type {
   ClubPartnerRequestDto,
   MyPartnerRequestsDto,
 } from "./dto/partner-request.dto";
+import { becameAdultToMinorRequest } from "./partner-request-age.util";
 import { computePartnershipSuggestion } from "./partnership-suggestion.util";
 
 /** Bound of each list of couple requests. */
@@ -60,10 +61,19 @@ export class PartnerRequestQueryService {
         partner:
           partner && PARTNER_NAME_VISIBLE.has(request.status) ? partner : null,
       })),
-      received: received.map(({ club, ...request }) => ({
-        ...request,
-        requesterClubName: club.name,
-      })),
+      received: received
+        // The requester came of age while I was a minor: it is over.
+        .filter((request) => !becameAdultToMinorRequest(request))
+        .map(({ id, status, createdAt, requester, club }) => ({
+          id,
+          status,
+          createdAt,
+          requester: {
+            firstName: requester.firstName,
+            lastName: requester.lastName,
+          },
+          requesterClubName: club.name,
+        })),
     };
   }
 

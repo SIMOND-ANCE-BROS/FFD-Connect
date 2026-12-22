@@ -67,7 +67,7 @@ export class PartnerRequestController {
   @ApiOperation({
     summary: "Demander à former un couple (partenaire par n° de licence)",
     description:
-      "Même réponse que le numéro désigne un compte ou non. Idempotent : une demande en cours pour le même numéro (ou le même compte) est renvoyée telle quelle. 400 sans club, pour son propre numéro, au-delà de 5 demandes en cours, ou d'un majeur vers un mineur (c'est alors le club qui déclare le couple). Après 5 refus de ce dernier type en 24 heures, toute demande est refusée (400) jusqu'au lendemain, quel que soit le numéro. Refusé (403) pendant un accès support.",
+      "Même réponse que le numéro désigne un compte ou non. Idempotent : une demande en cours pour le même numéro (ou le même compte) est renvoyée telle quelle. 400 sans club, pour son propre numéro ou au-delà de 5 demandes en cours. Une demande d'un majeur vers un mineur reçoit la même réponse, mais le mineur n'est pas prévenu (c'est alors le club qui déclare le couple). Refusé (403) pendant un accès support.",
   })
   @ApiResponse({ status: 201, type: PartnerRequestCreatedDto })
   create(
@@ -85,7 +85,7 @@ export class PartnerRequestController {
   @ApiOperation({
     summary: "Mes demandes de couple (envoyées et reçues en attente)",
     description:
-      "Envoyées : le nom du partenaire n'apparaît qu'une fois qu'il a accepté. Reçues : celles qui attendent ma réponse.",
+      "Envoyées : le nom du partenaire n'apparaît qu'une fois qu'il a accepté. Reçues : celles qui attendent ma réponse, sauf si le demandeur est devenu majeur alors que j'étais encore mineur (la demande a pris fin).",
   })
   @ApiResponse({ status: 200, type: MyPartnerRequestsDto })
   getMine(@Request() req: RequestWithUser): Promise<MyPartnerRequestsDto> {
@@ -98,7 +98,7 @@ export class PartnerRequestController {
   @ApiOperation({
     summary: "Accepter ou refuser une demande de couple reçue",
     description:
-      "Réservé au partenaire désigné, tant que la demande attend sa réponse (404 sinon). Accepter la transmet au club du demandeur ; si le demandeur a quitté ce club entre-temps, la demande est annulée (CANCELLED) sans notification.",
+      "Réservé au partenaire désigné, tant que la demande attend sa réponse (404 sinon). Accepter la transmet au club du demandeur ; si le demandeur a quitté ce club entre-temps, la demande est annulée (CANCELLED) sans notification. Il en va de même, quelle que soit la réponse, si le demandeur est devenu majeur depuis l'envoi alors que le partenaire était encore mineur.",
   })
   @ApiResponse({ status: 200, type: PartnerRequestStatusDto })
   respond(

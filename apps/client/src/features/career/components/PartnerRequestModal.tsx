@@ -11,12 +11,12 @@ import { ERROR_MESSAGES } from "../../../constants/errorMessages";
 export const PARTNER_REQUEST_FORM_COPY = {
   TITLE: "Demander l'ajout de mon partenaire",
   EXPLANATION:
-    "Saisissez le numéro de licence exact de votre partenaire. Il devra d'abord confirmer la demande, puis votre club la validera. Son nom s'affichera ici une fois qu'il aura accepté.",
+    "Saisissez le numéro de licence exact de votre partenaire. Il devra d'abord confirmer la demande, puis votre club la validera. Son nom s'affichera ici une fois qu'il aura accepté. Si vous êtes majeur et votre partenaire mineur, il ne sera pas prévenu : demandez à votre club de déclarer le couple.",
   INPUT_LABEL: "Numéro de licence du partenaire",
   SUBMIT: "Envoyer la demande",
   SENT_TITLE: "Demande envoyée",
   SENT_MESSAGE:
-    "Si ce numéro correspond à un licencié, il recevra votre demande. Vous serez prévenu de sa réponse.",
+    "Si ce numéro correspond à un licencié, il recevra votre demande et vous serez prévenu de sa réponse. Si vous êtes majeur et votre partenaire mineur, adressez-vous à votre club, qui déclare le couple.",
 } as const;
 
 interface PartnerRequestModalProps {
