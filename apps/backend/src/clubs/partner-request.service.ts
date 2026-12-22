@@ -33,7 +33,10 @@ import type {
   PartnerRequestStatusDto,
   PartnerRequestValidatedDto,
 } from "./dto/partner-request.dto";
-import { isAdultToMinorRequest } from "./partner-request-age.util";
+import {
+  becameAdultToMinorRequest,
+  isAdultToMinorRequest,
+} from "./partner-request-age.util";
 import { PartnershipService } from "./partnership.service";
 
 /**
@@ -248,6 +251,7 @@ export class PartnerRequestService {
       },
       select: {
         ...partnerRequestStateSelect,
+        createdAt: true,
         requester: {
           select: { ...personNameSelect, clubId: true, birthDate: true },
         },
@@ -262,13 +266,15 @@ export class PartnerRequestService {
     // not receive the two names, and no other club would ever see the
     // request. It is closed, nobody is notified.
     const leftClub = accepted && request.requester.clubId !== request.clubId;
-    // Sent between two minors, but the requester has come of age since: the
-    // rule for an adult's request applies (owner's decision, #875). Closed
-    // whatever the answer: a decline would tell an adult that a minor replied.
-    const cameOfAge = isAdultToMinorRequest(
-      request.requester.birthDate,
-      request.partner.birthDate,
-    );
+    // Sent between two minors, but the requester came of age while the
+    // partner was still one: over for good, whatever the answer, and nobody is
+    // notified (owner's decision, #875). Already hidden from the partner's
+    // list, so only a stale screen gets here.
+    const cameOfAge = becameAdultToMinorRequest({
+      createdAt: request.createdAt,
+      requester: request.requester,
+      partner,
+    });
     if (leftClub || cameOfAge) {
       const { count } = await this.prisma.partnerRequest.updateMany({
         where: { id: requestId, status: PartnerRequestStatus.PENDING_PARTNER },

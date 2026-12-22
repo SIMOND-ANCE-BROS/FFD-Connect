@@ -496,6 +496,7 @@ describe("PartnerRequestService", () => {
       partnerId: "bob",
       clubId: "club-1",
       status: PartnerRequestStatus.PENDING_PARTNER,
+      createdAt: NOW,
       requester: { firstName: "Alice", lastName: "Martin", clubId: "club-1" },
       partner: { firstName: "Bob", lastName: "Dupont" },
       club: { id: "club-1", name: "Club A" },

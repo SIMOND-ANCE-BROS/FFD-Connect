@@ -382,6 +382,28 @@ describe("PartnerRequestsSection (#875)", () => {
       });
     });
 
+    it("declining a request already closed says so, never « Demande refusée »", async () => {
+      const onRespond = jest
+        .fn()
+        .mockResolvedValue({ id: "r1", status: "CANCELLED" });
+      const { view } = renderSection(
+        { sent: [], received: [received] },
+        { onRespond },
+      );
+      const { getByText } = await view;
+
+      await fireEvent.press(getByText("Refuser"));
+      pressAlertButton(alertSpy, "Refuser");
+
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(
+          PARTNER_REQUESTS_COPY.NO_LONGER_CURRENT_TITLE,
+          PARTNER_REQUESTS_COPY.NO_LONGER_CURRENT,
+        ),
+      );
+      expect(announce).not.toHaveBeenCalledWith("Demande refusée");
+    });
+
     it("shows the error when the answer fails", async () => {
       const onRespond = jest
         .fn()
