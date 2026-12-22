@@ -46,6 +46,16 @@ export function notificationTargetOf(data: unknown): NotificationTarget | null {
   if (stringField(data, "type") === "club_payment_refund_owed") {
     return { screen: "ClubRefundsDue", params: undefined };
   }
+  // Couple requests (#875): the club validates them on its couples screen;
+  // every other step (received, accepted, declined, validated, refused by the
+  // club) is answered or followed from the dancer's Career tab.
+  const type = stringField(data, "type");
+  if (type === "partner_request_to_validate") {
+    return { screen: "ClubCouples", params: undefined };
+  }
+  if (type?.startsWith("partner_request_")) {
+    return { screen: "Main", params: { screen: "Career" } };
+  }
   const competitionId = stringField(data, "competitionId");
   if (competitionId) {
     return { screen: "CompetitionDetail", params: { competitionId } };

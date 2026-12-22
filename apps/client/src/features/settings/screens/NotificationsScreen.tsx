@@ -51,6 +51,11 @@ export const NotificationsScreen = ({ navigation }: Props) => {
         navigation.navigate("LicenseRenewal");
       } else if (target?.screen === "ClubRefundsDue") {
         navigation.navigate("ClubRefundsDue");
+      } else if (target?.screen === "ClubCouples") {
+        navigation.navigate("ClubCouples");
+      } else if (target?.screen === "Main") {
+        // Back to the existing tabs (navigate would push a second copy).
+        navigation.popTo("Main", target.params);
       }
     },
     [navigation],

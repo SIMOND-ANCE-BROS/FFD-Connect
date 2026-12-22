@@ -3,6 +3,9 @@ import { ClubPaymentProviderQueryService } from "./club-payment-provider.query-s
 import { ClubPaymentProviderService } from "./club-payment-provider.service";
 import { ClubRegistrationModeQueryService } from "./club-registration-mode.query-service";
 import { ClubsController } from "./clubs.controller";
+import { PartnerRequestController } from "./partner-request.controller";
+import { PartnerRequestQueryService } from "./partner-request-query.service";
+import { PartnerRequestService } from "./partner-request.service";
 import { ClubsHelloAssoService } from "./clubs-helloasso.service";
 import { ClubsService } from "./clubs.service";
 import { PartnershipQueryService } from "./partnership-query.service";
@@ -13,7 +16,7 @@ import { SoloTeamService } from "./solo-team.service";
 
 @Module({
   imports: [PrismaModule, SecretCipherModule],
-  controllers: [ClubsController],
+  controllers: [ClubsController, PartnerRequestController],
   providers: [
     ClubRegistrationModeQueryService,
     ClubPaymentProviderQueryService,
@@ -22,6 +25,8 @@ import { SoloTeamService } from "./solo-team.service";
     ClubsHelloAssoService,
     PartnershipService,
     PartnershipQueryService,
+    PartnerRequestService,
+    PartnerRequestQueryService,
     SoloTeamService,
   ],
   exports: [

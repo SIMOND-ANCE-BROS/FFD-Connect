@@ -127,11 +127,13 @@ export const NOTIFICATION_CATALOG: Readonly<
     defaultEnabled: true,
     configurable: true,
     // PartnershipService.notifyClubOrganizersForClub interroge
-    // `withActiveRole(CLUB)`.
-    roles: [UserRole.CLUB],
-    label: "Couples inter-club",
+    // `withActiveRole(CLUB)` ; PartnerRequestService (#875) écrit aussi aux
+    // deux licenciés d'une demande de couple (le partenaire désigné par son
+    // n° de licence, le demandeur) : `withActiveRole(LICENSEE)`.
+    roles: [UserRole.LICENSEE, UserRole.CLUB],
+    label: "Couples",
     description:
-      "Quand un couple inter-club impliquant votre club est proposé, validé, refusé ou clôturé.",
+      "Quand on vous propose de former un couple, qu'une demande de couple évolue, ou qu'un couple inter-club impliquant votre club est proposé, validé, refusé ou clôturé.",
   },
 
   // ── HelloAsso payments (#39, #428) ──────────────────────────────────────
