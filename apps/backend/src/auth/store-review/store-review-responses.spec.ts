@@ -206,7 +206,9 @@ describe("store-review simulated responses", () => {
       createdAt: NOW.toISOString(),
       simulated: true,
     });
-    expect(simulatedPartnerRequest(ctx()).partnerLicenseNumber).toBe("");
+    expect(simulatedPartnerRequest(ctx())).toMatchObject({
+      partnerLicenseNumber: "",
+    });
   });
 
   it("couple requests read: nothing sent nor received (#875)", () => {

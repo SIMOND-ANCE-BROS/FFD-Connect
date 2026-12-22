@@ -1640,7 +1640,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les demandes de couple sans données du demandeur ni du partenaire (#875)", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
