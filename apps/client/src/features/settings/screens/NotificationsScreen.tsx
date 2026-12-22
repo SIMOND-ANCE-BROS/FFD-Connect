@@ -49,6 +49,8 @@ export const NotificationsScreen = ({ navigation }: Props) => {
         navigation.navigate("CompetitionDetail", target.params);
       } else if (target?.screen === "LicenseRenewal") {
         navigation.navigate("LicenseRenewal");
+      } else if (target?.screen === "ClubRefundsDue") {
+        navigation.navigate("ClubRefundsDue");
       } else if (target?.screen === "ClubCouples") {
         navigation.navigate("ClubCouples");
       } else if (target?.screen === "Main") {

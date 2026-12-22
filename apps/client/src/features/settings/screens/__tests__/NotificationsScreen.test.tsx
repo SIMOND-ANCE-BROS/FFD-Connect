@@ -246,6 +246,30 @@ describe("NotificationsScreen", () => {
     expect(navigation.navigate).toHaveBeenCalledWith("LicenseRenewal");
   });
 
+  // The push already opened this screen; the notification centre did not (#1128).
+  it("opens the refunds due from a refund owed notification (#516)", async () => {
+    (BackendService.getNotifications as jest.Mock).mockResolvedValue([
+      {
+        id: "n1",
+        title: "Remboursement dû",
+        body: "Test",
+        createdAt: new Date().toISOString(),
+        isRead: true,
+        data: {
+          type: "club_payment_refund_owed",
+          competitionId: "comp-1",
+        },
+      },
+    ]);
+    const { getByText } = await renderScreen();
+    await waitFor(() => expect(getByText("Remboursement dû")).toBeTruthy());
+
+    await fireEvent.press(getByText("Remboursement dû"));
+
+    expect(navigation.navigate).toHaveBeenCalledTimes(1);
+    expect(navigation.navigate).toHaveBeenCalledWith("ClubRefundsDue");
+  });
+
   // Un type ajouté côté serveur ne doit pas faire planter un client plus ancien :
   // ce qu'on ne reconnaît pas ne mène nulle part, silencieusement.
   it("does nothing when the payload carries no known destination", async () => {
