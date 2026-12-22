@@ -353,6 +353,18 @@ overrides:
   # les versions du client, la copie 0.81.5 et ses metro 0.83.x disparaissent,
   # et metro 0.84 (celui du client) ne depend plus d'image-size.
 
+  # Planchers ajoutes le 2026-12-22 — avis high qui bloquent la porte (issue #1155).
+  # Forme « plage vulnerable -> version corrigee », bornee a la ligne majeure.
+  #
+  # mysql2 (GHSA-f763-mv98-7rv9 high, <=3.24.6) : corrige en 3.25.0. Seul
+  # consommateur : le CLI prisma, le projet n'utilise pas MySQL.
+  'mysql2@<3.25.0': '^3.25.0'
+  # parse5 (GHSA-wp8c-jm64-5g84 high, >=7.0.0 <8.1.1) : corrige en 8.1.1.
+  # Seule la ligne 8 (jsdom@27, tests) est remontee : la ligne 7 (jsdom@20,
+  # via jest-environment-jsdom@29) est chargee en CJS et la 8.x est ESM-only.
+  # Elle vit donc dans audit-exceptions.json, comme plist@3 (GHSA-rwwr-mcmf-whxp).
+  'parse5@>=8.0.0 <8.1.1': '^8.1.1'
+
 onlyBuiltDependencies:
   - '@firebase/util'
   - '@nestjs/core'
