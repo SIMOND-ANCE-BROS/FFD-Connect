@@ -2,7 +2,7 @@ import { ConfigService } from "@nestjs/config";
 import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { CompetitionCacheService } from "../competitions/services/competition-cache.service";
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -17,7 +17,7 @@ import { AccountDeletionService } from "./account-deletion.service";
 
 describe("AccountDeletionService", () => {
   let service: AccountDeletionService;
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
   let files: { deleteFiles: jest.Mock };
   let cache: { invalidateResults: jest.Mock };
   let healthAccess: { recordOp: jest.Mock };
@@ -118,7 +118,7 @@ describe("AccountDeletionService", () => {
       id: "u1",
       firstName: "Alex",
       lastName: "MARTIN",
-    });
+    } as never);
     prisma.registration.findMany
       .mockResolvedValueOnce([{ eventId: "e1", bibNumber: 12 }] as never)
       .mockResolvedValueOnce([])
@@ -128,9 +128,9 @@ describe("AccountDeletionService", () => {
     // Two result reads: the partner's couple result (scrub, userId: { not })
     // and the user's own results (#382) — none here.
     prisma.result.findMany.mockImplementation(
-      (args: { where: { userId: unknown } }) =>
+      (args) =>
         Promise.resolve(
-          args.where.userId === "u1"
+          args?.where?.userId === "u1"
             ? []
             : [
                 {
@@ -140,7 +140,7 @@ describe("AccountDeletionService", () => {
                   event: { competitionId: "c9" },
                 },
               ],
-        ),
+        ) as never,
     );
     prisma.registration.updateMany.mockReturnValue(marker("partnerReg"));
     // Couple-result scrub (details only) vs the user's own results sweep
@@ -197,7 +197,9 @@ describe("AccountDeletionService", () => {
     ];
 
     it("traces each medical certificate deleted by the holder, last in the transaction", async () => {
-      prisma.licenseRenewalDocument.findMany.mockResolvedValue(documents);
+      prisma.licenseRenewalDocument.findMany.mockResolvedValue(
+        documents as never,
+      );
       const marker = (op: string) => ({ op }) as never;
       prisma.user.delete.mockReturnValue(marker("user"));
 
@@ -219,7 +221,9 @@ describe("AccountDeletionService", () => {
     });
 
     it("names the administrator on the admin path", async () => {
-      prisma.licenseRenewalDocument.findMany.mockResolvedValue(documents);
+      prisma.licenseRenewalDocument.findMany.mockResolvedValue(
+        documents as never,
+      );
 
       await service.deleteAccount("u1", [], {
         actorUserId: "admin-1",
@@ -277,7 +281,7 @@ describe("AccountDeletionService", () => {
     });
 
     it("keeps each ranking row but drops the user link and the identifying details", async () => {
-      prisma.result.findMany.mockResolvedValue(rows);
+      prisma.result.findMany.mockResolvedValue(rows as never);
 
       await service.deleteAccount("u1");
 
@@ -353,7 +357,7 @@ describe("AccountDeletionService", () => {
     });
 
     it("invalidates the results cache once per competition, after the transaction", async () => {
-      prisma.result.findMany.mockResolvedValue(rows);
+      prisma.result.findMany.mockResolvedValue(rows as never);
 
       await service.deleteAccount("u1");
 
@@ -366,7 +370,7 @@ describe("AccountDeletionService", () => {
     });
 
     it("does not fail the deletion when the cache invalidation fails", async () => {
-      prisma.result.findMany.mockResolvedValue(rows);
+      prisma.result.findMany.mockResolvedValue(rows as never);
       cache.invalidateResults.mockRejectedValue(new Error("redis down"));
       const warn = jest
         .spyOn(Logger.prototype, "warn")

@@ -78,13 +78,6 @@ export function computeSoloAgeRegroupement(
 export const SOLO_LEVELS = ["Novice", "Confirmé", "Expérimenté"] as const;
 export type SoloLevel = (typeof SOLO_LEVELS)[number];
 
-/** Licence minimale : Novice = titre découverte ; Confirmé / Expérimenté = licence B. */
-export const MIN_LICENCE_FOR_SOLO_LEVEL: Record<SoloLevel, string> = {
-  Novice: "titre découverte",
-  Confirmé: "licence B",
-  Expérimenté: "licence B",
-};
-
 /** Couleur Passeport Danse minimale pour chaque niveau solo. */
 export const MIN_PASSPORT_FOR_SOLO_LEVEL: Record<
   SoloLevel,

@@ -630,6 +630,11 @@ jobs:
       - name: Test log summary (no log text in public logs)
         run: sh .github/scripts/log-summary.test.sh
 
+      # Guards of the per-PR preview OTA (eas-pr-preview.yml, #496): branch
+      # name, "no channel serves the PR branch", PR comment. Builtins only.
+      - name: Test PR preview OTA script
+        run: node --test .github/scripts/pr-preview-ota.test.mjs
+
       - name: Run code quality audit
         run: pnpm audit:quality
 

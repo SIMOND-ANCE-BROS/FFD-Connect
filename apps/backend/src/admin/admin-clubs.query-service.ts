@@ -20,6 +20,7 @@ import {
   ListAdminClubsQueryDto,
 } from "./dto/admin-clubs.dto";
 import { AdminClubOptionDto } from "./dto/admin-reference.dto";
+import { foldSearchText } from "../common/list-filters/search-fold";
 
 const DEFAULT_TAKE = 50;
 /** Clubs are a small, federation-wide list; 1000 is a safety bound. */
@@ -55,7 +56,10 @@ export class AdminClubsQueryService {
     const take = q.take ?? DEFAULT_TAKE;
     const search = q.search?.trim();
     const where: Prisma.ClubWhereInput = {
-      ...(search && { name: { contains: search, mode: "insensitive" } }),
+      // Accent-insensitive too (#566).
+      ...(search && {
+        nameSearch: { contains: foldSearchText(search), mode: "insensitive" },
+      }),
       ...(q.status && {
         disabledAt: q.status === "active" ? null : { not: null },
       }),

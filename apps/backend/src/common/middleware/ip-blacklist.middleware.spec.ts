@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
-import { Request, Response } from "express";
+import type { Request, Response } from "express";
 import request from "supertest";
 import { RedisService } from "../../redis/redis.service";
 import {

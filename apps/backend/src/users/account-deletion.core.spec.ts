@@ -1,6 +1,6 @@
 import { erasedLicenceFingerprint } from "../utils/results-pseudonym";
 import { Prisma, PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { resultAnonymizationSelect } from "../utils/prisma-selects";
 import {
   affectedResultCompetitionIds,
@@ -19,7 +19,7 @@ import {
 const KEY = "k".repeat(40);
 
 describe("account-deletion.core", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
 
   beforeEach(() => {
     prisma = mockDeep<PrismaClient>();
@@ -175,7 +175,7 @@ describe("account-deletion.core", () => {
       prisma.license.findUnique.mockResolvedValue({
         id: "lic-1",
         number: " 123456 ",
-      });
+      } as never);
       prisma.retiredLicenseNumber.findMany.mockResolvedValue([
         { number: "654321" },
         { number: "123456" },
@@ -217,7 +217,7 @@ describe("account-deletion.core", () => {
       prisma.license.findUnique.mockResolvedValue({
         id: "lic-1",
         number: "123456",
-      });
+      } as never);
       prisma.retiredLicenseNumber.findMany.mockResolvedValue([]);
       const logger = { warn: jest.fn() };
 

@@ -10,7 +10,6 @@ import {
 } from './listFilters';
 import { readSort, type SortState, sortQuery, writeSort } from './listSort';
 
-export type AuditAction = AuditLogEntryDto['action'];
 export type AuditTargetType = AuditLogEntryDto['targetType'];
 export type AuditSortField = NonNullable<AuditFilter['sortBy']>;
 export const AUDIT_SORT_FIELDS = ['createdAt'] as const satisfies readonly AuditSortField[];

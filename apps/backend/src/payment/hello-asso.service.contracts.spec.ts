@@ -58,7 +58,6 @@ describe("HelloAssoService — contrats HTTP", () => {
       get: jest.fn(),
     } as unknown as ConfigService);
     // Reset token cache between tests
-    // @ts-expect-error accessing private field for test reset
     service["tokenCache"].clear();
   });
 

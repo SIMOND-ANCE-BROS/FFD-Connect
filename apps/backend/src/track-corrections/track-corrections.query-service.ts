@@ -25,6 +25,7 @@ import {
   toMineDto,
   TrackCorrectionAdminRow,
 } from "./track-correction.mapper";
+import { foldSearchText } from "../common/list-filters/search-fold";
 
 const DEFAULT_SKIP = 0;
 const DEFAULT_TAKE = 10;
@@ -39,11 +40,11 @@ const CORRECTION_ORDERS: Record<
   track: (o) => [{ track: { title: o } }, { createdAt: "asc" }, { id: o }],
 };
 
-/** Case-insensitive search on the track title OR artist (admin view: real title). */
+/** Case- and accent-insensitive search (#566) on the track title OR artist (admin view: real title). */
 const trackSearchWhere = (q: string): Prisma.TrackWhereInput => ({
   OR: [
-    { title: { contains: q, mode: "insensitive" } },
-    { artist: { contains: q, mode: "insensitive" } },
+    { titleSearch: { contains: foldSearchText(q), mode: "insensitive" } },
+    { artistSearch: { contains: foldSearchText(q), mode: "insensitive" } },
   ],
 });
 

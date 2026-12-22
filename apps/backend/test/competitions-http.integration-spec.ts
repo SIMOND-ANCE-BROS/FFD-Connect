@@ -32,7 +32,7 @@ describe("CompetitionsController HTTP Integration", () => {
   // Helpers
   // ---------------------------------------------------------------------------
 
-  const makeUser = async (role = UserRole.LICENSEE) => {
+  const makeUser = async (role: UserRole = UserRole.LICENSEE) => {
     const hash = await bcrypt.hash("Password123!", 10);
     const user = await prisma.user.create({
       data: {
@@ -821,7 +821,7 @@ describe("CompetitionsController HTTP Integration", () => {
         ageGroup: "Solo Adulte",
       });
 
-      const registration = await prisma.registration.create({
+      await prisma.registration.create({
         data: {
           userId: user.id,
           eventId: event.id,

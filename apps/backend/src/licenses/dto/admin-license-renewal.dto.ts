@@ -84,7 +84,7 @@ export const ADMIN_RENEWALS_FILTER_COLUMNS: FilterColumns<Prisma.LicenseRenewalR
     name: {
       kind: "text",
       where: (c) => ({
-        user: { is: { OR: [{ lastName: c }, { firstName: c }] } },
+        user: { is: { OR: [{ lastNameSearch: c }, { firstNameSearch: c }] } },
       }),
     },
     licenseNumber: {
@@ -111,7 +111,9 @@ export const ADMIN_RENEWALS_FILTER_COLUMNS: FilterColumns<Prisma.LicenseRenewalR
     reviewer: {
       kind: "text",
       where: (c) => ({
-        reviewedBy: { is: { OR: [{ lastName: c }, { firstName: c }] } },
+        reviewedBy: {
+          is: { OR: [{ lastNameSearch: c }, { firstNameSearch: c }] },
+        },
       }),
       whereNull: { reviewedById: null },
     },

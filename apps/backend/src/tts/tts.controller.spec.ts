@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
-import { Response } from "express";
+import type { Response } from "express";
 
 // Mock TtsService BEFORE importing the controller to avoid loading gRPC / Google Cloud deps
 jest.mock("./tts.service", () => ({

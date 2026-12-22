@@ -49,7 +49,7 @@ export type AdminClubsSortField = (typeof ADMIN_CLUBS_SORT_FIELDS)[number];
 /** Columns the back-office club list can be filtered on, with operators (#557). */
 export const ADMIN_CLUBS_FILTER_COLUMNS: FilterColumns<Prisma.ClubWhereInput> =
   {
-    name: { kind: "text", where: (c) => ({ name: c }) },
+    name: { kind: "text", where: (c) => ({ nameSearch: c }) },
     status: enumColumn(ACCOUNT_STATUSES, (status) => ({
       disabledAt: status === "active" ? null : { not: null },
     })),

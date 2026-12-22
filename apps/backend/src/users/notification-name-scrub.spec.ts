@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import {
   idOnlySelect,
   notificationNameScrubSelect,
@@ -13,7 +13,7 @@ import {
 
 // Fictitious names only.
 describe("buildNotificationNameScrubOps (#423)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
   let logger: { warn: jest.Mock };
 
   const run = () => buildNotificationNameScrubOps(prisma, "deleted", logger);
@@ -77,7 +77,7 @@ describe("buildNotificationNameScrubOps (#423)", () => {
       }),
     );
     prisma.notification.findMany
-      .mockResolvedValueOnce(full)
+      .mockResolvedValueOnce(full as never)
       .mockResolvedValueOnce([]);
 
     await expect(run()).resolves.toHaveLength(0);
@@ -217,7 +217,7 @@ describe("buildNotificationNameScrubOps (#423)", () => {
         id: `n${i}`,
         body: "x",
         data: null,
-      })),
+      })) as never,
     );
 
     await expect(run()).resolves.toHaveLength(0);

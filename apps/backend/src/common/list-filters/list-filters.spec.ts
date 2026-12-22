@@ -32,7 +32,7 @@ const COLUMNS: FilterColumns<Where> = {
   },
   bpm: { kind: "number", where: (c) => ({ bpm: c }) },
   role: enumColumn(["CLUB", "ADMIN"] as const, (role) => ({ role })),
-  reason: enumColumn(
+  reason: enumColumn<"WRONG_TITLE" | "OTHER", Where>(
     ["WRONG_TITLE", "OTHER"] as const,
     (reason) => ({ reason }),
     { reason: null },
@@ -53,10 +53,28 @@ describe("list filters (#557)", () => {
         name: { contains: "mar", ...insensitive },
       });
       expect(where({ field: "name", op: "startsWith", value: "Ma" })).toEqual({
-        name: { startsWith: "Ma", ...insensitive },
+        name: { startsWith: "ma", ...insensitive },
       });
       expect(where({ field: "name", op: "equals", value: "Martin" })).toEqual({
-        name: { equals: "Martin", ...insensitive },
+        name: { equals: "martin", ...insensitive },
+      });
+    });
+
+    it("folds the value: no accents, lower case (#566)", () => {
+      expect(where({ field: "name", op: "contains", value: "Zoé" })).toEqual({
+        name: { contains: "zoe", ...insensitive },
+      });
+      expect(
+        where({ field: "name", op: "startsWith", value: "ÉLOÏSE" }),
+      ).toEqual({ name: { startsWith: "eloise", ...insensitive } });
+      expect(where({ field: "name", op: "equals", value: "Cœur" })).toEqual({
+        name: { equals: "coeur", ...insensitive },
+      });
+      expect(where({ field: "club", op: "notContains", value: "é" })).toEqual({
+        OR: [
+          { club: null },
+          { NOT: { club: { contains: "e", ...insensitive } } },
+        ],
       });
     });
 
@@ -64,7 +82,7 @@ describe("list filters (#557)", () => {
       expect(
         where({ field: "name", op: "equals", value: "Club_A 100%\\" }),
       ).toEqual({
-        name: { equals: "Club\\_A 100\\%\\\\", ...insensitive },
+        name: { equals: "club\\_a 100\\%\\\\", ...insensitive },
       });
     });
 
@@ -196,7 +214,7 @@ describe("list filters (#557)", () => {
           { field: "name", op: "notContains", value: "test" },
         ]),
       ).toEqual([
-        { name: { startsWith: "A", ...insensitive } },
+        { name: { startsWith: "a", ...insensitive } },
         { NOT: { name: { contains: "test", ...insensitive } } },
       ]);
     });

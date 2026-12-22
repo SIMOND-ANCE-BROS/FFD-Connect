@@ -14,7 +14,7 @@
 import { promises as fsp } from "fs";
 import * as path from "path";
 import { Prisma } from "@prisma/client";
-import { Client, NoticeMessage } from "pg";
+import { Client } from "pg";
 import {
   fillNormalizedEmails,
   findUserIdByEmail,
@@ -82,7 +82,9 @@ describe("User.emailNormalized (#526, integration, real DB)", () => {
 
   beforeAll(async () => {
     pg = new Client({ connectionString: process.env.DATABASE_URL });
-    pg.on("notice", (n: NoticeMessage) => notices.push(n.message));
+    pg.on("notice", (n) => {
+      if (n.message) notices.push(n.message);
+    });
     await pg.connect();
     await pg.query("BEGIN");
 
