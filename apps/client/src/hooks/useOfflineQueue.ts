@@ -24,7 +24,7 @@ import {
   type PendingMutation,
 } from "../services/offlineQueueStorage";
 
-export type { PendingMutation, EnqueueInput, EnqueueResult };
+export type { EnqueueInput, EnqueueResult };
 
 const log = createLogger("useOfflineQueue");
 

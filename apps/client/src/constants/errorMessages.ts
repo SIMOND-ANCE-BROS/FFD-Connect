@@ -66,9 +66,3 @@ export const SUCCESS_MESSAGES = {
   WDSF_VERIFIED: "Licence WDSF vérifiée avec succès",
   SAVED: "Enregistré avec succès",
 } as const;
-
-/**
- * Type pour les clés de messages d'erreur
- */
-export type ErrorMessageKey = keyof typeof ERROR_MESSAGES;
-export type SuccessMessageKey = keyof typeof SUCCESS_MESSAGES;

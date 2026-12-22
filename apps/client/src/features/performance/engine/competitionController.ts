@@ -153,8 +153,6 @@ export const resetEngineForTests = (): void => {
   playChain = Promise.resolve();
 };
 
-export const isTransitioning = (): boolean => transitioning;
-
 // --- Audio helpers -----------------------------------------------------------
 
 const alive = (token: number) => token === session;

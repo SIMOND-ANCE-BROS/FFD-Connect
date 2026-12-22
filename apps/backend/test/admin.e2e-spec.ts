@@ -389,9 +389,9 @@ describe("Admin routes (e2e) — role matrix", () => {
     currentRole = UserRole.ADMIN;
     // mockDeep returns undefined: lists must be lists for the real service.
     prisma.$queryRaw.mockResolvedValue([] as never);
-    prisma.user.groupBy.mockResolvedValue([] as never);
-    prisma.competition.groupBy.mockResolvedValue([] as never);
-    prisma.track.groupBy.mockResolvedValue([] as never);
+    (prisma.user.groupBy as unknown as jest.Mock).mockResolvedValue([]);
+    (prisma.competition.groupBy as unknown as jest.Mock).mockResolvedValue([]);
+    (prisma.track.groupBy as unknown as jest.Mock).mockResolvedValue([]);
     const res = await request(server()).get("/api/v1/admin/stats").expect(200);
     expect(res.body.period).toBe("12w");
     expect(res.body.buckets).toHaveLength(12);

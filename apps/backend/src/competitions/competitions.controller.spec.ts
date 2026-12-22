@@ -24,6 +24,7 @@ import { CompetitionResultsService } from "./services/competition-results.servic
 import { CompetitionResultsImportService } from "./services/competition-results-import.service";
 import { CompetitionTopTurnierImportService } from "./services/competition-topturnier-import.service";
 import { CompetitionTopTurnierUrlImportService } from "./services/competition-topturnier-url-import.service";
+import type { CompetitionResultDto } from "./dto/competition-result.dto";
 import { ImportTopTurnierUrlDto } from "./dto/results-import.dto";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
@@ -583,7 +584,7 @@ describe("CompetitionsController", () => {
 
   describe("getResults", () => {
     it("calls resultsService.getResults with competitionId and returns result", async () => {
-      const results = { competitionId: "comp1", results: [] };
+      const results: CompetitionResultDto[] = [];
       resultsService.getResults.mockResolvedValue(results);
 
       const result = await controller.getResults("comp1");

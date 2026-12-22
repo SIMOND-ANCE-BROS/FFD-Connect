@@ -1,0 +1,300 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: EAS PR Preview
+# Per-PR preview OTA (#496): an EAS Update on a dedicated branch `pr-<n>`, to
+# test a mobile PR on a device before merging it. Runbook:
+# docs/exploitation/ci-cd.md, « OTA de prévisualisation par PR ».
+#
+# Triggered ONLY by the `ota-preview` label (decision of 2026-12-17): never on
+# push, never when the PR becomes ready. Republish = remove then re-add the
+# label. Label present <=> EAS branch `pr-<n>` exists: removing the label or
+# closing the PR deletes it.
+#
+# Guard rails:
+# - never publishes on a long-lived channel: the branch is `pr-<n>` only (the
+#   script refuses anything else, production/beta/preview/development
+#   included), and the publication is refused if ANY EAS channel serves that
+#   branch (checked before publishing, fails closed);
+# - no secret for fork PRs or Dependabot PRs: explicit `if:` on every job that
+#   reads EXPO_TOKEN (GitHub already withholds secrets from those `pull_request`
+#   runs; the guard makes the job skip instead of failing). `pull_request`
+#   only, never `pull_request_target`;
+# - OTA signing (#476): if `updates.codeSigningCertificate` is ever set again,
+#   the job refuses to publish (the private key stays off CI, an unsigned OTA
+#   would be rejected by the app) instead of publishing a useless update;
+# - the job that runs the PR's code (pnpm install, eas-cli) has a read-only
+#   GITHUB_TOKEN; the comment is posted by a separate job with no checkout.
+
+on:
+  pull_request:
+    types: [labeled, unlabeled, closed]
+
+permissions: {}
+
+concurrency:
+  # Only the runs that concern the OTA (label `ota-preview` added/removed, PR
+  # closed) share the PR's group, so they never overlap. Concurrency is decided
+  # before the jobs' `if:`: any other label event gets a group of its own
+  # (run_id), otherwise it would take the group's single pending slot and
+  # silently cancel a pending publish or cleanup. GitHub keeps ONE pending run
+  # per group: labeled → unlabeled → labeled in quick succession may drop the
+  # middle cleanup, which leaves a republished branch (acceptable).
+  group: >-
+    eas-pr-preview-${{ github.event.pull_request.number }}-${{
+    (github.event.action == 'closed' || github.event.label.name == 'ota-preview')
+    && 'ota' || github.run_id }}
+  cancel-in-progress: false
+
+env:
+  # Same pin as eas-build.yml (EAS_CLI_VERSION): bump both together.
+  EAS_CLI_VERSION: '24.12.1'
+  PREVIEW_LABEL: ota-preview
+
+jobs:
+  # ============================================================
+  # PUBLISH — label `ota-preview` added on a same-repo, non-Dependabot PR
+  # ============================================================
+  publish:
+    name: Publish PR preview OTA
+    if: >-
+      github.event.action == 'labeled'
+      && github.event.label.name == 'ota-preview'
+      && github.event.pull_request.state == 'open'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    # pnpm install + `eas update` (~3 min in practice).
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # List the PR's files.
+      pull-requests: read
+    outputs:
+      comment: ${{ steps.comment.outputs.body }}
+      skipped: ${{ steps.files.outputs.skipped }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          # The PR's head commit, not the merge commit: the OTA is exactly
+          # what the PR author pushed (and its SHA is the one in the comment).
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: EAS branch name
+        id: branch
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: echo "name=$(node .github/scripts/pr-preview-ota.mjs branch "$PR")" >> "$GITHUB_OUTPUT"
+
+      - name: Does the PR touch the mobile app?
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # GitHub lists at most 3000 files, 100 per page.
+          : > "$RUNNER_TEMP/files.txt"
+          for page in $(seq 1 30); do
+            batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" --jq '.[].filename')
+            [ -n "$batch" ] || break
+            printf '%s\n' "$batch" >> "$RUNNER_TEMP/files.txt"
+          done
+          RESULT=$(node .github/scripts/pr-preview-ota.mjs files "$RUNNER_TEMP/files.txt")
+          echo "$RESULT" | tee -a "$GITHUB_OUTPUT"
+          if ! grep -q '^client=true$' <<< "$RESULT"; then
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::La PR ne modifie ni apps/client ni packages/shared : aucune OTA publiée."
+          fi
+
+      - name: Setup pnpm & Node
+        if: steps.files.outputs.skipped != 'true'
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Setup EAS CLI
+        if: steps.files.outputs.skipped != 'true'
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        with:
+          eas-version: ${{ env.EAS_CLI_VERSION }}
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Guard — no channel may serve the PR branch
+        if: steps.files.outputs.skipped != 'true'
+        working-directory: apps/client
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          set -euo pipefail
+          eas channel:list --limit 25 --json --non-interactive > "$RUNNER_TEMP/channels.json"
+          # The branch exists on a republish: its id is checked too (a channel
+          # maps branches by id).
+          BRANCH_ARGS=()
+          if eas branch:view "$BRANCH" --json --non-interactive > "$RUNNER_TEMP/branch.json" 2> /dev/null; then
+            BRANCH_ARGS=("$RUNNER_TEMP/branch.json")
+          fi
+          node ../../.github/scripts/pr-preview-ota.mjs channels "$BRANCH" "$RUNNER_TEMP/channels.json" "${BRANCH_ARGS[@]}"
+
+      - name: Load the preview environment (staging API)
+        if: steps.files.outputs.skipped != 'true'
+        working-directory: apps/client
+        # Variables of the EAS `preview` environment (staging API, Maps/Sentry
+        # keys), as the beta OTA does. Not `--environment preview` on
+        # `eas update`: it would force EXPO_PUBLIC_APP_ENV=preview, i.e. the
+        # fingerprint of the release preview app, which has no dev launcher and
+        # cannot open a `pr-<n>` branch. The variant is set below instead.
+        run: |
+          set -euo pipefail
+          eas env:pull --environment preview --non-interactive --path .env.local
+          sed -i '/^EXPO_PUBLIC_APP_ENV=/d' .env.local
+
+      - name: Guard — OTA signing (#476)
+        if: steps.files.outputs.skipped != 'true'
+        working-directory: apps/client
+        env:
+          EXPO_PUBLIC_APP_ENV: development
+        run: |
+          set -euo pipefail
+          CERT=$(pnpm exec expo config --type public --json | jq -r '.updates.codeSigningCertificate // empty')
+          if [ -n "$CERT" ]; then
+            echo "::error::Signature des OTA active (updates.codeSigningCertificate) : la clé privée est hors CI, une OTA de PR non signée serait refusée par l'app. Publication annulée, voir le runbook."
+            exit 1
+          fi
+
+      - name: Publish OTA on the PR branch
+        if: steps.files.outputs.skipped != 'true'
+        working-directory: apps/client
+        env:
+          # Dev client variant (app « FFD Connect Dev »): the only binaries that
+          # can open an arbitrary EAS branch (QR code / dev launcher). Same
+          # variant as the `development` OTA of eas-build.yml.
+          EXPO_PUBLIC_APP_ENV: development
+          BRANCH: ${{ steps.branch.outputs.name }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # Belt and braces: the guard step validated it, re-check right here.
+          [[ "$BRANCH" =~ ^pr-[1-9][0-9]*$ ]] || { echo "::error::branche EAS refusée : $BRANCH"; exit 1; }
+          eas update --branch "$BRANCH" --message "PR #$PR @ ${SHA:0:7}" \
+            --json --non-interactive > "$RUNNER_TEMP/eas-update.json"
+
+      - name: Remove the pulled environment
+        if: always()
+        working-directory: apps/client
+        run: rm -f .env.local
+
+      - name: Render the PR comment
+        id: comment
+        if: steps.files.outputs.skipped != 'true'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          NATIVE: ${{ steps.files.outputs.native }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/pr-preview-ota.mjs comment "$RUNNER_TEMP/eas-update.json" "$PR" "$SHA" "$NATIVE" \
+            > "$RUNNER_TEMP/comment.md"
+          cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+          DELIM="EOF_$(openssl rand -hex 8)"
+          { echo "body<<$DELIM"; cat "$RUNNER_TEMP/comment.md"; echo "$DELIM"; } >> "$GITHUB_OUTPUT"
+
+  # ============================================================
+  # COMMENT — single comment (QR code + link), no checkout, no PR code
+  # ============================================================
+  comment:
+    name: Comment the PR
+    needs: [publish]
+    if: needs.publish.result == 'success' && needs.publish.outputs.skipped != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Create or update the preview comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BODY: ${{ needs.publish.outputs.comment }}
+        run: |
+          set -euo pipefail
+          MARKER='<!-- eas-pr-preview-ota -->'
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          head -n 1 "$RUNNER_TEMP/body.md" | grep -qF "$MARKER" || { echo "::error::commentaire sans marqueur"; exit 1; }
+          ID=""
+          for page in $(seq 1 10); do
+            found=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100&page=$page" \
+              --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARKER\")))][0].id // empty")
+            if [ -n "$found" ]; then ID="$found"; break; fi
+            count=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100&page=$page" --jq 'length')
+            [ "$count" -eq 100 ] || break
+          done
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$ID" -F "body=@$RUNNER_TEMP/body.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F "body=@$RUNNER_TEMP/body.md" > /dev/null
+          fi
+
+  # ============================================================
+  # CLEANUP — label removed, or PR closed while labelled
+  # ============================================================
+  cleanup:
+    name: Delete the PR's EAS branch
+    if: >-
+      (
+        (github.event.action == 'unlabeled' && github.event.label.name == 'ota-preview')
+        || (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'ota-preview'))
+      )
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # The target branch's code, not the PR's: deleting needs only the EAS
+      # project config (eas-cli evaluates app.config.js and its plugins).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: EAS branch name
+        id: branch
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: echo "name=$(node .github/scripts/pr-preview-ota.mjs branch "$PR")" >> "$GITHUB_OUTPUT"
+
+      - name: Setup pnpm & Node
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        with:
+          eas-version: ${{ env.EAS_CLI_VERSION }}
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Delete EAS branch
+        working-directory: apps/client
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          set -euo pipefail
+          [[ "$BRANCH" =~ ^pr-[1-9][0-9]*$ ]] || { echo "::error::branche EAS refusée : $BRANCH"; exit 1; }
+          # Success only when EAS says the branch does not exist (eas-cli:
+          # `Could not find branch "<name>"`); any other failure (token, network,
+          # EAS down) fails the job, so an orphan branch never goes unnoticed.
+          if ! eas branch:view "$BRANCH" --json --non-interactive > /dev/null 2> "$RUNNER_TEMP/view.err"; then
+            if grep -qF "Could not find branch \"$BRANCH\"" "$RUNNER_TEMP/view.err"; then
+              echo "::notice::Branche EAS $BRANCH absente (jamais publiée ou déjà supprimée) : rien à faire."
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/view.err" >&2
+            echo "::error::Lecture de la branche EAS $BRANCH impossible : suppression non faite, relancer le job."
+            exit 1
+          fi
+          eas branch:delete "$BRANCH" --json --non-interactive
+          echo "Branche EAS \`$BRANCH\` supprimée." >> "$GITHUB_STEP_SUMMARY"

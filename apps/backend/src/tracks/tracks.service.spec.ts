@@ -80,7 +80,6 @@ describe("TracksService", () => {
     });
 
     it("excludes blacklisted tracks via the library filter", async () => {
-      // @ts-expect-error - testing partial return
       prisma.track.findMany.mockResolvedValue([]);
       prisma.track.count.mockResolvedValue(0);
 
@@ -115,7 +114,6 @@ describe("TracksService", () => {
 
   describe("findAmbiance", () => {
     it("queries READY, non-blacklisted tracks whose style OR artist is Ambiance (case-insensitive), bounded by take", async () => {
-      // @ts-expect-error - testing partial return
       prisma.track.findMany.mockResolvedValue([]);
 
       await service.findAmbiance();
@@ -151,7 +149,6 @@ describe("TracksService", () => {
     });
 
     it("does not select internal fields (status/jobId)", async () => {
-      // @ts-expect-error - testing partial return
       prisma.track.findMany.mockResolvedValue([]);
 
       await service.findAmbiance();

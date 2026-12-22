@@ -2,7 +2,7 @@ import { BadRequestException, StreamableFile } from "@nestjs/common";
 import { GUARDS_METADATA } from "@nestjs/common/constants";
 import { JwtAuthGuard } from "../../auth/jwt-auth.guard";
 import { NoImpersonationGuard } from "../../auth/no-impersonation.guard";
-import { Request as ExpressRequest } from "express";
+import type { Request as ExpressRequest } from "express";
 import { AppleWalletController, publicOrigin } from "./apple-wallet.controller";
 import { AppleWalletPassService } from "./apple-wallet-pass.service";
 

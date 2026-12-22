@@ -223,12 +223,17 @@ describe("validate (env.validation)", () => {
       expect(result.APP_URL).toBe("https://app.ffd-connect.fr");
     });
 
-    it("accepte GOOGLE_APPLICATION_CREDENTIALS optionnel", () => {
+    it("tolère GOOGLE_APPLICATION_CREDENTIALS, retirée du schéma", () => {
+      // No longer declared on EnvironmentVariables: an environment that still
+      // sets it must keep booting, the value passing through untouched.
       const result = validate({
         ...VALID_BASE,
         GOOGLE_APPLICATION_CREDENTIALS: "/path/to/creds.json",
       });
-      expect(result.GOOGLE_APPLICATION_CREDENTIALS).toBe("/path/to/creds.json");
+      expect(Object.entries(result)).toContainEqual([
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "/path/to/creds.json",
+      ]);
     });
 
     it("accepte FIREBASE_SERVICE_ACCOUNT_PATH optionnel", () => {

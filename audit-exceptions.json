@@ -1,4 +1,17 @@
 {
   "$comment": "Exceptions DATEES a la porte d'audit high/critical. Contrat et validation dans scripts/audit-exceptions.ts. Une exception coupe la porte, jamais la detection : l'avis reste liste dans DEPENDENCY_AUDIT.md. Toute entree perime ; a l'echeance l'avis redevient bloquant.",
-  "exceptions": []
+  "exceptions": [
+    {
+      "id": "GHSA-wp8c-jm64-5g84",
+      "package": "parse5",
+      "expires": "2027-03-15",
+      "reason": "Deni de service sur un HTML malforme (CVSS high). Corrige en 8.1.1 uniquement : la copie 8.x est corrigee par le plancher ^8.1.1, mais la copie 7.3.0 est tiree par jsdom@20 (jest-environment-jsdom@29), qui la charge en CJS alors que la 8.x est ESM-only, et aucune 7.x corrigee n existe. jsdom@20 ne sert qu aux tests et n analyse que le HTML du depot, jamais des entrees non fiables ; il n est pas inclus dans les applications. L exception couvre aussi la 8.x si une version vulnerable reapparaissait : surveiller que DEPENDENCY_AUDIT.md ne liste que parse5@7. A reexaminer au plus tard le 2027-03-15 ou au passage a un jest-environment-jsdom sur jsdom 27+."
+    },
+    {
+      "id": "GHSA-rwwr-mcmf-whxp",
+      "package": "plist",
+      "expires": "2027-03-15",
+      "reason": "Recursion non bornee dans le parseur de plist binaires (CVSS high). Corrige en 5.0.1 uniquement : la copie 3.1.0 est tiree par simple-plist@1.3.1 (via xcode@4, outillage Expo), qui la charge en CJS alors que la 5.x est ESM-only, et aucune 3.x ou 4.x corrigee n existe. Ce code ne tourne qu a la generation du projet natif et ne lit que les fichiers du depot, jamais des entrees non fiables ; il n est pas inclus dans le bundle applicatif. A reexaminer au plus tard le 2027-03-15 ou a une nouvelle version de simple-plist ou de xcode."
+    }
+  ]
 }

@@ -33,7 +33,13 @@ type Override<T> = Partial<Record<keyof T, unknown>>;
 // ─── Factory output types ─────────────────────────────────────────────────────
 
 export interface TestUser {
-  user: { id: string; email: string; role: UserRole };
+  user: {
+    id: string;
+    email: string;
+    role: UserRole;
+    firstName: string;
+    lastName: string;
+  };
   token: string;
   email: string;
   password: string;
@@ -51,7 +57,7 @@ export function createFactories(
   // ── User ──────────────────────────────────────────────────────────────────
 
   async function user(
-    role = UserRole.LICENSEE,
+    role: UserRole = UserRole.LICENSEE,
     overrides: Override<Parameters<typeof prisma.user.create>[0]["data"]> = {},
   ): Promise<TestUser> {
     const n = ++_userCounter;

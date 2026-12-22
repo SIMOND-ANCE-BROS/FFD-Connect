@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import {
   licenseNumbersOfUserSelect,
   licenseRenewalDocumentFileSelect,
@@ -371,7 +371,7 @@ describe("buildPurgeUserOperations (#412)", () => {
 });
 
 describe("purgeTestUser (#430)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
   let files: { deleteFiles: jest.Mock };
   let warn: jest.Mock;
 
@@ -476,7 +476,7 @@ describe("purgeTestUser (#430)", () => {
     prisma.licenseRenewalDocument.findMany.mockResolvedValue(
       Array.from({ length: MAX_RENEWAL_DOCUMENTS_PER_USER }, (_, i) => ({
         filePath: `d-${i}`,
-      })),
+      })) as never,
     );
     files.deleteFiles.mockResolvedValue(new Set());
     await run();

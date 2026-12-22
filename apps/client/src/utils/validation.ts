@@ -28,8 +28,6 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Le mot de passe est requis"),
 });
 
-export type LoginInput = z.infer<typeof loginSchema>;
-
 /**
  * Schéma de validation pour l'inscription
  */
@@ -41,8 +39,6 @@ export const registerSchema = z.object({
   birthDate: z.string().optional(),
   clubName: z.string().optional(),
 });
-
-export type RegisterInput = z.infer<typeof registerSchema>;
 
 /**
  * Schéma de validation pour la création d'une compétition
@@ -58,8 +54,6 @@ export const competitionSchema = z.object({
   type: z.string().optional(),
 });
 
-export type CompetitionInput = z.infer<typeof competitionSchema>;
-
 /**
  * Schéma de validation pour la création d'un événement
  */
@@ -68,8 +62,6 @@ export const eventSchema = z.object({
   category: z.string().min(1, "La catégorie est requise"),
   ageGroup: z.string().min(1, "Le groupe d'âge est requis"),
 });
-
-export type EventInput = z.infer<typeof eventSchema>;
 
 /**
  * Fonction utilitaire pour valider des données avec Zod

@@ -13,7 +13,7 @@ import {
   UserRole,
 } from "@prisma/client";
 import * as bcrypt from "bcrypt";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { CompetitionCacheService } from "../competitions/services/competition-cache.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { withActiveRole } from "../auth/roles";
@@ -84,7 +84,7 @@ const RAW_WDSF_COLUMNS = [
 
 describe("UsersService", () => {
   let service: UsersService;
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
   let renewalDocumentFiles: { deleteFiles: jest.Mock };
   let healthAccess: { record: jest.Mock; recordOp: jest.Mock };
   let wdsfService: { getAthleteByMin: jest.Mock };
@@ -166,7 +166,7 @@ describe("UsersService", () => {
     });
 
     it("selects the user's own extraRoles", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       await service.findOne("u1");
 
@@ -182,7 +182,7 @@ describe("UsersService", () => {
           competitionLevelLatin: "Intermédiaire",
           competitionLevelStandard: null,
           competitionLevel: "International",
-        }),
+        }) as never,
       );
 
       const result = await service.findOne("u1");
@@ -192,7 +192,7 @@ describe("UsersService", () => {
     });
 
     it("returns user data including the id and email", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       const result = await service.findOne("u1");
 
@@ -206,7 +206,7 @@ describe("UsersService", () => {
         number: "FFD-1",
         validUntil: new Date("2026-08-31T00:00:00.000Z"),
       };
-      prisma.user.findUnique.mockResolvedValue(makeUser({ license }));
+      prisma.user.findUnique.mockResolvedValue(makeUser({ license }) as never);
 
       const result = await service.findOne("u1");
 
@@ -223,7 +223,7 @@ describe("UsersService", () => {
         number: "FFD-1",
         validUntil: new Date("2026-08-31T00:00:00.000Z"),
       };
-      prisma.user.findUnique.mockResolvedValue(makeUser({ license }));
+      prisma.user.findUnique.mockResolvedValue(makeUser({ license }) as never);
 
       const result = await service.findOne("u1", { supportAccess: true });
 
@@ -235,7 +235,7 @@ describe("UsersService", () => {
     });
 
     it("keeps license null when the user has none", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       const result = await service.findOne("u1");
 
@@ -248,7 +248,7 @@ describe("UsersService", () => {
         role: UserRole.LICENSEE,
         extraRoles: [UserRole.CLUB],
         club: { disabledAt: null },
-      });
+      } as never);
 
       const result = (await service.findOne("u1")) as Record<string, unknown>;
 
@@ -260,7 +260,7 @@ describe("UsersService", () => {
     });
 
     it("never returns a password field", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       const result = (await service.findOne("u1")) as Record<string, unknown>;
 
@@ -268,7 +268,9 @@ describe("UsersService", () => {
     });
 
     it("sets wdsf to null when wdsfMin is blank", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeUser({ wdsfMin: null }));
+      prisma.user.findUnique.mockResolvedValue(
+        makeUser({ wdsfMin: null }) as never,
+      );
 
       const result = await service.findOne("u1");
 
@@ -283,7 +285,7 @@ describe("UsersService", () => {
           wdsfLicenseType: "PROFESSIONAL",
           wdsfAgeGroup: "ADULTE",
           wdsfExpiresOn: new Date("2025-12-31"),
-        }),
+        }) as never,
       );
 
       const result = await service.findOne("u1");
@@ -299,7 +301,7 @@ describe("UsersService", () => {
           wdsfMin: "12345",
           wdsfNationality: "Germany",
           wdsfFederation: "DTV",
-        }),
+        }) as never,
       );
 
       const result = await service.findOne("u1");
@@ -309,7 +311,7 @@ describe("UsersService", () => {
 
     it("derives the FFD for a French WDSF license linked before the federation was stored", async () => {
       prisma.user.findUnique.mockResolvedValue(
-        makeUser({ wdsfMin: "12345", wdsfNationality: "France" }),
+        makeUser({ wdsfMin: "12345", wdsfNationality: "France" }) as never,
       );
 
       const result = await service.findOne("u1");
@@ -321,7 +323,7 @@ describe("UsersService", () => {
 
     it("never reports WDSF as the federation when it is unknown", async () => {
       prisma.user.findUnique.mockResolvedValue(
-        makeUser({ wdsfMin: "12345", wdsfNationality: "Germany" }),
+        makeUser({ wdsfMin: "12345", wdsfNationality: "Germany" }) as never,
       );
 
       const result = await service.findOne("u1");
@@ -331,7 +333,7 @@ describe("UsersService", () => {
 
     it("returns the wdsf object without the raw wdsf columns (#972)", async () => {
       prisma.user.findUnique.mockResolvedValue(
-        makeUser({ wdsfMin: "12345", wdsfFederation: "FFD" }),
+        makeUser({ wdsfMin: "12345", wdsfFederation: "FFD" }) as never,
       );
 
       const result = (await service.findOne("u1")) as Record<string, unknown>;
@@ -343,7 +345,7 @@ describe("UsersService", () => {
     });
 
     it("passes the correct select shape to prisma", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       await service.findOne("u1");
 
@@ -379,7 +381,7 @@ describe("UsersService", () => {
         role: UserRole.LICENSEE,
         clubId: null,
         clubName: "Club",
-      });
+      } as never);
 
       await expect(service.findClubMembers("org1")).rejects.toThrow(
         "Organizer not found or invalid role",
@@ -394,7 +396,7 @@ describe("UsersService", () => {
         clubId: "c1",
         clubName: "DanceClub",
         club: { disabledAt: null },
-      });
+      } as never);
       prisma.user.count.mockResolvedValue(0);
       prisma.user.findMany.mockResolvedValue([] as never);
 
@@ -411,7 +413,7 @@ describe("UsersService", () => {
         clubId: "c1",
         clubName: null,
         club: { disabledAt: new Date() },
-      });
+      } as never);
 
       await expect(service.findClubMembers("org1")).rejects.toThrow(
         NotFoundException,
@@ -424,7 +426,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: null,
         clubName: null,
-      });
+      } as never);
 
       await expect(service.findClubMembers("org1")).rejects.toThrow(
         "Organizer has no club assigned",
@@ -437,7 +439,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: "c1",
         clubName: "DanceClub",
-      });
+      } as never);
 
       const members = [
         makeUser({ id: "m1", firstName: "Bob", registrations: [] }),
@@ -446,7 +448,7 @@ describe("UsersService", () => {
 
       // findMany and count are called in parallel via Promise.all
       prisma.user.count.mockResolvedValue(2);
-      prisma.user.findMany.mockResolvedValue(members);
+      prisma.user.findMany.mockResolvedValue(members as never);
 
       const result = await service.findClubMembers("org1");
 
@@ -460,7 +462,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: "c1",
         clubName: "DanceClub",
-      });
+      } as never);
       prisma.user.count.mockResolvedValue(1);
       prisma.user.findMany.mockResolvedValue([
         makeUser({
@@ -493,7 +495,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: "c1",
         clubName: "DanceClub",
-      });
+      } as never);
       prisma.user.count.mockResolvedValue(0);
       prisma.user.findMany.mockResolvedValue([]);
 
@@ -513,9 +515,9 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: null,
         clubName: " DanceClub ",
-      });
+      } as never);
       prisma.club.findMany.mockResolvedValue([{ id: "club-7" }] as never);
-      prisma.club.findFirst.mockResolvedValue({ id: "club-7" });
+      prisma.club.findFirst.mockResolvedValue({ id: "club-7" } as never);
       prisma.user.count.mockResolvedValue(0);
       prisma.user.findMany.mockResolvedValue([] as never);
 
@@ -552,7 +554,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: null,
         clubName: "DanceClub",
-      });
+      } as never);
       // « DanceClub » and « danceclub »: the name designates two clubs.
       prisma.club.findMany.mockResolvedValue([
         { id: "club-7" },
@@ -578,7 +580,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: null,
         clubName: "DanceClub",
-      });
+      } as never);
       prisma.club.findMany.mockResolvedValue([{ id: "club-7" }] as never);
       prisma.club.findFirst.mockResolvedValue(null);
 
@@ -594,7 +596,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: "club-42",
         clubName: "DanceClub",
-      });
+      } as never);
       prisma.user.count.mockResolvedValue(0);
       prisma.user.findMany.mockResolvedValue([] as never);
 
@@ -617,7 +619,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: "c1",
         clubName: "DanceClub",
-      });
+      } as never);
 
       const memberWithRegistrations = makeUser({
         id: "m1",
@@ -656,7 +658,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: "c1",
         clubName: "DanceClub",
-      });
+      } as never);
 
       const memberWithNoRegistrations = makeUser({
         id: "m1",
@@ -679,7 +681,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: "c1",
         clubName: "DanceClub",
-      });
+      } as never);
 
       const member = makeUser({
         id: "m1",
@@ -702,7 +704,7 @@ describe("UsersService", () => {
         role: UserRole.CLUB,
         clubId: "c1",
         clubName: "DanceClub",
-      });
+      } as never);
       prisma.user.count.mockResolvedValue(30);
       prisma.user.findMany.mockResolvedValue([] as never);
 
@@ -721,8 +723,8 @@ describe("UsersService", () => {
 
   describe("updateWdsf", () => {
     it("clears all WDSF fields when data is null", async () => {
-      prisma.user.update.mockResolvedValue(makeUser());
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.update.mockResolvedValue(makeUser() as never);
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       await service.updateWdsf("u1", null);
 
@@ -735,8 +737,10 @@ describe("UsersService", () => {
     });
 
     it("stores trimmed MIN and related fields when data is provided", async () => {
-      prisma.user.update.mockResolvedValue(makeUser());
-      prisma.user.findUnique.mockResolvedValue(makeUser({ wdsfMin: "12345" }));
+      prisma.user.update.mockResolvedValue(makeUser() as never);
+      prisma.user.findUnique.mockResolvedValue(
+        makeUser({ wdsfMin: "12345" }) as never,
+      );
 
       await service.updateWdsf("u1", {
         min: "  12345  ",
@@ -767,8 +771,8 @@ describe("UsersService", () => {
         firstName: "Dupont",
         lastName: "Alice",
       });
-      prisma.user.update.mockResolvedValue(makeUser());
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.update.mockResolvedValue(makeUser() as never);
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       await service.updateWdsf("u1", { min: " 12345 " });
 
@@ -782,8 +786,8 @@ describe("UsersService", () => {
         lastName: "Dupont",
         structure: "FFD - Fédération Française de Danse",
       });
-      prisma.user.update.mockResolvedValue(makeUser());
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.update.mockResolvedValue(makeUser() as never);
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       await service.updateWdsf("u1", { min: "12345" });
 
@@ -802,8 +806,8 @@ describe("UsersService", () => {
         lastName: "Dupont",
         structure: "",
       });
-      prisma.user.update.mockResolvedValue(makeUser());
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.update.mockResolvedValue(makeUser() as never);
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       await service.updateWdsf("u1", { min: "12345" });
 
@@ -819,7 +823,7 @@ describe("UsersService", () => {
         firstName: "Bob",
         lastName: "Martin",
       });
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       await expect(
         service.updateWdsf("u1", { min: "12345" }),
@@ -837,8 +841,8 @@ describe("UsersService", () => {
     });
 
     it("does not call WDSF when unlinking", async () => {
-      prisma.user.update.mockResolvedValue(makeUser());
-      prisma.user.findUnique.mockResolvedValue(makeUser());
+      prisma.user.update.mockResolvedValue(makeUser() as never);
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
 
       await service.updateWdsf("u1", null);
 
@@ -847,8 +851,8 @@ describe("UsersService", () => {
 
     it("returns the updated user profile after persisting changes", async () => {
       const updated = makeUser({ wdsfMin: "12345" });
-      prisma.user.update.mockResolvedValue(updated);
-      prisma.user.findUnique.mockResolvedValue(updated);
+      prisma.user.update.mockResolvedValue(updated as never);
+      prisma.user.findUnique.mockResolvedValue(updated as never);
 
       const result = await service.updateWdsf("u1", {
         min: "12345",
@@ -865,7 +869,7 @@ describe("UsersService", () => {
 
   describe("updateAgeGroupFromBirthDate", () => {
     it("returns null when the user has no birthDate", async () => {
-      prisma.user.findUnique.mockResolvedValue({ birthDate: null });
+      prisma.user.findUnique.mockResolvedValue({ birthDate: null } as never);
 
       const result = await service.updateAgeGroupFromBirthDate("u1");
 
@@ -884,8 +888,8 @@ describe("UsersService", () => {
       // Born 2009 → likely JUNIOR for the current year
       prisma.user.findUnique.mockResolvedValue({
         birthDate: new Date("2009-03-01"),
-      });
-      prisma.user.update.mockResolvedValue(makeUser());
+      } as never);
+      prisma.user.update.mockResolvedValue(makeUser() as never);
 
       const result = await service.updateAgeGroupFromBirthDate("u1", 2026);
 
@@ -937,7 +941,7 @@ describe("UsersService", () => {
         soloTeamMemberships: [],
         seatBookings: [],
       });
-      prisma.user.findUnique.mockResolvedValue(exported);
+      prisma.user.findUnique.mockResolvedValue(exported as never);
 
       const result = await service.exportMyData("u1");
 
@@ -953,7 +957,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les rôles supplémentaires de l'utilisateur", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -964,7 +968,7 @@ describe("UsersService", () => {
     });
 
     it("ne sélectionne jamais le mot de passe ni les tokens", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -981,7 +985,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les appareils push en métadonnées, jamais la valeur du token", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1007,7 +1011,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les préférences de notification réellement enregistrées", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1031,7 +1035,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les propositions de correction, sans l'identité du relecteur", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1072,7 +1076,7 @@ describe("UsersService", () => {
               blacklisted: false,
             }),
           ],
-        }),
+        }) as never,
       );
 
       const result = await service.exportMyData("u1");
@@ -1089,7 +1093,7 @@ describe("UsersService", () => {
     });
 
     it("sélectionne les demandes de renouvellement bornées, sans référence de fichier", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1169,7 +1173,7 @@ describe("UsersService", () => {
               ],
             },
           ],
-        }),
+        }) as never,
       );
 
       const result = await service.exportMyData("u1");
@@ -1239,7 +1243,7 @@ describe("UsersService", () => {
               ],
             },
           ],
-        }),
+        }) as never,
       );
 
       const result = await service.exportMyData("u1");
@@ -1248,7 +1252,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les équipes solo, les réservations de places et le profil complet", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1296,7 +1300,7 @@ describe("UsersService", () => {
     it("exporte la date de désactivation du compte", async () => {
       const disabledAt = new Date("2026-09-01T08:00:00Z");
       prisma.user.findUnique.mockResolvedValue(
-        makeExportedUser({ disabledAt }),
+        makeExportedUser({ disabledAt }) as never,
       );
 
       const result = await service.exportMyData("u1");
@@ -1346,7 +1350,7 @@ describe("UsersService", () => {
           event: event("Open de Lille"),
         },
       ] as never);
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       const result = await service.exportMyData("u1");
 
@@ -1377,7 +1381,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les inscriptions en tant que partenaire, sans les données du licencié principal", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1424,7 +1428,7 @@ describe("UsersService", () => {
             track("Ma rumba", false),
             track("Titre retire", true),
           ],
-        }),
+        }) as never,
       );
 
       const result = await service.exportMyData("u1");
@@ -1456,7 +1460,7 @@ describe("UsersService", () => {
         createdAt: new Date("2026-07-01"),
       };
       prisma.bugReport.findMany.mockResolvedValue([report] as never);
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       const result = await service.exportMyData("u1");
 
@@ -1481,7 +1485,7 @@ describe("UsersService", () => {
       prisma.impersonationLog.findMany.mockResolvedValue([
         { ...session, _count: { actions: 0 } },
       ] as never);
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       const result = await service.exportMyData("u1");
 
@@ -1526,7 +1530,7 @@ describe("UsersService", () => {
       prisma.impersonationLog.findMany.mockResolvedValue([
         { ...stopped, _count: { actions: 0 } },
       ] as never);
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       const result = await service.exportMyData("u1");
 
@@ -1554,7 +1558,7 @@ describe("UsersService", () => {
       prisma.impersonationLog.findMany.mockResolvedValue([
         { ...session, _count: { actions: 2001 } },
       ] as never);
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       const result = await service.exportMyData("u1");
 
@@ -1575,7 +1579,7 @@ describe("UsersService", () => {
         createdAt: new Date("2026-09-01T10:00:00Z"),
       };
       prisma.healthDataAccessLog.findMany.mockResolvedValue([access] as never);
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       const result = await service.exportMyData("u1");
 
@@ -1600,15 +1604,15 @@ describe("UsersService", () => {
 
     it("lit le journal des accès de santé avant d'y tracer l'export en cours (#732)", async () => {
       const order: string[] = [];
-      prisma.healthDataAccessLog.findMany.mockImplementation(() => {
+      prisma.healthDataAccessLog.findMany.mockImplementation((() => {
         order.push("read");
         return Promise.resolve([]);
-      });
+      }) as never);
       healthAccess.record.mockImplementation(() => {
         order.push("record");
         return Promise.resolve();
       });
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1616,7 +1620,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les sessions de connexion en métadonnées, jamais le hash du token", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1636,7 +1640,7 @@ describe("UsersService", () => {
     });
 
     it("exporte les demandes de couple sans données du demandeur ni du partenaire (#875)", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1689,7 +1693,7 @@ describe("UsersService", () => {
 
       it("export complet : aucune liste signalée, `_count` absent des données", async () => {
         prisma.user.findUnique.mockResolvedValue(
-          makeExportedUser({ _count: zeroCounts() }),
+          makeExportedUser({ _count: zeroCounts() }) as never,
         );
 
         const result = await service.exportMyData("u1");
@@ -1706,7 +1710,7 @@ describe("UsersService", () => {
               refreshTokens: 1500,
               registrations: 500,
             },
-          }),
+          }) as never,
         );
         prisma.result.count.mockResolvedValue(1001);
 
@@ -1721,7 +1725,7 @@ describe("UsersService", () => {
 
       it("compte chaque liste plafonnée avec le même filtre que sa lecture", async () => {
         prisma.user.findUnique.mockResolvedValue(
-          makeExportedUser({ _count: zeroCounts() }),
+          makeExportedUser({ _count: zeroCounts() }) as never,
         );
 
         await service.exportMyData("u1");
@@ -1752,7 +1756,7 @@ describe("UsersService", () => {
     });
 
     it("n'exporte pas le journal d'audit admin (traçabilité, données de tiers)", async () => {
-      prisma.user.findUnique.mockResolvedValue(makeExportedUser());
+      prisma.user.findUnique.mockResolvedValue(makeExportedUser() as never);
 
       await service.exportMyData("u1");
 
@@ -1773,7 +1777,7 @@ describe("UsersService", () => {
       prisma.user.findUnique.mockResolvedValue({
         id: "u1",
         password: "$2b$12$hash",
-      });
+      } as never);
       prisma.$transaction.mockResolvedValue([] as never);
       prisma.licenseRenewalDocument.findMany.mockResolvedValue([]);
       // Partner-name scrub (#395): no couple to look up.
@@ -1790,7 +1794,7 @@ describe("UsersService", () => {
 
     function withDocuments(...filePaths: string[]) {
       prisma.licenseRenewalDocument.findMany.mockResolvedValue(
-        filePaths.map((filePath) => ({ filePath })),
+        filePaths.map((filePath) => ({ filePath })) as never,
       );
     }
 
