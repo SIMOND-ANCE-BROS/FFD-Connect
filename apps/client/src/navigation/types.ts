@@ -1,11 +1,7 @@
 import type { ID } from "@ffd-connect/shared";
 import type { NavigatorScreenParams } from "@react-navigation/native";
-import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ClubMember } from "../features/club/services/ClubService";
 import { Competition } from "../features/competitions/context/CompetitionContext";
-
-export type RootStackScreenProps<T extends keyof RootStackParamList> =
-  NativeStackScreenProps<RootStackParamList, T>;
 
 export type RootStackParamList = {
   Login: undefined;
@@ -52,7 +48,6 @@ export type RootStackParamList = {
   Scanner: { competitionId?: ID } | undefined;
   VolunteerCheckin: { competitionId: ID; token: string };
   SeatPicker: { competitionId: ID };
-  Profile: undefined;
   ForgotPassword: undefined;
   ResetPassword: { token?: string } | undefined;
   ViewCareer: { userId: string; userName?: string };

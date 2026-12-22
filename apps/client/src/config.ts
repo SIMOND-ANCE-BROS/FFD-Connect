@@ -1,20 +1,16 @@
 import { Platform } from "react-native";
-import * as Device from "expo-device";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 
 const LOCAL_IP: string =
   (process.env.EXPO_PUBLIC_LOCAL_IP as string | undefined) ?? "192.168.1.45";
 const PORT = 3000;
-const METRO_PORT = 8081;
 
 /** Variante d'app (dev/preview/production), issue de app.config.js. */
 export const APP_ENV: string =
   (process.env.EXPO_PUBLIC_APP_ENV as string | undefined) ?? "development";
 /** Build production (App Store). preview = beta, development = dev client. */
 export const IS_PROD = APP_ENV === "production";
-/** Variante preview (staging) — gate des outils de test (ex. switch de profil). */
-export const IS_PREVIEW = APP_ENV === "preview";
 
 /**
  * Identité du binaire, au format des stores et des tags `beta-<version>-<plateforme>-<build>` :
@@ -75,42 +71,6 @@ const PRODUCTION_API_URL: string =
   (process.env.API_URL as string | undefined) ??
   "";
 
-// Cache for emulator detection (Device.isDevice is sync, but we keep async pattern for consistency)
-let isEmulatorCache: boolean | null = null;
-let emulatorCheckPromise: Promise<boolean> | null = null;
-
-// Auto-detect if running on emulator/simulator
-const checkIsEmulator = async (): Promise<boolean> => {
-  if (isEmulatorCache !== null) {
-    return isEmulatorCache;
-  }
-
-  if (emulatorCheckPromise) {
-    return emulatorCheckPromise;
-  }
-
-  emulatorCheckPromise = Promise.resolve()
-    .then(() => {
-      // expo-device: Device.isDevice returns false for emulators/simulators
-      if (Platform.OS === "web") {
-        isEmulatorCache = false; // Web is never an emulator
-        return false;
-      }
-
-      // For native platforms, Device.isDevice is false for emulators
-      const isDevice = Device.isDevice;
-      isEmulatorCache = !isDevice;
-      return !isDevice;
-    })
-    .catch(() => {
-      // Fallback: assume simulator if detection fails
-      isEmulatorCache = Platform.OS === "ios";
-      return isEmulatorCache;
-    });
-
-  return emulatorCheckPromise;
-};
-
 // Synchronous version with best-effort detection
 // For iOS: localhost works for simulator, LOCAL_IP works for both simulator and physical device
 // For Android: 10.0.2.2 for emulator, LOCAL_IP for physical device
@@ -129,25 +89,6 @@ const getBackendUrl = (): string => {
     }
   }
   // Production - utilise l'API déployée
-  return PRODUCTION_API_URL;
-};
-
-// Async version for runtime detection (use this in components that can handle async)
-export const getBackendUrlAsync = async (): Promise<string> => {
-  if (__DEV__) {
-    const isEmulator = await checkIsEmulator();
-
-    if (Platform.OS === "ios") {
-      // iOS Simulator can use LOCAL_IP or localhost
-      // Physical device needs LOCAL_IP
-      return `http://${LOCAL_IP}:${PORT}/api/v1`;
-    } else if (Platform.OS === "android") {
-      if (isEmulator) {
-        return `http://10.0.2.2:${PORT}/api/v1`; // Android Emulator
-      }
-      return `http://${LOCAL_IP}:${PORT}/api/v1`; // Physical Android device
-    }
-  }
   return PRODUCTION_API_URL;
 };
 
@@ -238,7 +179,3 @@ export const EXPO_PUBLIC_GOOGLE_API_KEY: string =
 export const EXPO_PUBLIC_GOOGLE_MAPS_KEY: string =
   (process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY as string | undefined) ??
   EXPO_PUBLIC_GOOGLE_API_KEY;
-
-// Metro bundler URL - React Native handles this automatically when Metro listens on 0.0.0.0
-// For iOS, both simulator and physical device can use LOCAL_IP
-export const METRO_URL = `http://${LOCAL_IP}:${METRO_PORT}`;

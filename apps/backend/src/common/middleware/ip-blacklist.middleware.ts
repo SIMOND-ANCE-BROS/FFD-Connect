@@ -15,7 +15,7 @@
 
 import { ForbiddenException, Injectable, NestMiddleware } from "@nestjs/common";
 import { normalizeIp } from "@nestjs/throttler";
-import { NextFunction, Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { RedisService } from "../../redis/redis.service";
 
 /** Redis key prefix of a blocked client IP (or IPv6 /64 subnet). */

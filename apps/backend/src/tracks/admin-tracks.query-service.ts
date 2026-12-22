@@ -16,6 +16,7 @@ import {
   AMBIANCE_TRACK_WHERE,
   NOT_AMBIANCE_TRACK_WHERE,
 } from "./track-visibility.util";
+import { foldSearchText } from "../common/list-filters/search-fold";
 
 const DEFAULT_TAKE = 20;
 
@@ -59,8 +60,19 @@ export function adminTracksWhere(
   if (query.q) {
     and.push({
       OR: [
-        { title: { contains: query.q, mode: "insensitive" } },
-        { artist: { contains: query.q, mode: "insensitive" } },
+        // Case- and accent-insensitive (#566).
+        {
+          titleSearch: {
+            contains: foldSearchText(query.q),
+            mode: "insensitive",
+          },
+        },
+        {
+          artistSearch: {
+            contains: foldSearchText(query.q),
+            mode: "insensitive",
+          },
+        },
       ],
     });
   }

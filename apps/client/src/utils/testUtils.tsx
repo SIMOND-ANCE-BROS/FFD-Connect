@@ -1,13 +1,5 @@
-import { NavigationContainer } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { render, fireEvent, waitFor } from "@testing-library/react-native";
-import React from "react";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { ThemeProvider } from "../context/ThemeContext";
-import {
-  AuthProvider,
-  AuthRepository,
-} from "../features/auth/context/AuthContext";
+import { render, fireEvent } from "@testing-library/react-native";
 import { RootStackParamList } from "../navigation/types";
 
 /**
@@ -65,47 +57,5 @@ export function createMockScreenProps<T extends keyof RootStackParamList>(
   };
 }
 
-// Mock Auth Repository for testing with all providers
-const mockAuthRepository: AuthRepository = {
-  getAuthConfig: jest.fn(),
-  saveAuthConfig: jest.fn(),
-  login: jest.fn(),
-  register: jest.fn(),
-  loginAsGuest: jest.fn(),
-  logout: jest.fn(),
-  setBiometricsEnabled: jest.fn(),
-  setLicensePhoto: jest.fn(),
-  setDefaultLibraryFilter: jest.fn(),
-  setDefaultCompetitionScope: jest.fn(),
-  setDefaultCompetitionStatus: jest.fn(),
-  setAppTheme: jest.fn(),
-  setAnimationsEnabled: jest.fn(),
-  setDancerProfile: jest.fn(),
-  setWdsfLicenseEnabled: jest.fn(),
-  setRegistrationPolicy: jest.fn(),
-  getProfile: jest.fn(),
-  syncRolesFromProfile: jest.fn(),
-  verifyWdsfLicense: jest.fn(),
-  setClubLogo: jest.fn(),
-  saveWdsfToBackend: jest.fn(),
-  getClubDashboardConfig: jest.fn(),
-  setClubDashboardConfig: jest.fn(),
-};
-
-/**
- * Renders a component wrapped in all providers (SafeArea, Theme, Auth, Navigation).
- */
-export const renderWithProviders = async (ui: React.ReactElement) => {
-  return await render(
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <AuthProvider implementation={mockAuthRepository}>
-          <NavigationContainer>{ui}</NavigationContainer>
-        </AuthProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>,
-  );
-};
-
 // Re-export testing library utilities
-export { render, fireEvent, waitFor };
+export { render, fireEvent };

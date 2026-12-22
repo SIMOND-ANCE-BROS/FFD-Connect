@@ -62,6 +62,8 @@ model User {
   club                 Club?          @relation(fields: [clubId], references: [id], onDelete: SetNull)
   partnershipsAsUser1  Partnership[]  @relation("PartnershipUser1")
   partnershipsAsUser2  Partnership[]  @relation("PartnershipUser2")
+  partnerRequestsSent     PartnerRequest[] @relation("PartnerRequestRequester")
+  partnerRequestsReceived PartnerRequest[] @relation("PartnerRequestPartner")
   soloTeamMemberships  SoloTeamMember[]
   license              License?
   licenseRenewalRequests LicenseRenewalRequest[] @relation("LicenseRenewalRequester")
@@ -81,6 +83,14 @@ model User {
   adminAuditActions    AdminAuditLog[] @relation("AdminAuditActor")
   parentalConsents     ParentalConsent[]
   disciplines          UserDiscipline[]
+  // Copies sans casse ni accents (#566) pour la recherche et les filtres du back-office : colonnes
+  // GÉNÉRÉES par PostgreSQL (ffd_search_fold), jamais écrites. Le dbgenerated reflète l'expression de
+  // génération pour que Prisma ne voie pas de dérive.
+  firstNameSearch String? @default(dbgenerated("ffd_search_fold(\"firstName\")"))
+  lastNameSearch  String? @default(dbgenerated("ffd_search_fold(\"lastName\")"))
+  clubNameSearch  String? @default(dbgenerated("ffd_search_fold(\"clubName\")"))
+  categorySearch  String? @default(dbgenerated("ffd_search_fold(category)"))
+  ageGroupSearch  String? @default(dbgenerated("ffd_search_fold(\"ageGroup\")"))
 
   @@index([email])
   @@index([role])
@@ -91,6 +101,10 @@ model User {
   @@index([createdAt]) // back-office : liste triée par date d'inscription (défaut)
   @@index([lastLoginAt]) // purge des comptes inactifs depuis 3 ans (#991)
   @@index([lastName, firstName]) // back-office : tri par nom
+  @@index([firstNameSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)
+  @@index([lastNameSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)
+  @@index([clubNameSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "User_email_trgm_idx") // #566 : recherche par email
 }
 
 enum UserRole {

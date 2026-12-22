@@ -1,7 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import {
-  ClubRegistrationMode,
   PartnershipManagementMode,
   PartnershipStatus,
   PrismaClient,

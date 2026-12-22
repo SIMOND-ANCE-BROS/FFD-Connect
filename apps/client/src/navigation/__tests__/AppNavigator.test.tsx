@@ -42,7 +42,7 @@ const mockAuthState: {
   impersonating: boolean;
   impersonatedName: string | null;
   refreshAuth: jest.Mock;
-  pendingDeepLink: null;
+  pendingDeepLink: { screen: string; params: unknown } | null;
   setPendingDeepLink: jest.Mock;
 } = {
   isLoggedIn: true,
@@ -266,18 +266,6 @@ jest.mock("../../features/career/screens/ViewCareerScreen", () => ({
   ViewCareerScreen: () => {
     const { Text } = require("react-native");
     return <Text testID="screen-ViewCareer">ViewCareer</Text>;
-  },
-}));
-// ProfileScreen fires real network calls (api.get("/career/me") + "/licenses/my")
-// from a mount effect. Left unmocked, those floating promises + their retry
-// timers resolve in a LATER Jest suite (after MSW handlers are reset), where
-// the response body is undefined and ProfileScreen's setResults() throws
-// "Cannot read properties of undefined (reading 'results')". Stub it like every
-// other screen so the navigator test stays isolated. See jest.msw-setup.js.
-jest.mock("../../features/profile/screens/ProfileScreen", () => ({
-  ProfileScreen: () => {
-    const { Text } = require("react-native");
-    return <Text testID="screen-Profile">Profile</Text>;
   },
 }));
 jest.mock("../../features/competitions/screens/VolunteerCheckinScreen", () => ({
@@ -640,6 +628,49 @@ describe("AppNavigator", () => {
     it("does nothing without a pending target", async () => {
       await render(<AppNavigator />);
       expect(mockDispatch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("push notification deep link", () => {
+    beforeEach(() => {
+      (useAuthRepository as jest.Mock).mockReturnValue({
+        user: { id: "1", role: "LICENSEE" },
+        isLoading: false,
+      });
+    });
+
+    afterEach(() => {
+      mockAuthState.pendingDeepLink = null;
+    });
+
+    // Couple request (#875): the Career tab opens in the existing tabs.
+    it("opens a tab by popping back to the existing tabs", async () => {
+      mockAuthState.pendingDeepLink = {
+        screen: "Main",
+        params: { screen: "Career" },
+      };
+
+      await render(<AppNavigator />);
+
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: "NAVIGATE",
+        payload: { name: "Main", params: { screen: "Career" }, pop: true },
+      });
+      expect(mockAuthState.setPendingDeepLink).toHaveBeenCalledWith(null);
+    });
+
+    it("pushes any other screen", async () => {
+      mockAuthState.pendingDeepLink = {
+        screen: "ClubCouples",
+        params: undefined,
+      };
+
+      await render(<AppNavigator />);
+
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: "NAVIGATE",
+        payload: { name: "ClubCouples", params: undefined, pop: false },
+      });
     });
   });
 });

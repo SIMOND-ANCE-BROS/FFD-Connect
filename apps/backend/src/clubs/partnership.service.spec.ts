@@ -287,6 +287,129 @@ describe("PartnershipService", () => {
   // ----------------------------------------------------------------
   // endPartnership
   // ----------------------------------------------------------------
+  describe("createPartnershipForClub (#875)", () => {
+    it("creates the couple for the given club without an organiser lookup", async () => {
+      prisma.club.findUnique.mockResolvedValue(makeClub() as never);
+      prisma.user.findUnique
+        .mockResolvedValueOnce(
+          makeUser({ id: "user-a", clubId: "club-1" }) as never,
+        )
+        .mockResolvedValueOnce(
+          makeUser({ id: "user-b", clubId: "club-1" }) as never,
+        );
+      prisma.partnership.findFirst.mockResolvedValue(null);
+      prisma.partnership.create.mockResolvedValue(makePartnership() as never);
+
+      await service.createPartnershipForClub("club-1", {
+        user1Id: "user-a",
+        user2Id: "user-b",
+      });
+
+      expect(clubsService.getClubIdForOrganizer).not.toHaveBeenCalled();
+      expect(prisma.partnership.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            clubId: "club-1",
+            status: PartnershipStatus.ACTIVE,
+          }),
+        }),
+      );
+    });
+  });
+
+  it("links the couple request in the couple's own write (#875)", async () => {
+    const tx = mockDeep<PrismaClient>();
+    tx.club.findUnique.mockResolvedValue(makeClub() as never);
+    tx.user.findUnique
+      .mockResolvedValueOnce(
+        makeUser({ id: "user-a", clubId: "club-1" }) as never,
+      )
+      .mockResolvedValueOnce(
+        makeUser({ id: "user-b", clubId: "club-1" }) as never,
+      );
+    tx.partnership.findFirst.mockResolvedValue(null);
+    tx.partnership.create.mockResolvedValue(makePartnership() as never);
+
+    const result = await service.createPartnershipInTransaction(
+      tx,
+      "club-1",
+      { user1Id: "user-a", user2Id: "user-b" },
+      { partnerRequestId: "req-1" },
+    );
+
+    // Every read and the write go through the caller's transaction client.
+    expect(prisma.partnership.create).not.toHaveBeenCalled();
+    expect(tx.partnership.create.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({
+        partnerRequests: { connect: { id: "req-1" } },
+      }),
+    );
+    expect(typeof result.notifySecondClub).toBe("function");
+  });
+
+  it("in a transaction, the second club is notified only when the caller asks (after commit)", async () => {
+    const tx = mockDeep<PrismaClient>();
+    tx.club.findUnique
+      .mockResolvedValueOnce(makeClub() as never)
+      .mockResolvedValueOnce({ id: "club-2", name: "Other Club" } as never);
+    tx.user.findUnique
+      .mockResolvedValueOnce(
+        makeUser({ id: "user-a", clubId: "club-1" }) as never,
+      )
+      .mockResolvedValueOnce(
+        makeUser({ id: "user-b", clubId: "club-2" }) as never,
+      );
+    tx.partnership.findFirst.mockResolvedValue(null);
+    tx.partnership.create.mockResolvedValue(
+      makePartnership({
+        status: PartnershipStatus.PENDING_SECOND_CLUB,
+        secondaryClubId: "club-2",
+      }) as never,
+    );
+    prisma.user.findMany.mockResolvedValue([{ id: "org-2" }] as never);
+
+    const result = await service.createPartnershipInTransaction(tx, "club-1", {
+      user1Id: "user-a",
+      user2Id: "user-b",
+      secondaryClubId: "club-2",
+    });
+    expect(mockNotifications.sendToUsers).not.toHaveBeenCalled();
+
+    await result.notifySecondClub();
+    expect(mockNotifications.sendToUsers).toHaveBeenCalledTimes(1);
+  });
+
+  describe("notifyClubOrganizersForClub (#875)", () => {
+    it("carries a couple request id instead of a partnership id", async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: "org-1" }] as never);
+
+      await service.notifyClubOrganizersForClub(
+        { id: "club-1", name: "Test Club" },
+        {
+          type: "partner_request_to_validate",
+          title: "t",
+          body: "b",
+          partnerRequestId: "req-1",
+          memberUserIds: ["user-a", "user-b"],
+          push: true,
+        },
+      );
+
+      expect(mockNotifications.sendToUsers).toHaveBeenCalledWith(
+        ["org-1"],
+        expect.anything(),
+        "t",
+        "b",
+        {
+          type: "partner_request_to_validate",
+          partnerRequestId: "req-1",
+          member1UserId: "user-a",
+          member2UserId: "user-b",
+        },
+      );
+    });
+  });
+
   describe("endPartnership", () => {
     it("throws NotFoundException when partnership not found", async () => {
       prisma.partnership.findFirst.mockResolvedValue(null);

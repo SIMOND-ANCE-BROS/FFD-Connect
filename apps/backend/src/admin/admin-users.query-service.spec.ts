@@ -54,7 +54,7 @@ describe("AdminUsersQueryService", () => {
     await service.list({
       skip: 50,
       take: 50,
-      search: "  mar ",
+      search: "  Zoé ",
       role: UserRole.CLUB,
       clubId: "c1",
       category: "Latin",
@@ -65,9 +65,10 @@ describe("AdminUsersQueryService", () => {
     expect(prisma.user.findMany).toHaveBeenCalledWith({
       where: {
         OR: [
-          { email: { contains: "mar", mode: "insensitive" } },
-          { firstName: { contains: "mar", mode: "insensitive" } },
-          { lastName: { contains: "mar", mode: "insensitive" } },
+          { email: { contains: "Zoé", mode: "insensitive" } },
+          // Names: folded value on the folded columns (#566).
+          { firstNameSearch: { contains: "zoe", mode: "insensitive" } },
+          { lastNameSearch: { contains: "zoe", mode: "insensitive" } },
         ],
         AND: [withRole(UserRole.CLUB)],
         clubId: "c1",

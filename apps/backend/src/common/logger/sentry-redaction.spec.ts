@@ -1,10 +1,11 @@
-import type {
-  Breadcrumb,
-  ErrorEvent,
-  SpanJSON,
-  TransactionEvent,
-} from "@sentry/nestjs";
+import type { Breadcrumb, ErrorEvent, NodeOptions } from "@sentry/nestjs";
 import { sentryRedactionOptions } from "./sentry-redaction";
+
+// @sentry/nestjs no longer re-exports these types: derive them from the hooks.
+type TransactionEvent = Parameters<
+  NonNullable<NodeOptions["beforeSendTransaction"]>
+>[0];
+type SpanJSON = Parameters<NonNullable<NodeOptions["beforeSendSpan"]>>[0];
 
 const TOKEN = "q3Vw8pZ0nC1rL5xT7yB2mK9dF4hJ6sA0eG3iN8oR1uW";
 const URL = `https://api.example.org/api/v1/Licenses/Wallet/Apple/${TOKEN}?x=1`;

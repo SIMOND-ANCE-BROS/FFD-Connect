@@ -40,7 +40,11 @@ describe("NotificationsScreen", () => {
     danger: "#ef4444",
   };
 
-  const navigation = { goBack: jest.fn(), navigate: jest.fn() };
+  const navigation = {
+    goBack: jest.fn(),
+    navigate: jest.fn(),
+    popTo: jest.fn(),
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -179,6 +183,43 @@ describe("NotificationsScreen", () => {
     },
   );
 
+  // Couple requests (#875): the dancer answers from the Career tab, the club
+  // validates from its couples screen.
+  it.each([
+    [
+      "the dancer to the Career tab",
+      { type: "partner_request_received", partnerRequestId: "r1" },
+      "popTo",
+      ["Main", { screen: "Career" }],
+    ],
+    [
+      "the club to its couples",
+      { type: "partner_request_to_validate", partnerRequestId: "r1" },
+      "navigate",
+      ["ClubCouples"],
+    ],
+  ] as const)(
+    "routes a couple request notification for %s",
+    async (_l, data, method, call) => {
+      (BackendService.getNotifications as jest.Mock).mockResolvedValue([
+        {
+          id: "n1",
+          title: "Demande de couple",
+          body: "Test",
+          createdAt: new Date().toISOString(),
+          isRead: true,
+          data,
+        },
+      ]);
+      const { getByText } = await renderScreen();
+      await waitFor(() => expect(getByText("Demande de couple")).toBeTruthy());
+
+      await fireEvent.press(getByText("Demande de couple"));
+
+      expect(navigation[method]).toHaveBeenCalledWith(...call);
+    },
+  );
+
   it("opens the licence renewal screen from a renewal decision (#269)", async () => {
     (BackendService.getNotifications as jest.Mock).mockResolvedValue([
       {
@@ -203,6 +244,30 @@ describe("NotificationsScreen", () => {
 
     expect(navigation.navigate).toHaveBeenCalledTimes(1);
     expect(navigation.navigate).toHaveBeenCalledWith("LicenseRenewal");
+  });
+
+  // The push already opened this screen; the notification centre did not (#1128).
+  it("opens the refunds due from a refund owed notification (#516)", async () => {
+    (BackendService.getNotifications as jest.Mock).mockResolvedValue([
+      {
+        id: "n1",
+        title: "Remboursement dû",
+        body: "Test",
+        createdAt: new Date().toISOString(),
+        isRead: true,
+        data: {
+          type: "club_payment_refund_owed",
+          competitionId: "comp-1",
+        },
+      },
+    ]);
+    const { getByText } = await renderScreen();
+    await waitFor(() => expect(getByText("Remboursement dû")).toBeTruthy());
+
+    await fireEvent.press(getByText("Remboursement dû"));
+
+    expect(navigation.navigate).toHaveBeenCalledTimes(1);
+    expect(navigation.navigate).toHaveBeenCalledWith("ClubRefundsDue");
   });
 
   // Un type ajouté côté serveur ne doit pas faire planter un client plus ancien :

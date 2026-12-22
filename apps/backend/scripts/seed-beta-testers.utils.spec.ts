@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import {
   BETA_AUTO_LICENSE_CLUB_NAME,
   BETA_LICENSE_PLACEHOLDER_CATEGORY,
@@ -32,7 +32,7 @@ describe("betaLicensesFromEnv (#555)", () => {
 });
 
 describe("repairBetaLicenseCategories (#555)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
 
   beforeEach(() => {
     prisma = mockDeep<PrismaClient>();

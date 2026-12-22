@@ -1,6 +1,6 @@
 # Supprimer son compte FFD Connect
 
-_Dernière mise à jour : 17 novembre 2026_
+_Dernière mise à jour : 18 décembre 2026_
 
 Cette page explique comment supprimer votre compte de l'application **FFD Connect**
 (y compris sa version de test **FFD Connect Beta**), éditée par Gabin Simond, et ce
@@ -40,6 +40,8 @@ La suppression efface votre compte et les données qui y sont rattachées :
   notifications ;
 - vos inscriptions aux compétitions et vos réservations de places ;
 - vos partenariats (couples) et votre appartenance aux équipes ;
+- vos demandes de couple, envoyées (avec le numéro de licence saisi) ou reçues :
+  elles sont supprimées avec votre compte, quel que soit leur état ;
 - vos demandes de renouvellement de licence et les documents joints, dont le
   certificat médical ;
 - vos notifications et les signalements de bug que vous avez envoyés depuis
@@ -80,7 +82,8 @@ propre ou relèvent d'une obligation légale :
 - **Résultats de compétition** : conservés **sans aucun lien** avec votre compte ni avec votre nom, afin de ne pas fausser le classement des autres couples (seuls l'épreuve, le tour et le classement subsistent). Les classements de la FFD étant publics à la source, il s'agit d'une **pseudonymisation** et non d'une anonymisation complète. Si le résultat de votre couple est rattaché au compte de votre partenaire, il reste le sien : la partie du libellé qui vous nomme est remplacée par « Partenaire supprimé », lorsque l'épreuve permet de faire le lien avec votre compte.
 - **Notifications reçues par les gestionnaires de club** : les notifications
   envoyées aux gestionnaires de votre club, ou d'un club partenaire, au sujet de
-  vos inscriptions ou de votre couple restent dans leur fil, mais votre nom y est
+  vos inscriptions ou de votre couple, et celles reçues par l'autre danseur d'une
+  demande de couple, restent dans leur fil, mais votre nom y est
   remplacé par « Membre supprimé » ou « Partenaire supprimé », lorsque le lien
   avec votre compte peut être établi. Une notification push déjà affichée sur
   leur téléphone ne peut pas être retirée.

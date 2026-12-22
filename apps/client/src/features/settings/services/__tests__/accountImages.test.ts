@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 describe("deleteAccountImages", () => {
-  it("deletes the given app files and the image picker copies", async () => {
+  it("deletes the given app files, the image picker and compressed copies", async () => {
     await deleteAccountImages([
       "file:///app/Caches/ImagePicker/photo.jpg",
       "file:///app/Documents/logo.png",
@@ -30,6 +30,8 @@ describe("deleteAccountImages", () => {
       "file:///app/Documents/logo.png",
       // Every earlier pick too: each selection left its own copy.
       "file:///app/Caches/ImagePicker/",
+      // And its compressed copy (#25).
+      "file:///app/Caches/ImageManipulator/",
     ]);
     for (const call of del.mock.calls) {
       expect(call[1]).toEqual({ idempotent: true });
@@ -50,7 +52,10 @@ describe("deleteAccountImages", () => {
       "",
     ]);
 
-    expect(deleted()).toEqual(["file:///app/Caches/ImagePicker/"]);
+    expect(deleted()).toEqual([
+      "file:///app/Caches/ImagePicker/",
+      "file:///app/Caches/ImageManipulator/",
+    ]);
   });
 
   it("keeps going when a deletion fails", async () => {
@@ -61,5 +66,6 @@ describe("deleteAccountImages", () => {
     ).resolves.toBeUndefined();
 
     expect(deleted()).toContain("file:///app/Caches/ImagePicker/");
+    expect(deleted()).toContain("file:///app/Caches/ImageManipulator/");
   });
 });

@@ -4,7 +4,6 @@ import type {
   ApiRegistration,
   ApiResult,
   ApiScheduleItem,
-  PaginatedResponse,
   RegistrationStatus,
 } from "@ffd-connect/shared";
 import { create } from "zustand";
@@ -29,8 +28,6 @@ export type Result = ApiResult;
 export type CompetitionRegistration = ApiRegistration;
 
 // Re-export des types utilitaires partagés
-export type { PaginatedResponse };
-
 export interface PaginationMeta {
   total: number;
   skip: number;

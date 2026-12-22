@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import {
   idOnlySelect,
   notificationNameScrubSelect,
@@ -13,7 +13,7 @@ import {
 
 // Fictitious names only.
 describe("buildNotificationNameScrubOps (#423)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
   let logger: { warn: jest.Mock };
 
   const run = () => buildNotificationNameScrubOps(prisma, "deleted", logger);
@@ -77,7 +77,7 @@ describe("buildNotificationNameScrubOps (#423)", () => {
       }),
     );
     prisma.notification.findMany
-      .mockResolvedValueOnce(full)
+      .mockResolvedValueOnce(full as never)
       .mockResolvedValueOnce([]);
 
     await expect(run()).resolves.toHaveLength(0);
@@ -180,6 +180,37 @@ describe("buildNotificationNameScrubOps (#423)", () => {
     ]);
   });
 
+  it("rewrites a couple request notification sent to the other dancer (#875)", async () => {
+    prisma.notification.findMany.mockResolvedValue([
+      {
+        id: "n4",
+        body: "Alex MARTIN & vous : nouvelle demande pour former un couple.",
+        data: {
+          type: "partner_request_received",
+          partnerRequestId: "req-1",
+          member1UserId: "deleted",
+          member2UserId: "u2",
+        },
+      },
+    ] as never);
+
+    await expect(run()).resolves.toHaveLength(1);
+
+    expect(updates()).toEqual([
+      {
+        where: { id: "n4", userId: { not: "deleted" } },
+        data: {
+          body: "Partenaire supprimé & vous : nouvelle demande pour former un couple.",
+          data: {
+            type: "partner_request_received",
+            partnerRequestId: "req-1",
+            member2UserId: "u2",
+          },
+        },
+      },
+    ]);
+  });
+
   it("skips a partnership notification with no link to the user", async () => {
     prisma.notification.findMany.mockResolvedValue([
       {
@@ -217,7 +248,7 @@ describe("buildNotificationNameScrubOps (#423)", () => {
         id: `n${i}`,
         body: "x",
         data: null,
-      })),
+      })) as never,
     );
 
     await expect(run()).resolves.toHaveLength(0);

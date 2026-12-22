@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import {
   registrationEventBibSelect,
   registrationEventHolderSelect,
@@ -13,7 +13,7 @@ import {
 } from "./partner-name-scrub";
 
 describe("buildPartnerNameScrubOps", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
   let logger: { warn: jest.Mock };
   const marker = (op: string) => ({ op }) as never;
 
@@ -28,7 +28,7 @@ describe("buildPartnerNameScrubOps", () => {
       id: "deleted",
       firstName: "Alex",
       lastName: "MARTIN",
-    });
+    } as never);
     prisma.registration.findMany.mockResolvedValue([]);
     prisma.result.findMany.mockResolvedValue([]);
     prisma.registration.updateMany.mockReturnValue(marker("legacyReg"));
@@ -224,7 +224,7 @@ describe("buildPartnerNameScrubOps", () => {
       bibNumber: null,
     }));
     prisma.registration.findMany
-      .mockResolvedValueOnce(full)
+      .mockResolvedValueOnce(full as never)
       .mockResolvedValueOnce([]);
 
     await run();

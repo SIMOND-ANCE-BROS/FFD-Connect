@@ -51,6 +51,13 @@ export const PARTNERSHIP_NOTIFICATION_TYPES = [
   "partnership_interclub_ended",
   "partnership_interclub_accepted",
   "partnership_interclub_rejected",
+  // Couple requests made by a licensee (#875). The label is either the two
+  // dancers (club organisers) or `<other dancer> & vous` (the dancers).
+  "partner_request_received",
+  "partner_request_accepted",
+  "partner_request_to_validate",
+  "partner_request_validated",
+  "partner_request_rejected_by_club",
 ] as const;
 
 export function isPartnershipNotificationType(type: unknown): boolean {
@@ -75,6 +82,24 @@ export function coupleNotificationLabel(
   return name1 && name2
     ? `${name1}${PARTNERSHIP_LABEL_JOIN}${name2}`
     : UNKNOWN_COUPLE_LABEL;
+}
+
+/** Stands for the recipient in a couple label sent to a dancer (#875). */
+export const PARTNERSHIP_LABEL_YOU = "vous";
+
+/**
+ * `Alex MARTIN & vous`: couple label of a notification sent to one of the
+ * two dancers (#875). The other dancer comes first, so that the member data
+ * keys are `[other, recipient]`. UNKNOWN_COUPLE_LABEL when the name is missing.
+ */
+export function coupleWithYouNotificationLabel(other: {
+  firstName: string | null;
+  lastName: string | null;
+}): string {
+  return coupleNotificationLabel(other, {
+    firstName: PARTNERSHIP_LABEL_YOU,
+    lastName: null,
+  });
 }
 
 /**

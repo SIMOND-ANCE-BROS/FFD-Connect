@@ -24,8 +24,10 @@
  * (#942, #943). 2026-11-17: licence of a deleted account marked released
  * (date kept with the licence) and, with the licence-number fingerprint,
  * used to refuse a new registration without support verification (#897).
+ * 2026-12-18: couple requests by licence number (recipients, retention,
+ * export of the requests sent and received, #875).
  */
-export const PRIVACY_POLICY_VERSION = "2026-11-17";
+export const PRIVACY_POLICY_VERSION = "2026-12-18";
 
 /** Shape accepted for a version in an acknowledgement. */
 export const PRIVACY_POLICY_VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

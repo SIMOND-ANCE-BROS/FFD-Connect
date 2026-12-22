@@ -99,6 +99,11 @@ model Competition {
   // Désactivé par défaut pour la transition. Lu par clé primaire : pas d'index.
   requireRotatingQr      Boolean          @default(false)
   seatBookings           SeatBooking[]
+  // Copies sans casse ni accents (#566) pour la recherche et les filtres du back-office : colonnes
+  // GÉNÉRÉES par PostgreSQL (ffd_search_fold), jamais écrites. Le dbgenerated reflète l'expression de
+  // génération pour que Prisma ne voie pas de dérive.
+  titleSearch     String? @default(dbgenerated("ffd_search_fold(title)"))
+  organizerSearch String? @default(dbgenerated("ffd_search_fold(organizer)"))
 
   @@index([date])
   @@index([status])

@@ -203,7 +203,7 @@ describe("TrackCorrectionsQueryService", () => {
       await service.listForAdmin({
         status: TrackCorrectionStatus.PENDING,
         reason: [TrackCorrectionReason.MPM, TrackCorrectionReason.TITLE],
-        q: "paso",
+        q: "Pasó",
         skip: 0,
         take: 20,
       });
@@ -215,8 +215,8 @@ describe("TrackCorrectionsQueryService", () => {
         },
         track: {
           OR: [
-            { title: { contains: "paso", mode: "insensitive" } },
-            { artist: { contains: "paso", mode: "insensitive" } },
+            { titleSearch: { contains: "paso", mode: "insensitive" } },
+            { artistSearch: { contains: "paso", mode: "insensitive" } },
           ],
         },
       };

@@ -83,7 +83,14 @@ export class LicenseRenewalService {
     return toRenewalRequestResponse(request);
   }
 
-  /** Récupère la demande de renouvellement en cours (brouillon ou soumise) pour l'utilisateur. */
+  /**
+   * Récupère la demande de renouvellement en cours (brouillon ou soumise) pour l'utilisateur.
+   *
+   * Une demande acceptée ne ferme le parcours que pour la saison qu'elle
+   * couvre (#1131) : dès que la licence n'est plus couverte (renouvellement
+   * ouvert pour la saison suivante, même règle que la soumission, #250), elle
+   * n'est plus renvoyée et le licencié peut commencer une nouvelle demande.
+   */
   async getMyRenewalRequest(userId: string) {
     // Same rule as `startRenewalRequest` (#271): the request awaiting a
     // decision comes first, even when a newer draft predates #271.
@@ -98,7 +105,26 @@ export class LicenseRenewalService {
         orderBy: { createdAt: "desc" },
         select: licenseRenewalRequestResponseSelect,
       }));
-    return request ? toRenewalRequestResponse(request) : null;
+    if (!request) return null;
+    if (
+      request.status === LicenseRenewalStatus.APPROVED &&
+      !(await this.isLicenseCovered(userId))
+    ) {
+      return null;
+    }
+    return toRenewalRequestResponse(request);
+  }
+
+  /** True when the user's license already covers what a renewal now would give (#250). */
+  private async isLicenseCovered(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: userLicenseValidUntilSelect,
+    });
+    return Boolean(
+      user?.license?.validUntil &&
+      isLicenseCoveredForRenewal(new Date(user.license.validUntil)),
+    );
   }
 
   /**

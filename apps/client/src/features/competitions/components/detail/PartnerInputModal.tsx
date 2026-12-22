@@ -17,16 +17,17 @@ import type { CurrentPartner } from "../../../career/hooks/useCurrentPartner";
 const STACKED_BUTTONS_FONT_SCALE = 1.3;
 
 /**
- * A licensee cannot declare a partnership: their club does (a self-service
- * request is #875). The action therefore only shows the partnerships.
+ * A licensee cannot declare a partnership: their club does, on request made
+ * from the Career tab (#875). The action leads there.
  * ` `: no-break space before « ; », never alone at a line start.
  */
 export const NO_PARTNER_COPY = {
   TITLE: "Aucun partenaire enregistré",
   MESSAGE:
-    "Une épreuve en couple se danse à deux. C'est votre club qui déclare votre couple ; en attendant, vous pouvez saisir le nom de votre partenaire ci-dessous.",
-  ACTION: "Voir mes partenariats",
-  ACTION_HINT: "Ouvre vos partenariats dans l'onglet Carrière",
+    "Une épreuve en couple se danse à deux. C'est votre club qui déclare votre couple, à votre demande depuis l'onglet Carrière ; en attendant, vous pouvez saisir le nom de votre partenaire ci-dessous.",
+  ACTION: "Ajouter mon partenaire",
+  ACTION_HINT:
+    "Ouvre l'onglet Carrière pour demander à votre club d'ajouter votre partenaire",
 } as const;
 
 interface PartnerInputModalProps {
