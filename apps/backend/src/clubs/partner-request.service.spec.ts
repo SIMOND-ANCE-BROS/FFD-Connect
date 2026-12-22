@@ -17,10 +17,7 @@ import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { ClubsService } from "./clubs.service";
 import {
-  MAX_MINOR_REFUSALS_PER_DAY,
   MAX_OPEN_PARTNER_REQUESTS,
-  MINOR_PARTNER_MESSAGE,
-  MINOR_REFUSALS_LIMIT_MESSAGE,
   PARTNER_REQUEST_COOLDOWN_DAYS,
   PartnerRequestService,
 } from "./partner-request.service";
@@ -72,7 +69,6 @@ describe("PartnerRequestService", () => {
       } as never);
       prisma.partnerRequest.findMany.mockResolvedValue([]);
       prisma.partnerRequest.count.mockResolvedValue(0);
-      prisma.partnerRequestRefusal.count.mockResolvedValue(0);
       prisma.partnerRequest.create.mockResolvedValue(created() as never);
     });
 
@@ -209,7 +205,6 @@ describe("PartnerRequestService", () => {
           prisma.partnerRequest.findMany,
           prisma.partnerRequest.count,
           prisma.partnerRequest.create,
-          prisma.partnerRequestRefusal.count,
         ].map((fn) => fn.mock.calls.length);
 
       prisma.user.findFirst.mockResolvedValueOnce({
@@ -223,7 +218,7 @@ describe("PartnerRequestService", () => {
       await service.create("alice", "FFD-404");
 
       expect(calls()).toEqual(known);
-      expect(known).toEqual([1, 1, 1, 1, 1, 1]);
+      expect(known).toEqual([1, 1, 1, 1, 1]);
       // Neutral id for the unknown number: never matches a real account.
       expect(prisma.partnerRequest.count.mock.calls[0][0]?.where).toEqual(
         expect.objectContaining({ partnerId: "no-partner" }),
@@ -253,17 +248,54 @@ describe("PartnerRequestService", () => {
         ["an adult", 30],
         ["a requester of unknown age (treated as adult)", null],
       ])(
-        "%s cannot ask a minor: explicit 400, nothing recorded nor sent",
+        "%s asks a minor: same answer and queries as an unknown number, nobody linked nor notified",
         async (_label, requesterAge) => {
+          const run = async () => {
+            const answer = await service.create("alice", "FFD-2");
+            const calls = [
+              prisma.user.findUnique,
+              prisma.user.findFirst,
+              prisma.partnerRequest.findMany,
+              prisma.partnerRequest.count,
+              prisma.partnerRequest.create,
+            ].map((fn) => fn.mock.calls);
+            return { answer, calls };
+          };
           withAges(requesterAge, 15);
-
-          await expect(service.create("alice", "FFD-2")).rejects.toThrow(
-            new BadRequestException(MINOR_PARTNER_MESSAGE),
-          );
-          expect(prisma.partnerRequest.create).not.toHaveBeenCalled();
+          const minor = await run();
           expect(notifications.sendToUser).not.toHaveBeenCalled();
+          expect(prisma.partnerRequest.create.mock.calls[0][0].data).toEqual(
+            expect.objectContaining({ partnerId: null }),
+          );
+
+          jest.clearAllMocks();
+          prisma.user.findFirst.mockResolvedValue(null);
+          const unknown = await run();
+
+          expect(minor.answer).toEqual(created());
+          expect(unknown.answer).toEqual(minor.answer);
+          // Same queries with the same arguments, the cooldown window aside.
+          const withoutDates = (calls: unknown) =>
+            JSON.stringify(calls).replace(/"gte":"[^"]+"/g, "");
+          expect(withoutDates(unknown.calls)).toEqual(
+            withoutDates(minor.calls),
+          );
         },
       );
+
+      it("counts requests to minors in the open-request cap, like any other", async () => {
+        withAges(30, 15);
+        prisma.partnerRequest.findMany.mockResolvedValue(
+          Array.from({ length: MAX_OPEN_PARTNER_REQUESTS }, (_, i) =>
+            created({ id: `r${i}`, partnerLicenseNumber: `N-${i}` }),
+          ) as never,
+        );
+
+        await expect(service.create("alice", "FFD-2")).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(prisma.partnerRequest.create).not.toHaveBeenCalled();
+      });
 
       it.each([
         ["minor to minor", 16, 15],
@@ -277,123 +309,6 @@ describe("PartnerRequestService", () => {
           created(),
         );
         expect(notifications.sendToUser).toHaveBeenCalledTimes(1);
-      });
-
-      it("the refusal names nobody and gives no age nor club", () => {
-        expect(MINOR_PARTNER_MESSAGE).not.toMatch(/\d|Bob|Dupont|club-/);
-      });
-
-      describe(`at most ${MAX_MINOR_REFUSALS_PER_DAY} such refusals per requester over 24 hours`, () => {
-        /** In-memory refusal rows, as the table would hold them. */
-        let rows: { requesterId: string; createdAt: Date }[];
-        let now: number;
-        let dateNow: jest.SpyInstance<number, []>;
-
-        beforeEach(() => {
-          rows = [];
-          now = Date.UTC(2026, 11, 18, 10);
-          dateNow = jest.spyOn(Date, "now").mockImplementation(() => now);
-          type Where = {
-            requesterId: string;
-            createdAt: { gte?: Date; lt?: Date };
-          };
-          const matches = (r: (typeof rows)[number], where: Where) =>
-            r.requesterId === where.requesterId &&
-            (!where.createdAt.gte || r.createdAt >= where.createdAt.gte) &&
-            (!where.createdAt.lt || r.createdAt < where.createdAt.lt);
-          prisma.partnerRequestRefusal.count.mockImplementation(((args: {
-            where: Where;
-          }) =>
-            Promise.resolve(
-              rows.filter((r) => matches(r, args.where)).length,
-            )) as never);
-          prisma.partnerRequestRefusal.deleteMany.mockImplementation(((args: {
-            where: Where;
-          }) => {
-            rows = rows.filter((r) => !matches(r, args.where));
-            return Promise.resolve({ count: 0 });
-          }) as never);
-          prisma.partnerRequestRefusal.create.mockImplementation(((args: {
-            data: { requesterId: string };
-          }) => {
-            rows.push({
-              requesterId: args.data.requesterId,
-              createdAt: new Date(now),
-            });
-            return Promise.resolve({ id: "x" });
-          }) as never);
-          prisma.$transaction.mockImplementation((ops: unknown) =>
-            Promise.all(ops as Promise<unknown>[]),
-          );
-        });
-
-        afterEach(() => dateNow.mockRestore());
-
-        const refuseMinors = async (requesterId: string, times: number) => {
-          for (let i = 0; i < times; i++) {
-            await expect(
-              service.create(requesterId, `MIN-${i}`),
-            ).rejects.toThrow(MINOR_PARTNER_MESSAGE);
-          }
-        };
-
-        it("records the refusal against the requester only, never the number nor the minor", async () => {
-          withAges(30, 15);
-          await refuseMinors("alice", 1);
-
-          expect(prisma.partnerRequestRefusal.create).toHaveBeenCalledWith({
-            data: { requesterId: "alice" },
-            select: { id: true },
-          });
-        });
-
-        it(`after ${MAX_MINOR_REFUSALS_PER_DAY} refusals, the next request is refused even for an adult partner, before any lookup`, async () => {
-          withAges(30, 15);
-          await refuseMinors("alice", MAX_MINOR_REFUSALS_PER_DAY);
-          withAges(30, 25);
-          prisma.user.findFirst.mockClear();
-
-          await expect(service.create("alice", "ADULT-1")).rejects.toThrow(
-            new BadRequestException(MINOR_REFUSALS_LIMIT_MESSAGE),
-          );
-          // Same answer whatever the number: it is not even looked up.
-          expect(prisma.user.findFirst).not.toHaveBeenCalled();
-          expect(prisma.partnerRequest.create).not.toHaveBeenCalled();
-        });
-
-        it("counts per requester", async () => {
-          withAges(30, 15);
-          await refuseMinors("alice", MAX_MINOR_REFUSALS_PER_DAY);
-          withAges(30, 25);
-
-          await expect(service.create("carol", "ADULT-1")).resolves.toEqual(
-            created(),
-          );
-        });
-
-        it("resets the next day", async () => {
-          withAges(30, 15);
-          await refuseMinors("alice", MAX_MINOR_REFUSALS_PER_DAY);
-          now += 24 * 60 * 60 * 1000 + 1;
-          withAges(30, 25);
-
-          await expect(service.create("alice", "ADULT-1")).resolves.toEqual(
-            created(),
-          );
-          // And the next refusal clears the rows out of the window.
-          withAges(30, 15);
-          await refuseMinors("alice", 1);
-          expect(rows).toHaveLength(1);
-        });
-
-        it("requests that are not refused for a minor do not count", async () => {
-          withAges(30, 25);
-          for (let i = 0; i < MAX_MINOR_REFUSALS_PER_DAY + 1; i++) {
-            await service.create("alice", `ADULT-${i}`);
-          }
-          expect(prisma.partnerRequestRefusal.create).not.toHaveBeenCalled();
-          expect(rows).toHaveLength(0);
-        });
       });
     });
 

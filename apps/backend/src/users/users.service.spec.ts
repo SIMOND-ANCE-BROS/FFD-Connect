@@ -1657,12 +1657,6 @@ describe("UsersService", () => {
       expect(received.select).not.toHaveProperty("partnerLicenseNumber");
       expect(sent.take).toBe(100);
       expect(received.take).toBe(100);
-      // Refusals of a request to a minor: the date only, never a number.
-      expect(exportSelect().partnerRequestRefusals).toEqual({
-        select: { createdAt: true },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      });
     });
 
     describe("listes tronquées (#1048)", () => {
@@ -1674,7 +1668,6 @@ describe("UsersService", () => {
         partnershipsAsUser2: 0,
         partnerRequestsSent: 0,
         partnerRequestsReceived: 0,
-        partnerRequestRefusals: 0,
         notifications: 0,
         deviceTokens: 0,
         notificationPrefs: 0,

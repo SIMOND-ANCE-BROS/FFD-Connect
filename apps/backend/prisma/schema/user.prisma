@@ -64,7 +64,6 @@ model User {
   partnershipsAsUser2  Partnership[]  @relation("PartnershipUser2")
   partnerRequestsSent     PartnerRequest[] @relation("PartnerRequestRequester")
   partnerRequestsReceived PartnerRequest[] @relation("PartnerRequestPartner")
-  partnerRequestRefusals  PartnerRequestRefusal[]
   soloTeamMemberships  SoloTeamMember[]
   license              License?
   licenseRenewalRequests LicenseRenewalRequest[] @relation("LicenseRenewalRequester")
