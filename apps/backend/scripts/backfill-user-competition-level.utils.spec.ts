@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { mockDeep, MockProxy } from "jest-mock-extended";
+import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { userCompetitionLevelBackfillSelect } from "../src/utils/prisma-selects";
 import {
   backfillUserCompetitionLevels,
@@ -54,7 +54,7 @@ describe("planCompetitionLevelBackfill (#239)", () => {
 });
 
 describe("backfillUserCompetitionLevels (#239)", () => {
-  let prisma: MockProxy<PrismaClient>;
+  let prisma: DeepMockProxy<PrismaClient>;
 
   beforeEach(() => {
     jest.mocked(syncUserDisciplines).mockClear();

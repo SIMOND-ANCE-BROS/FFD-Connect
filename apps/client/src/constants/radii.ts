@@ -16,5 +16,3 @@ export const radii = {
   xl: 20,
   pill: 999,
 } as const;
-
-export type RadiusToken = keyof typeof radii;

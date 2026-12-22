@@ -1,10 +1,9 @@
 // Re-exports from Zustand store for backwards compatibility
 export {
   useClubRepository,
-  useClubStore,
   defaultClubRepository,
 } from "../../../stores/club.store";
-export type { ClubRepository, ClubMember } from "../../../stores/club.store";
+export type { ClubRepository } from "../../../stores/club.store";
 
 import React, { ReactNode, useEffect } from "react";
 import { useClubStore, type ClubRepository } from "../../../stores/club.store";

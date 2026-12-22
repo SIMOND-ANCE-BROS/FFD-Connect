@@ -32,7 +32,7 @@ const COLUMNS: FilterColumns<Where> = {
   },
   bpm: { kind: "number", where: (c) => ({ bpm: c }) },
   role: enumColumn(["CLUB", "ADMIN"] as const, (role) => ({ role })),
-  reason: enumColumn(
+  reason: enumColumn<"WRONG_TITLE" | "OTHER", Where>(
     ["WRONG_TITLE", "OTHER"] as const,
     (reason) => ({ reason }),
     { reason: null },

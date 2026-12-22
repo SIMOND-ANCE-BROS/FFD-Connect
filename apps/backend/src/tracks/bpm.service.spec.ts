@@ -33,7 +33,7 @@ interface MockFfmpegInstance {
   on: jest.Mock;
   kill: jest.Mock;
   _endCallback?: () => void | Promise<void>;
-  _errorCallback?: (err?: Error) => void | Promise<void>;
+  _errorCallback?: (err: Error) => void | Promise<void>;
 }
 
 const mockFfmpeg = jest.fn((): MockFfmpegInstance => {
@@ -92,7 +92,7 @@ describe("BpmService", () => {
       // Find the ffmpeg instance and trigger 'end'
       const ffmpegInstance = mockFfmpeg.mock.results[0]
         .value as MockFfmpegInstance;
-      await ffmpegInstance._endCallback();
+      await ffmpegInstance._endCallback?.();
 
       const result = await promise;
       expect(result).toBe(120.5);
@@ -126,7 +126,7 @@ describe("BpmService", () => {
 
       const ffmpegInstance = mockFfmpeg.mock.results[0]
         .value as MockFfmpegInstance;
-      void ffmpegInstance._errorCallback(new Error("ffmpeg failed"));
+      void ffmpegInstance._errorCallback?.(new Error("ffmpeg failed"));
 
       await expect(promise).rejects.toThrow("ffmpeg failed");
     });
@@ -147,7 +147,7 @@ describe("BpmService", () => {
 
       const ffmpegInstance = mockFfmpeg.mock.results[0]
         .value as MockFfmpegInstance;
-      await ffmpegInstance._endCallback();
+      await ffmpegInstance._endCallback?.();
 
       await expect(promise).rejects.toThrow("decode failed");
     });

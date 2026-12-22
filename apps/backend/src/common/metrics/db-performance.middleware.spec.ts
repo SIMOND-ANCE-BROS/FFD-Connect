@@ -1,5 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { NextFunction, Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { PrismaService } from "../../prisma/prisma.service";
 import { MetricsService } from "./metrics.service";
 import { DbPerformanceMiddleware } from "./db-performance.middleware";

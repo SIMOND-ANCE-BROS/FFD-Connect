@@ -54,7 +54,7 @@ A PR cannot merge unless these pass (see `docs/exploitation/ci-cd-minimal.md`):
 
 | Job                  | What it checks                                              |
 | -------------------- | ----------------------------------------------------------- |
-| `typecheck`          | `tsc --noEmit` on backend + client                          |
+| `typecheck`          | `tsc --noEmit` on backend (incl. test files) + client       |
 | `lint-format`        | ESLint + Prettier across all apps                           |
 | `backend-test`       | Unit + integration + e2e with real DB                       |
 | `backend-build`      | Compile + swagger.json freshness                            |

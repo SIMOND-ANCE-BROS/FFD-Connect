@@ -268,18 +268,6 @@ jest.mock("../../features/career/screens/ViewCareerScreen", () => ({
     return <Text testID="screen-ViewCareer">ViewCareer</Text>;
   },
 }));
-// ProfileScreen fires real network calls (api.get("/career/me") + "/licenses/my")
-// from a mount effect. Left unmocked, those floating promises + their retry
-// timers resolve in a LATER Jest suite (after MSW handlers are reset), where
-// the response body is undefined and ProfileScreen's setResults() throws
-// "Cannot read properties of undefined (reading 'results')". Stub it like every
-// other screen so the navigator test stays isolated. See jest.msw-setup.js.
-jest.mock("../../features/profile/screens/ProfileScreen", () => ({
-  ProfileScreen: () => {
-    const { Text } = require("react-native");
-    return <Text testID="screen-Profile">Profile</Text>;
-  },
-}));
 jest.mock("../../features/competitions/screens/VolunteerCheckinScreen", () => ({
   VolunteerCheckinScreen: () => {
     const { Text } = require("react-native");

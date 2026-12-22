@@ -22,7 +22,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { LicenseRenewalDocumentType } from "@prisma/client";
-import { Request as ExpressRequest } from "express";
+import type { Request as ExpressRequest } from "express";
 import {
   ApiCommonErrorResponses,
   CONFLICT_ERROR_SCHEMA,

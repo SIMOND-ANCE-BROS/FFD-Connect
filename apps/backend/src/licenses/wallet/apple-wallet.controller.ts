@@ -20,7 +20,7 @@ import {
 } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { ThrottleByIp } from "../../common/decorators/throttle-by-ip.decorator";
-import { Request as ExpressRequest } from "express";
+import type { Request as ExpressRequest } from "express";
 import { JwtAuthGuard } from "../../auth/jwt-auth.guard";
 import { NoImpersonationGuard } from "../../auth/no-impersonation.guard";
 import { API_GLOBAL_PREFIX } from "../../common/api-prefix";

@@ -155,8 +155,11 @@ describe("TrackCorrectionsService", () => {
     service = module.get(TrackCorrectionsService);
   });
 
-  const givenTrack = (track: typeof TRACK | null = TRACK) =>
-    prisma.track.findFirst.mockResolvedValue(track as never);
+  const givenTrack = (
+    track:
+      | (Omit<typeof TRACK, "style"> & { style: string | null })
+      | null = TRACK,
+  ) => prisma.track.findFirst.mockResolvedValue(track as never);
   const givenAdmins = (ids: string[]) =>
     prisma.user.findMany.mockResolvedValue(ids.map((id) => ({ id })) as never);
   const createData = () =>

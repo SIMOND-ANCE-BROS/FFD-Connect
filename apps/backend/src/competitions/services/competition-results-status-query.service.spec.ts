@@ -49,7 +49,8 @@ describe("CompetitionResultsStatusQueryService (#846)", () => {
   });
 
   it("aggregates in two bounded queries, whatever the number of competitions", async () => {
-    prisma.event.groupBy
+    // groupBy's generic signature defeats DeepMockProxy's typing.
+    (prisma.event.groupBy as unknown as jest.Mock)
       .mockResolvedValueOnce([row(A, 3), row(B, 2), row(C, 4)] as never)
       .mockResolvedValueOnce([row(A, 3), row(B, 1)] as never);
 
