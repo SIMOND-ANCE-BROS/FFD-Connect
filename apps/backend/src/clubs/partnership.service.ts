@@ -8,6 +8,7 @@ import {
   NotificationType,
   PartnershipManagementMode,
   PartnershipStatus,
+  Prisma,
   UserRole,
 } from "@prisma/client";
 import { withActiveRole } from "../auth/roles";
@@ -35,17 +36,62 @@ export class PartnershipService {
   async createPartnership(organizerUserId: string, dto: CreatePartnershipDto) {
     const clubId =
       await this.clubsService.getClubIdForOrganizer(organizerUserId);
-    const club = await this.prisma.club.findUnique({
+    return this.createPartnershipForClub(clubId, dto);
+  }
+
+  /**
+   * Creates a couple on behalf of `clubId` (the primary club), with the same
+   * checks as a club organiser's creation.
+   */
+  async createPartnershipForClub(clubId: string, dto: CreatePartnershipDto) {
+    const { result, notify } = await this.writePartnership(
+      this.prisma,
+      clubId,
+      dto,
+    );
+    await notify();
+    return result;
+  }
+
+  /**
+   * Same creation inside the caller's transaction (#875: a club validating a
+   * licensee's couple request claims the request and creates the couple
+   * atomically). `partnerRequestId` is linked to the couple in its own write.
+   * Nothing is notified here: the caller runs `notifySecondClub` once the
+   * transaction is committed.
+   */
+  async createPartnershipInTransaction(
+    tx: Prisma.TransactionClient,
+    clubId: string,
+    dto: CreatePartnershipDto,
+    options: { partnerRequestId?: string } = {},
+  ) {
+    const { result, notify } = await this.writePartnership(
+      tx,
+      clubId,
+      dto,
+      options,
+    );
+    return { ...result, notifySecondClub: notify };
+  }
+
+  private async writePartnership(
+    db: Prisma.TransactionClient,
+    clubId: string,
+    dto: CreatePartnershipDto,
+    options: { partnerRequestId?: string } = {},
+  ) {
+    const club = await db.club.findUnique({
       where: { id: clubId },
       select: { id: true, name: true },
     });
     if (!club) throw new NotFoundException("Club not found");
     const [u1, u2] = await Promise.all([
-      this.prisma.user.findUnique({
+      db.user.findUnique({
         where: { id: dto.user1Id },
         select: partnershipCandidateSelect,
       }),
-      this.prisma.user.findUnique({
+      db.user.findUnique({
         where: { id: dto.user2Id },
         select: partnershipCandidateSelect,
       }),
@@ -76,7 +122,7 @@ export class PartnershipService {
           "Le second club doit être différent de votre club",
         );
       }
-      secondaryClub = await this.prisma.club.findUnique({
+      secondaryClub = await db.club.findUnique({
         where: { id: dto.secondaryClubId },
         select: { id: true, name: true },
       });
@@ -108,7 +154,7 @@ export class PartnershipService {
       }
     }
 
-    const existingActive = await this.prisma.partnership.findFirst({
+    const existingActive = await db.partnership.findFirst({
       where: {
         user1Id,
         user2Id,
@@ -124,7 +170,7 @@ export class PartnershipService {
       );
     }
 
-    const partnership = await this.prisma.partnership.create({
+    const partnership = await db.partnership.create({
       data: {
         clubId,
         secondaryClubId,
@@ -133,6 +179,9 @@ export class PartnershipService {
         startDate,
         status,
         managementMode,
+        ...(options.partnerRequestId && {
+          partnerRequests: { connect: { id: options.partnerRequestId } },
+        }),
       },
       include: {
         user1: { select: { id: true, firstName: true, lastName: true } },
@@ -149,8 +198,12 @@ export class PartnershipService {
       suggestedCategories,
     } = computePartnershipSuggestion(u1, u2, startDate);
 
-    // Notification au club partenaire lorsqu'un couple inter-club est créé
-    if (secondaryClub && status === PartnershipStatus.PENDING_SECOND_CLUB) {
+    // Notification au club partenaire lorsqu'un couple inter-club est créé,
+    // envoyée par l'appelant APRÈS l'écriture (après le commit en transaction).
+    const notify = async (): Promise<void> => {
+      if (!secondaryClub || status !== PartnershipStatus.PENDING_SECOND_CLUB) {
+        return;
+      }
       const pLabel = coupleNotificationLabel(
         partnership.user1,
         partnership.user2,
@@ -188,9 +241,9 @@ export class PartnershipService {
         // Appelle une action du club partenaire.
         push: true,
       });
-    }
+    };
 
-    return {
+    const result = {
       partnership,
       coupleAgeGroup,
       // Deprecated single level (older clients): lower of the two below.
@@ -199,6 +252,7 @@ export class PartnershipService {
       suggestedLevelStandard,
       suggestedCategories,
     };
+    return { result, notify };
   }
 
   async endPartnership(
@@ -339,13 +393,15 @@ export class PartnershipService {
     return updated;
   }
 
-  private async notifyClubOrganizersForClub(
+  async notifyClubOrganizersForClub(
     club: { id: string; name: string },
     notification: {
       type: string;
       title: string;
       body: string;
-      partnershipId: string;
+      /** Couple concerned, or the couple request (#875) before it exists. */
+      partnershipId?: string;
+      partnerRequestId?: string;
       /**
        * user1 and user2 ids, in the order of the couple label: they keep the
        * link to each member once the Partnership row is gone, so the account
@@ -374,7 +430,12 @@ export class PartnershipService {
     if (organizers.length === 0) return;
     const data: Record<string, string> = {
       type: notification.type,
-      partnershipId: notification.partnershipId,
+      ...(notification.partnershipId && {
+        partnershipId: notification.partnershipId,
+      }),
+      ...(notification.partnerRequestId && {
+        partnerRequestId: notification.partnerRequestId,
+      }),
       [PARTNERSHIP_MEMBER_DATA_KEYS[0]]: notification.memberUserIds[0],
       [PARTNERSHIP_MEMBER_DATA_KEYS[1]]: notification.memberUserIds[1],
     };

@@ -1,3 +1,6 @@
+import { GUARDS_METADATA } from "@nestjs/common/constants";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { NoImpersonationGuard } from "../auth/no-impersonation.guard";
 import { Test, TestingModule } from "@nestjs/testing";
 import { PaymentProvider } from "@prisma/client";
 import { ClubPaymentProviderQueryService } from "./club-payment-provider.query-service";
@@ -5,6 +8,8 @@ import { ClubPaymentProviderService } from "./club-payment-provider.service";
 import { ClubRegistrationModeQueryService } from "./club-registration-mode.query-service";
 import { ClubsController } from "./clubs.controller";
 import { ClubsHelloAssoService } from "./clubs-helloasso.service";
+import { PartnerRequestQueryService } from "./partner-request-query.service";
+import { PartnerRequestService } from "./partner-request.service";
 import { PartnershipQueryService } from "./partnership-query.service";
 import { PartnershipService } from "./partnership.service";
 import { SoloTeamService } from "./solo-team.service";
@@ -39,6 +44,9 @@ describe("ClubsController", () => {
     removeSoloTeamMember: jest.fn(),
   };
 
+  const mockPartnerRequestService = { validate: jest.fn() };
+  const mockPartnerRequestQueryService = { getForClub: jest.fn() };
+
   const mockRegistrationModeQuery = { getMyClubRegistrationMode: jest.fn() };
   const mockPaymentProviderQuery = { getMyClubPaymentProvider: jest.fn() };
   const mockPaymentProviderService = { setMyClubPaymentProvider: jest.fn() };
@@ -70,6 +78,11 @@ describe("ClubsController", () => {
         },
         { provide: PartnershipService, useValue: mockPartnershipService },
         { provide: SoloTeamService, useValue: mockSoloTeamService },
+        { provide: PartnerRequestService, useValue: mockPartnerRequestService },
+        {
+          provide: PartnerRequestQueryService,
+          useValue: mockPartnerRequestQueryService,
+        },
       ],
     }).compile();
 
@@ -404,6 +417,51 @@ describe("ClubsController", () => {
         "u2",
       );
       expect(result).toEqual({ id: "st1" });
+    });
+  });
+
+  // ─── Couple requests of licensees (#875) ─────────────────────────────────────
+
+  describe("getPartnerRequests", () => {
+    it("delegates to the query service with the organiser", async () => {
+      mockPartnerRequestQueryService.getForClub.mockResolvedValue([]);
+
+      await expect(controller.getPartnerRequests(req)).resolves.toEqual([]);
+      expect(mockPartnerRequestQueryService.getForClub).toHaveBeenCalledWith(
+        "user-1",
+      );
+    });
+  });
+
+  describe("validatePartnerRequest", () => {
+    it("is refused during a support session", () => {
+      expect(
+        Reflect.getMetadata(
+          GUARDS_METADATA,
+          ClubsController.prototype.validatePartnerRequest,
+        ),
+      ).toEqual([NoImpersonationGuard, RolesGuard]);
+    });
+
+    it("delegates the decision to the service", async () => {
+      const validated = {
+        id: "req-1",
+        status: "ACCEPTED",
+        partnershipId: "p-1",
+        partnershipStatus: "ACTIVE",
+      };
+      mockPartnerRequestService.validate.mockResolvedValue(validated);
+
+      const result = await controller.validatePartnerRequest(req, "req-1", {
+        accepted: true,
+      });
+
+      expect(mockPartnerRequestService.validate).toHaveBeenCalledWith(
+        "user-1",
+        "req-1",
+        true,
+      );
+      expect(result).toBe(validated);
     });
   });
 });

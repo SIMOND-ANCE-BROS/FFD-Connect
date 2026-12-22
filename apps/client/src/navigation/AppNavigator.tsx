@@ -110,6 +110,9 @@ export const AppNavigator = () => {
           CommonActions.navigate({
             name: pendingDeepLink.screen,
             params: pendingDeepLink.params,
+            // A tab (e.g. Career, #875) opens in the existing tabs instead of
+            // pushing a second copy of them.
+            pop: pendingDeepLink.screen === "Main",
           }),
         );
         setPendingDeepLink(null);

@@ -3,6 +3,8 @@ import {
   genericSimulatedResponse,
   simulatedCheckIn,
   simulatedDeleteCount,
+  simulatedNoPartnerRequests,
+  simulatedPartnerRequest,
   simulatedPartnership,
   simulatedRenewalDocument,
   simulatedRenewalStart,
@@ -191,6 +193,28 @@ describe("store-review simulated responses", () => {
       coupleAgeGroup: null,
       suggestedLevel: null,
       simulated: true,
+    });
+  });
+
+  it("couple request creation returns the shape the licensee screen reads (#875)", () => {
+    expect(
+      simulatedPartnerRequest(ctx({ body: { licenseNumber: "FFD-2" } })),
+    ).toEqual({
+      id: "id-1",
+      partnerLicenseNumber: "FFD-2",
+      status: "PENDING_PARTNER",
+      createdAt: NOW.toISOString(),
+      simulated: true,
+    });
+    expect(simulatedPartnerRequest(ctx())).toMatchObject({
+      partnerLicenseNumber: "",
+    });
+  });
+
+  it("couple requests read: nothing sent nor received (#875)", () => {
+    expect(simulatedNoPartnerRequests(ctx())).toEqual({
+      sent: [],
+      received: [],
     });
   });
 });

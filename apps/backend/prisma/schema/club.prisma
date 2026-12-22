@@ -42,6 +42,7 @@ model Club {
   partnershipsAsSecondary    Partnership[]              @relation("PartnershipSecondaryClub")
   soloTeams                  SoloTeam[]
   organizedCompetitions      Competition[]              @relation("CompetitionOrganizerClub")
+  partnerRequests            PartnerRequest[]
   // Copies sans casse ni accents (#566) pour la recherche et les filtres du back-office : colonnes
   // GÉNÉRÉES par PostgreSQL (ffd_search_fold), jamais écrites. Le dbgenerated reflète l'expression de
   // génération pour que Prisma ne voie pas de dérive.
@@ -68,6 +69,7 @@ model Partnership {
   secondaryClub    Club?                     @relation("PartnershipSecondaryClub", fields: [secondaryClubId], references: [id], onDelete: SetNull)
   user1            User                      @relation("PartnershipUser1", fields: [user1Id], references: [id], onDelete: Cascade)
   user2            User                      @relation("PartnershipUser2", fields: [user2Id], references: [id], onDelete: Cascade)
+  partnerRequests  PartnerRequest[]
 
   @@index([clubId])
   @@index([secondaryClubId])
@@ -102,4 +104,48 @@ model SoloTeamMember {
   @@unique([teamId, userId])
   @@index([teamId])
   @@index([userId])
+}
+
+/// Étape d'une demande de couple faite par un licencié (#875) : le partenaire
+/// répond d'abord, puis le club du demandeur valide.
+enum PartnerRequestStatus {
+  PENDING_PARTNER     // en attente de la réponse du partenaire
+  PENDING_CLUB        // acceptée par le partenaire, en attente du club
+  ACCEPTED            // validée par le club : le couple est créé
+  DECLINED_BY_PARTNER // refusée par le partenaire
+  REJECTED_BY_CLUB    // refusée par le club
+  CANCELLED           // annulée par le demandeur
+}
+
+/// Demande de couple d'un licencié (#875). Le partenaire est désigné par son
+/// numéro de licence exact : `partnerId` est null quand le numéro ne désigne
+/// aucun compte joignable (inconnu, sans club, ou mineur demandé par un majeur ;
+/// le demandeur n'en sait rien, pas d'énumération). Supprimée
+/// avec le compte de l'un ou l'autre et avec le club du demandeur.
+model PartnerRequest {
+  id                   String               @id @default(uuid())
+  requesterId          String
+  partnerId            String?
+  /// Numéro tel que saisi (normalisé) par le demandeur : peut lui être réaffiché.
+  partnerLicenseNumber String
+  /// Club du demandeur à la création : c'est lui qui valide.
+  clubId               String
+  status               PartnerRequestStatus @default(PENDING_PARTNER)
+  partnershipId        String?
+  partnerRespondedAt   DateTime?
+  clubRespondedAt      DateTime?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  requester            User                 @relation("PartnerRequestRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  partner              User?                @relation("PartnerRequestPartner", fields: [partnerId], references: [id], onDelete: Cascade)
+  club                 Club                 @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  partnership          Partnership?         @relation(fields: [partnershipId], references: [id], onDelete: SetNull)
+
+  /// One OPEN request per requester and typed number: makes the idempotence
+  /// of a creation atomic (two parallel POSTs with one number, #875).
+  @@unique([requesterId, partnerLicenseNumber], map: "PartnerRequest_open_number_key", where: raw("(status = ANY (ARRAY['PENDING_PARTNER'::\"PartnerRequestStatus\", 'PENDING_CLUB'::\"PartnerRequestStatus\"]))"))
+  @@index([requesterId])
+  @@index([partnerId])
+  @@index([clubId, status])
+  @@index([partnershipId])
 }

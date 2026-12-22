@@ -112,7 +112,6 @@ describe("NotificationPreferencesQueryService", () => {
       ).map((entry) => entry.type);
 
       expect(types).not.toContain(NotificationType.CLUB_MEMBER_REGISTRATION);
-      expect(types).not.toContain(NotificationType.CLUB_PARTNERSHIP);
       expect(types).not.toContain(NotificationType.TRACK_REPORT);
       expect(types).not.toContain(NotificationType.LICENSE_RENEWAL_TO_REVIEW);
       // Mais il garde tout ce qui le concerne.
@@ -120,6 +119,8 @@ describe("NotificationPreferencesQueryService", () => {
         NotificationType.REGISTRATION_STATUS,
         NotificationType.COMPETITION_RESULTS,
         NotificationType.NEW_COMPETITION,
+        // Couple requests (#875) are sent to the two licensees.
+        NotificationType.CLUB_PARTNERSHIP,
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
       ]);
