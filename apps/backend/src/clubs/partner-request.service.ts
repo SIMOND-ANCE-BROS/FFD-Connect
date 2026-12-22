@@ -13,7 +13,6 @@ import {
   UserRole,
 } from "@prisma/client";
 import { withActiveRole } from "../auth/roles";
-import { assessLegalAge } from "../common/birth-date/legal-age.util";
 import {
   coupleNotificationLabel,
   coupleWithYouNotificationLabel,
@@ -34,6 +33,7 @@ import type {
   PartnerRequestStatusDto,
   PartnerRequestValidatedDto,
 } from "./dto/partner-request.dto";
+import { isAdultToMinorRequest } from "./partner-request-age.util";
 import { PartnershipService } from "./partnership.service";
 
 /**
@@ -141,8 +141,7 @@ export class PartnerRequestService {
     // adult. Between two minors the request stays allowed.
     const adultToMinor =
       partner !== null &&
-      assessLegalAge(partner.birthDate).status === "MINOR" &&
-      assessLegalAge(requester.birthDate).status !== "MINOR";
+      isAdultToMinorRequest(requester.birthDate, partner.birthDate);
     // A partner without a club can never be validated into a couple. Both
     // cases are treated like an unknown number (same answer and queries, no
     // link to the account, nobody notified).
@@ -249,8 +248,10 @@ export class PartnerRequestService {
       },
       select: {
         ...partnerRequestStateSelect,
-        requester: { select: { ...personNameSelect, clubId: true } },
-        partner: { select: personNameSelect },
+        requester: {
+          select: { ...personNameSelect, clubId: true, birthDate: true },
+        },
+        partner: { select: { ...personNameSelect, birthDate: true } },
         club: { select: { id: true, name: true } },
       },
     });
@@ -260,7 +261,15 @@ export class PartnerRequestService {
     // The requester left the club the request was made in: that club must
     // not receive the two names, and no other club would ever see the
     // request. It is closed, nobody is notified.
-    if (accepted && request.requester.clubId !== request.clubId) {
+    const leftClub = accepted && request.requester.clubId !== request.clubId;
+    // Sent between two minors, but the requester has come of age since: the
+    // rule for an adult's request applies (owner's decision, #875). Closed
+    // whatever the answer: a decline would tell an adult that a minor replied.
+    const cameOfAge = isAdultToMinorRequest(
+      request.requester.birthDate,
+      request.partner.birthDate,
+    );
+    if (leftClub || cameOfAge) {
       const { count } = await this.prisma.partnerRequest.updateMany({
         where: { id: requestId, status: PartnerRequestStatus.PENDING_PARTNER },
         data: { status: PartnerRequestStatus.CANCELLED },

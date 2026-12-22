@@ -98,7 +98,7 @@ export class PartnerRequestController {
   @ApiOperation({
     summary: "Accepter ou refuser une demande de couple reçue",
     description:
-      "Réservé au partenaire désigné, tant que la demande attend sa réponse (404 sinon). Accepter la transmet au club du demandeur ; si le demandeur a quitté ce club entre-temps, la demande est annulée (CANCELLED) sans notification.",
+      "Réservé au partenaire désigné, tant que la demande attend sa réponse (404 sinon). Accepter la transmet au club du demandeur ; si le demandeur a quitté ce club entre-temps, la demande est annulée (CANCELLED) sans notification. Il en va de même, quelle que soit la réponse, si le partenaire est mineur et que le demandeur est devenu majeur depuis l'envoi.",
   })
   @ApiResponse({ status: 200, type: PartnerRequestStatusDto })
   respond(

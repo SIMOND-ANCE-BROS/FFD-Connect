@@ -146,6 +146,36 @@ describe("Couple requests (integration, real DB)", () => {
     ).toBe(0);
   });
 
+  it("a request between minors is closed once the requester has come of age", async () => {
+    const c = await club();
+    const yearsAgo = (years: number) => {
+      const d = new Date();
+      d.setUTCFullYear(d.getUTCFullYear() - years);
+      return d;
+    };
+    const number = `T-${randomUUID().slice(0, 8)}`;
+    const requester = await user(
+      c.id,
+      UserRole.LICENSEE,
+      undefined,
+      yearsAgo(17),
+    );
+    const partner = await user(c.id, UserRole.LICENSEE, number, yearsAgo(15));
+    const { id } = await service.create(requester.id, number);
+    await prisma.user.update({
+      where: { id: requester.id },
+      data: { birthDate: yearsAgo(18) },
+    });
+
+    await expect(service.respond(partner.id, id, true)).resolves.toEqual({
+      id,
+      status: PartnerRequestStatus.CANCELLED,
+    });
+    expect(
+      await prisma.notification.count({ where: { userId: requester.id } }),
+    ).toBe(0);
+  });
+
   it("two parallel club validations create one couple, the other gets 409", async () => {
     const { requester, partner, number, organiser } = await setup();
     const { id } = await service.create(requester.id, number);

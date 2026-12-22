@@ -567,6 +567,48 @@ describe("PartnerRequestService", () => {
       expect(partnerships.notifyClubOrganizersForClub).not.toHaveBeenCalled();
     });
 
+    describe("the requester came of age, the partner is still a minor", () => {
+      const birth = (age: number) =>
+        new Date(Date.UTC(new Date().getUTCFullYear() - age, 0, 1));
+      const withAges = (requester: number, partner: number) => {
+        prisma.partnerRequest.findFirst.mockResolvedValue({
+          ...pending,
+          requester: { ...pending.requester, birthDate: birth(requester) },
+          partner: { ...pending.partner, birthDate: birth(partner) },
+        } as never);
+        prisma.partnerRequest.updateMany.mockResolvedValue({ count: 1 });
+      };
+
+      it.each([
+        ["accepting", true],
+        ["declining", false],
+      ])("%s closes it as CANCELLED, nobody notified", async (_l, accepted) => {
+        withAges(18, 15);
+
+        const result = await service.respond("bob", "req-1", accepted);
+
+        expect(result.status).toBe(PartnerRequestStatus.CANCELLED);
+        expect(prisma.partnerRequest.updateMany).toHaveBeenCalledTimes(1);
+        expect(prisma.partnerRequest.updateMany).toHaveBeenCalledWith({
+          where: { id: "req-1", status: PartnerRequestStatus.PENDING_PARTNER },
+          data: { status: PartnerRequestStatus.CANCELLED },
+        });
+        expect(notifications.sendToUser).not.toHaveBeenCalled();
+        expect(partnerships.notifyClubOrganizersForClub).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ["both still minors", 17, 15],
+        ["both adults now", 19, 18],
+      ])("%s: accepting works as usual", async (_l, requester, partner) => {
+        withAges(requester, partner);
+
+        const result = await service.respond("bob", "req-1", true);
+
+        expect(result.status).toBe(PartnerRequestStatus.PENDING_CLUB);
+      });
+    });
+
     it("requester left the club: closed as CANCELLED, nobody notified", async () => {
       prisma.partnerRequest.findFirst.mockResolvedValue({
         ...pending,
