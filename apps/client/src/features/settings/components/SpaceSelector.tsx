@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react-native";
 import React, { useRef, useState } from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, type ViewInstance } from "react-native";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
 import type { AuthRole } from "../../../stores/auth.store";
@@ -27,7 +27,7 @@ export const SpaceSelector = ({
 }: SpaceSelectorProps) => {
   const { theme, isDark } = useTheme();
   const [open, setOpen] = useState(false);
-  const pillRef = useRef<View>(null);
+  const pillRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(open, pillRef);
   const choices = roles.filter((r): r is SpaceRole => r !== "GUEST");
   if (choices.length < 2) return null;

@@ -1,7 +1,7 @@
 // Babel plugin used by Jest ONLY for msw 3 and its ESM-only dependencies
 // (see the `transform` entry in jest.config.js).
 //
-// Jest runs the client suites as CommonJS (jest 29 is pinned by jest-expo), so
+// Jest runs the client suites as CommonJS (the jest major is set by jest-expo), so
 // the ESM sources are transpiled to CJS by babel-jest. `import.meta` has no
 // CJS equivalent and babel-preset-expo refuses it on native platforms ("not
 // supported in Hermes"). @mswjs/interceptors needs `import.meta.url` to read

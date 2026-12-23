@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   UIManager,
   View,
+  type ViewInstance,
 } from "react-native";
 import {
   SafeAreaView,
@@ -100,7 +101,7 @@ export const LicenseScreen: React.FC = () => {
     height: number;
   } | null>(null);
   // Focus back on « Ajouter la licence WDSF » when its modal closes (#22).
-  const addWdsfCardRef = useRef<View>(null);
+  const addWdsfCardRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(state.wdsfModalVisible, addWdsfCardRef);
 
   // Support access (#759): the server withholds the licence QR and the

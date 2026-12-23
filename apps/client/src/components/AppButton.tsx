@@ -4,8 +4,8 @@ import {
   Pressable,
   StyleSheet,
   TextStyle,
-  View,
   ViewStyle,
+  type ViewInstance,
 } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -58,7 +58,7 @@ const GradientBackground = React.memo<{ borderRadius: number }>(
  * The ref reaches the inner Pressable, so a modal opened by the button can
  * return the screen reader focus to it on close (`useRestoreFocusOnClose`).
  */
-const AppButtonComponent = React.forwardRef<View, AppButtonProps>(
+const AppButtonComponent = React.forwardRef<ViewInstance, AppButtonProps>(
   function AppButtonComponent(
     {
       title,

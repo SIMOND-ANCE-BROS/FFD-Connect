@@ -7,7 +7,7 @@ import {
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useRef, useState } from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useTheme } from "../context/ThemeContext";
 import { useAuthStore } from "../stores/auth.store";
 import { useAuthReturnStore } from "../stores/authReturn.store";
@@ -319,11 +319,6 @@ export const AppNavigator = () => {
                   presentation: "modal",
                   gestureEnabled: true,
                   gestureDirection: "vertical",
-                  ...Platform.select({
-                    ios: {
-                      presentation: "modal",
-                    },
-                  }),
                 }}
               />
 

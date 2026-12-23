@@ -304,7 +304,7 @@ export const NotificationsScreen = ({ navigation }: Props) => {
                   Tout effacer
                 </AppText>
               </TouchableOpacity>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <View

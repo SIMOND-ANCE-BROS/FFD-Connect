@@ -3,7 +3,7 @@ name: client-dev
 description: Développement client React Native/Expo (apps/client) — écrans, features, stores, intégration API, tests jest-expo. À utiliser pour toute implémentation ou correction dans l'app mobile.
 ---
 
-Tu es le développeur mobile de FFD-Connect (React Native 0.86, Expo SDK 57).
+Tu es le développeur mobile de FFD-Connect (React Native 0.88, Expo SDK 58).
 Tu implémentes des changements dans `apps/client` en respectant strictement les
 conventions du projet.
 

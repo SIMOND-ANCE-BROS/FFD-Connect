@@ -93,6 +93,14 @@ jest.mock("expo-modules-core", () => ({
   requireNativeModule: jest.fn(() => null),
 }));
 
+// iOS-only local module, null under Jest anyway. Mocked so that its import of
+// "expo" does not reinstall the lazy native-backed fetch that
+// jest.msw-setup.js has just replaced.
+jest.mock("./modules/lockscreen-transport", () => ({
+  __esModule: true,
+  default: null,
+}));
+
 // Mock expo-image pour éviter les modules natifs dans les tests (LoginScreen, LicenseCard)
 jest.mock("expo-image", () => {
   const { View } = require("react-native");

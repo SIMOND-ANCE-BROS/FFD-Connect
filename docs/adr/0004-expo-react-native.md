@@ -58,3 +58,9 @@ Les versions réelles actuelles de la stack mobile sont :
 (L'ADR d'origine citait Expo 54 / RN 0.81.)
 
 La décision de fond — workflow managed Expo + EAS Build — reste inchangée. Dans le cadre de la montée en SDK 57, la lecture audio a été migrée de `react-native-track-player` vers `expo-audio`.
+
+## Amendment — 2026-12 : Expo SDK 58 et SDK iOS 27 (#1178)
+
+- **Expo** ~58.1, **React Native** 0.88.2, **React** 19.3, Jest 30
+- Builds iOS avec Xcode 27 : App Store Connect exige le SDK iOS 27 à partir d'avril 2027.
+- iOS démarre l'app par le cycle de vie par scènes (`SceneDelegate` généré par Expo). Le plugin `withFirebaseHeadlessLaunch`, qui modifiait l'`AppDelegate`, est remplacé par `src/utils/withForegroundGate.tsx` (#40).

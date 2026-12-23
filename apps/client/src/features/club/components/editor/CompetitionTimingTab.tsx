@@ -7,6 +7,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import DraggableFlatList, {
   RenderItemParams,
@@ -107,9 +108,9 @@ export function CompetitionTimingTab({
 }: Props) {
   // Where the reader focus goes back when the slot modal closes: the button
   // that opened it (« Ajouter un créneau » or the slot's edit button).
-  const addButtonRef = useRef<View>(null);
-  const editButtonRefs = useRef(new Map<string, View>());
-  const modalTriggerRef = useRef<View | null>(null);
+  const addButtonRef = useRef<ViewInstance>(null);
+  const editButtonRefs = useRef(new Map<string, ViewInstance>());
+  const modalTriggerRef = useRef<ViewInstance | null>(null);
   useRestoreFocusOnClose(showTimingModal, modalTriggerRef);
 
   // Screen-reader alternative to drag-and-drop (WCAG 2.5.7).

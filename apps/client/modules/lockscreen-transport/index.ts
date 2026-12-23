@@ -1,4 +1,4 @@
-import { NativeModule, requireOptionalNativeModule } from "expo-modules-core";
+import { NativeModule, requireOptionalNativeModule } from "expo";
 
 type LockscreenTransportEvents = {
   /** L'utilisateur a appuyé sur ⏭ (piste suivante) sur l'écran verrouillé. */

@@ -12,7 +12,7 @@ Monorepo pnpm workspaces :
 FFD-Connect/
 ├── apps/
 │   ├── backend/   # API NestJS 11 (TypeScript strict)
-│   ├── client/    # App React Native 0.86 / Expo SDK 57
+│   ├── client/    # App React Native 0.88 / Expo SDK 58
 │   ├── landing/   # Page d'accueil (Vite/React)
 │   └── docs/      # Site de documentation utilisateur (Astro/Starlight)
 ├── packages/
@@ -30,7 +30,7 @@ FFD-Connect/
 | Base de données | PostgreSQL 15 + Prisma 7 (`@prisma/adapter-pg`)                      | [0003](../adr/0003-prisma-postgresql.md)              |
 | Cache / files   | Redis + BullMQ                                                       | [0010](../adr/0010-redis-bullmq-job-queue.md)         |
 | Auth            | JWT + refresh tokens avec rotation                                   | [0006](../adr/0006-jwt-refresh-token-rotation.md)     |
-| Mobile          | Expo (SDK 57) + React Native 0.86                                    | [0004](../adr/0004-expo-react-native.md)              |
+| Mobile          | Expo (SDK 58) + React Native 0.88                                    | [0004](../adr/0004-expo-react-native.md)              |
 | État client     | Zustand (state) + React Query (cache serveur) + Context (auth/thème) | [0005](../adr/0005-zustand-react-query-state.md)      |
 | Paiement        | HelloAsso (webhooks)                                                 | [0013](../adr/0013-helloasso-payments.md)             |
 | Observabilité   | Sentry (backend + client)                                            | [0011](../adr/0011-monitoring-newrelic-sentry.md)     |

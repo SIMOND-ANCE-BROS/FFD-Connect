@@ -3,7 +3,7 @@ import axios from "axios";
 import * as Sharing from "expo-sharing";
 import { useCallback, useState } from "react";
 import { Alert, Platform } from "react-native";
-import { Gesture, PanGesture } from "react-native-gesture-handler";
+import { Gesture, type LegacyPanGesture } from "react-native-gesture-handler";
 import {
   Easing,
   runOnJS,
@@ -101,7 +101,7 @@ interface LicenseLogicState {
   /** Licensee whose account has no licence yet: the attestation is asked (#987). */
   awaitsLicence: boolean;
   pullY: SharedValue<number>;
-  pullGesture: PanGesture;
+  pullGesture: LegacyPanGesture;
 }
 
 /**
@@ -124,7 +124,7 @@ interface LicenseLogicState {
  * @returns {UserRole} state.role - Rôle de l'utilisateur
  * @returns {Array} state.listItems - Liste des éléments de licence
  * @returns {SharedValue<number>} state.pullY - Valeur partagée pour l'animation de pull
- * @returns {PanGesture} state.pullGesture - Geste de pan pour l'interaction
+ * @returns {LegacyPanGesture} state.pullGesture - Geste de pan pour l'interaction
  * @returns {Object} actions - Actions disponibles
  * @returns {Function} actions.setWdsfModalVisible - Affiche/masque le modal WDSF
  * @returns {Function} actions.setShowQr - Affiche/masque le QR code

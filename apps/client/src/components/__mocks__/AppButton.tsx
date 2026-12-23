@@ -1,8 +1,8 @@
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, type ViewInstance } from "react-native";
 
 export const AppButton = React.forwardRef<
-  View,
+  ViewInstance,
   {
     title: string;
     onPress: () => void;

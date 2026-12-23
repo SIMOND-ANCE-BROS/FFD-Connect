@@ -1,6 +1,6 @@
 import { ChevronRight, CreditCard, Users } from "lucide-react-native";
 import React, { type RefObject } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View, type ViewInstance } from "react-native";
 import { AppTheme } from "../../../context/ThemeContext";
 import type { HelloAssoStatus } from "../../club/services/ClubService";
 import {
@@ -24,7 +24,7 @@ interface SettingsClubSectionProps {
   /** Opens the credentials form of the current connector (HelloAsso today). */
   onOpenHelloAsso: () => void;
   /** Receives the screen-reader focus back when the HelloAsso modal closes. */
-  helloAssoRef?: RefObject<View | null>;
+  helloAssoRef?: RefObject<ViewInstance | null>;
 }
 
 /** Connector shown to the club: the chosen one, HelloAsso before #388. */
