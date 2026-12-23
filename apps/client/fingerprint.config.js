@@ -42,8 +42,7 @@ const { SourceSkips } = require("expo/fingerprint");
 
 module.exports = {
   sourceSkips:
-    SourceSkips.ExpoConfigVersions |
-    SourceSkips.PackageJsonScriptsAll,
+    SourceSkips.ExpoConfigVersions | SourceSkips.PackageJsonScriptsAll,
   ignorePaths: [
     "**/eas-environment-secrets/**",
     "firebase/GoogleService-Info.*.plist",
