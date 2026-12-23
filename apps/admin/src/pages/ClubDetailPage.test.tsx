@@ -73,6 +73,14 @@ describe('ClubDetailPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     user = setupUser();
+    vi.spyOn(sdk, 'adminClubDisciplinesControllerGetClubDisciplines').mockResolvedValue({
+      data: { disciplines: [], capabilities: [], declared: false },
+      error: undefined,
+    } as never);
+    vi.spyOn(sdk, 'disciplinesControllerGetCatalog').mockResolvedValue({
+      data: { domains: [] },
+      error: undefined,
+    } as never);
     vi.spyOn(sdk, 'adminControllerAuditLog').mockResolvedValue({
       data: { data: [], meta: { total: 0, skip: 0, take: 20, hasMore: false } },
       error: undefined,

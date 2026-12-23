@@ -24,6 +24,7 @@ const LABELS: Record<string, string> = {
   name: 'Nom du club',
   registrationMode: "Mode d'inscription",
   paymentProvider: 'Paiement en ligne',
+  disciplines: 'Disciplines',
   title: 'Titre',
   artist: 'Artiste',
   style: 'Danse',

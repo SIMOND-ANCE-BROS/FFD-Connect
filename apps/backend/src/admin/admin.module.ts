@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { UsersModule } from "../users/users.module";
 import { AdminAuditModule } from "./admin-audit.module";
+import { AdminClubDisciplinesController } from "./admin-club-disciplines.controller";
+import { AdminClubDisciplinesService } from "./admin-club-disciplines.service";
 import { AdminClubsQueryService } from "./admin-clubs.query-service";
 import { AdminClubsService } from "./admin-clubs.service";
 import { AdminUsersQueryService } from "./admin-users.query-service";
@@ -15,8 +17,13 @@ import { AdminUserIdentifiersService } from "./admin-user-identifiers.service";
 
 @Module({
   imports: [AdminAuditModule, AuthModule, UsersModule],
-  controllers: [AdminController, AdminStatsController],
+  controllers: [
+    AdminController,
+    AdminClubDisciplinesController,
+    AdminStatsController,
+  ],
   providers: [
+    AdminClubDisciplinesService,
     AdminClubsQueryService,
     AdminClubsService,
     AdminReferenceService,

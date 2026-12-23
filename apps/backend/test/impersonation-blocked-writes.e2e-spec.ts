@@ -3,6 +3,7 @@ import { JwtService } from "@nestjs/jwt";
 import { Test, TestingModule } from "@nestjs/testing";
 import request from "supertest";
 import { AppModule } from "./../src/app.module";
+import { ClubDisciplinesService } from "../src/clubs/club-disciplines.service";
 import { ClubPaymentProviderService } from "./../src/clubs/club-payment-provider.service";
 import { ClubsHelloAssoService } from "./../src/clubs/clubs-helloasso.service";
 import { PartnershipService } from "./../src/clubs/partnership.service";
@@ -40,6 +41,7 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
   let jwtService: JwtService;
   const EVENT_ID = "55555555-5555-4555-8555-555555555555";
   const MEMBER_ID = "66666666-6666-4666-8666-666666666666";
+  const clubDisciplines = { setMyClubDisciplines: jest.fn() };
   const helloAsso = {
     connectHelloAsso: jest.fn(),
     setRegistrationMode: jest.fn(),
@@ -108,6 +110,8 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
         .useValue({ createCheckoutIntent: jest.fn() })
         .overrideProvider(ClubsHelloAssoService)
         .useValue(helloAsso)
+        .overrideProvider(ClubDisciplinesService)
+        .useValue(clubDisciplines)
         .overrideProvider(ClubPaymentProviderService)
         .useValue(paymentProvider)
         .overrideProvider(NotificationsService)
@@ -141,6 +145,11 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     helloAsso.connectHelloAsso.mockResolvedValue({ connected: true });
+    clubDisciplines.setMyClubDisciplines.mockResolvedValue({
+      disciplines: [],
+      capabilities: [],
+      declared: true,
+    });
     paymentProvider.setMyClubPaymentProvider.mockResolvedValue({
       paymentProvider: "HELLOASSO",
     });
@@ -330,6 +339,16 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
           .set("Authorization", `Bearer ${token}`)
           .send({ accepted: true }),
       service: () => partnerships.validatePartnership,
+      ok: 200,
+    },
+    {
+      name: "PUT /clubs/me/disciplines",
+      send: (token: string) =>
+        request(app.getHttpServer() as Parameters<typeof request>[0])
+          .put("/api/v1/clubs/me/disciplines")
+          .set("Authorization", `Bearer ${token}`)
+          .send({ disciplineCodes: ["LATIN"] }),
+      service: () => clubDisciplines.setMyClubDisciplines,
       ok: 200,
     },
     {
