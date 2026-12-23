@@ -13,7 +13,7 @@ import { applyE2EOverrides, configureTestApp } from "./test-app.factory";
 
 /** Every admin route; extended by later tasks. */
 const ADMIN_ROUTES: Array<
-  [method: "get" | "patch" | "post" | "delete", path: string]
+  [method: "get" | "patch" | "post" | "put" | "delete", path: string]
 > = [
   ["get", "/api/v1/admin/reference-data"],
   ["get", "/api/v1/admin/clubs"],
@@ -67,6 +67,15 @@ const ADMIN_ROUTES: Array<
   [
     "post",
     "/api/v1/admin/license-renewals/00000000-0000-4000-8000-000000000000/reject",
+  ],
+  ["get", "/api/v1/admin/committees"],
+  ["post", "/api/v1/admin/committees"],
+  ["get", "/api/v1/admin/committees/clubs"],
+  ["patch", "/api/v1/admin/committees/00000000-0000-4000-8000-000000000000"],
+  ["delete", "/api/v1/admin/committees/00000000-0000-4000-8000-000000000000"],
+  [
+    "put",
+    "/api/v1/admin/committees/00000000-0000-4000-8000-000000000000/clubs",
   ],
   ["get", "/api/v1/admin/disciplines"],
   ["post", "/api/v1/admin/disciplines"],
