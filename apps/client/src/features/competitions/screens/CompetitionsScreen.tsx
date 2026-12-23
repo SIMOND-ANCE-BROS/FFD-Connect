@@ -690,7 +690,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         <PinnedHeader
           theme={theme}
           isDark={isDark}
-          title="Compétitions"
+          title="Événements"
           onHeightChange={setHeaderH}
           right={
             <View style={styles.headerActions}>

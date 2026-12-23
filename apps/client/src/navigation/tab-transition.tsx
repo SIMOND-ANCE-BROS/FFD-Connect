@@ -101,15 +101,15 @@ const ANDROID_PILL_GAP = 12;
 /**
  * Horizontal gap between the selection capsule and its tab slot. Smaller than
  * the vertical inset (6) so the capsule is as wide as the slot allows: with 5
- * tabs on a phone, "Bibliothèque" used to spill past a narrower capsule.
+ * tabs on a phone, a long label used to spill past a narrower capsule.
  */
 const INDICATOR_INSET_X = 3;
 /** Breathing room kept between the label and the capsule's edges. */
 const LABEL_PADDING_X = 2;
 /**
  * Tab label size. 11pt is the floor for a readable tab label (the native iOS
- * tab bar uses 10–11pt); the short labels set in MainTabs fit an iPhone SE
- * slot (375pt wide, 5 tabs) at this size.
+ * tab bar uses 10–11pt); the labels set in MainTabs fit a 360pt wide phone
+ * with 5 tabs at this size, because slots follow label length (getTabLayout).
  */
 export const TAB_LABEL_FONT_SIZE = 11;
 /**
@@ -131,6 +131,45 @@ export function getTabItemMetrics(itemWidth: number): {
   };
 }
 
+/**
+ * Estimated width of one label character at TAB_LABEL_FONT_SIZE. Slightly
+ * generous: "Événements", the widest label, measures about 6.4pt per character.
+ */
+const LABEL_CHAR_WIDTH = 6.6;
+/** Keeps the slot of a short label ("Club") at the 44pt touch target. */
+const MIN_LABEL_WIDTH = 34;
+
+/**
+ * Splits the pill between the tabs according to label length. Equal slots
+ * truncated "Événements" on most phones with 5 tabs, while the shorter labels
+ * next to it had room to spare. Any width left over is shared equally.
+ */
+export function getTabLayout(
+  labels: string[],
+  pillWidth: number,
+): {
+  slots: { x: number; width: number }[];
+  maxFontScale: number;
+} {
+  const inset = (INDICATOR_INSET_X + LABEL_PADDING_X) * 2;
+  const available = Math.max(0, pillWidth - inset * labels.length);
+  const needs = labels.map((label) =>
+    Math.max(MIN_LABEL_WIDTH, label.length * LABEL_CHAR_WIDTH),
+  );
+  const total = needs.reduce((sum, need) => sum + need, 0);
+  const scale = Math.min(TAB_LABEL_MAX_FONT_SCALE, available / total);
+  const spare = (available - total * scale) / labels.length;
+
+  let x = 0;
+  const slots = needs.map((need) => {
+    const slot = { x, width: need * scale + spare + inset };
+    x += slot.width;
+    return slot;
+  });
+  // Larger system text only grows as far as the labels still fit.
+  return { slots, maxFontScale: Math.max(1, scale) };
+}
+
 const FloatingGlassTabBar = ({
   state,
   descriptors,
@@ -150,12 +189,14 @@ const FloatingGlassTabBar = ({
 
   const count = state.routes.length;
   const pillWidth = Math.min(count * ITEM_WIDTH + 16, screenWidth - 32);
-  const itemWidth = pillWidth / count;
-  // The label box is always narrower than the capsule (see getTabItemMetrics),
-  // so a label can never exceed the selection highlight.
-  const { indicatorWidth, labelWidth } = getTabItemMetrics(itemWidth);
-  const indicatorTarget =
-    state.index * itemWidth + (itemWidth - indicatorWidth) / 2;
+  const labels = state.routes.map((route) => {
+    const { options } = descriptors[route.key];
+    const label = options.tabBarLabel ?? options.title ?? route.name;
+    return typeof label === "string" ? label : "";
+  });
+  const { slots, maxFontScale } = getTabLayout(labels, pillWidth);
+  const { indicatorWidth } = getTabItemMetrics(slots[state.index].width);
+  const indicatorTarget = slots[state.index].x + INDICATOR_INSET_X;
 
   const translateX = useRef(new Animated.Value(indicatorTarget)).current;
   const isDraggingRef = useRef(false);
@@ -179,22 +220,15 @@ const FloatingGlassTabBar = ({
   // Uses a JS-thread pan (runOnJS) driving the RN Animated.Value — no reanimated
   // worklets, so it survives the SDK 55/57 (reanimated 3/4) split that broke the
   // old worklet-driven tab bar gesture.
-  const layoutRef = useRef({
-    itemWidth,
-    indicatorWidth,
-    count,
-    index: state.index,
-  });
-  layoutRef.current = { itemWidth, indicatorWidth, count, index: state.index };
+  const layoutRef = useRef({ slots, index: state.index });
+  layoutRef.current = { slots, index: state.index };
   const navRef = useRef({ navigation, routes: state.routes });
   navRef.current = { navigation, routes: state.routes };
   const dragBaseRef = useRef(0);
   const lastXRef = useRef(indicatorTarget);
 
-  const targetForIndex = (i: number) => {
-    const { itemWidth: iw, indicatorWidth: ind } = layoutRef.current;
-    return i * iw + (iw - ind) / 2;
-  };
+  const targetForIndex = (i: number) =>
+    layoutRef.current.slots[i].x + INDICATOR_INSET_X;
 
   const settleTo = (i: number) => {
     const { navigation: nav, routes } = navRef.current;
@@ -236,13 +270,8 @@ const FloatingGlassTabBar = ({
       })
       .onUpdate((e) => {
         isDraggingRef.current = true;
-        const {
-          itemWidth: iw,
-          indicatorWidth: ind,
-          count: n,
-        } = layoutRef.current;
-        const min = (iw - ind) / 2;
-        const max = (n - 1) * iw + (iw - ind) / 2;
+        const min = targetForIndex(0);
+        const max = targetForIndex(layoutRef.current.slots.length - 1);
         const x = Math.max(
           min,
           Math.min(dragBaseRef.current + e.translationX, max),
@@ -252,17 +281,11 @@ const FloatingGlassTabBar = ({
       })
       .onEnd(() => {
         isDraggingRef.current = false;
-        const {
-          itemWidth: iw,
-          indicatorWidth: ind,
-          count: n,
-        } = layoutRef.current;
-        const offset = (iw - ind) / 2;
-        const idx = Math.max(
-          0,
-          Math.min(Math.round((lastXRef.current - offset) / iw), n - 1),
+        // Snap to the tab whose resting position is closest to the capsule.
+        const distances = layoutRef.current.slots.map((_, i) =>
+          Math.abs(targetForIndex(i) - lastXRef.current),
         );
-        settleTo(idx);
+        settleTo(distances.indexOf(Math.min(...distances)));
       })
       .onFinalize(() => {
         isDraggingRef.current = false;
@@ -381,24 +404,29 @@ const FloatingGlassTabBar = ({
                 }
                 onPress={onPress}
                 onLongPress={onLongPress}
-                style={styles.tabButton}
+                style={[styles.tabButton, { width: slots[index].width }]}
               >
                 {options.tabBarIcon?.({ focused, color, size: 24 })}
                 {typeof labelValue === "string" && labelValue.length > 0 ? (
                   // Fixed-width, clipping box: a Text maxWidth alone did not
-                  // stop "Bibliothèque" from spilling past the capsule on
+                  // stop a long label from spilling past the capsule on
                   // device (beta feedback), notably with a larger system text
                   // size. The box hard-bounds the label inside the capsule.
                   <View
                     testID={`tab-label-box-${route.key}`}
-                    style={[styles.tabLabelBox, { width: labelWidth }]}
+                    style={[
+                      styles.tabLabelBox,
+                      {
+                        width: getTabItemMetrics(slots[index].width).labelWidth,
+                      },
+                    ]}
                   >
                     <Text
                       numberOfLines={1}
                       ellipsizeMode="tail"
                       // Labels follow the system text size, capped so they
                       // stay inside the fixed-height pill and the capsule.
-                      maxFontSizeMultiplier={TAB_LABEL_MAX_FONT_SCALE}
+                      maxFontSizeMultiplier={maxFontScale}
                       // Best effort only: adjustsFontSizeToFit does not shrink
                       // text under this RN / New Arch build; the box above is
                       // the real guarantee.
@@ -461,7 +489,6 @@ const styles = StyleSheet.create({
     borderRadius: 23,
   },
   tabButton: {
-    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 3,
@@ -474,9 +501,8 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     textAlign: "center",
-    // Readable size; long names are shortened in MainTabs ("Biblio",
-    // "Compét") instead of shrinking the type (adjustsFontSizeToFit is broken
-    // on New Arch).
+    // Readable size; a longer label gets a wider slot (getTabLayout) instead
+    // of smaller type (adjustsFontSizeToFit is broken on New Arch).
     fontFamily: "DMSans-Medium",
     fontSize: TAB_LABEL_FONT_SIZE,
     fontWeight: "500",

@@ -24,6 +24,7 @@ import { ParentalConsentEmailService } from "./parental-consent-email.service";
 import {
   PARENTAL_CONSENT_CGU_VERSION,
   PARENTAL_CONSENT_CONFIRMATION_TTL_DAYS,
+  PARENTAL_CONSENT_STATUSES,
   parentalConsentRequirement,
 } from "./parental-consent.policy";
 import {
@@ -101,21 +102,24 @@ export class ParentalConsentService {
     const plainToken = crypto.randomBytes(32).toString("hex");
     const created = await this.prisma.$transaction(async (tx) => {
       const granted = await tx.parentalConsent.findFirst({
-        where: { userId, status: "GRANTED" },
+        where: { userId, status: PARENTAL_CONSENT_STATUSES.GRANTED },
         select: idOnlySelect,
       });
       if (granted) {
         throw new ConflictException(PARENTAL_CONSENT_ALREADY_GRANTED_MESSAGE);
       }
       await tx.parentalConsent.updateMany({
-        where: { userId, status: "PENDING" },
-        data: { status: "SUPERSEDED", supersededAt: now },
+        where: { userId, status: PARENTAL_CONSENT_STATUSES.PENDING },
+        data: {
+          status: PARENTAL_CONSENT_STATUSES.SUPERSEDED,
+          supersededAt: now,
+        },
       });
       return tx.parentalConsent.create({
         data: {
           userId,
           tokenHash: hashToken(plainToken),
-          status: "PENDING",
+          status: PARENTAL_CONSENT_STATUSES.PENDING,
           parentEmailHash: parentEmailHash(normalizedParentEmail),
           parentEmailMasked: maskEmail(normalizedParentEmail),
           cguVersion: PARENTAL_CONSENT_CGU_VERSION,
@@ -138,8 +142,11 @@ export class ParentalConsentService {
       // Graceful degradation: a link nobody received must not stay "pending"
       // for a week. The request is withdrawn and the minor asked to retry.
       await this.prisma.parentalConsent.updateMany({
-        where: { id: created.id, status: "PENDING" },
-        data: { status: "SUPERSEDED", supersededAt: new Date() },
+        where: { id: created.id, status: PARENTAL_CONSENT_STATUSES.PENDING },
+        data: {
+          status: PARENTAL_CONSENT_STATUSES.SUPERSEDED,
+          supersededAt: new Date(),
+        },
       });
       this.logger.warn(
         { userId, err: error instanceof Error ? error.message : "unknown" },
@@ -191,8 +198,12 @@ export class ParentalConsentService {
       // Conditional update: a concurrent re-send (SUPERSEDED) or withdrawal
       // between the read and the write wins, and this confirmation fails.
       const { count } = await this.prisma.parentalConsent.updateMany({
-        where: { id: record.id, status: "PENDING", expiresAt: { gt: now } },
-        data: { status: "GRANTED", grantedAt: now },
+        where: {
+          id: record.id,
+          status: PARENTAL_CONSENT_STATUSES.PENDING,
+          expiresAt: { gt: now },
+        },
+        data: { status: PARENTAL_CONSENT_STATUSES.GRANTED, grantedAt: now },
       });
       if (count !== 1) {
         throw new BadRequestException(PARENTAL_CONSENT_EXPIRED_MESSAGE);
@@ -218,17 +229,26 @@ export class ParentalConsentService {
     now = new Date(),
   ): Promise<ParentalConsentLinkView> {
     const record = await this.query.findByToken(token);
-    if (record.status === "REVOKED") return this.query.lookup(token, now);
+    if (record.status === PARENTAL_CONSENT_STATUSES.REVOKED)
+      return this.query.lookup(token, now);
 
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.parentalConsent.updateMany({
-        where: { id: record.id, status: { in: ["PENDING", "GRANTED"] } },
-        data: { status: "REVOKED", revokedAt: now },
+        where: {
+          id: record.id,
+          status: {
+            in: [
+              PARENTAL_CONSENT_STATUSES.PENDING,
+              PARENTAL_CONSENT_STATUSES.GRANTED,
+            ],
+          },
+        },
+        data: { status: PARENTAL_CONSENT_STATUSES.REVOKED, revokedAt: now },
       });
       if (count !== 1) {
         throw new BadRequestException(PARENTAL_CONSENT_REVOKED_MESSAGE);
       }
-      if (record.status !== "GRANTED") return;
+      if (record.status !== PARENTAL_CONSENT_STATUSES.GRANTED) return;
 
       await tx.licenseRenewalRequest.updateMany({
         where: {

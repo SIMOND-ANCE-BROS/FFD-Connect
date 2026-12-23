@@ -14,6 +14,7 @@ import {
 import {
   effectiveParentalConsentState,
   healthDataAllowed,
+  PARENTAL_CONSENT_STATUSES,
   ParentalConsentOutcome,
   parentalConsentRequirement,
   ParentalConsentState,
@@ -64,7 +65,7 @@ export class ParentalConsentQueryService {
   /** Latest request of a user that has not been replaced by a newer one. */
   private latestRecord(userId: string) {
     return this.prisma.parentalConsent.findFirst({
-      where: { userId, status: { not: "SUPERSEDED" } },
+      where: { userId, status: { not: PARENTAL_CONSENT_STATUSES.SUPERSEDED } },
       orderBy: { requestedAt: "desc" },
       select: parentalConsentStateSelect,
     });
@@ -119,7 +120,7 @@ export class ParentalConsentQueryService {
       where: { tokenHash: hashToken(token) },
       select: parentalConsentTokenTargetSelect,
     });
-    if (!record || record.status === "SUPERSEDED") {
+    if (!record || record.status === PARENTAL_CONSENT_STATUSES.SUPERSEDED) {
       throw new BadRequestException(PARENTAL_CONSENT_INVALID_LINK);
     }
     return record;
@@ -146,11 +147,11 @@ export function linkState(
   now: Date,
 ): ParentalConsentLinkState {
   switch (status) {
-    case "GRANTED":
+    case PARENTAL_CONSENT_STATUSES.GRANTED:
       return "GRANTED";
-    case "REVOKED":
+    case PARENTAL_CONSENT_STATUSES.REVOKED:
       return "REVOKED";
-    case "PENDING":
+    case PARENTAL_CONSENT_STATUSES.PENDING:
       return expiresAt.getTime() > now.getTime() ? "PENDING" : "EXPIRED";
     default:
       throw new BadRequestException(PARENTAL_CONSENT_INVALID_LINK);

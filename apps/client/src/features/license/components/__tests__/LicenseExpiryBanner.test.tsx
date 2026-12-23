@@ -10,6 +10,7 @@ const themeMock = {
     text: "#000000",
     textSecondary: "#666666",
     border: "#eeeeee",
+    primary: "#004481",
     warning: "#F59E0B",
     danger: "#EF4444",
     colors: { ffdBlue: "#004fe3" },
@@ -82,5 +83,27 @@ describe("LicenseExpiryBanner", () => {
     });
     await fireEvent.press(getByTestId("license-expiry-banner"));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the renewal from July 1 for a licence ending August 31 (#1130)", async () => {
+    const onPress = jest.fn();
+    const { getByRole, getByText } = await renderBanner({
+      validUntil: "2027-08-31T21:59:59.999Z",
+      now: new Date("2027-06-30T22:00:00Z"), // July 1, 00:00 in Paris
+      onPress,
+    });
+    expect(
+      getByText("Le renouvellement pour la saison prochaine est ouvert"),
+    ).toBeTruthy();
+    await fireEvent.press(getByRole("button"));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the countdown once within 30 days, campaign or not", async () => {
+    const { getByText } = await renderBanner({
+      validUntil: "2027-08-31T21:59:59.999Z",
+      now: new Date("2027-08-11T10:00:00Z"),
+    });
+    expect(getByText("Votre licence expire dans 20 jours")).toBeTruthy();
   });
 });
