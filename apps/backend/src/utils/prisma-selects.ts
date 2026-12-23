@@ -1233,6 +1233,7 @@ export const announcementSelect = {
   body: true,
   disciplineLabel: true,
   clubName: true,
+  committeeName: true,
   competitionTitle: true,
   recipientCount: true,
   pushCount: true,

@@ -21,6 +21,7 @@ const row = {
   body: "Dimanche à 10 h",
   disciplineLabel: null,
   clubName: null,
+  committeeName: null,
   competitionTitle: null,
   recipientCount: 2,
   pushCount: null,
@@ -79,9 +80,23 @@ describe("Admin announcements (#648)", () => {
     });
   });
 
-  it("refuses an unknown discipline, club or competition", async () => {
+  it("a committee reaches its clubs and those of its departments", async () => {
+    prisma.committee.findUnique.mockResolvedValue({ name: "R" } as never);
+    prisma.user.count.mockResolvedValue(7);
+    await controller.countAudience({ committeeId: "r1" });
+    expect(prisma.user.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        club: {
+          OR: [{ committeeId: "r1" }, { committee: { parentId: "r1" } }],
+        },
+      }) as unknown,
+    });
+  });
+
+  it("refuses an unknown discipline, club, committee or competition", async () => {
     prisma.discipline.findUnique.mockResolvedValue(null);
     prisma.club.findUnique.mockResolvedValue(null);
+    prisma.committee.findUnique.mockResolvedValue(null);
     prisma.competition.findUnique.mockResolvedValue(null);
     await expect(
       controller.countAudience({ disciplineCode: "NOPE" }),
@@ -89,6 +104,9 @@ describe("Admin announcements (#648)", () => {
     await expect(controller.countAudience({ clubId: "nope" })).rejects.toThrow(
       NotFoundException,
     );
+    await expect(
+      controller.countAudience({ committeeId: "nope" }),
+    ).rejects.toThrow(NotFoundException);
     await expect(
       controller.send({ ...dto, competitionId: "nope" }, req),
     ).rejects.toThrow(NotFoundException);
@@ -116,6 +134,8 @@ describe("Admin announcements (#648)", () => {
           disciplineLabel: "Danses latines",
           clubId: null,
           clubName: null,
+          committeeId: null,
+          committeeName: null,
           competitionId: "k1",
           competitionTitle: "Open",
           recipientCount: 2,

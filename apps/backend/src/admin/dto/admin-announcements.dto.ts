@@ -9,7 +9,7 @@ export const ANNOUNCEMENT_BODY_MAX = 500;
 const trim = ({ value }: { value: unknown }) =>
   typeof value === "string" ? value.trim() : value;
 
-/** Who receives an announcement. Nothing set: every account; both: AND. */
+/** Who receives an announcement. Nothing set: every account; several: AND. */
 export class AnnouncementAudienceDto {
   @ApiPropertyOptional({
     example: "LATIN",
@@ -24,6 +24,15 @@ export class AnnouncementAudienceDto {
   @IsOptional()
   @IsUUID()
   clubId?: string;
+
+  @ApiPropertyOptional({
+    format: "uuid",
+    description:
+      "Comptes des clubs de ce comité ; un comité régional comprend ses comités départementaux",
+  })
+  @IsOptional()
+  @IsUUID()
+  committeeId?: string;
 }
 
 export class AnnouncementAudienceCountDto {
@@ -68,6 +77,7 @@ export class AnnouncementDto {
   @ApiProperty({ type: String, nullable: true })
   disciplineLabel!: string | null;
   @ApiProperty({ type: String, nullable: true }) clubName!: string | null;
+  @ApiProperty({ type: String, nullable: true }) committeeName!: string | null;
   @ApiProperty({ type: String, nullable: true })
   competitionTitle!: string | null;
   @ApiProperty({ description: "Comptes destinataires" })

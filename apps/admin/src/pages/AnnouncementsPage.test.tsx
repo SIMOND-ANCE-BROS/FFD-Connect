@@ -16,6 +16,7 @@ const row = {
   body: 'Dimanche à 10 h',
   disciplineLabel: 'Danses latines',
   clubName: 'Club de Lyon',
+  committeeName: 'Comité Rhône-Alpes',
   competitionTitle: 'Open de Lyon',
   recipientCount: 42,
   pushCount: 30,
@@ -28,6 +29,7 @@ const older = {
   title: 'Bonne saison',
   disciplineLabel: null,
   clubName: null,
+  committeeName: null,
   competitionTitle: null,
   pushCount: null,
   sentByName: null,
@@ -50,6 +52,9 @@ function mockApi({ rows = [row, older] as object[], total = 2, recipientCount = 
   );
   vi.spyOn(sdk, 'adminControllerClubOptions').mockResolvedValue(
     ok([{ id: 'c1', name: 'Club de Lyon' }]),
+  );
+  vi.spyOn(sdk, 'adminCommitteesControllerList').mockResolvedValue(
+    ok({ committees: [{ id: 'r1', name: 'Comité Rhône-Alpes' }], unattachedClubCount: 0 }),
   );
   vi.spyOn(sdk, 'competitionsControllerFindAll').mockResolvedValue(
     ok({
@@ -89,7 +94,9 @@ describe('AnnouncementsPage (#648)', () => {
     mockApi();
     renderPage();
     expect(await screen.findByText('Stage national')).toBeInTheDocument();
-    expect(screen.getByText('Danses latines · Club de Lyon')).toBeInTheDocument();
+    expect(
+      screen.getByText('Danses latines · Comité Rhône-Alpes · Club de Lyon'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Ouvre : Open de Lyon')).toBeInTheDocument();
     expect(screen.getByText('Tous les comptes')).toBeInTheDocument();
     expect(screen.getByText('Compte supprimé')).toBeInTheDocument();
@@ -109,6 +116,7 @@ describe('AnnouncementsPage (#648)', () => {
     await fill(user, screen.getByRole('textbox', { name: /Titre/ }), '  Stage ');
     await fill(user, screen.getByRole('textbox', { name: /Message/ }), 'Dimanche');
     await pickOption(user, screen.getByRole('textbox', { name: 'Discipline' }), 'Danses latines');
+    await pickOption(user, screen.getByRole('textbox', { name: 'Comité' }), 'Comité Rhône-Alpes');
     await pickOption(user, screen.getByRole('textbox', { name: 'Club' }), 'Club de Lyon');
     await pickOption(
       user,
@@ -116,7 +124,9 @@ describe('AnnouncementsPage (#648)', () => {
       'Open de Lyon (10/01/2027)',
     );
     await waitFor(() =>
-      expect(count).toHaveBeenLastCalledWith({ query: { disciplineCode: 'LATIN', clubId: 'c1' } }),
+      expect(count).toHaveBeenLastCalledWith({
+        query: { disciplineCode: 'LATIN', clubId: 'c1', committeeId: 'r1' },
+      }),
     );
     await waitFor(() => expect(reviewButton()).toBeEnabled());
     await user.click(reviewButton());
@@ -133,6 +143,7 @@ describe('AnnouncementsPage (#648)', () => {
         body: 'Dimanche',
         disciplineCode: 'LATIN',
         clubId: 'c1',
+        committeeId: 'r1',
         competitionId: 'k1',
       },
     });

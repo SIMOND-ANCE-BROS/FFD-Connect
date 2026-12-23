@@ -72,6 +72,34 @@ describe("Admin announcements (#648, integration, real DB)", () => {
     await moduleRef.close();
   });
 
+  it("reaches the clubs of a committee, and of its departments when regional", async () => {
+    const create = (name: string, parentId?: string) =>
+      prisma.committee.create({
+        data: { name: `${tag} ${name}`, parentId },
+        select: { id: true },
+      });
+    const region = await create("region");
+    const department = await create("department", region.id);
+    const other = await create("other");
+    const attach = (committeeId: string | null) =>
+      prisma.club.update({ where: { id: clubId }, data: { committeeId } });
+    try {
+      await attach(department.id);
+      const counts = await Promise.all(
+        [region, department, other].map(({ id }) =>
+          service.countAudience({ committeeId: id }),
+        ),
+      );
+      expect(counts.map((c) => c.recipientCount)).toEqual([3, 3, 0]);
+    } finally {
+      await attach(null);
+      await prisma.committee.delete({ where: { id: department.id } });
+      await prisma.committee.deleteMany({
+        where: { id: { in: [region.id, other.id] } },
+      });
+    }
+  });
+
   it("reaches the active accounts of the club that practise the discipline", async () => {
     await expect(service.countAudience({ clubId })).resolves.toEqual({
       recipientCount: 3,

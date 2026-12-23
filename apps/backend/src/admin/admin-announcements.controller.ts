@@ -49,7 +49,10 @@ export class AdminAnnouncementsController {
   @Get("audience")
   @ApiOperation({ summary: "Nombre de destinataires d'une cible" })
   @ApiResponse({ status: 200, type: AnnouncementAudienceCountDto })
-  @ApiResponse({ status: 404, description: "Discipline ou club introuvable" })
+  @ApiResponse({
+    status: 404,
+    description: "Discipline, club ou comité introuvable",
+  })
   countAudience(
     @Query() query: AnnouncementAudienceDto,
   ): Promise<AnnouncementAudienceCountDto> {
