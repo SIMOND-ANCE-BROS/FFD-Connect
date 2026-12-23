@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from './components/AppLayout';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { ChairpersonCompetitionsPage } from './pages/ChairpersonCompetitionsPage';
+import { CommitteesPage } from './pages/CommitteesPage';
 import { DisciplinesPage } from './pages/DisciplinesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { HealthDataAccessLogPage } from './pages/HealthDataAccessLogPage';
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
       { path: 'tracks', element: <TracksPage /> },
       { path: 'tracks/import', element: <TrackImportPage /> },
       { path: 'tracks/:id', element: <TrackDetailPage /> },
+      { path: 'committees', element: <CommitteesPage /> },
       { path: 'disciplines', element: <DisciplinesPage /> },
       { path: 'audit-log', element: <AuditLogPage /> },
       { path: 'health-data-access-log', element: <HealthDataAccessLogPage /> },

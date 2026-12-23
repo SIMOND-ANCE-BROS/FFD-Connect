@@ -42,7 +42,9 @@ module.exports = {
     "src/competitions/services/competition-registration.service.ts",
     "src/competitions/services/competition-results.service.ts",
     "src/competitions/services/competition-query.service.ts",
-    "src/competitions/skating.util.ts",
+    "src/competitions/skating/majority.ts",
+    "src/competitions/skating/final.ts",
+    "src/competitions/skating/recall.ts",
 
     // Common — filtres et utilitaires transversaux
     "src/common/filters/http-exception.filter.ts",

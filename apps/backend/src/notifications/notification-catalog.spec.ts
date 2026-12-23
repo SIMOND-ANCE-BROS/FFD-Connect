@@ -33,6 +33,8 @@ describe("catalogue des notifications", () => {
       [NotificationType.LICENSE_RENEWAL_TO_REVIEW]: true,
       [NotificationType.TRACK_CORRECTION_DECISION]: true,
       [NotificationType.LICENSE_RENEWAL_DECISION]: true,
+      [NotificationType.FEDERATION_ANNOUNCEMENT]: true,
+      [NotificationType.CLUB_ANNOUNCEMENT]: true,
       [NotificationType.DIAGNOSTIC_TEST]: true,
     };
 
@@ -109,6 +111,16 @@ describe("catalogue des notifications", () => {
       );
     });
 
+    it.each([
+      NotificationType.FEDERATION_ANNOUNCEMENT,
+      NotificationType.CLUB_ANNOUNCEMENT,
+    ])(
+      "offers no switch for %s while nothing sends it (#648, #646)",
+      (type) => {
+        expect(CONFIGURABLE_NOTIFICATION_TYPES).not.toContain(type);
+      },
+    );
+
     it("expose tous les autres types, dans l'ordre de déclaration de l'enum", () => {
       // L'ordre est le contrat d'affichage de l'écran de réglages.
       expect(CONFIGURABLE_NOTIFICATION_TYPES).toEqual([
@@ -166,6 +178,19 @@ describe("catalogue des notifications", () => {
       ],
       // Recipient = the request's userId: any role may renew a licence.
       [NotificationType.LICENSE_RENEWAL_DECISION]: [
+        UserRole.LICENSEE,
+        UserRole.CLUB,
+        UserRole.STAFF,
+        UserRole.ADMIN,
+      ],
+      // Audience chosen by the sender, whatever the role (#648, #646).
+      [NotificationType.FEDERATION_ANNOUNCEMENT]: [
+        UserRole.LICENSEE,
+        UserRole.CLUB,
+        UserRole.STAFF,
+        UserRole.ADMIN,
+      ],
+      [NotificationType.CLUB_ANNOUNCEMENT]: [
         UserRole.LICENSEE,
         UserRole.CLUB,
         UserRole.STAFF,

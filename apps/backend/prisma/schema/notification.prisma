@@ -49,6 +49,13 @@ enum NotificationType {
   /// renouvellement de licence. Pour tous les rôles.
   LICENSE_RENEWAL_DECISION
 
+  /// Une annonce composée par un administrateur au back-office, pour tous ou
+  /// pour une cible (discipline, club). Pour tous les rôles (#648).
+  FEDERATION_ANNOUNCEMENT
+
+  /// Une annonce de MON club à ses membres (#646).
+  CLUB_ANNOUNCEMENT
+
   /// Notification de diagnostic déclenchée par l'utilisateur lui-même
   /// (POST /notifications/test). NON RÉGLABLE : la couper rendrait le
   /// diagnostic menteur — il renverrait `sent: 0`, le symptôme exact qu'il sert

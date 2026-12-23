@@ -243,6 +243,12 @@ export function ClubDetailPage() {
           <Text size="sm">
             Membres : {c.memberCount} · comptes Club : {c.clubAccountCount}
           </Text>
+          <Text size="sm">
+            Comité :{' '}
+            <Anchor component={Link} to="/committees" size="sm">
+              {c.committee?.name ?? 'aucun, à rattacher'}
+            </Anchor>
+          </Text>
         </SimpleGrid>
       </Card>
 

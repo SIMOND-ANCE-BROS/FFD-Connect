@@ -96,9 +96,20 @@ export class ClubOptionsQueryDto {
   includeId?: string;
 }
 
+export class AdminClubCommitteeDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
 export class AdminClubListItemDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
+  @ApiProperty({
+    type: AdminClubCommitteeDto,
+    nullable: true,
+    description: "Comité de rattachement (#649) ; null : pas encore rattaché",
+  })
+  committee!: AdminClubCommitteeDto | null;
   @ApiProperty({ enum: ClubRegistrationMode, enumName: "ClubRegistrationMode" })
   registrationMode!: ClubRegistrationMode;
   @ApiProperty({ nullable: true, type: Date }) disabledAt!: Date | null;
