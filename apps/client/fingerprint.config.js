@@ -12,6 +12,13 @@
  * chaque release, et ce changement ne touche pas le code natif. Sans cette
  * exclusion, chaque release couperait les OTA vers tous les binaires installés.
  *
+ *   On exclut aussi toute la rubrique `scripts` de package.json : ajouter un
+ *   raccourci de commande ne change pas le binaire, mais coupait les OTA (#1212).
+ *   Conséquence : un script exécuté pendant le build (`postinstall`,
+ *   `eas-build-*`) ne doit pas modifier le projet natif sans qu'un autre fichier
+ *   suivi par l'empreinte change aussi (config plugin, dépendance). Aujourd'hui
+ *   `postinstall` ne génère que le client d'API.
+ *
  * `ignorePaths` (motifs minimatch relatifs à apps/client ; un motif en `**\/`
  * s'applique aussi aux chemins hors du projet, préfixe `../` retiré) :
  *
@@ -35,8 +42,7 @@ const { SourceSkips } = require("expo/fingerprint");
 
 module.exports = {
   sourceSkips:
-    SourceSkips.ExpoConfigVersions |
-    SourceSkips.PackageJsonAndroidAndIosScriptsIfNotContainRun,
+    SourceSkips.ExpoConfigVersions | SourceSkips.PackageJsonScriptsAll,
   ignorePaths: [
     "**/eas-environment-secrets/**",
     "firebase/GoogleService-Info.*.plist",
