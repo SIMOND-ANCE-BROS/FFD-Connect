@@ -19,7 +19,7 @@ import {
   CheckinResponse,
   CheckinService,
 } from "../../license/services/CheckinService";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 
 const logger = createLogger("useVolunteerCheckinLogic");
 

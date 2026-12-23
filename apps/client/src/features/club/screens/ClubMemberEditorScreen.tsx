@@ -25,7 +25,7 @@ import { useTheme } from "../../../context/ThemeContext";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../../navigation/types";
 import { formatCompetitionLevels } from "../../../utils/competitionLevel";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { formatFfdValidUntil } from "../../license/utils/licenseSeason";
 import { useHasCapability } from "../../../stores/capability.store";
 

@@ -27,7 +27,7 @@ import {
   ClubService,
   type ClubRegistrationMode,
 } from "../services/ClubService";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { announce } from "../../../utils/announce";
 

@@ -45,7 +45,7 @@ import { apiErrorMessage } from '../lib/apiError';
 import { ACTION_LABELS } from '../lib/auditLabels';
 import { ROLE_LABELS } from '../lib/labels';
 import { changedFields, type EditableFields, withLegacy } from '../lib/diff';
-import { formatDiscipline } from '../lib/discipline';
+import { formatDiscipline } from '@ffd-connect/shared';
 import { protectedActionError, type ProtectedAction } from '../lib/storeReview';
 import { useSession } from '../session/sessionStore';
 import { formatParisDateTime, formatParisDay } from '../lib/parisDate';

@@ -59,7 +59,7 @@ import {
   shouldShowParisLabel,
 } from "../utils/competitionCard";
 import { styles } from "./CompetitionsScreen.styles";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel, toSpokenCase } from "../../../utils/a11y";
 
 /**

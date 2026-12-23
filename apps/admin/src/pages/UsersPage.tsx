@@ -10,7 +10,7 @@ import { RecordCard, RecordLine } from '../components/RecordCard';
 import { StoreReviewBadge } from '../components/StoreReview';
 import { ExtraRoles, formatDay, LICENSE_LABEL, userColumns } from '../components/userColumns';
 import { apiErrorMessage } from '../lib/apiError';
-import { formatDiscipline } from '../lib/discipline';
+import { formatDiscipline } from '@ffd-connect/shared';
 import { ROLE_LABELS } from '../lib/labels';
 import type { SortState } from '../lib/listSort';
 import { useListParams } from '../lib/useListParams';
