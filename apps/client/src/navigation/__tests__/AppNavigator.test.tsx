@@ -41,6 +41,7 @@ const mockAuthState: {
   isGuest: boolean;
   impersonating: boolean;
   impersonatedName: string | null;
+  role?: string;
   refreshAuth: jest.Mock;
   pendingDeepLink: { screen: string; params: unknown } | null;
   setPendingDeepLink: jest.Mock;
@@ -641,6 +642,22 @@ describe("AppNavigator", () => {
 
     afterEach(() => {
       mockAuthState.pendingDeepLink = null;
+      delete mockAuthState.role;
+    });
+
+    it("opens the notification centre in a space without a Career tab (#1137)", async () => {
+      mockAuthState.role = "CLUB";
+      mockAuthState.pendingDeepLink = {
+        screen: "Main",
+        params: { screen: "Career" },
+      };
+
+      await render(<AppNavigator />);
+
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: "NAVIGATE",
+        payload: { name: "Notifications", params: undefined, pop: false },
+      });
     });
 
     // Couple request (#875): the Career tab opens in the existing tabs.

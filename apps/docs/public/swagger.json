@@ -14471,6 +14471,7 @@
         "tags": ["clubs"]
       },
       "post": {
+        "description": "Refusé (403) pendant un accès support (« se connecter en tant que »).",
         "operationId": "ClubsController_createPartnership",
         "parameters": [],
         "requestBody": {
@@ -14879,6 +14880,7 @@
     },
     "/clubs/me/partnerships/{id}/validate": {
       "patch": {
+        "description": "Refusé (403) pendant un accès support (« se connecter en tant que »).",
         "operationId": "ClubsController_validatePartnership",
         "parameters": [
           {

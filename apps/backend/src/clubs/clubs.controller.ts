@@ -263,9 +263,14 @@ export class ClubsController {
 
   @StoreReviewSimulation(simulatedPartnership)
   @Post("me/partnerships")
-  @UseGuards(RolesGuard)
+  // Creates a couple: never from a support session (#1137).
+  @UseGuards(NoImpersonationGuard, RolesGuard)
   @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
-  @ApiOperation({ summary: "Créer un couple" })
+  @ApiOperation({
+    summary: "Créer un couple",
+    description:
+      "Refusé (403) pendant un accès support (« se connecter en tant que »).",
+  })
   async createPartnership(
     @Request() req: RequestWithUser,
     @Body() body: CreatePartnershipDto,
@@ -291,10 +296,13 @@ export class ClubsController {
   }
 
   @Patch("me/partnerships/:id/validate")
-  @UseGuards(RolesGuard)
+  // Decides on a couple: never from a support session (#1137).
+  @UseGuards(NoImpersonationGuard, RolesGuard)
   @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
   @ApiOperation({
     summary: "Valider ou refuser un couple inter-club (second club)",
+    description:
+      "Refusé (403) pendant un accès support (« se connecter en tant que »).",
   })
   async validatePartnership(
     @Request() req: RequestWithUser,

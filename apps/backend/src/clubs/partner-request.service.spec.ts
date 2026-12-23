@@ -175,7 +175,7 @@ describe("PartnerRequestService", () => {
         expect(since).toBeLessThanOrEqual(Date.now() - cooldownMs);
       });
 
-      it("cancel then re-ask: the partner is notified again", async () => {
+      it("cancel then re-ask a day later: the partner is notified again", async () => {
         // A cancelled request does not match the cooldown lookup.
         prisma.partnerRequest.count.mockResolvedValue(0);
 
@@ -185,6 +185,30 @@ describe("PartnerRequestService", () => {
           expect.objectContaining({ partnerId: "bob" }),
         );
         expect(notifications.sendToUser).toHaveBeenCalledTimes(1);
+      });
+
+      it("cancel then re-ask within the day: linked, but not notified twice (#1137)", async () => {
+        const before = Date.now();
+        prisma.partnerRequest.count
+          .mockResolvedValueOnce(0) // no decline nor rejection
+          .mockResolvedValueOnce(1); // the request cancelled earlier today
+
+        await expect(service.create("alice", "FFD-2")).resolves.toEqual(
+          created(),
+        );
+
+        expect(prisma.partnerRequest.create.mock.calls[0][0].data).toEqual(
+          expect.objectContaining({ partnerId: "bob" }),
+        );
+        expect(notifications.sendToUser).not.toHaveBeenCalled();
+        const where = prisma.partnerRequest.count.mock.calls[1][0]?.where;
+        expect(where).toEqual({
+          requesterId: "alice",
+          partnerId: "bob",
+          createdAt: { gte: expect.any(Date) },
+        });
+        const since = (where?.createdAt as { gte: Date }).gte.getTime();
+        expect(since).toBeGreaterThanOrEqual(before - 24 * 60 * 60 * 1000);
       });
 
       it("after the cooldown: the partner is notified again", async () => {
@@ -218,7 +242,7 @@ describe("PartnerRequestService", () => {
       await service.create("alice", "FFD-404");
 
       expect(calls()).toEqual(known);
-      expect(known).toEqual([1, 1, 1, 1, 1]);
+      expect(known).toEqual([1, 1, 1, 2, 1]);
       // Neutral id for the unknown number: never matches a real account.
       expect(prisma.partnerRequest.count.mock.calls[0][0]?.where).toEqual(
         expect.objectContaining({ partnerId: "no-partner" }),
