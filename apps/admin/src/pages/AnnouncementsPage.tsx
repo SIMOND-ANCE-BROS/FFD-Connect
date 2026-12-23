@@ -14,7 +14,8 @@ import { formatParisDateTime } from '../lib/parisDate';
 const PAGE_SIZE = 20;
 
 const target = (a: AnnouncementDto) =>
-  [a.disciplineLabel, a.clubName].filter(Boolean).join(' · ') || 'Tous les comptes';
+  [a.disciplineLabel, a.committeeName, a.clubName].filter(Boolean).join(' · ') ||
+  'Tous les comptes';
 const sender = (a: AnnouncementDto) => a.sentByName ?? 'Compte supprimé';
 const pushed = (a: AnnouncementDto) => (a.pushCount === null ? '—' : String(a.pushCount));
 

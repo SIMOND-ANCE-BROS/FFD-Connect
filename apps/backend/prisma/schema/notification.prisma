@@ -169,6 +169,9 @@ model Announcement {
   disciplineLabel  String?
   clubId           String?
   clubName         String?
+  /// Comptes des clubs de ce comité ; régional : ceux de ses départements aussi.
+  committeeId      String?
+  committeeName    String?
   /// Compétition ouverte au toucher de la notification.
   competitionId    String?
   competitionTitle String?
