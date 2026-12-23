@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React, { createRef } from "react";
-import type { View } from "react-native";
+import type { ViewInstance } from "react-native";
 import { SettingsClubSection } from "../SettingsClubSection";
 import { SettingsPrivacySection } from "../SettingsPrivacySection";
 import { SettingsProfileSection } from "../SettingsProfileSection";
@@ -64,7 +64,7 @@ describe("Settings sections accessibility", () => {
 
   it("names the security controls and keeps their testIDs", async () => {
     const onChangePassword = jest.fn();
-    const changePasswordRef = createRef<View>();
+    const changePasswordRef = createRef<ViewInstance>();
     const { getByRole, getByLabelText } = await render(
       <SettingsSecuritySection
         theme={theme}
@@ -88,7 +88,7 @@ describe("Settings sections accessibility", () => {
   });
 
   it("attaches the focus-return ref to the delete-account row", async () => {
-    const deleteAccountRef = createRef<View>();
+    const deleteAccountRef = createRef<ViewInstance>();
     const { getByRole } = await render(
       <SettingsPrivacySection
         theme={theme}

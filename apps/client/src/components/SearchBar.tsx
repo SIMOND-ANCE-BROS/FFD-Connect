@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
   ViewStyle,
+  type TextInputInstance,
 } from "react-native";
 import { radii } from "../constants/radii";
 import { useTheme } from "../context/ThemeContext";
@@ -17,7 +18,7 @@ interface SearchBarProps {
   placeholder?: string;
   autoFocus?: boolean;
   /** Ref sur le TextInput (focus programmatique, ex. modale impersonation). */
-  inputRef?: React.RefObject<TextInput | null>;
+  inputRef?: React.RefObject<TextInputInstance | null>;
   /** Affiche un spinner à droite (recherche réseau en cours). */
   loading?: boolean;
   /** Surcharge du conteneur (ex. dans une carte qui a déjà son padding). */

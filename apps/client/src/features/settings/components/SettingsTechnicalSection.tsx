@@ -1,6 +1,6 @@
 import { ChevronRight, Info, MessageSquare } from "lucide-react-native";
 import React, { type RefObject } from "react";
-import { TouchableOpacity, View } from "react-native";
+import { TouchableOpacity, View, type ViewInstance } from "react-native";
 import { AppText } from "../../../components/AppText";
 import { APP_VERSION_LABEL } from "../../../config";
 import { AppTheme } from "../../../context/ThemeContext";
@@ -11,7 +11,7 @@ interface SettingsTechnicalSectionProps {
   handleShowTechInfo: () => Promise<void>;
   onOpenReportModal: () => void;
   /** Receives the screen-reader focus back when the report modal closes. */
-  reportRef?: RefObject<View | null>;
+  reportRef?: RefObject<ViewInstance | null>;
 }
 
 export const SettingsTechnicalSection: React.FC<

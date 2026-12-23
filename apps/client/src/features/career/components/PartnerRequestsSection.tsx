@@ -1,6 +1,12 @@
 import { UserPlus } from "lucide-react-native";
 import React, { useRef, useState } from "react";
-import { Alert, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  type ViewInstance,
+} from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { ERROR_MESSAGES } from "../../../constants/errorMessages";
@@ -88,7 +94,7 @@ export function PartnerRequestsSection({
 }: PartnerRequestsSectionProps) {
   const [formVisible, setFormVisible] = useState(false);
   // Focus back on the entry button when the form closes.
-  const entryRef = useRef<View>(null);
+  const entryRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(formVisible, entryRef);
 
   const sent = requests.sent.filter((r) => !HIDDEN_SENT_STATUSES.has(r.status));

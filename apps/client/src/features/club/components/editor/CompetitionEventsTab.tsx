@@ -1,6 +1,12 @@
 import { Lock, Plus, Trash2 } from "lucide-react-native";
 import React, { useRef } from "react";
-import { Modal, ScrollView, TouchableOpacity, View } from "react-native";
+import {
+  Modal,
+  ScrollView,
+  TouchableOpacity,
+  View,
+  type ViewInstance,
+} from "react-native";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
 import { FluidSegmentedTab } from "../../../../components/FluidSegmentedTab";
@@ -109,7 +115,7 @@ export const CompetitionEventsTab: React.FC<Props> = ({
   notice,
 }) => {
   // Closing the modal returns the reader focus to « Ajouter une épreuve ».
-  const addButtonRef = useRef<View>(null);
+  const addButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(showEventModal, addButtonRef);
 
   return (

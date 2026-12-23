@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
-import { Text, View } from "react-native";
+import { Text, type ViewInstance } from "react-native";
 import type { Gesture } from "react-native-gesture-handler";
 import type { SharedValue } from "react-native-reanimated";
 import { withTiming } from "react-native-reanimated";
@@ -180,7 +180,7 @@ describe("StackedCard", () => {
   });
 
   it("forwards its ref to the back-card button, for focus restore (#22)", async () => {
-    const ref = React.createRef<View>();
+    const ref = React.createRef<ViewInstance>();
     const { getByRole } = await render(
       <StackedCard
         ref={ref}

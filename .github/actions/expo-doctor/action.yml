@@ -20,8 +20,8 @@ runs:
       working-directory: apps/client
       env:
         EXPO_PUBLIC_APP_ENV: ${{ inputs.app-env }}
-        # expo-doctor is an exact devDependency of apps/client (1.20.4 =
-        # `latest` dist-tag while `expo` latest is SDK 57): the lockfile pins
+        # expo-doctor is an exact devDependency of apps/client (1.21.9 =
+        # `latest` dist-tag while `expo` latest is SDK 58): the lockfile pins
         # its integrity, `pnpm exec` never downloads at build time. Bump it
         # with the SDK.
       run: |

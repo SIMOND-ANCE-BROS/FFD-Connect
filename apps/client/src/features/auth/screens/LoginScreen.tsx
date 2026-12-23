@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
+  type TextInputInstance,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FadeInView } from "../../../components/AnimatedComponents";
@@ -32,8 +33,8 @@ export const LoginScreen = ({ navigation }: LoginScreenProps) => {
   const { state, actions } = useLoginLogic({ navigation });
   const { theme: currentTheme, isDark } = useTheme();
 
-  const usernameRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const usernameRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   return (
     <SafeAreaView
@@ -44,7 +45,10 @@ export const LoginScreen = ({ navigation }: LoginScreenProps) => {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.keyboardView}
       >
-        <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
+        <TouchableWithoutFeedback
+          accessible={false}
+          onPress={() => Keyboard.dismiss()}
+        >
           <ScrollView
             contentContainerStyle={styles.innerContainer}
             keyboardShouldPersistTaps="handled"

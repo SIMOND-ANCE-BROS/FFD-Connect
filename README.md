@@ -51,7 +51,7 @@ FFD-Connect/
 
 #### Client (Expo / React Native)
 
-- **Framework:** Expo (SDK 57) + React Native 0.86
+- **Framework:** Expo (SDK 58) + React Native 0.88
 - **Langage:** TypeScript
 - **Navigation:** React Navigation (native-stack + bottom-tabs)
 - **État:** Zustand (state client) + React Query (cache serveur) + Context (auth / thème uniquement)
@@ -99,7 +99,7 @@ pnpm install
 ```
 
 **Patch pnpm appliqué automatiquement :** `pnpm install` applique le patch déclaré dans
-`patchedDependencies` de `pnpm-workspace.yaml` (aujourd'hui un seul : `react-native@0.86.3`, correctif
+`patchedDependencies` de `pnpm-workspace.yaml` (aujourd'hui un seul : `react-native@0.88.2`, correctif
 TurboModule iOS 26). Aucun script post-install custom n'est nécessaire. Le seul hook est
 `prepare` (`scripts/install-git-hooks.sh` : `core.hooksPath=.githooks`, hooks versionnés).
 
@@ -537,9 +537,9 @@ Utilisez l'endpoint `/reports` de l'API ou créez une issue sur GitHub avec :
 
 #### Core
 
-- **expo** (~57.0): Framework Expo (SDK 57)
+- **expo** (~58.1): Framework Expo (SDK 58)
 - **react** (19.2.x): Bibliothèque React
-- **react-native** (0.86.3): Framework React Native
+- **react-native** (0.88.2): Framework React Native
 - **zustand** (^5): State management client
 - **@tanstack/react-query** (^5): Cache serveur
 - **expo-audio**: Lecteur audio (remplace react-native-track-player)

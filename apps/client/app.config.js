@@ -308,7 +308,7 @@ module.exports = {
         "expo-build-properties",
         {
           ios: {
-            // SDK 57 / expo-build-properties requires >= 16.4 (was 16.0 on SDK 55).
+            // Minimum supported by the Expo SDK (16.4 since SDK 57).
             deploymentTarget: "16.4",
             // #437 TEST — re-enabling Hermes on SDK 57 / RN 0.86. The boot crash
             // ("throwPendingError" + "_objc_terminate", NSException) was NOT a
@@ -374,15 +374,7 @@ module.exports = {
       // when a config file exists: the @react-native-firebase/app plugin throws
       // during prebuild when googleServicesFile is missing.
       ...(FIREBASE_ENABLED
-        ? [
-            "@react-native-firebase/app",
-            "@react-native-firebase/messaging",
-            // Seeds `isHeadless` in the root's initial props so a data-only
-            // push that launches the app in the background does not mount the
-            // whole React tree (#40). Must stay inside this branch: it emits a
-            // reference to RNFBMessaging, which a Firebase-less build lacks.
-            "./plugins/withFirebaseHeadlessLaunch.js",
-          ]
+        ? ["@react-native-firebase/app", "@react-native-firebase/messaging"]
         : []),
       // Sentry - crash reports & stack traces (SENTRY_AUTH_TOKEN dans EAS pour l'upload)
       [

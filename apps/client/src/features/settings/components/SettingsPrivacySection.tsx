@@ -12,6 +12,7 @@ import {
   Switch,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import { AppText } from "../../../components/AppText";
 import { AppTheme } from "../../../context/ThemeContext";
@@ -30,7 +31,7 @@ interface SettingsPrivacySectionProps {
   usageEnabled: boolean | null;
   onToggleUsage: (on: boolean) => void;
   /** Receives the screen-reader focus back when the deletion modal closes. */
-  deleteAccountRef?: RefObject<View | null>;
+  deleteAccountRef?: RefObject<ViewInstance | null>;
 }
 
 /**
