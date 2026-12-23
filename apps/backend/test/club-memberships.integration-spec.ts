@@ -118,7 +118,7 @@ describe("Club memberships (#647, integration, real DB)", () => {
         isOpen: true,
         plans: [{ id: adult.id, label: "Adulte", priceCents: 1 }],
       }),
-    ).rejects.toThrow("Une formule n'existe plus");
+    ).rejects.toThrow("Un tarif n'existe plus");
     await expect(query.getCampaign(account, season)).resolves.toEqual(saved);
   });
 
@@ -139,7 +139,7 @@ describe("Club memberships (#647, integration, real DB)", () => {
     ).rejects.toThrow("deux fois");
     // Another club's plan is unknown here, and stays untouched.
     await expect(save(season, true, [{ id: other.adult.id }])).rejects.toThrow(
-      "Une formule n'existe plus",
+      "Un tarif n'existe plus",
     );
     await expect(
       query.getCampaign(other.account, season),

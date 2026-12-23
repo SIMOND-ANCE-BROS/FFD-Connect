@@ -73,7 +73,7 @@ export class ClubMembershipsService {
       const knownIds = new Set(known.map((plan) => plan.id));
       if (keptIds.some((id) => !knownIds.has(id))) {
         throw new BadRequestException(
-          "Une formule n'existe plus. Rechargez la page.",
+          "Un tarif n'existe plus. Rechargez la page.",
         );
       }
       await tx.clubMembershipPlan.updateMany({
