@@ -98,9 +98,21 @@ function formatDistance(km: number): string {
 /** French federation competitions, or the WDSF international calendar. */
 type CompetitionSource = "FRANCE" | "WDSF";
 
-const SOURCE_OPTIONS: { label: string; value: CompetitionSource }[] = [
-  { label: "France", value: "FRANCE" },
-  { label: "International", value: "WDSF" },
+const SOURCE_OPTIONS: {
+  label: string;
+  value: CompetitionSource;
+  accessibilityLabel: string;
+}[] = [
+  {
+    label: "FFD",
+    value: "FRANCE",
+    accessibilityLabel: "FFD, compétitions en France",
+  },
+  {
+    label: "WDSF",
+    value: "WDSF",
+    accessibilityLabel: "WDSF, compétitions internationales",
+  },
 ];
 
 const WDSF_PERIOD_OPTIONS: { label: string; value: WdsfPeriod }[] = [
