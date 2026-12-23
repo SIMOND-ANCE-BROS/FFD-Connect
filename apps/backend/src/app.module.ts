@@ -52,10 +52,6 @@ import { WdsfModule } from "./wdsf/wdsf.module";
       isGlobal: true,
       load: [ffdConfig],
       validate,
-      validationOptions: {
-        allowUnknown: true,
-        abortEarly: false,
-      },
     }),
     ThrottlerModule.forRoot([
       {

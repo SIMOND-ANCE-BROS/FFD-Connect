@@ -8,7 +8,9 @@
     "-db\\.e2e-spec\\.ts$",
     "-integration\\.e2e-spec\\.ts$"
   ],
+  "transformIgnorePatterns": ["/node_modules/(?!@nestjs/)"],
   "transform": {
+    "/node_modules/.+\\.m?js$": "<rootDir>/../jest.esm-transformer.js",
     "^.+\\.(t|j)s$": "ts-jest"
   },
   "maxWorkers": 1,

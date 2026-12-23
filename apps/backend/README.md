@@ -2,7 +2,7 @@
 
 ## Role
 
-API NestJS 11 (TypeScript strict) du monorepo FFD-Connect. Elle gere les competitions, licences, clubs, partenariats, musique et paiements. Architecture modulaire : chaque domaine est un module NestJS (controller + services).
+API NestJS 12 (TypeScript strict) du monorepo FFD-Connect. Elle gere les competitions, licences, clubs, partenariats, musique et paiements. Architecture modulaire : chaque domaine est un module NestJS (controller + services).
 
 ## Prerequis & installation
 
