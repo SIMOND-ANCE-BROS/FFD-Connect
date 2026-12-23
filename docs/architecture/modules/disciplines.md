@@ -40,6 +40,14 @@ La migration `20261125130000_user_discipline` a repris l'existant avec les memes
 
 Limite connue : apres un retour arriere sur une revision anterieure a #1023, cette revision ecrit les anciennes colonnes sans `UserDiscipline`. Avant de basculer la lecture (#1024), recalculer les lignes de tous les comptes.
 
+### Discipline des epreuves (etape 3, #1024)
+
+`Event.disciplineId` (facultatif, suppression de la discipline refusee tant qu'une epreuve l'utilise) est deduit de `Event.category`, qui reste la source de verite jusqu'a #1029. Tout code qui cree une epreuve ou change sa `category` passe par `eventDisciplineIds` ou `withDisciplineIds` (`src/disciplines/event-disciplines.ts`) : editeur de programme du club, epreuves par defaut et epreuves deduites des documents FFD, import de donnees de developpement (`scripts/sync-licensees-from-compete.ts`).
+
+`disciplineId` est vide pour une `category` qui ne nomme pas de discipline (« Solo Team »), pour les donnees d'exemple des scripts `seed*`, et pour une epreuve ecrite par une revision anterieure du serveur. Une lecture doit donc prevoir le repli sur `category`.
+
+La migration `20261223150000_event_discipline` a rempli l'existant avec la meme correspondance ; `test/event-discipline-backfill.integration-spec.ts` compare le SQL et le code. Relancer son `UPDATE` rattrape les epreuves sans discipline : il ne modifie pas celles qui en ont une.
+
 ## 3) Capacites
 
 Liste fermee : `DANCE_CAPABILITIES` dans `packages/shared/src/discipline.ts` (`COUPLE`, `TEAM`, `PASSPORT`, `COMPETITION_LEVELS`, `TEMPO_PLAYER`, `COMPETITION_SKATING`). Le backend importe la liste et `isDanceCapability` directement depuis `@ffd-connect/shared` (#1035, voir `packages/shared/README.md`). Une valeur inconnue stockee en base est ignoree dans la reponse.

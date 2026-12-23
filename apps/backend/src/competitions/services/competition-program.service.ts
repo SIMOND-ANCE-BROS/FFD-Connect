@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { eventDisciplineIds } from "../../disciplines/event-disciplines";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   competitionProgramEventSelect,
@@ -201,11 +202,20 @@ export class CompetitionProgramService {
       await tx.event.deleteMany({ where: { id: { in: removedIds } } });
     }
 
+    const disciplineIdOf = await eventDisciplineIds(
+      tx,
+      eventWrites.flatMap((w) => ("data" in w ? [w.data.category] : [])),
+    );
     for (const write of eventWrites) {
       if (write.kind === "skip") continue;
       if (write.kind === "create") {
         await tx.event.create({
-          data: { ...write.data, competitionId, position: write.position },
+          data: {
+            ...write.data,
+            disciplineId: disciplineIdOf(write.data.category),
+            competitionId,
+            position: write.position,
+          },
           select: { id: true },
         });
       } else {
@@ -213,7 +223,11 @@ export class CompetitionProgramService {
           where: { id: write.id },
           data:
             write.kind === "update"
-              ? { ...write.data, position: write.position }
+              ? {
+                  ...write.data,
+                  disciplineId: disciplineIdOf(write.data.category),
+                  position: write.position,
+                }
               : { position: write.position },
           select: { id: true },
         });

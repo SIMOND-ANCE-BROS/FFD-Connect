@@ -118,6 +118,11 @@ model Event {
   id            String         @id @default(uuid())
   competitionId String
   category      String         // Spécialité : Latin, Standard, Ten Dance
+  /// Discipline du référentiel (#1024), déduite de `category` ; vide pour une
+  /// spécialité inconnue (« Solo Team »…) ou une ligne écrite par une ancienne
+  /// version du serveur : `category` reste la référence jusqu'à #1029.
+  disciplineId  String?
+  discipline    Discipline?    @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
   ageGroup      String         // Classe d'âge de l'épreuve
   eventType     EventType      @default(COUPLE) // SOLO | COUPLE
   level         String?        // Niveau épreuve classificatrice : International, Avancé, Intermédiaire, Débutant
@@ -137,6 +142,7 @@ model Event {
   @@index([ageGroup])
   @@index([eventType])
   @@index([eventKind])
+  @@index([disciplineId])
   @@index([competitionId, eventType]) // épreuves SOLO/COUPLE d'une compétition
 }
 
