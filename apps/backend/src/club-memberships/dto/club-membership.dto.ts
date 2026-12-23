@@ -55,7 +55,7 @@ export class MembershipPlanInputDto {
   @IsUUID()
   id?: string;
 
-  @ApiProperty({ example: "Adulte, cours collectifs", maxLength: 80 })
+  @ApiProperty({ example: "Adulte", maxLength: 80 })
   @Transform(trim)
   @IsString()
   @MinLength(1)

@@ -40819,7 +40819,7 @@
           },
           "label": {
             "type": "string",
-            "example": "Adulte, cours collectifs",
+            "example": "Adulte",
             "maxLength": 80
           },
           "description": {

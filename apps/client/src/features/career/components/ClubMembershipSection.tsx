@@ -39,7 +39,7 @@ function statusText({ isOpen, membership }: MyMembershipCampaignDto): string {
   const todo = `${chosen}. À régler auprès de votre club (${paymentMethodLabel(membership.paymentMethod).toLowerCase()}).`;
   return isOpen
     ? todo
-    : `${todo} Les adhésions sont fermées : contactez votre club pour changer de formule.`;
+    : `${todo} Les adhésions sont fermées : contactez votre club pour changer de tarif.`;
 }
 
 /** The member's club membership in the Career tab (#647); hidden if none. */
@@ -82,13 +82,11 @@ export function ClubMembershipSection({
               size="compact"
               variant={campaign.membership ? "outline" : "primary"}
               title={
-                campaign.membership
-                  ? "Modifier mon choix"
-                  : "Choisir ma formule"
+                campaign.membership ? "Modifier mon choix" : "Choisir mon tarif"
               }
               onPress={() => setEditing(campaign)}
               testID={`club-membership-choose-${campaign.season}`}
-              accessibilityHint="Ouvre la liste des formules de votre club"
+              accessibilityHint="Ouvre la liste des tarifs de votre club"
             />
           )}
         </View>
@@ -142,7 +140,7 @@ function ChooseMembershipModal({
     >
       <RadioRows
         theme={theme}
-        title="Formule"
+        title="Tarif"
         options={plans.map((plan) => ({
           value: plan.id,
           label: plan.label,

@@ -74,24 +74,24 @@ export function MembershipPlanModal({
   return (
     <FormModal
       theme={theme}
-      title={plan ? "Modifier la formule" : "Nouvelle formule"}
+      title={plan ? "Modifier le tarif" : "Nouveau tarif"}
       submitTitle="Enregistrer"
       submitDisabled={!label.trim() || !price.trim()}
       onSubmit={submit}
       onClose={onClose}
       destructive={
-        plan ? { title: "Retirer la formule", onPress: onRemove } : undefined
+        plan ? { title: "Retirer le tarif", onPress: onRemove } : undefined
       }
       testID="membership-plan-modal"
     >
-      {field("Nom de la formule", "Par exemple Adulte", {
+      {field("Nom du tarif", "Par exemple Adulte", {
         value: label,
         onChangeText: setLabel,
         placeholder: "Ex. Adulte",
         maxLength: 80,
         testID: "membership-plan-label",
       })}
-      {field("Prix en euros", "Zéro pour une formule gratuite", {
+      {field("Prix en euros", "Zéro pour une adhésion gratuite", {
         value: price,
         onChangeText: setPrice,
         placeholder: "Ex. 250",
@@ -99,10 +99,10 @@ export function MembershipPlanModal({
         maxLength: 10,
         testID: "membership-plan-price",
       })}
-      {field("Description (facultatif)", "Ce que la formule comprend", {
+      {field("Description (facultatif)", "À qui ce tarif s'adresse", {
         value: description,
         onChangeText: setDescription,
-        placeholder: "Ex. Deux cours par semaine",
+        placeholder: "Ex. À partir de 18 ans",
         maxLength: 300,
         multiline: true,
         testID: "membership-plan-description",

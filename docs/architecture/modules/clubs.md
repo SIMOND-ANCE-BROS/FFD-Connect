@@ -79,6 +79,8 @@ Ecrans relies:
 - Les filtres d'eligibilite membres (categorie, age, niveau) sont appliques cote client en pre-validation UX.
 - Certaines operations club necessitent role `CLUB` (ou droits equvalents backend).
 - Adhésions (#647) :
+  - périmètre : l'adhésion annuelle au club de compétition seulement. Les cours,
+    le planning et la facturation d'une école de danse n'en font pas partie ;
   - le libellé et le montant sont figés quand la formule est choisie : modifier
     ou retirer une formule ne change pas ce qui est dû ;
   - le membre peut changer d'avis tant que le club n'a pas enregistré le

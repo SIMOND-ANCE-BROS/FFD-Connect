@@ -86,13 +86,13 @@ export function RecordMembershipModal({
     >
       {options.length === 0 ? (
         <AppText variant="body" style={{ color: theme.textSecondary }}>
-          Ajoutez d'abord une formule d'adhésion.
+          Ajoutez d'abord un tarif d'adhésion.
         </AppText>
       ) : (
         <>
           <RadioRows
             theme={theme}
-            title="Formule"
+            title="Tarif"
             options={options}
             value={planId}
             onChange={setPlanId}

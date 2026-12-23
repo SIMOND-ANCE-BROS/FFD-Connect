@@ -103,17 +103,17 @@ export const ClubMembershipsScreen = () => {
         : [...storedPlans, values],
       campaign?.isOpen ?? false,
     );
-    announce(`Formule ${values.label} enregistrée`);
+    announce(`Tarif ${values.label} enregistré`);
   };
 
   const confirmRemovePlan = (plan: MembershipPlanDto) => {
     const plans = storedPlans.filter((p) => p.id !== plan.id);
     const closes = campaign?.isOpen === true && plans.length === 0;
     Alert.alert(
-      "Retirer la formule ?",
+      "Retirer le tarif ?",
       closes
-        ? "C'est votre dernière formule : les adhésions seront fermées. Celles déjà prises sont conservées."
-        : "Vos membres ne pourront plus la choisir. Les adhésions déjà prises sont conservées.",
+        ? "C'est votre dernier tarif : les adhésions seront fermées. Celles déjà prises sont conservées."
+        : "Vos membres ne pourront plus le choisir. Les adhésions déjà prises sont conservées.",
       [
         { text: "Annuler", style: "cancel" },
         {
@@ -123,7 +123,7 @@ export const ClubMembershipsScreen = () => {
             savePlans(plans, !closes && campaign?.isOpen === true)
               .then(() => {
                 close();
-                announce("Formule retirée");
+                announce("Tarif retiré");
               })
               .catch(showError);
           },

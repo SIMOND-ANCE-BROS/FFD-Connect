@@ -49,10 +49,14 @@ export function MembershipCampaignCard({
       </View>
       <AppText variant="caption" style={{ color: theme.textSecondary }}>
         {isOpen
-          ? "Vos membres voient ces formules dans l'onglet Carrière et choisissent la leur."
+          ? "Vos membres voient ces tarifs dans l'onglet Carrière et choisissent le leur."
           : plans.length === 0
-            ? "Ajoutez vos formules, puis ouvrez les adhésions à vos membres."
-            : "Vos membres ne voient pas encore ces formules."}
+            ? "Ajoutez vos tarifs d'adhésion, puis ouvrez les adhésions à vos membres."
+            : "Vos membres ne voient pas encore ces tarifs."}
+      </AppText>
+      <AppText variant="caption" style={{ color: theme.textSecondary }}>
+        Il s'agit de l'adhésion annuelle au club, pas des cours : ils ne se
+        gèrent pas dans cette application.
       </AppText>
 
       {plans.map((plan) => (
@@ -67,7 +71,7 @@ export function MembershipCampaignCard({
             formatPrice(plan.priceCents),
             plan.description,
           ])}
-          accessibilityHint="Modifie ou retire la formule"
+          accessibilityHint="Modifie ou retire le tarif"
           testID={`membership-plan-${plan.id}`}
         >
           <View style={styles.flex1}>
@@ -91,12 +95,12 @@ export function MembershipCampaignCard({
         <AppButton
           variant="outline"
           size="compact"
-          title="Ajouter une formule"
+          title="Ajouter un tarif"
           icon={<Plus size={16} color={theme.primary} />}
           disabled={busy}
           onPress={() => onEditPlan(null)}
           testID="membership-add-plan"
-          accessibilityHint="Ouvre le formulaire d'une formule"
+          accessibilityHint="Ouvre le formulaire d'un tarif"
         />
         {(isOpen || plans.length > 0) && (
           <AppButton
@@ -109,8 +113,8 @@ export function MembershipCampaignCard({
             testID="membership-toggle-open"
             accessibilityHint={
               isOpen
-                ? "Vos membres ne pourront plus choisir de formule"
-                : "Vos membres pourront choisir une formule"
+                ? "Vos membres ne pourront plus choisir de tarif"
+                : "Vos membres pourront choisir un tarif"
             }
           />
         )}

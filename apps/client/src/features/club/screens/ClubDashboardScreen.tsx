@@ -686,7 +686,7 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
         <MenuRow
           icon={IdCard}
           label="Adhésions"
-          subtitle="Formules, règlements et rentrée"
+          subtitle="Adhésion annuelle au club et règlements"
           color="#00897B"
           onPress={() => navigateTo("ClubMemberships")}
           testID="club-dashboard-memberships-row"

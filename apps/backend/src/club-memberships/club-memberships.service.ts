@@ -49,12 +49,12 @@ export class ClubMembershipsService {
     }
     if (input.isOpen && input.plans.length === 0) {
       throw new BadRequestException(
-        "Ajoutez au moins une formule avant d'ouvrir les adhésions.",
+        "Ajoutez au moins un tarif avant d'ouvrir les adhésions.",
       );
     }
     const keptIds = input.plans.flatMap((plan) => plan.id ?? []);
     if (new Set(keptIds).size !== keptIds.length) {
-      throw new BadRequestException("Une formule apparaît deux fois.");
+      throw new BadRequestException("Un tarif apparaît deux fois.");
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -250,7 +250,7 @@ export class ClubMembershipsService {
   ) {
     const plan = plans.find((candidate) => candidate.id === planId);
     if (!plan) {
-      throw new BadRequestException("Cette formule n'est plus proposée.");
+      throw new BadRequestException("Ce tarif n'est plus proposé.");
     }
     return {
       planId: plan.id,

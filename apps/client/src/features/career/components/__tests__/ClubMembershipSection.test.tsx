@@ -20,7 +20,7 @@ const campaign = (
   season: 2026,
   isOpen: true,
   plans: [
-    { id: "p1", label: "Adulte", description: "Deux cours", priceCents: 25000 },
+    { id: "p1", label: "Adulte", description: "Dès 18 ans", priceCents: 25000 },
     { id: "p2", label: "Jeune", description: null, priceCents: 0 },
   ],
   membership: null,

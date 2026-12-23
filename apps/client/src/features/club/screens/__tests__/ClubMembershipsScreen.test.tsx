@@ -155,7 +155,7 @@ describe("ClubMembershipsScreen (#647)", () => {
     await fireEvent.press(await ui.findByTestId("membership-plan-p1"));
     await fireEvent.changeText(
       ui.getByTestId("membership-plan-description"),
-      "Deux cours",
+      "Dès 18 ans",
     );
     await fireEvent.press(ui.getByTestId("membership-plan-modal-submit"));
     await waitFor(() =>
@@ -165,7 +165,7 @@ describe("ClubMembershipsScreen (#647)", () => {
           {
             id: "p1",
             label: "Adulte",
-            description: "Deux cours",
+            description: "Dès 18 ans",
             priceCents: 25000,
           },
         ],
@@ -232,7 +232,7 @@ describe("ClubMembershipsScreen (#647)", () => {
     api.getCampaign.mockResolvedValue({ season, isOpen: false, plans: [] });
     const ui = await show();
     await fireEvent.press(await ui.findByTestId("membership-member-m3"));
-    ui.getByText("Ajoutez d'abord une formule d'adhésion.");
+    ui.getByText("Ajoutez d'abord un tarif d'adhésion.");
     expect(ui.queryByTestId("membership-toggle-open")).toBeNull();
   });
 
