@@ -1,8 +1,9 @@
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 import React from "react";
 import * as ReactNative from "react-native";
 import { Platform } from "react-native";
+import { Gesture } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   getTabItemMetrics,
@@ -135,6 +136,41 @@ describe("FloatingGlassTabBar", () => {
         dims.mockRestore();
       }
     });
+  });
+
+  // Slots have different widths, so the drag must follow their real positions.
+  it.each([
+    ["the closest tab", (distance: number) => distance * 0.6, "Settings"],
+    ["the last tab past the end", () => 5000, "Settings"],
+    ["the starting tab on a short drag", (d: number) => d * 0.4, null],
+  ])("drags the capsule and settles on %s", async (_, drag, expected) => {
+    const panSpy = jest.spyOn(Gesture, "Pan");
+    const props = buildProps();
+    try {
+      await render(
+        <TabBarWithTransition {...props} onIndexChange={jest.fn()} />,
+      );
+      const pan = panSpy.mock.results[0].value as Record<
+        "onBegin" | "onUpdate" | "onEnd" | "onFinalize",
+        jest.Mock
+      >;
+      const { slots } = getTabLayout(["Compétitions", "Réglages"], 208);
+
+      await act(async () => {
+        pan.onBegin.mock.calls[0][0]();
+        pan.onUpdate.mock.calls[0][0]({ translationX: drag(slots[1].x) });
+        pan.onEnd.mock.calls[0][0]();
+        pan.onFinalize.mock.calls[0][0]();
+      });
+
+      if (expected) {
+        expect(props.navigation.navigate).toHaveBeenCalledWith(expected);
+      } else {
+        expect(props.navigation.navigate).not.toHaveBeenCalled();
+      }
+    } finally {
+      panSpy.mockRestore();
+    }
   });
 
   describe("getTabLayout", () => {
