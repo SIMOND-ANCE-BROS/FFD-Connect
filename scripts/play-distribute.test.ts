@@ -18,6 +18,7 @@ import {
   normalizeNotes,
   parseFlags,
   PLAY_NOTES_MAX,
+  retryTransient,
   type PlayTrack,
   withNotes,
 } from './play-distribute';
@@ -151,5 +152,37 @@ test('isFatalPlayError : droits et cle = definitif, 429/5xx/reseau = passager', 
   assert.ok(!isFatalPlayError('fetch failed'));
 });
 
-console.log(failures === 0 ? '\n✓ tous les tests passent\n' : `\n✗ ${failures} test(s) en echec\n`);
-process.exit(failures === 0 ? 0 : 1);
+async function testRetryTransient() {
+  const runs = async (errors: string[], attempts = 3) => {
+    let calls = 0;
+    const outcome = await retryTransient(
+      async () => {
+        const message = errors[calls++];
+        if (message) throw new Error(message);
+        return 'ok';
+      },
+      { attempts, delayMs: 0 },
+    ).catch((error: Error) => error.message);
+    return { calls, outcome };
+  };
+  const unavailable = 'Play GET /edits/1/tracks/alpha → 503: UNAVAILABLE';
+  const denied = 'Play POST /edits → 403: PERMISSION_DENIED';
+
+  const recovered = await runs([unavailable, unavailable]);
+  const fatal = await runs([denied]);
+  const exhausted = await runs([unavailable, unavailable, unavailable]);
+
+  test('retryTransient : une panne passagere est rejouee', () =>
+    assert.deepStrictEqual(recovered, { calls: 3, outcome: 'ok' }));
+  test('retryTransient : une erreur definitive sort au premier essai', () =>
+    assert.deepStrictEqual(fatal, { calls: 1, outcome: denied }));
+  test("retryTransient : s'arrete au nombre d'essais prevu", () =>
+    assert.deepStrictEqual(exhausted, { calls: 3, outcome: unavailable }));
+}
+
+void testRetryTransient().then(() => {
+  console.log(
+    failures === 0 ? '\n✓ tous les tests passent\n' : `\n✗ ${failures} test(s) en echec\n`,
+  );
+  process.exit(failures === 0 ? 0 : 1);
+});

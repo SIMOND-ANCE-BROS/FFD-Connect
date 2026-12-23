@@ -251,6 +251,26 @@ export function isFatalPlayError(message: string): boolean {
   );
 }
 
+/**
+ * Rejoue `fn` tant que l'erreur est passagere (429, 5xx, reseau), avec une
+ * pause entre deux essais. Une erreur definitive sort tout de suite.
+ */
+export async function retryTransient<T>(
+  fn: () => Promise<T>,
+  { attempts = 5, delayMs = 30_000 }: { attempts?: number; delayMs?: number } = {},
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (attempt >= attempts || isFatalPlayError(message)) throw error;
+      console.log(`… erreur passagere de l'API Play, nouvel essai : ${message}`);
+      await sleep(delayMs);
+    }
+  }
+}
+
 async function waitForRelease(api: Api, options: Options): Promise<void> {
   const deadline = Date.now() + options.timeoutMin * 60_000;
   for (;;) {
@@ -293,27 +313,30 @@ async function main(): Promise<void> {
     return;
   }
 
-  await inEdit(api, async (editId) => {
-    const track = (await api(`/edits/${editId}/tracks/${options.track}`)) as PlayTrack;
-    await api(`/edits/${editId}/tracks/${options.track}`, {
-      method: 'PUT',
-      body: JSON.stringify(withNotes(track, options.versionCode, options.language, notes)),
-    });
-    try {
-      await api(`/edits/${editId}:commit`, { method: 'POST' });
-    } catch (error) {
-      // Une modification en attente dans la Play Console (refusee, ou a
-      // envoyer a la main) bloque tout commit « envoye en revue » : on valide
-      // sans envoi, et il faut alors l'envoyer depuis la Console.
-      const message = error instanceof Error ? error.message : String(error);
-      if (!/changesNotSentForReview/i.test(message)) throw error;
-      await api(`/edits/${editId}:commit?changesNotSentForReview=true`, { method: 'POST' });
-      console.log(
-        '::warning::Notes enregistrees SANS envoi en revue (modification en attente dans la ' +
-          'Play Console) : Play Console → Vue d ensemble de la publication → Envoyer en revue',
-      );
-    }
-  });
+  // Poser les memes notes deux fois est sans effet : tout le bloc se rejoue.
+  await retryTransient(() =>
+    inEdit(api, async (editId) => {
+      const track = (await api(`/edits/${editId}/tracks/${options.track}`)) as PlayTrack;
+      await api(`/edits/${editId}/tracks/${options.track}`, {
+        method: 'PUT',
+        body: JSON.stringify(withNotes(track, options.versionCode, options.language, notes)),
+      });
+      try {
+        await api(`/edits/${editId}:commit`, { method: 'POST' });
+      } catch (error) {
+        // Une modification en attente dans la Play Console (refusee, ou a
+        // envoyer a la main) bloque tout commit « envoye en revue » : on valide
+        // sans envoi, et il faut alors l'envoyer depuis la Console.
+        const message = error instanceof Error ? error.message : String(error);
+        if (!/changesNotSentForReview/i.test(message)) throw error;
+        await api(`/edits/${editId}:commit?changesNotSentForReview=true`, { method: 'POST' });
+        console.log(
+          '::warning::Notes enregistrees SANS envoi en revue (modification en attente dans la ' +
+            'Play Console) : Play Console → Vue d ensemble de la publication → Envoyer en revue',
+        );
+      }
+    }),
+  );
   console.log(`✓ Notes de version renseignees (${options.language}, ${notes.length} car.)`);
 }
 
