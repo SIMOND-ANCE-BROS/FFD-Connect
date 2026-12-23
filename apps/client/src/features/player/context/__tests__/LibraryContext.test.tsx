@@ -1,4 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
+import {
+  deleteAsync,
+  readAsStringAsync,
+  writeAsStringAsync,
+} from "expo-file-system/legacy";
 import React from "react";
 import { runSessionEndCleanups } from "../../../../services/sessionCleanup";
 import { useAuthStore } from "../../../../stores/auth.store";
@@ -6,6 +11,21 @@ import { useLibrarySyncStore } from "../../../../stores/librarySync.store";
 import { TrackRepository } from "../../services/TrackRepository";
 import { LibraryProvider, useLibrary } from "../LibraryContext";
 import { TrackProvider } from "../TrackContext";
+
+// No wait before the extra try of a failed background page.
+jest.mock("../../../../config", () => ({
+  ...jest.requireActual<object>("../../../../config"),
+  LIBRARY_PAGE_RETRY_DELAY_MS: 0,
+}));
+
+jest.mock("expo-file-system/legacy", () => ({
+  documentDirectory: "file:///document/",
+  cacheDirectory: "file:///cache/",
+  getInfoAsync: jest.fn().mockResolvedValue({ exists: false }),
+  readAsStringAsync: jest.fn().mockRejectedValue(new Error("no such file")),
+  writeAsStringAsync: jest.fn().mockResolvedValue(undefined),
+  deleteAsync: jest.fn().mockResolvedValue(undefined),
+}));
 
 jest.mock("@sentry/react-native", () => ({
   addBreadcrumb: jest.fn(),
@@ -364,9 +384,15 @@ describe("LibraryContext", () => {
       await waitFor(() =>
         expect(mockRepo.getTracksPage).toHaveBeenCalledTimes(3),
       );
-      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(1, 0, 100);
-      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(2, 100, 100);
-      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(3, 200, 100);
+      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(1, 0, 100, {
+        background: true,
+      });
+      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(2, 100, 100, {
+        background: true,
+      });
+      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(3, 200, 100, {
+        background: true,
+      });
       await waitFor(() =>
         expect(useLibrarySyncStore.getState().loadedVersion).toBe(1),
       );
@@ -379,6 +405,7 @@ describe("LibraryContext", () => {
       (mockRepo.getTracksPage as jest.Mock)
         .mockImplementation(pageImpl(100))
         .mockImplementationOnce(pageImpl(100))
+        .mockRejectedValueOnce(new Error("réseau"))
         .mockRejectedValueOnce(new Error("réseau"));
       const { result } = await renderHook(() => useLibrary(), { wrapper });
       await act(async () => {
@@ -468,9 +495,15 @@ describe("LibraryContext", () => {
       await waitFor(() => expect(result.current.allTracks).toHaveLength(250));
       await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
       expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(1, 0, 30);
-      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(2, 30, 100);
-      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(3, 130, 100);
-      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(4, 230, 100);
+      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(2, 30, 100, {
+        background: true,
+      });
+      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(3, 130, 100, {
+        background: true,
+      });
+      expect(mockRepo.getTracksPage).toHaveBeenNthCalledWith(4, 230, 100, {
+        background: true,
+      });
       expect(mockRepo.getTracksPage).toHaveBeenCalledTimes(4);
       expect(result.current.hasMore).toBe(false);
       expect(new Set(result.current.allTracks.map((t) => t.id)).size).toBe(250);
@@ -520,11 +553,14 @@ describe("LibraryContext", () => {
     });
 
     it("keeps the loaded tracks when a background page fails, and lets loadMore resume", async () => {
-      (mockRepo.getTracksPage as jest.Mock)
-        .mockImplementation(pageImpl(300))
-        .mockImplementationOnce(pageImpl(300))
-        .mockImplementationOnce(pageImpl(300))
-        .mockRejectedValueOnce(new Error("Network Error"));
+      // The page at 130 stays down; the next one lands but leaves a hole, so
+      // it is not shown.
+      (mockRepo.getTracksPage as jest.Mock).mockImplementation(
+        (skip: number, take: number) =>
+          skip === 130
+            ? Promise.reject(new Error("Network Error"))
+            : pageImpl(300)(skip, take),
+      );
       const { result } = await renderHook(() => useLibrary(), { wrapper });
 
       await act(async () => {
@@ -532,15 +568,64 @@ describe("LibraryContext", () => {
       });
       await waitFor(() => expect(result.current.allTracks).toHaveLength(130));
       await waitFor(() => expect(result.current.isLoadingMore).toBe(false));
-      expect(mockRepo.getTracksPage).toHaveBeenCalledTimes(3);
+      expect(result.current.allTracks).toHaveLength(130);
       expect(result.current.hasMore).toBe(true);
+      expect(writeAsStringAsync).not.toHaveBeenCalled();
 
       (mockRepo.getTracksPage as jest.Mock).mockClear();
+      (mockRepo.getTracksPage as jest.Mock).mockImplementation(pageImpl(300));
       await act(async () => {
         await result.current.loadMore();
       });
       expect(mockRepo.getTracksPage).toHaveBeenCalledWith(130, 30);
       expect(result.current.allTracks).toHaveLength(160);
+    });
+
+    it("requests the remaining pages together and shows them in order", async () => {
+      const pending = new Map<number, () => void>();
+      (mockRepo.getTracksPage as jest.Mock).mockImplementation(
+        (skip: number, take: number) =>
+          skip === 0
+            ? pageImpl(330)(skip, take)
+            : new Promise((resolve) => {
+                pending.set(skip, () => resolve(page(330, skip, take)));
+              }),
+      );
+      const { result } = await renderHook(() => useLibrary(), { wrapper });
+      await act(async () => {
+        await result.current.reloadLibrary();
+      });
+      expect([...pending.keys()]).toEqual([30, 130, 230]);
+
+      // The last page lands first: held back, the list has no hole.
+      await act(async () => {
+        pending.get(230)?.();
+        await Promise.resolve();
+      });
+      expect(result.current.allTracks).toHaveLength(30);
+
+      await act(async () => {
+        pending.get(30)?.();
+        pending.get(130)?.();
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(result.current.allTracks).toHaveLength(330));
+      expect(result.current.allTracks.map((t) => Number(t.id))).toEqual(
+        Array.from({ length: 330 }, (_, i) => i + 1),
+      );
+    });
+
+    it("tries a failed background page once more", async () => {
+      (mockRepo.getTracksPage as jest.Mock)
+        .mockImplementation(pageImpl(130))
+        .mockImplementationOnce(pageImpl(130))
+        .mockRejectedValueOnce(new Error("Network Error"));
+      const { result } = await renderHook(() => useLibrary(), { wrapper });
+      await act(async () => {
+        await result.current.reloadLibrary();
+      });
+      await waitFor(() => expect(result.current.allTracks).toHaveLength(130));
+      expect(result.current.hasMore).toBe(false);
     });
 
     it("drops a background page that lands after a reload", async () => {
@@ -603,6 +688,88 @@ describe("LibraryContext", () => {
       expect(result.current.allTracks).toHaveLength(0);
       expect(result.current.isInitialLoading).toBe(true);
       expect(mockRepo.getTracksPage).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("copie gardée sur l'appareil (#967)", () => {
+    const saved = [{ ...mockTracks[0], title: "Saved Track" }];
+    afterEach(() => {
+      (readAsStringAsync as jest.Mock)
+        .mockReset()
+        .mockRejectedValue(new Error("no such file"));
+    });
+
+    it("shows the saved library before the server answers, then replaces it", async () => {
+      (readAsStringAsync as jest.Mock).mockResolvedValue(JSON.stringify(saved));
+      let answer: (v: unknown) => void = () => {};
+      (mockRepo.getTracksPage as jest.Mock).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const { result } = await renderHook(() => useLibrary(), { wrapper });
+      let pending: Promise<void> = Promise.resolve();
+      await act(async () => {
+        pending = result.current.reloadLibrary();
+      });
+      await waitFor(() =>
+        expect(result.current.allTracks.map((t) => t.title)).toEqual([
+          "Saved Track",
+        ]),
+      );
+      expect(result.current.isInitialLoading).toBe(false);
+      expect(useLibrarySyncStore.getState().loadedAt).toBe(0);
+      // Background request: a sleeping server is woken without the overlay.
+      expect(mockRepo.getTracksPage).toHaveBeenCalledWith(0, 100, {
+        background: true,
+      });
+
+      await act(async () => {
+        answer({ tracks: mockTracks, hasMore: false, total: 2 });
+        await pending;
+      });
+      expect(result.current.allTracks.map((t) => t.title)).toEqual([
+        "Latin Track",
+        "Standard Track",
+      ]);
+      expect(writeAsStringAsync).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the saved library when the server cannot be reached", async () => {
+      (readAsStringAsync as jest.Mock).mockResolvedValue(JSON.stringify(saved));
+      (mockRepo.getTracksPage as jest.Mock).mockRejectedValue(
+        new Error("Network Error"),
+      );
+      const { result } = await renderHook(() => useLibrary(), { wrapper });
+      await act(async () => {
+        await result.current.reloadLibrary();
+      });
+      expect(result.current.allTracks).toHaveLength(1);
+      // Never confirmed by the server: retried on the next focus.
+      expect(useLibrarySyncStore.getState().loadedAt).toBe(0);
+    });
+
+    it("ignores an unreadable copy", async () => {
+      (readAsStringAsync as jest.Mock).mockResolvedValue("{broken");
+      const { result } = await renderHook(() => useLibrary(), { wrapper });
+      await act(async () => {
+        await result.current.reloadLibrary();
+      });
+      expect(result.current.allTracks).toHaveLength(2);
+    });
+
+    it("removes the saved library when the session ends", async () => {
+      await renderHook(() => useLibrary(), { wrapper });
+      await act(async () => {
+        await runSessionEndCleanups();
+      });
+      await waitFor(() =>
+        expect(deleteAsync).toHaveBeenCalledWith(
+          expect.stringContaining("music_library"),
+          { idempotent: true },
+        ),
+      );
     });
   });
 

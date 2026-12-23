@@ -19,6 +19,12 @@ import { TrackProvider } from "../../context/TrackContext";
 import { TrackRepository } from "../../services/TrackRepository";
 import { useLibraryLogic } from "../useLibraryLogic";
 
+// No wait before the extra try of a failed background page.
+jest.mock("../../../../config", () => ({
+  ...jest.requireActual<object>("../../../../config"),
+  LIBRARY_PAGE_RETRY_DELAY_MS: 0,
+}));
+
 jest.mock("@sentry/react-native", () => ({
   addBreadcrumb: jest.fn(),
   captureException: jest.fn(),
@@ -111,7 +117,12 @@ describe("useLibraryLogic — stale library + scrolling (#584)", () => {
     // stays at its first 30 tracks and scrolling (loadMore) pages it.
     (mockRepo.getTracksPage as jest.Mock)
       .mockImplementationOnce(servePage)
-      .mockRejectedValueOnce(new Error("Network Error"));
+      // Every page of the fill, first try and extra try.
+      .mockImplementation((skip: number, take: number) =>
+        skip === 0
+          ? servePage(skip, take)
+          : Promise.reject(new Error("Network Error")),
+      );
     const navigation = createMockNavigation();
     const { result } = await renderHook(() => useLibraryLogic({ navigation }), {
       wrapper,
@@ -177,5 +188,71 @@ describe("useLibraryLogic — stale library + scrolling (#584)", () => {
       });
     }
     expect(reloadCalls()).toBe(1);
+  });
+
+  it("reloads on the next focus a library whose fill was cut short (#967)", async () => {
+    (mockRepo.getTracksPage as jest.Mock).mockImplementation(
+      (skip: number, take: number) =>
+        skip === 0
+          ? servePage(skip, take)
+          : Promise.reject(new Error("Network Error")),
+    );
+    const navigation = createMockNavigation();
+    const { result } = await renderHook(() => useLibraryLogic({ navigation }), {
+      wrapper,
+    });
+    await waitFor(() =>
+      expect(result.current.state.allTracks).toHaveLength(30),
+    );
+    await waitFor(() => expect(result.current.state.isLoadingMore).toBe(false));
+
+    (mockRepo.getTracksPage as jest.Mock).mockImplementation(servePage);
+    await act(() => {
+      mockRefocus();
+    });
+    await waitFor(() =>
+      expect(result.current.state.allTracks).toHaveLength(TOTAL),
+    );
+  });
+
+  it("an open dance receives the titles that load after it was opened (#967)", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    (mockRepo.getTracksPage as jest.Mock).mockImplementation(
+      async (skip: number, take: number) => {
+        if (skip > 0) await gate;
+        const page = await servePage(skip, take);
+        return {
+          ...page,
+          tracks: page.tracks.map((t) => ({ ...t, style: "Rumba" })),
+        };
+      },
+    );
+    const navigation = createMockNavigation();
+    const { result } = await renderHook(() => useLibraryLogic({ navigation }), {
+      wrapper,
+    });
+    await act(() => {
+      result.current.actions.setActiveTab("style");
+    });
+    await waitFor(() =>
+      expect(result.current.state.sections[0]?.title).toBe("RUMBA"),
+    );
+    await act(() => {
+      result.current.actions.handleSectionPress(
+        result.current.state.sections[0],
+      );
+    });
+    expect(result.current.state.displayData).toHaveLength(30);
+
+    await act(async () => {
+      release();
+      await gate;
+    });
+    await waitFor(() =>
+      expect(result.current.state.displayData).toHaveLength(TOTAL),
+    );
   });
 });

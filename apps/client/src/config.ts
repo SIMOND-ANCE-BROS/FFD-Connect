@@ -59,6 +59,9 @@ export const API_RETRY_MAX_RETRIES = 2;
 /** Délai initial en ms entre deux tentatives de retry */
 export const API_RETRY_INITIAL_DELAY_MS = 1000;
 
+/** Wait before the one extra try of a failed background library page (#967). */
+export const LIBRARY_PAGE_RETRY_DELAY_MS = 3000;
+
 /** URL de l'API en production (builds Expo/EAS)
  *  Priorité:
  *  - EXPO_PUBLIC_API_URL (EAS / Expo)

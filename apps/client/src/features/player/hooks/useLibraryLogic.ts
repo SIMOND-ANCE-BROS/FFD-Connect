@@ -1,5 +1,5 @@
 import { NavigationProp, useFocusEffect } from "@react-navigation/native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RootStackParamList } from "../../../navigation/types";
 import {
   isLibraryStale,
@@ -9,6 +9,10 @@ import { createLogger } from "../../../utils/logger";
 import { useAuthRepository } from "../../auth/context/AuthContext";
 import { useLibrary } from "../context/LibraryContext";
 import { TrackData, usePlayer } from "../context/PlayerContext";
+import {
+  danceSectionTitle,
+  isHiddenFromLibrary,
+} from "../utils/librarySections";
 import type { QueueAddResult } from "../utils/queueOps";
 
 const logger = createLogger("useLibraryLogic");
@@ -60,18 +64,25 @@ export const useLibraryLogic = ({ navigation }: UseLibraryLogicProps) => {
   // full reload, which dropped the in-flight pages → ~75 GET /tracks → 429.
   const sectionsCountRef = useRef(sections.length);
   const isLoadingMoreRef = useRef(isLoadingMore);
+  const hasMoreRef = useRef(hasMore);
   useEffect(() => {
     sectionsCountRef.current = sections.length;
     isLoadingMoreRef.current = isLoadingMore;
-  }, [sections.length, isLoadingMore]);
+    hasMoreRef.current = hasMore;
+  }, [sections.length, isLoadingMore, hasMore]);
   // A focus reload still in flight: refocusing must not start another one.
   const focusReloadInFlightRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (focusReloadInFlightRef.current || isLoadingMoreRef.current) return;
+      const sync = useLibrarySyncStore.getState();
       if (
         sectionsCountRef.current === 0 ||
-        isLibraryStale(useLibrarySyncStore.getState(), Date.now())
+        // Only the copy saved on the device is shown, or the background fill
+        // was cut short: dances may be missing (#967).
+        sync.loadedAt === 0 ||
+        hasMoreRef.current ||
+        isLibraryStale(sync, Date.now())
       ) {
         focusReloadInFlightRef.current = true;
         reloadLibrary()
@@ -139,9 +150,22 @@ export const useLibraryLogic = ({ navigation }: UseLibraryLogicProps) => {
     );
   };
 
+  // Titles of the open dance, read from the library as it is now: a dance
+  // opened while the catalogue was still loading used to stay frozen on the
+  // titles it had when it was opened (#967).
+  const openSectionTracks = useMemo(() => {
+    if (!selectedSection) return [];
+    const live = allTracks.filter(
+      (t) =>
+        danceSectionTitle(t) === selectedSection.title &&
+        !isHiddenFromLibrary(t),
+    );
+    return live.length > 0 ? live : selectedSection.data;
+  }, [selectedSection, allTracks]);
+
   const getDisplayData = (): TrackData[] => {
     // Dans une danse ouverte : on garde ses titres mais on applique la recherche.
-    if (selectedSection) return selectedSection.data.filter(matchesQuery);
+    if (selectedSection) return openSectionTracks.filter(matchesQuery);
     // `sections` est déjà filtré par la recherche (et masque Ambiance) dans
     // LibraryContext. On l'aplatit pour la vue liste au lieu de repartir de
     // `allTracks` (non filtré) — sinon la recherche ne filtre pas l'onglet Tout.

@@ -103,7 +103,9 @@ export class TracksService {
       this.prisma.track.count({ where }),
       this.prisma.track.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        // `id` breaks ties: a bulk import shares its createdAt values, and
+        // without a total order two pages may repeat or miss a track (#967).
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip,
         take,
         select: TRACK_BASE_SELECT,

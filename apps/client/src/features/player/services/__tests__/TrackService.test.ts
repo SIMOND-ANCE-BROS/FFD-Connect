@@ -63,6 +63,20 @@ describe("TrackService", () => {
       expect(result.total).toBe(50);
     });
 
+    it("asks for a silent wake on a background refresh (#967)", async () => {
+      mockApi.get.mockResolvedValue({
+        data: {
+          data: [],
+          meta: { total: 0, skip: 0, take: 100, hasMore: false },
+        },
+      });
+      await service.getTracksPage(0, 100, { background: true });
+      expect(mockApi.get).toHaveBeenCalledWith("/tracks", {
+        params: { skip: 0, take: 100 },
+        _silentWake: true,
+      });
+    });
+
     it("propagates API errors", async () => {
       mockApi.get.mockRejectedValue(new Error("Network error"));
       await expect(service.getTracksPage(0, 30)).rejects.toThrow(

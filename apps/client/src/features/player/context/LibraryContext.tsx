@@ -19,7 +19,17 @@ import {
   syncFavoriteDownloads,
 } from "../services/TrackOfflineService";
 import { Track } from "../services/TrackRepository";
+import {
+  clearLibraryCache,
+  readLibraryCache,
+  writeLibraryCache,
+} from "../services/libraryCache";
+import { fetchTrackPages } from "../services/trackCatalogue";
 import { toTrackData } from "../services/trackMapping";
+import {
+  danceSectionTitle,
+  isHiddenFromLibrary,
+} from "../utils/librarySections";
 import { TrackData } from "./PlayerContext";
 import { useTrackRepository } from "./TrackContext";
 
@@ -31,8 +41,6 @@ export interface LibrarySection {
 }
 
 const LIBRARY_PAGE_SIZE = 30;
-/** Backend cap on `take` for GET /tracks (PaginationParamsDto `@Max(100)`). */
-const MAX_TRACKS_TAKE = 100;
 
 export interface LibraryContextType {
   sections: LibrarySection[];
@@ -121,11 +129,7 @@ export const LibraryProvider = ({
       // 1. Filter first
       const filtered = tracks.filter((t) => {
         // Hide Ambiance from Library UI (by style or artist)
-        const isAmbiance =
-          t.style?.toLowerCase() === "ambiance" ||
-          t.artist.toLowerCase() === "ambiance";
-
-        if (isAmbiance) return false;
+        if (isHiddenFromLibrary(t)) return false;
 
         const query = searchQuery.toLowerCase();
         return (
@@ -143,7 +147,7 @@ export const LibraryProvider = ({
         let key = "Tous les titres";
 
         if (groupBy === "style") {
-          key = track.style ? track.style.toUpperCase() : "AUTRES";
+          key = danceSectionTitle(track);
         } else if (groupBy === "artist") {
           key = track.artist || "Inconnu";
         }
@@ -172,36 +176,6 @@ export const LibraryProvider = ({
   const isFilling = useCallback(() => fillingRef.current !== null, []);
 
   /**
-   * Fetches pages of up to MAX_TRACKS_TAKE from `skip` until the backend says
-   * there is no more. `onPage` receives each page's new tracks (deduplicated
-   * against `seen`) and returns false to stop (superseded). Resolves with the
-   * last `hasMore` seen.
-   */
-  const fetchRemaining = useCallback(
-    async (
-      skip: number,
-      seen: Set<Track["id"]>,
-      onPage: (fresh: Track[]) => boolean,
-    ): Promise<boolean> => {
-      let offset = skip;
-      let more = true;
-      while (more) {
-        const page = await trackRepo.getTracksPage(offset, MAX_TRACKS_TAKE);
-        more = page.hasMore;
-        offset += page.tracks.length;
-        const fresh = page.tracks.filter((t) => !seen.has(t.id));
-        fresh.forEach((t) => seen.add(t.id));
-        if (!onPage(fresh)) return more;
-        // Guard against a backend that keeps answering hasMore with nothing
-        // new: stop instead of looping forever.
-        if (fresh.length === 0) break;
-      }
-      return more;
-    },
-    [trackRepo],
-  );
-
-  /**
    * Loads the rest of the library in the background after the first page
    * (#967): the « Danses » grid, search, filters, favourites and competition
    * mode all derive from the loaded tracks, so they need the whole catalogue,
@@ -211,26 +185,32 @@ export const LibraryProvider = ({
    * (loadMore) can resume later.
    */
   const fillLibrary = useCallback(
-    async (generation: number, loaded: Track[]) => {
+    async (generation: number, loaded: Track[], total: number) => {
+      const isCurrent = () => generation === generationRef.current;
       fillingRef.current = generation;
       setIsLoadingMore(true);
       try {
-        const more = await fetchRemaining(
-          loaded.length,
-          new Set(loaded.map((t) => t.id)),
-          (fresh) => {
-            if (generation !== generationRef.current) return false;
+        const all = [...loaded];
+        const seen = new Set(loaded.map((t) => t.id));
+        const more = await fetchTrackPages(trackRepo, {
+          skip: loaded.length,
+          total,
+          retry: { isCurrent },
+          onPage: (tracks) => {
+            if (!isCurrent()) return false;
+            const fresh = tracks.filter((t) => !seen.has(t.id));
+            fresh.forEach((t) => seen.add(t.id));
             if (fresh.length > 0) {
-              setRawTracks((prev) => {
-                const ids = new Set(prev.map((t) => t.id));
-                const added = fresh.filter((t) => !ids.has(t.id));
-                return added.length > 0 ? [...prev, ...added] : prev;
-              });
+              all.push(...fresh);
+              setRawTracks([...all]);
             }
             return true;
           },
-        );
-        if (generation === generationRef.current) setHasMore(more);
+        });
+        if (isCurrent()) {
+          setHasMore(more);
+          if (!more) void writeLibraryCache(all);
+        }
       } catch (e) {
         // Transient by nature (cold start, flaky network): a breadcrumb, not
         // a Sentry event. What is shown stays, hasMore stays true.
@@ -242,7 +222,7 @@ export const LibraryProvider = ({
         }
       }
     },
-    [fetchRemaining],
+    [trackRepo],
   );
 
   const loadLibrary = useCallback(async () => {
@@ -257,26 +237,42 @@ export const LibraryProvider = ({
         message: "Loading library",
         data: { backendUrl: BACKEND_URL ? "set" : "(vide)" },
       });
+      if (rawTracksRef.current.length === 0) {
+        // Show the catalogue saved on the device at once; the refresh below
+        // replaces it. `loadedAt` stays 0 until the server answered, so a
+        // failed refresh is tried again on the next focus.
+        const cached = await readLibraryCache();
+        if (generation !== generationRef.current) return;
+        if (cached.length > 0) {
+          rawTracksRef.current = cached;
+          setRawTracks(cached);
+          setHasMore(false);
+          setHasLoadedOnce(true);
+        }
+      }
       const tracks: Track[] = [];
       const seen = new Set<Track["id"]>();
-      let more: boolean;
-      if (rawTracksRef.current.length > 0) {
-        // Background refresh of a library already shown: fetch the whole
-        // catalogue (successive chunks, the backend caps `take`) before
-        // swapping it in, so the list never collapses under the user (#967).
-        more = await fetchRemaining(0, seen, (fresh) => {
-          tracks.push(...fresh);
-          return true;
-        });
-      } else {
-        // First paint: one small page; the rest is filled in the background.
-        const page = await trackRepo.getTracksPage(0, LIBRARY_PAGE_SIZE);
-        more = page.hasMore;
-        page.tracks.forEach((t) => {
+      const collect = (page: Track[]) => {
+        page.forEach((t) => {
           if (seen.has(t.id)) return;
           seen.add(t.id);
           tracks.push(t);
         });
+        return true;
+      };
+      let more: boolean;
+      let total = 0;
+      if (rawTracksRef.current.length > 0) {
+        // Background refresh of a library already shown: fetch the whole
+        // catalogue (chunks, the backend caps `take`) before swapping it in,
+        // so the list never collapses under the user (#967).
+        more = await fetchTrackPages(trackRepo, { skip: 0, onPage: collect });
+      } else {
+        // First paint: one small page; the rest is filled in the background.
+        const page = await trackRepo.getTracksPage(0, LIBRARY_PAGE_SIZE);
+        more = page.hasMore;
+        total = page.total;
+        collect(page.tracks);
       }
       // A newer reload superseded this one: let it win (its results are the
       // ones shown), but the server WAS reached with fresh data, so still mark
@@ -302,9 +298,10 @@ export const LibraryProvider = ({
       if (tracks.length === 0) {
         Sentry.captureMessage("Library empty (0 tracks from API)", "info");
       }
+      if (!more) void writeLibraryCache(tracks);
       // Not awaited: the first page is already on screen.
       if (more && tracks.length > 0) {
-        fillLibrary(committed, tracks).catch(() => {});
+        fillLibrary(committed, tracks, total).catch(() => {});
       }
     } catch (e) {
       logger.error("Failed to load library from backend", e);
@@ -326,7 +323,7 @@ export const LibraryProvider = ({
       setSections([]);
       setHasMore(false);
     }
-  }, [trackRepo, fetchRemaining, fillLibrary]);
+  }, [trackRepo, fillLibrary]);
 
   const loadMore = useCallback(async () => {
     // No "load more" before the first page landed: on an empty list
@@ -378,7 +375,9 @@ export const LibraryProvider = ({
   const resetLibrary = useCallback(() => {
     generationRef.current += 1;
     fillingRef.current = null;
+    void clearLibraryCache();
     setIsLoadingMore(false);
+    rawTracksRef.current = [];
     setRawTracks([]);
     setHasMore(true);
     setHasLoadedOnce(false);
