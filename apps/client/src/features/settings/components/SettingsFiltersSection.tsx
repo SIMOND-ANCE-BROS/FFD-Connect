@@ -113,7 +113,6 @@ export const SettingsFiltersSection: React.FC<SettingsFiltersSectionProps> = ({
             { label: "À venir", value: "UPCOMING" },
             { label: "En cours", value: "LIVE" },
             { label: "Passées", value: "PAST" },
-            { label: "Tout", value: "ALL" },
           ]}
         />
       </View>

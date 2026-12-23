@@ -25,6 +25,21 @@ export function getDeadlineDays(
   return days;
 }
 
+/**
+ * Inscriptions encore ouvertes, avec la même règle que le backend
+ * (`isRegistrationClosed`) : refusées une fois l'instant limite dépassé. Sans
+ * date limite (ou date illisible), elles sont considérées ouvertes.
+ * @param now injectable pour les tests.
+ */
+export function isRegistrationOpen(
+  deadline: string | undefined | null,
+  now: Date = new Date(),
+): boolean {
+  if (!deadline) return true;
+  const limit = new Date(deadline).getTime();
+  return Number.isNaN(limit) || now.getTime() <= limit;
+}
+
 /** Texte du compte à rebours (couleur gérée par l'appelant). */
 export function deadlineLabel(days: number): string {
   return days === 0
@@ -73,8 +88,7 @@ export function formatParisDate(dateIso: string): string {
  * stocké — qui peut être périmé (le backend laisse parfois un événement déjà
  * passé en `UPCOMING`). Source unique de vérité partagée par le filtre d'onglet
  * et le badge de la carte, pour qu'ils ne divergent jamais (#bug filtre/badge :
- * un `UPCOMING` daté dans le passé disparaissait de « À venir » ET de « Passées »,
- * tout en s'affichant « À VENIR » dans « Tout »).
+ * un `UPCOMING` daté dans le passé disparaissait de « À venir » ET de « Passées »).
  *
  * Règles :
  *  - `LIVE` explicite du backend → conservé (signal « en cours » fiable, une

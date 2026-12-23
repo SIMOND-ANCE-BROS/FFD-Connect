@@ -4,6 +4,7 @@ import {
   formatParisTime,
   getDeadlineDays,
   getEffectiveCompetitionStatus,
+  isRegistrationOpen,
   shouldShowParisLabel,
 } from "../competitionCard";
 
@@ -103,6 +104,19 @@ describe("getEffectiveCompetitionStatus", () => {
     expect(getEffectiveCompetitionStatus("UPCOMING", "pas-une-date", now)).toBe(
       "UPCOMING",
     );
+  });
+});
+
+describe("isRegistrationOpen", () => {
+  const now = new Date("2026-06-01T12:00:00Z");
+
+  it.each([
+    ["no deadline", null, true],
+    ["unreadable deadline", "pas-une-date", true],
+    ["exactly at the deadline", "2026-06-01T12:00:00Z", true],
+    ["just after the deadline", "2026-06-01T11:59:59Z", false],
+  ])("%s → %s", (_label, deadline, expected) => {
+    expect(isRegistrationOpen(deadline, now)).toBe(expected);
   });
 });
 

@@ -234,7 +234,6 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
       { label: "À venir", value: "UPCOMING" },
       { label: "En cours", value: "LIVE" },
       { label: "Passées", value: "PAST" },
-      { label: "Tout", value: "ALL" },
     ];
 
     return (
@@ -518,14 +517,14 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
       };
     }
     if (scope === "FOR_ME") {
-      // « Pour moi » = compétitions où vous êtes éligible ou déjà inscrit
-      // (pas seulement vos inscriptions) → formulation orientée éligibilité.
+      // « Pour moi » : à venir = inscription possible ou déjà faite, passées =
+      // vos inscriptions seulement.
       switch (statusFilter) {
         case "UPCOMING":
           return {
             title: "Rien pour vous",
             subtitle:
-              "Aucune compétition à venir ne correspond à votre profil.",
+              "Aucune compétition à venir ne vous est ouverte à l'inscription.",
           };
         case "LIVE":
           return {
@@ -536,12 +535,8 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         case "PAST":
           return {
             title: "Historique vide",
-            subtitle: "Aucune compétition passée ne correspond à votre profil.",
-          };
-        default:
-          return {
-            title: "Rien pour vous",
-            subtitle: "Aucune compétition ne correspond à votre profil.",
+            subtitle:
+              "Les compétitions où vous étiez inscrit s'afficheront ici.",
           };
       }
     } else {
@@ -560,11 +555,6 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           return {
             title: "Historique vide",
             subtitle: "Aucune compétition passée trouvée.",
-          };
-        default:
-          return {
-            title: "Aucun résultat",
-            subtitle: "Aucune compétition ne correspond à vos critères.",
           };
       }
     }
