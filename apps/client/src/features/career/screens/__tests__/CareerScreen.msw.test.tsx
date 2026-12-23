@@ -22,6 +22,7 @@ import { useCapabilityStore } from "../../../../stores/capability.store";
 jest.mock("../../hooks/useCareerLogic");
 jest.mock("../../hooks/useCareerUserLogic");
 jest.mock("../../hooks/usePartnerRequests");
+jest.mock("../../hooks/useMyClubMemberships");
 
 jest.mock("../../../../context/ThemeContext", () => ({
   useTheme: () =>
@@ -105,6 +106,11 @@ const { usePartnerRequests } = require("../../hooks/usePartnerRequests") as {
   usePartnerRequests: jest.Mock;
 };
 
+const { useMyClubMemberships } =
+  require("../../hooks/useMyClubMemberships") as {
+    useMyClubMemberships: jest.Mock;
+  };
+
 const makePartnerRequestsState = (overrides = {}) => ({
   requests: { sent: [], received: [] },
   isLoading: false,
@@ -118,6 +124,11 @@ const makePartnerRequestsState = (overrides = {}) => ({
 
 beforeEach(() => {
   usePartnerRequests.mockReturnValue(makePartnerRequestsState());
+  useMyClubMemberships.mockReturnValue({
+    campaigns: [],
+    refetch: jest.fn().mockResolvedValue(undefined),
+    choose: jest.fn(),
+  });
 });
 
 const makeCareerState = (overrides = {}) => ({
