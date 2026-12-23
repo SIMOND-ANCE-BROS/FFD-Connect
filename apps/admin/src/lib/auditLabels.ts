@@ -25,4 +25,10 @@ export const ACTION_LABELS: Record<AuditLogEntryDto['action'], string> = {
   LICENSE_RENEWAL_REJECT: 'Renouvellement refusé',
   COMPETITION_RESULTS_IMPORT: 'Import des résultats',
   COMPETITION_RESULTS_DELETE: "Suppression des résultats d'une épreuve",
+  DANCE_DOMAIN_CREATE: 'Ajout de domaine de danse',
+  DANCE_DOMAIN_UPDATE: 'Modification de domaine de danse',
+  DANCE_DOMAIN_DELETE: 'Suppression de domaine de danse',
+  DISCIPLINE_CREATE: 'Ajout de discipline',
+  DISCIPLINE_UPDATE: 'Modification de discipline',
+  DISCIPLINE_DELETE: 'Suppression de discipline',
 };

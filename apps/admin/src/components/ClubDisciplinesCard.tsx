@@ -39,7 +39,9 @@ export function ClubDisciplinesCard({ clubId }: { clubId: string }) {
   const value = draft ?? saved.map((d) => d.code);
   const groups = catalog.data.domains
     .map((domain) => {
-      const items = domain.disciplines.map((d) => ({ value: d.code, label: d.label }));
+      const items = domain.disciplines
+        .filter((d) => d.active)
+        .map((d) => ({ value: d.code, label: d.label }));
       // A discipline withdrawn from the catalogue stays visible on the clubs that have it.
       const withdrawn = saved.filter(
         (d) => d.domainCode === domain.code && !items.some((i) => i.value === d.code),

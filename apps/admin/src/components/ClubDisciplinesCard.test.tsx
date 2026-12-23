@@ -25,7 +25,7 @@ function setup(declared: boolean, disciplines = [LATIN]) {
 describe('ClubDisciplinesCard (#1025)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    vi.spyOn(sdk, 'disciplinesControllerGetCatalog').mockResolvedValue(
+    vi.spyOn(sdk, 'adminDisciplinesControllerGetCatalog').mockResolvedValue(
       ok({
         domains: [
           {
@@ -33,8 +33,9 @@ describe('ClubDisciplinesCard (#1025)', () => {
             label: 'Latines & standards',
             capabilities: [],
             disciplines: [
-              { ...LATIN, aliases: [] },
-              { ...STANDARD, aliases: [] },
+              { ...LATIN, active: true, aliases: [] },
+              { ...STANDARD, active: true, aliases: [] },
+              { code: 'OLD', label: 'Retirée', active: false, aliases: [] },
             ],
           },
         ],
@@ -53,6 +54,7 @@ describe('ClubDisciplinesCard (#1025)', () => {
     const button = await screen.findByRole('button', { name: 'Enregistrer les disciplines' });
     expect(button).toBeDisabled();
     await user.click(screen.getByRole('textbox', { name: /Disciplines proposées/ }));
+    expect(screen.queryByRole('option', { name: 'Retirée' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('option', { name: 'Danses standards' }));
     await user.click(button);
     expect(put).toHaveBeenCalledWith({

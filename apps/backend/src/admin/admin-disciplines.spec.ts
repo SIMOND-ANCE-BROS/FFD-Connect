@@ -158,8 +158,8 @@ describe("Admin discipline catalog (#1027)", () => {
       expect(audit.record).toHaveBeenCalledWith(
         prisma,
         expect.objectContaining({
-          before: { position: 3 },
-          after: { position: 1 },
+          before: { code: "EMPTY", position: 3 },
+          after: { code: "EMPTY", position: 1 },
         }),
       );
     });
@@ -263,8 +263,8 @@ describe("Admin discipline catalog (#1027)", () => {
         prisma,
         expect.objectContaining({
           action: "DISCIPLINE_UPDATE",
-          before: { active: true },
-          after: { active: false },
+          before: { code: "BOOGIE", active: true },
+          after: { code: "BOOGIE", active: false },
         }),
       );
       await expect(

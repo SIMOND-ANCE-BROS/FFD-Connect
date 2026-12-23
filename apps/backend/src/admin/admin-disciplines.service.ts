@@ -403,6 +403,8 @@ export class AdminDisciplinesService {
   ): Promise<void> {
     const diff = diffFields(before, after);
     if (!diff) return;
+    // An update names its target: the journal has no page to link to.
+    const target = "code" in after ? {} : { code: before.code };
     const targetType: AuditTargetType = action.startsWith("DANCE_DOMAIN")
       ? "DANCE_DOMAIN"
       : "DISCIPLINE";
@@ -411,7 +413,8 @@ export class AdminDisciplinesService {
       action,
       targetType,
       targetId,
-      ...diff,
+      before: { ...target, ...diff.before },
+      after: { ...target, ...diff.after },
     });
   }
 }
