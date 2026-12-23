@@ -44,6 +44,8 @@ describe("ListAuditLogQueryDto", () => {
       "TRACK",
       "LICENSE_RENEWAL",
       "COMPETITION",
+      "DANCE_DOMAIN",
+      "DISCIPLINE",
     ]);
   });
 });

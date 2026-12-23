@@ -1851,6 +1851,31 @@ export const danceDomainCatalogSelect = {
   // array, and the literals still narrow the result type.
 } satisfies Prisma.DanceDomainSelect;
 
+/** A discipline as managed from the back-office (#1027), with its usage. */
+export const adminDisciplineSelect = {
+  id: true,
+  code: true,
+  label: true,
+  position: true,
+  active: true,
+  aliases: true,
+  _count: { select: { clubs: true, users: true } },
+} as const;
+
+/** A dance domain of the back-office catalog: inactive disciplines included. */
+export const adminDanceDomainSelect = {
+  id: true,
+  code: true,
+  label: true,
+  position: true,
+  capabilities: true,
+  disciplines: {
+    orderBy: [{ position: "asc" }, { code: "asc" }],
+    select: adminDisciplineSelect,
+    take: DISCIPLINE_CATALOG_MAX_PER_DOMAIN,
+  },
+} satisfies Prisma.DanceDomainSelect;
+
 /**
  * Legacy discipline columns of a user (#1023): the source of the
  * `UserDiscipline` rows during the dual-write step (ADR-0026 §5, step 2).

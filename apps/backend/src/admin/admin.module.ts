@@ -4,6 +4,8 @@ import { UsersModule } from "../users/users.module";
 import { AdminAuditModule } from "./admin-audit.module";
 import { AdminClubDisciplinesController } from "./admin-club-disciplines.controller";
 import { AdminClubDisciplinesService } from "./admin-club-disciplines.service";
+import { AdminDisciplinesController } from "./admin-disciplines.controller";
+import { AdminDisciplinesService } from "./admin-disciplines.service";
 import { AdminClubsQueryService } from "./admin-clubs.query-service";
 import { AdminClubsService } from "./admin-clubs.service";
 import { AdminUsersQueryService } from "./admin-users.query-service";
@@ -20,12 +22,14 @@ import { AdminUserIdentifiersService } from "./admin-user-identifiers.service";
   controllers: [
     AdminController,
     AdminClubDisciplinesController,
+    AdminDisciplinesController,
     AdminStatsController,
   ],
   providers: [
     AdminClubDisciplinesService,
     AdminClubsQueryService,
     AdminClubsService,
+    AdminDisciplinesService,
     AdminReferenceService,
     AdminStatsQueryService,
     AdminUserAccountsService,
