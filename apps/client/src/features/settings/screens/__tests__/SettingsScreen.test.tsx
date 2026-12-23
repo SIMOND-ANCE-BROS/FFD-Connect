@@ -8,6 +8,15 @@ import { createMockScreenProps } from "../../../../utils/testUtils";
 import { SettingsScreen } from "../SettingsScreen";
 
 // Cloche de notifs = React Query → hors périmètre de ce test (testée à part).
+// Reads through React Query; covered by SettingsClubDisciplinesSection.test.tsx.
+jest.mock("../../hooks/useClubDisciplines", () => ({
+  useClubDisciplines: () => ({
+    disciplines: null,
+    domains: [],
+    saving: false,
+    save: jest.fn(),
+  }),
+}));
 jest.mock("../../../../components/NotificationBell", () => ({
   NotificationBell: () => null,
 }));

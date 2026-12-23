@@ -1,5 +1,6 @@
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import {
+  adminClubDisciplinesControllerGetClubDisciplines,
   adminControllerAuditLog,
   adminControllerClubOptions,
   adminControllerGetClub,
@@ -20,6 +21,7 @@ import {
   competitionsControllerFindAll,
   competitionsControllerFindOne,
   competitionsControllerGetProgram,
+  disciplinesControllerGetCatalog,
   trackCorrectionsControllerFindOne,
   trackCorrectionsControllerList,
   trackCorrectionsControllerPendingCount,
@@ -76,6 +78,20 @@ export const clubOptionsQuery = (includeId?: string | null) =>
       unwrap(adminControllerClubOptions(includeId ? { query: { includeId } } : undefined)),
     staleTime: 5 * 60_000,
   });
+
+/** Disciplines and capabilities of a club (#1025). */
+export const clubDisciplinesQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['admin', 'club-disciplines', id],
+    queryFn: () => unwrap(adminClubDisciplinesControllerGetClubDisciplines({ path: { id } })),
+  });
+
+/** Public catalogue of dance domains and disciplines (ADR-0026). */
+export const disciplineCatalogQuery = queryOptions({
+  queryKey: ['disciplines'],
+  queryFn: () => unwrap(disciplinesControllerGetCatalog()),
+  staleTime: 60 * 60_000,
+});
 
 export const referenceQuery = queryOptions({
   queryKey: ['admin', 'reference'],

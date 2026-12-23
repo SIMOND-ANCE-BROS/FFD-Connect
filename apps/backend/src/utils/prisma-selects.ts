@@ -1871,6 +1871,16 @@ export const disciplineCodeSelect = {
   code: true,
 } as const;
 
+/**
+ * A discipline of a club (#1025), with its domain and the capabilities the
+ * domain brings to the club (ADR-0026).
+ */
+export const clubDisciplineSelect = {
+  code: true,
+  label: true,
+  domain: { select: { code: true, label: true, capabilities: true } },
+} as const;
+
 /** First and last name only (no id, no e-mail): a name shown to someone else. */
 export const personNameSelect = {
   firstName: true,
