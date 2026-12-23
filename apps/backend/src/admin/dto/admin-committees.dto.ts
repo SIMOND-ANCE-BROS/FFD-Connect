@@ -36,6 +36,9 @@ export class AdminCommitteeDto {
 
   @ApiProperty({ description: "Clubs rattachés directement à ce comité" })
   clubCount!: number;
+
+  @ApiProperty({ description: "Compétitions que ce comité organise" })
+  competitionCount!: number;
 }
 
 export class AdminCommitteesDto {
@@ -54,6 +57,19 @@ export class AdminCommitteeClubDto {
   name!: string;
 
   @ApiProperty({ type: String, format: "uuid", nullable: true })
+  committeeId!: string | null;
+}
+
+/** Organising committee of a competition; the answer and the body of the PUT. */
+export class CompetitionCommitteeDto {
+  @ApiProperty({
+    type: String,
+    format: "uuid",
+    nullable: true,
+    description: "Comité organisateur ; null : aucun",
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
   committeeId!: string | null;
 }
 

@@ -63,6 +63,7 @@ export const AUDIT_ACTIONS = [
   "COMMITTEE_UPDATE",
   "COMMITTEE_DELETE",
   "COMMITTEE_CLUBS_UPDATE",
+  "COMPETITION_COMMITTEE_UPDATE",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_TARGET_TYPES = [

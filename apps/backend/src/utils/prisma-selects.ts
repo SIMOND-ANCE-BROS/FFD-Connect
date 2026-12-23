@@ -1523,7 +1523,12 @@ export const adminCommitteeSelect = {
   id: true,
   name: true,
   parentId: true,
-  _count: { select: { clubs: true } },
+  _count: { select: { clubs: true, organizedCompetitions: true } },
+} as const;
+
+/** Organising committee of a competition (#649). */
+export const competitionCommitteeSelect = {
+  organizerCommittee: { select: { id: true, name: true } },
 } as const;
 
 /** Club with the committee it belongs to (#649). */

@@ -12,9 +12,24 @@ import { AdminCommitteesController } from "./admin-committees.controller";
 import { AdminCommitteesService } from "./admin-committees.service";
 
 const COMMITTEES = [
-  { id: "bzh", name: "Bretagne", parentId: null, _count: { clubs: 0 } },
-  { id: "35", name: "Ille-et-Vilaine", parentId: "bzh", _count: { clubs: 2 } },
-  { id: "idf", name: "Île-de-France", parentId: null, _count: { clubs: 0 } },
+  {
+    id: "bzh",
+    name: "Bretagne",
+    parentId: null,
+    _count: { clubs: 0, organizedCompetitions: 0 },
+  },
+  {
+    id: "35",
+    name: "Ille-et-Vilaine",
+    parentId: "bzh",
+    _count: { clubs: 2, organizedCompetitions: 1 },
+  },
+  {
+    id: "idf",
+    name: "Île-de-France",
+    parentId: null,
+    _count: { clubs: 0, organizedCompetitions: 0 },
+  },
 ];
 
 describe("Admin committees (#649)", () => {
@@ -49,6 +64,7 @@ describe("Admin committees (#649)", () => {
       name: "Ille-et-Vilaine",
       parentId: "bzh",
       clubCount: 2,
+      competitionCount: 1,
     });
   });
 
@@ -214,5 +230,53 @@ describe("Admin committees (#649)", () => {
     await expect(
       controller.setClubs("nope", { clubIds: [] }, req),
     ).rejects.toThrow("Comité introuvable");
+  });
+
+  describe("organising committee of a competition", () => {
+    const organizedBy = (organizerCommittee: unknown) =>
+      prisma.competition.findUnique.mockResolvedValue({
+        organizerCommittee,
+      } as never);
+
+    it("reads it, and answers 404 for an unknown competition", async () => {
+      organizedBy({ id: "bzh", name: "Bretagne" });
+      await expect(controller.competitionCommittee("c")).resolves.toEqual({
+        committeeId: "bzh",
+      });
+      prisma.competition.findUnique.mockResolvedValue(null);
+      await expect(controller.competitionCommittee("c")).rejects.toThrow(
+        "Compétition introuvable",
+      );
+    });
+
+    it("sets then removes it, with the names in the journal", async () => {
+      organizedBy(null);
+      await controller.setCompetitionCommittee("c", { committeeId: "35" }, req);
+      expect(lastAudit()).toMatchObject({
+        action: "COMPETITION_COMMITTEE_UPDATE",
+        targetType: "COMPETITION",
+        targetId: "c",
+        before: { committeeName: null },
+        after: { committeeName: "Ille-et-Vilaine" },
+      });
+      organizedBy({ id: "35", name: "Ille-et-Vilaine" });
+      await controller.setCompetitionCommittee("c", { committeeId: null }, req);
+      expect(prisma.competition.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({ data: { organizerCommitteeId: null } }),
+      );
+    });
+
+    it("writes nothing when unchanged, and refuses an unknown committee", async () => {
+      organizedBy({ id: "bzh", name: "Bretagne" });
+      await controller.setCompetitionCommittee(
+        "c",
+        { committeeId: "bzh" },
+        req,
+      );
+      await expect(
+        controller.setCompetitionCommittee("c", { committeeId: "nope" }, req),
+      ).rejects.toThrow("Comité introuvable");
+      expect(prisma.competition.update).not.toHaveBeenCalled();
+    });
   });
 });
