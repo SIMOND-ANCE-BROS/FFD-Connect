@@ -206,9 +206,9 @@ export const NOTIFICATION_CATALOG: Readonly<
   // by an administrator. On by default: a rare message about the season, the
   // discipline or the club, not advertising; anyone can switch it off.
   //
-  // CLUB_ANNOUNCEMENT: enum value shipped before its producer (docs/
-  // exploitation/deploiement-azure.md, « valeurs d'enum ajoutées »).
-  // `configurable: false` until then: no switch for something nothing sends.
+  // CLUB_ANNOUNCEMENT: ClubAnnouncementsService (#646), withActiveRole(LICENSEE)
+  // of the club. On by default (training, competition, registration deadline); a
+  // member who switches it off still finds the message in the feed.
   [NotificationType.FEDERATION_ANNOUNCEMENT]: {
     defaultEnabled: true,
     configurable: true,
@@ -219,8 +219,8 @@ export const NOTIFICATION_CATALOG: Readonly<
   },
   [NotificationType.CLUB_ANNOUNCEMENT]: {
     defaultEnabled: true,
-    configurable: false,
-    roles: ALL_ROLES,
+    configurable: true,
+    roles: [UserRole.LICENSEE],
     label: "Annonces de mon club",
     description: "Quand votre club envoie une annonce à ses membres.",
   },

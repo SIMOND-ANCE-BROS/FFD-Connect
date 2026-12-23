@@ -178,8 +178,12 @@ model Announcement {
   pushCount        Int?
   sentById         String?
   sentBy           User?    @relation("AnnouncementSender", fields: [sentById], references: [id], onDelete: SetNull)
+  /// Club qui l'a envoyée à ses membres (#646) ; vide = envoyée depuis le back-office.
+  sentByClubId     String?
+  sentByClub       Club?    @relation(fields: [sentByClubId], references: [id], onDelete: Cascade)
   createdAt        DateTime @default(now())
 
   @@index([createdAt])
   @@index([sentById])
+  @@index([sentByClubId, createdAt])
 }

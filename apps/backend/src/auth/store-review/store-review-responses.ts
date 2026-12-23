@@ -222,6 +222,29 @@ export const simulatedMembershipFollowUp: SimulatedResponseBuilder = () => ({
   simulated: true,
 });
 
+/** The club's announcements: none sent (#646). */
+export const simulatedClubAnnouncements: SimulatedResponseBuilder = () => ({
+  data: [],
+  meta: { total: 0, skip: 0, take: 0, hasMore: false },
+  memberCount: 0,
+  remainingToday: 0,
+  simulated: true,
+});
+
+/** An announcement a club just sent (#646). Nobody receives it. */
+export const simulatedClubAnnouncement: SimulatedResponseBuilder = (ctx) => {
+  const { id, title, body } = asRecord(ctx.body);
+  return {
+    id: typeof id === "string" ? id : ctx.newId(),
+    title: typeof title === "string" ? title : "",
+    body: typeof body === "string" ? body : "",
+    recipientCount: 0,
+    sentByName: null,
+    createdAt: iso(ctx.now),
+    simulated: true,
+  };
+};
+
 /** A membership just chosen or recorded (#647). */
 export const simulatedClubMembership: SimulatedResponseBuilder = (ctx) => {
   const { planId, paymentMethod, status } = asRecord(ctx.body);
