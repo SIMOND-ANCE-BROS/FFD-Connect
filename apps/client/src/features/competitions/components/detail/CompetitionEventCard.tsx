@@ -5,7 +5,7 @@ import { AppText } from "../../../../components/AppText";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import type { Event } from "../../context/CompetitionContext";
 import { getEligibilityReasonLabel, styles } from "./competition-detail.styles";
-import { formatDiscipline } from "../../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../../utils/a11y";
 
 interface CompetitionEventCardProps {

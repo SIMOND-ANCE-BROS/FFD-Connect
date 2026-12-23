@@ -8,6 +8,7 @@ import {
   Request,
   UseGuards,
 } from "@nestjs/common";
+import { DISCIPLINES } from "../common/competition-level";
 import {
   ApiBearerAuth,
   ApiBody,
@@ -148,7 +149,7 @@ export class UsersController {
         category: {
           type: "string",
           nullable: true,
-          enum: ["Latin", "Standard", "Ten Dance", null],
+          enum: [...DISCIPLINES, null],
           description: "Discipline déclarée (valeur stockée, non traduite)",
         },
         ageGroup: { type: "string", nullable: true },

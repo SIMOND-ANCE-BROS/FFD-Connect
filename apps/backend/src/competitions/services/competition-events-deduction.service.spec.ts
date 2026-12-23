@@ -95,6 +95,11 @@ describe("CompetitionEventsDeductionService", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     prisma = mockDeep<PrismaClient>();
+    prisma.discipline.findMany.mockResolvedValue([
+      { id: "discipline-latin", code: "LATIN" },
+      { id: "discipline-standard", code: "STANDARD" },
+      { id: "discipline-ten-dance", code: "TEN_DANCE" },
+    ] as never);
     prisma.$transaction.mockImplementation(
       (fn: (tx: DeepMockProxy<PrismaClient>) => Promise<unknown>) => fn(prisma),
     );
@@ -310,6 +315,7 @@ describe("CompetitionEventsDeductionService", () => {
           expect.objectContaining({
             competitionId: "comp-1",
             category: "Latin",
+            disciplineId: "discipline-latin",
             ageGroup: "Youth",
             eventKind: "OPEN",
           }),

@@ -18,7 +18,7 @@ import { SearchBar } from "../../../components/SearchBar";
 import { useTheme } from "../../../context/ThemeContext";
 import { RootStackParamList } from "../../../navigation/types";
 import { useCompetitionRepository } from "../context/CompetitionContext";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 const FlashList = NativeFlashList as <T>(
   props: FlashListProps<T>,
 ) => React.ReactElement | null;

@@ -4,7 +4,7 @@ import {
   Result,
   useCompetitionRepository,
 } from "../context/CompetitionContext";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 
 const logger = createLogger("useLiveResultsLogic");
 

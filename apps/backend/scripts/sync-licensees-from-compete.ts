@@ -33,6 +33,7 @@ import { Pool } from "pg";
 import * as https from "https";
 import * as iconv from "iconv-lite";
 import { normalizeEmail } from "../src/auth/email-identity";
+import { eventDisciplineIds } from "../src/disciplines/event-disciplines";
 import { assertLocalDatabase } from "./local-database-guard";
 import { SEED_COUPLE } from "./seed-owner-couple";
 
@@ -729,6 +730,9 @@ Exemples:
         data: {
           competitionId: compId,
           category,
+          disciplineId: (await eventDisciplineIds(prisma, [category]))(
+            category,
+          ),
           ageGroup,
           eventType: "COUPLE",
         },

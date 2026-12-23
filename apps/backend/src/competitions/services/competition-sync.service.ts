@@ -2,6 +2,7 @@ import { HttpService } from "@nestjs/axios";
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { firstValueFrom } from "rxjs";
+import { withDisciplineIds } from "../../disciplines/event-disciplines";
 import { PrismaService } from "../../prisma/prisma.service";
 import { getErrorMessage, getErrorStack } from "../../utils/error.utils";
 import { idOnlySelect } from "../../utils/prisma-selects";
@@ -542,7 +543,9 @@ export class CompetitionSyncService {
       },
     ]);
 
-    await this.prisma.event.createMany({ data: defaultEvents });
+    await this.prisma.event.createMany({
+      data: await withDisciplineIds(this.prisma, defaultEvents),
+    });
     await this.prisma.competition.updateMany({
       where: { id: { in: idsToSeed } },
       data: { eventsSource: "GENERIC" },

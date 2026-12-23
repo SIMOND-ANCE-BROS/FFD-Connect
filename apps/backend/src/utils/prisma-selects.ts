@@ -1892,7 +1892,7 @@ export const adminDisciplineSelect = {
   position: true,
   active: true,
   aliases: true,
-  _count: { select: { clubs: true, users: true } },
+  _count: { select: { clubs: true, users: true, events: true } },
 } as const;
 
 /** A dance domain of the back-office catalog: inactive disciplines included. */

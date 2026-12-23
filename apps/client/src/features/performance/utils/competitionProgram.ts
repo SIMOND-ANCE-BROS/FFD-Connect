@@ -22,7 +22,7 @@ import {
   type DanceOrder,
 } from "../../../stores/danceOrder.store";
 import { fnv1aHash } from "../../../utils/stableHash";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { isTempoCompliant, tempoRange } from "./competitionTempo";
 import { findDance, type DanceNames } from "@ffd-connect/shared";
 

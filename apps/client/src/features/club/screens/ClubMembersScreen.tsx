@@ -17,7 +17,7 @@ import { PinnedHeader } from "../../../components/PinnedHeader";
 import { SearchBar } from "../../../components/SearchBar";
 import { useTheme } from "../../../context/ThemeContext";
 import { useClubMembersLogic } from "../hooks/useClubMembersLogic";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../utils/a11y";
 
 export const ClubMembersScreen = () => {

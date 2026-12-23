@@ -1,5 +1,5 @@
 import { joinA11yLabel, toSpokenCase } from "../../../utils/a11y";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import type { CheckinResponse } from "../services/CheckinService";
 
 /**

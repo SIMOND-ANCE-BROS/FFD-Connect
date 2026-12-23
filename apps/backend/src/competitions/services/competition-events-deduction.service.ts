@@ -3,6 +3,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { EventsSource, Prisma } from "@prisma/client";
 import { CircuitBreakerService } from "../../common/circuit-breaker/circuit-breaker.service";
+import { withDisciplineIds } from "../../disciplines/event-disciplines";
 import { PrismaService } from "../../prisma/prisma.service";
 import { getErrorMessage } from "../../utils/error.utils";
 import { competitionEventsDeductionSelect } from "../../utils/prisma-selects";
@@ -367,7 +368,10 @@ export class CompetitionEventsDeductionService {
 
       await tx.event.deleteMany({ where: { competitionId } });
       await tx.event.createMany({
-        data: events.map((event) => ({ ...event, competitionId })),
+        data: await withDisciplineIds(
+          tx,
+          events.map((event) => ({ ...event, competitionId })),
+        ),
       });
       await tx.competition.update({
         where: { id: competitionId },

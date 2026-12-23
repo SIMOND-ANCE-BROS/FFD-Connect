@@ -1,3 +1,4 @@
+import type { Discipline } from "@ffd-connect/shared";
 export type EditorTab = "GENERAL" | "EVENTS" | "TIMING" | "ORGANISATION";
 export type CompetitionStatus =
   | "DRAFT"
@@ -274,7 +275,7 @@ export function levelsForAgeGroup(ageGroup: string): readonly string[] {
 }
 
 /** Canonical value of the « 10 danses » discipline (#639), as stored by the API. */
-export const TEN_DANCE_CATEGORY = "Ten Dance";
+export const TEN_DANCE_CATEGORY: Discipline = "Ten Dance";
 
 /**
  * Disciplines the club can pick for an event of this kind. « 10 danses » is

@@ -1,4 +1,4 @@
-import { formatDiscipline } from "../discipline";
+import { formatDiscipline, normalizeDiscipline } from "@ffd-connect/shared";
 
 describe("formatDiscipline", () => {
   it.each([
@@ -31,5 +31,20 @@ describe("formatDiscipline", () => {
   it("returns an empty string for null or undefined", () => {
     expect(formatDiscipline(null)).toBe("");
     expect(formatDiscipline(undefined)).toBe("");
+  });
+});
+
+describe("normalizeDiscipline", () => {
+  it.each([
+    ["Latines", "Latin"],
+    ["STANDARDS", "Standard"],
+    ["10  danses", "Ten Dance"],
+    ["TEN_DANCE", "Ten Dance"],
+    ["Rock", null],
+    ["", null],
+    [null, null],
+    [undefined, null],
+  ])("maps %p to %p", (input, expected) => {
+    expect(normalizeDiscipline(input)).toBe(expected);
   });
 });

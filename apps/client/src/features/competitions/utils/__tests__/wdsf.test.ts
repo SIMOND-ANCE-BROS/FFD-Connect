@@ -1,5 +1,6 @@
 import {
   competitionCountLabel,
+  competitionTitle,
   countryLabel,
   formatWdsfDay,
   formatWdsfRange,
@@ -24,6 +25,7 @@ describe("wdsf helpers", () => {
 
   it("names countries in French when known", () => {
     expect(countryLabel("Germany")).toBe("Allemagne");
+    expect(countryLabel("China, People's Republic of")).toBe("Chine");
     expect(countryLabel("Atlantis")).toBe("Atlantis");
     expect(placeLabel({ city: "Paris", country: "France" })).toBe(
       "Paris, France",
@@ -44,6 +46,16 @@ describe("wdsf helpers", () => {
     expect(label("2026-12-22", "SCHEDULED")).toBe("Classement non publié");
     expect(label("2026-12-23", "SCHEDULED")).toBe("À venir");
     expect(label("2026-12-22", "RESULTS")).toBe("Classement disponible");
+  });
+
+  it.each([
+    [
+      "WDSF Open Latin Youth in Trencin - Slovakia on 12/12/2026",
+      "WDSF Open Latin Youth",
+    ],
+    ["Juvenile Cha Cha", "Juvenile Cha Cha"],
+  ])("shortens %s", (name, expected) => {
+    expect(competitionTitle(name)).toBe(expected);
   });
 
   it("counts competitions", () => {

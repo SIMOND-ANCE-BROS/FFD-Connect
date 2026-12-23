@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { AppText } from "../../../../components/AppText";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import type { Event } from "../../context/CompetitionContext";
-import { formatDiscipline } from "../../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { type EventGroup, eventVariantLabel } from "../../utils/eventGroups";
 import { styles } from "./competition-detail.styles";
 
