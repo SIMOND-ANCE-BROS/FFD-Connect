@@ -630,6 +630,11 @@ jobs:
       - name: Test log summary (no log text in public logs)
         run: sh .github/scripts/log-summary.test.sh
 
+      # An exhausted Expo quota must not look like a failed upload (#1242), and
+      # the build id must stay out of the public logs (#511). Stub `eas`.
+      - name: Test EAS upload script
+        run: sh .github/actions/eas-local-build/eas-upload.test.sh
+
       # Guards of the per-PR preview OTA (eas-pr-preview.yml, #496): branch
       # name, "no channel serves the PR branch", PR comment. Builtins only.
       - name: Test PR preview OTA script

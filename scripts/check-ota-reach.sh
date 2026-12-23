@@ -81,8 +81,8 @@ uploaded() {
 
 # released <platform> <runtime> → succès si une release GitHub
 # `beta-<version>-<platform>-<n°>` déclare cette empreinte (canal beta
-# seulement, #510). Secours pour un binaire beta construit sur runner GitHub
-# dont `eas upload` a échoué ou n'existait pas encore (build iOS 27) :
+# seulement, #510). C'est ainsi qu'on retrouve un binaire beta construit sur
+# runner GitHub, qui n'est plus enregistré par `eas upload` (#1242) :
 # release-beta écrit « Runtime fingerprint: `<hash>` » dans l'en-tête. Exige
 # gh, GH_TOKEN et GITHUB_REPOSITORY (en CI) ; sinon, simple échec.
 released() {
