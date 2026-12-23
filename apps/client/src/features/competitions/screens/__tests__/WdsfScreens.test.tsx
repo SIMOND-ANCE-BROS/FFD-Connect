@@ -228,4 +228,65 @@ describe("WDSF screens", () => {
     expect(screen.queryByText("A. Un - B. Deux")).toBeNull();
     expect(screen.getByText("C. Trois - D. Quatre")).toBeTruthy();
   });
+
+  it("retries an event that failed to load, and goes back", async () => {
+    api.getEvent.mockResolvedValueOnce({ state: "UNAVAILABLE" });
+    const props = createMockScreenProps("WdsfEvent", { eventId: "8805" });
+    const screen = await renderWithClient(
+      <WdsfEventScreen
+        {...(props as unknown as React.ComponentProps<typeof WdsfEventScreen>)}
+      />,
+    );
+    api.getEvent.mockResolvedValue({
+      state: "READY",
+      event: { ...paris, officialUrl: "", competitions: [] },
+    });
+    await fireEvent.press(await screen.findByText("Réessayer"));
+    expect(
+      await screen.findByText("Aucune épreuve publiée pour cet événement."),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("wdsf-official-link")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Retour"));
+    expect(props.navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a ranking that failed to load, and goes back", async () => {
+    api.getResults.mockResolvedValueOnce({ state: "UNAVAILABLE", ranking: [] });
+    const props = createMockScreenProps("WdsfResults", { competitionId: 1 });
+    const screen = await renderWithClient(
+      <WdsfResultsScreen
+        {...(props as unknown as React.ComponentProps<
+          typeof WdsfResultsScreen
+        >)}
+      />,
+    );
+    api.getResults.mockResolvedValue({
+      state: "READY",
+      competition: done,
+      ranking: [],
+    });
+    await fireEvent.press(await screen.findByText("Réessayer"));
+    expect(
+      await screen.findByText("Le classement n'est pas encore publié."),
+    ).toBeTruthy();
+    await fireEvent.changeText(
+      screen.getByTestId("wdsf-results-search"),
+      "personne",
+    );
+    expect(
+      screen.getByText("Personne ne correspond à cette recherche."),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Retour"));
+    expect(props.navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells an empty period from a search without match", async () => {
+    api.getEvents.mockResolvedValue({ state: "READY", events: [] });
+    const screen = await renderWithClient(list());
+    expect(
+      await screen.findByText(
+        "Aucun événement international sur cette période.",
+      ),
+    ).toBeTruthy();
+  });
 });
