@@ -113,7 +113,7 @@ describe("UsersController", () => {
       service.updateWdsf.mockRejectedValue(new NotFoundException());
 
       await expect(
-        controller.updateProfile(req("missing"), {} as any),
+        controller.updateProfile(req("missing"), {}),
       ).rejects.toThrow(NotFoundException);
     });
   });
