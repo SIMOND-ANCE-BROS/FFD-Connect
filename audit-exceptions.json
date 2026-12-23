@@ -12,6 +12,18 @@
       "package": "plist",
       "expires": "2027-03-15",
       "reason": "Recursion non bornee dans le parseur de plist binaires (CVSS high). Corrige en 5.0.1 uniquement : la copie 3.1.0 est tiree par simple-plist@1.3.1 (via xcode@4, outillage Expo), qui la charge en CJS alors que la 5.x est ESM-only, et aucune 3.x ou 4.x corrigee n existe. Ce code ne tourne qu a la generation du projet natif et ne lit que les fichiers du depot, jamais des entrees non fiables ; il n est pas inclus dans le bundle applicatif. A reexaminer au plus tard le 2027-03-15 ou a une nouvelle version de simple-plist ou de xcode."
+    },
+    {
+      "id": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "expires": "2027-03-15",
+      "reason": "CPU excessif dans removeSubsets() sur un document tres imbrique (CVSS high). Corrige en 4.1.0 uniquement : la 3.2.2 est tiree par css-select 5/6 et htmlparser2 8, qui attendent la 3.x, alors que la 4.x est ESM-only, et aucune 3.x corrigee n existe. react-native-svg (app) et svgo (build de la doc) fournissent leur propre removeSubsets a css-select ; html-to-text (via resend) ne sert qu a l option react de resend, que le backend n utilise pas. Aucune entree non fiable n atteint ce code. A reexaminer au plus tard le 2027-03-15 ou a une nouvelle version de react-native-svg, svgo ou resend."
+    },
+    {
+      "id": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils",
+      "expires": "2027-03-15",
+      "reason": "Explosion memoire dans getFeed() sur un flux RSS/Atom imbrique (CVSS high). Corrige en 4.1.0 uniquement : la 3.2.2 est tiree par css-select 5/6 et htmlparser2 8, qui attendent la 3.x, alors que la 4.x est ESM-only, et aucune 3.x corrigee n existe. Le projet n analyse aucun flux RSS/Atom et n appelle jamais getFeed ni parseFeed. A reexaminer au plus tard le 2027-03-15 ou a une nouvelle version de react-native-svg, svgo ou resend."
     }
   ]
 }
