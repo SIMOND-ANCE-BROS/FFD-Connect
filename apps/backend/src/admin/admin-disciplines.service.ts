@@ -280,8 +280,8 @@ export class AdminDisciplinesService {
           "Les disciplines de ce domaine sont appliquées par défaut : désactivez-la plutôt que de la supprimer.",
         );
       }
-      const { clubs, users } = discipline._count;
-      if (clubs + users > 0) {
+      const { clubs, users, events } = discipline._count;
+      if (clubs + users + events > 0) {
         throw new ConflictException(
           "Cette discipline est utilisée : désactivez-la plutôt que de la supprimer.",
         );
