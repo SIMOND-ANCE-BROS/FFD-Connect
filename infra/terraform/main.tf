@@ -31,12 +31,15 @@ terraform {
   # Remote state — Azure Blob (bootstrapped 2026-07, northeurope).
   # Storage: rg=ffd-connect-tfstate / account=ffdconnecttfstate / container=tfstate
   # (Standard_LRS, TLS1.2, blob versioning on, public blob access off).
-  # Auth via Azure CLI / OIDC. To re-migrate: `terraform init -migrate-state`.
+  # Auth: Entra ID only (#833). Shared key access is disabled on the account, so
+  # whoever runs Terraform needs "Storage Blob Data Contributor" on the container.
+  # After pulling a backend change: `terraform init -reconfigure`.
   backend "azurerm" {
     resource_group_name  = "ffd-connect-tfstate"
     storage_account_name = "ffdconnecttfstate"
     container_name       = "tfstate"
     key                  = "production/terraform.tfstate"
+    use_azuread_auth     = true
   }
 }
 

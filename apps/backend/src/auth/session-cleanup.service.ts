@@ -1,13 +1,15 @@
 /**
  * Service de nettoyage des sessions et tokens expirés.
  * Nettoie automatiquement les refresh tokens, les password reset tokens, les
- * tokens d'appareil (FCM), le journal des accès support (#731) et le journal
- * d'audit du back-office (#741) hors durée de conservation.
+ * tokens d'appareil (FCM), le journal des accès support (#731), le journal
+ * d'audit du back-office (#741) et les demandes de couple (#1135) hors durée de
+ * conservation.
  */
 
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { AdminAuditLogRetentionService } from "../admin/admin-audit-log-retention.service";
+import { PartnerRequestRetentionService } from "../clubs/partner-request-retention.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { fillNormalizedEmails } from "./email-identity";
@@ -23,6 +25,7 @@ export class SessionCleanupService implements OnModuleInit {
     private readonly notificationsService: NotificationsService,
     private readonly impersonationLogRetention: ImpersonationLogRetentionService,
     private readonly adminAuditLogRetention: AdminAuditLogRetentionService,
+    private readonly partnerRequestRetention: PartnerRequestRetentionService,
   ) {}
 
   onModuleInit(): void {
@@ -81,6 +84,14 @@ export class SessionCleanupService implements OnModuleInit {
       this.logger.log(`Admin audit log retention: ${deleted} row(s) deleted`);
     } catch (error) {
       this.logger.error("Error during admin audit log retention purge", error);
+    }
+
+    // Couple request retention (#1135): same hook, same reasons.
+    try {
+      const deleted = await this.partnerRequestRetention.purge();
+      this.logger.log(`Couple request retention: ${deleted} row(s) deleted`);
+    } catch (error) {
+      this.logger.error("Error during couple request retention purge", error);
     }
 
     // Lookup keys of rows written without one (#526): rows written by an
