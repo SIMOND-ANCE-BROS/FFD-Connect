@@ -199,7 +199,9 @@ describe("couple requests in the privacy policy (#875)", () => {
       "y compris s'il est celui d'un licencié mineur",
     );
     expect(section?.body).not.toContain("5 refus");
-    expect(body("Durées de conservation")).toContain("Demandes de couple");
+    expect(body("Durées de conservation")).toContain(
+      "Demandes de couple : supprimées automatiquement 30 jours après leur clôture",
+    );
     expect(body("Durées de conservation")).not.toContain("refus comptés");
     expect(body("Vos droits (RGPD)")).toContain("vos demandes de couple");
   });

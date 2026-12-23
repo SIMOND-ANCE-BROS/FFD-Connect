@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 import { AdminAuditModule } from "../admin/admin-audit.module";
+import { PartnerRequestRetentionModule } from "../clubs/partner-request-retention.module";
 import { ParentalConsentModule } from "../parental-consent/parental-consent.module";
 import { PrismaModule } from "../prisma/prisma.module";
 import { AuthController } from "./auth.controller";
@@ -23,6 +24,8 @@ import { SessionCleanupService } from "./session-cleanup.service";
     ParentalConsentModule,
     // Audit-trail retention purge (#741), run by SessionCleanupService.
     AdminAuditModule,
+    // Couple request purge (#1135), run by SessionCleanupService too.
+    PartnerRequestRetentionModule,
     JwtModule.registerAsync({
       useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>("JWT_SECRET"),

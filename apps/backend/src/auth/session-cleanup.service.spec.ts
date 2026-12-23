@@ -1,6 +1,7 @@
 import { Logger } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { AdminAuditLogRetentionService } from "../admin/admin-audit-log-retention.service";
+import { PartnerRequestRetentionService } from "../clubs/partner-request-retention.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { ImpersonationLogRetentionService } from "./impersonation-log-retention.service";
@@ -28,6 +29,10 @@ describe("SessionCleanupService", () => {
     purge: jest.fn(),
   };
 
+  const mockPartnerRequestRetention = {
+    purge: jest.fn(),
+  };
+
   beforeEach(async () => {
     mockPrisma.refreshToken.deleteMany.mockResolvedValue({ count: 0 });
     mockPrisma.passwordResetToken.deleteMany.mockResolvedValue({ count: 0 });
@@ -39,6 +44,7 @@ describe("SessionCleanupService", () => {
       ipTruncated: 0,
     });
     mockAdminAuditRetention.purge.mockResolvedValue(0);
+    mockPartnerRequestRetention.purge.mockResolvedValue(0);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -52,6 +58,10 @@ describe("SessionCleanupService", () => {
         {
           provide: AdminAuditLogRetentionService,
           useValue: mockAdminAuditRetention,
+        },
+        {
+          provide: PartnerRequestRetentionService,
+          useValue: mockPartnerRequestRetention,
         },
       ],
     }).compile();
@@ -188,6 +198,44 @@ describe("SessionCleanupService", () => {
 
         expect(error).toHaveBeenCalledWith(
           "Error during admin audit log retention purge",
+          expect.any(Error),
+        );
+        expect(mockPrisma.$executeRaw).toHaveBeenCalled();
+        error.mockRestore();
+      });
+    });
+
+    // #1135: couple request retention, same hourly hook.
+    describe("couple request retention", () => {
+      it("runs after a failed step and logs its count", async () => {
+        mockAdminAuditRetention.purge.mockRejectedValue(new Error("DB error"));
+        mockPartnerRequestRetention.purge.mockResolvedValue(2);
+        const log = jest.spyOn(Logger.prototype, "log").mockImplementation();
+        const error = jest
+          .spyOn(Logger.prototype, "error")
+          .mockImplementation();
+
+        await service.cleanupExpiredSessions();
+
+        expect(log).toHaveBeenCalledWith(
+          "Couple request retention: 2 row(s) deleted",
+        );
+        log.mockRestore();
+        error.mockRestore();
+      });
+
+      it("never fails the cleanup nor masks the next steps", async () => {
+        mockPartnerRequestRetention.purge.mockRejectedValue(
+          new Error("DB error"),
+        );
+        const error = jest
+          .spyOn(Logger.prototype, "error")
+          .mockImplementation();
+
+        await expect(service.cleanupExpiredSessions()).resolves.toBeUndefined();
+
+        expect(error).toHaveBeenCalledWith(
+          "Error during couple request retention purge",
           expect.any(Error),
         );
         expect(mockPrisma.$executeRaw).toHaveBeenCalled();
