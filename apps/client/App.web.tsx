@@ -51,10 +51,7 @@ const ThemedAppContent = () => {
   const { theme } = useTheme();
   return (
     <>
-      <StatusBar
-        barStyle={theme.statusBarStyle}
-        backgroundColor={theme.background}
-      />
+      <StatusBar barStyle={theme.statusBarStyle} />
       <AppNavigator />
     </>
   );

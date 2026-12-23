@@ -5,26 +5,13 @@ packages:
 overrides:
   typescript: '^5.6.0'
   ansi-styles: '4.3.0'
-  react: '19.2.3'
-  react-dom: '19.2.3'
-  '@types/react': '~19.2.0'
-  '@types/react-dom': '~19.2.0'
+  react: '19.3.0'
+  react-dom: '19.3.0'
+  '@types/react': '~19.3.0'
+  '@types/react-dom': '~19.3.0'
   hermes-parser: '0.36.0'
   hermes-estree: '0.36.0'
   babel-plugin-syntax-hermes-parser: '0.36.0'
-  # metro : une seule 0.84.x dans l'arbre du client (#378). @expo/metro
-  # (le bundler qu'Expo utilise vraiment) epingle la 0.84.5 en version exacte,
-  # tandis que react-native, @react-native/metro-config et le plugin CLI
-  # declarent `^0.84.3` et restaient resolus en 0.84.4 -> deux bundlers cote a
-  # cote. Forme « plage -> version » bornee a la ligne 0.84 : les metro 0.83.x
-  # tires par d'autres paquets ne bougent pas. A REALIGNER a chaque montee
-  # d'Expo SDK (version exacte de metro dans @expo/metro), ou a retirer si
-  # `pnpm why metro --filter client` ne montre plus qu'une 0.84 sans lui.
-  'metro@>=0.84.0 <0.84.5': '0.84.5'
-  'metro-config@>=0.84.0 <0.84.5': '0.84.5'
-  'metro-core@>=0.84.0 <0.84.5': '0.84.5'
-  'metro-runtime@>=0.84.0 <0.84.5': '0.84.5'
-  'metro-source-map@>=0.84.0 <0.84.5': '0.84.5'
   multer: '^2.5.0'
   serialize-javascript: '>=7.0.3'
   rollup: '>=4.59.0'
@@ -265,8 +252,8 @@ overrides:
   # buffer fourni, jamais appeles). La 11.1.1 publie un build CJS sous les
   # conditions `node` et `browser`, mais son repli `default` est ESM : sous
   # les conditions react-native de jest-expo, xcode (charge par
-  # expo/config-plugins) tombait dessus -> le test du plugin
-  # withFirebaseHeadlessLaunch force donc les conditions Node (docblock), ce
+  # expo/config-plugins) tombait dessus -> un test de plugin de config
+  # force donc les conditions Node (docblock), ce
   # qui correspond a son vrai contexte d'execution (`expo prebuild`).
   # Forme bornee : la 12.x (ESM-only) reste hors d'atteinte.
   'uuid@<11.1.1': '^11.1.1'
@@ -381,4 +368,4 @@ onlyBuiltDependencies:
   - '@sentry/cli'
 
 patchedDependencies:
-  react-native@0.86.3: 'patches/react-native@0.86.3.patch'
+  react-native@0.88.2: 'patches/react-native@0.88.2.patch'

@@ -167,7 +167,7 @@ export const MyTrackCorrectionsScreen = ({ navigation }: Props) => {
               style={styles.footer}
               testID="my-corrections-loading-more"
             />
-          ) : null
+          ) : undefined
         }
         contentContainerStyle={[
           styles.list,

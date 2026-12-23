@@ -11,6 +11,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,7 +47,7 @@ export const ClubSoloTeamsScreen = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [headerH, setHeaderH] = useState(insets.top + 120);
   // Focus back on « Créer une équipe » when its modal closes (#22).
-  const createButtonRef = useRef<View>(null);
+  const createButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(createModalVisible, createButtonRef);
   const closeCreateModal = () => {
     setCreateModalVisible(false);

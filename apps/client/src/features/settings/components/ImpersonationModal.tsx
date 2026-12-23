@@ -8,9 +8,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
+  type TextInputInstance,
 } from "react-native";
 import { AppText } from "../../../components/AppText";
 import { SearchBar } from "../../../components/SearchBar";
@@ -74,7 +74,7 @@ export const ImpersonationModal = ({
   // Monotonic id of the latest search: a slow response for an older query
   // must never overwrite the results of the current one.
   const requestIdRef = useRef(0);
-  const inputRef = useRef<TextInput | null>(null);
+  const inputRef = useRef<TextInputInstance | null>(null);
   // Hauteur du clavier → paddingBottom de la carte (contenu au-dessus du clavier
   // pendant la saisie).
   const [keyboardHeight, setKeyboardHeight] = useState(0);

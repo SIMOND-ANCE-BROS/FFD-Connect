@@ -16,6 +16,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import { AppText } from "../../../components/AppText";
 import {
@@ -227,7 +228,7 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
 
   // Entering / leaving the edit mode swaps the whole screen: give the reader
   // focus back on the toggle (it now says what pressing it again does).
-  const editToggleRef = React.useRef<View>(null);
+  const editToggleRef = React.useRef<ViewInstance>(null);
   useFocusOnChange(isEditing, editToggleRef);
 
   const persistWidgets = React.useCallback(

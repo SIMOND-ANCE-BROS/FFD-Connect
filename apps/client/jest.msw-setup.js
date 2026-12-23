@@ -1,4 +1,4 @@
-// Expo SDK 57 installs a lazy "winter" runtime (WinterCG) that replaces the
+// Expo (SDK 57 and later) installs a lazy "winter" runtime (WinterCG) that replaces the
 // global `fetch`/`Response`/`Request`/`Headers` with getters backed by a native
 // module (expo/src/winter/fetch → NativeResponse). In the Jest/node environment
 // that native module is null, so triggering the getter throws
@@ -95,4 +95,19 @@ afterAll(() => {
   // Restore globals for the next suite in this worker.
   global.setImmediate = _realSetImmediate;
   global.setTimeout = _realSetTimeout;
+});
+
+// Expo's "winter" runtime installs globals (URL, TextDecoderStream…) as lazy
+// getters that `require` their polyfill on first read. Jest 30 reads every
+// global once the environment is torn down (ModuleMocker.clearMocksOnScope),
+// where a `require` throws and fails the whole suite. Resolve the ones the
+// suite never touched while requiring is still allowed.
+afterAll(() => {
+  for (const name of Object.keys(globalThis)) {
+    try {
+      void globalThis[name];
+    } catch {
+      // A getter that cannot resolve under Jest is not this suite's concern.
+    }
+  }
 });

@@ -11,12 +11,12 @@
     "./react-native": "./react-native.js"
   },
   "peerDependencies": {
-    "jest": "^29.7.0",
+    "jest": "^30.4.0",
     "react-native": "*",
     "@testing-library/react-native": "*"
   },
   "devDependencies": {
-    "jest": "^29.7.0",
+    "jest": "^30.4.0",
     "ts-jest": "^29.4.15"
   },
   "license": "UNLICENSED"

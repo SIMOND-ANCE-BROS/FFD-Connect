@@ -9,6 +9,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { AppButton } from "../../../../components/AppButton";
@@ -134,7 +135,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
   onImportResults,
 }) => {
   // Focus back on « Générer un QR d'accès » when the volunteer modal closes.
-  const volunteerButtonRef = useRef<View>(null);
+  const volunteerButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(!!volunteerToken, volunteerButtonRef);
 
   return (

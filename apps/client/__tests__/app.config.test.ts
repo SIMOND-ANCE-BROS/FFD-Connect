@@ -41,7 +41,6 @@ const ENV_KEYS = [
 const FIREBASE_PLUGINS = [
   "@react-native-firebase/app",
   "@react-native-firebase/messaging",
-  "./plugins/withFirebaseHeadlessLaunch.js",
 ];
 
 function loadConfig(env: Partial<Record<(typeof ENV_KEYS)[number], string>>) {

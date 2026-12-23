@@ -17,6 +17,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
@@ -140,7 +141,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   // Feuille de filtres avancés (discipline + style + distance + période)
   const [filterVisible, setFilterVisible] = useState(false);
   // Screen-reader focus goes back to the filter button when the sheet closes.
-  const filterButtonRef = useRef<View>(null);
+  const filterButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(filterVisible, filterButtonRef);
   // Saisie distance perso (km) + quel champ date le calendrier édite.
   const [customKm, setCustomKm] = useState("");

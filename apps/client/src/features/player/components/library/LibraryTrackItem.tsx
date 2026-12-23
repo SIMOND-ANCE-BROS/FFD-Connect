@@ -1,6 +1,13 @@
 import { ArrowDownCircle, Music } from "lucide-react-native";
 import React from "react";
-import { Alert, Animated, Image, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Animated,
+  Image,
+  TouchableOpacity,
+  View,
+  type ViewInstance,
+} from "react-native";
 import { AppText } from "../../../../components/AppText";
 import { AppTheme } from "../../../../context/ThemeContext";
 import { DEBUG_PLAYER } from "../../../../config";
@@ -52,7 +59,7 @@ interface LibraryTrackItemProps {
    * Registers the row's host view (null on unmount), so the screen can give
    * the reader focus back to the row when its long-press sheet closes (#22).
    */
-  registerRow?: (id: string, node: View | null) => void;
+  registerRow?: (id: string, node: ViewInstance | null) => void;
 }
 
 export const LibraryTrackItem = React.memo(

@@ -12,6 +12,7 @@ import {
   StatusBar,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
@@ -53,8 +54,8 @@ export const AudioPlayerScreen = ({ navigation }: AudioPlayerScreenProps) => {
     useState<PasoClashEditorMode | null>(null);
   const [correctionVisible, setCorrectionVisible] = useState(false);
   // Screen-reader focus returns to the button that opened the modal.
-  const queueButtonRef = useRef<View>(null);
-  const correctionButtonRef = useRef<View>(null);
+  const queueButtonRef = useRef<ViewInstance>(null);
+  const correctionButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(correctionVisible, correctionButtonRef);
   useRestoreFocusOnClose(state.isQueueVisible, queueButtonRef);
   const isAdmin = useAuthStore((s) => s.hasRole("ADMIN"));

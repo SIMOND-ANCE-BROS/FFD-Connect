@@ -4,6 +4,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import { GestureDetector, Gesture } from "react-native-gesture-handler";
 import Animated, {
@@ -111,7 +112,7 @@ const MOVE_CONFIG = {
  * reader focus when the card is behind the front one — e.g. to return the
  * focus to « Ajouter une licence WDSF » when its modal closes (#22).
  */
-export const StackedCard = React.forwardRef<View, StackedCardProps>(
+export const StackedCard = React.forwardRef<ViewInstance, StackedCardProps>(
   function StackedCard(
     {
       index,
