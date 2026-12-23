@@ -50,6 +50,27 @@ describe("MyCapabilitiesQueryService (#1026)", () => {
     await expect(service.getMyCapabilities("u1")).resolves.toEqual(["TEAM"]);
   });
 
+  it("finds the club by its name when the account is not linked to it", async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      clubId: null,
+      clubName: "Rock Club",
+      disciplines: [],
+    } as never);
+    prisma.club.findMany.mockResolvedValue([{ id: "c1" }] as never);
+    catalog([domainRow("ROCK", ["COUPLE"])]);
+    await expect(service.getMyCapabilities("u1")).resolves.toEqual(["COUPLE"]);
+  });
+
+  it("falls back to sport dance for an account that no longer exists", async () => {
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.discipline.findMany.mockResolvedValueOnce([
+      domainRow("LATIN", ["PASSPORT"]),
+    ] as never);
+    await expect(service.getMyCapabilities("u1")).resolves.toEqual([
+      "PASSPORT",
+    ]);
+  });
+
   it("can be empty: a declared discipline without any capability", async () => {
     user(null, []);
     await expect(service.getMyCapabilities("u1")).resolves.toEqual([]);
