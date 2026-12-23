@@ -2,7 +2,10 @@ import type { SimulationContext } from "./store-review.decorator";
 import {
   genericSimulatedResponse,
   simulatedCheckIn,
+  simulatedClubMembership,
   simulatedDeleteCount,
+  simulatedMembershipCampaign,
+  simulatedMembershipFollowUp,
   simulatedNoPartnerRequests,
   simulatedPartnerRequest,
   simulatedPartnership,
@@ -215,6 +218,56 @@ describe("store-review simulated responses", () => {
     expect(simulatedNoPartnerRequests(ctx())).toEqual({
       sent: [],
       received: [],
+    });
+  });
+
+  it("membership campaign: nothing on read, the plans echoed on write (#647)", () => {
+    expect(
+      simulatedMembershipCampaign(ctx({ params: { season: "2026" } })),
+    ).toMatchObject({ season: 2026, isOpen: false, plans: [] });
+    expect(
+      simulatedMembershipCampaign(
+        ctx({
+          params: {},
+          body: { isOpen: true, plans: [{ label: "Adulte", priceCents: 100 }] },
+        }),
+      ),
+    ).toMatchObject({
+      season: 2026,
+      isOpen: true,
+      plans: [
+        {
+          id: expect.any(String),
+          label: "Adulte",
+          description: null,
+          priceCents: 100,
+        },
+      ],
+    });
+    expect(simulatedMembershipFollowUp(ctx())).toMatchObject({
+      counts: { members: 0 },
+      data: [],
+    });
+  });
+
+  it("club membership: the choice echoed, paid only when recorded so (#647)", () => {
+    expect(
+      simulatedClubMembership(
+        ctx({ body: { planId: "p1", paymentMethod: "CHECK" } }),
+      ),
+    ).toMatchObject({
+      planId: "p1",
+      paymentMethod: "CHECK",
+      status: "PENDING_PAYMENT",
+      paidAt: null,
+    });
+    expect(
+      simulatedClubMembership(ctx({ body: { status: "PAID" } })),
+    ).toMatchObject({
+      planId: null,
+      paymentMethod: "CASH",
+      status: "PAID",
+      paidAt: NOW.toISOString(),
     });
   });
 });

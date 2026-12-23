@@ -37,6 +37,18 @@ Routes:
 - `POST /clubs/me/solo-teams/:id/members`
 - `DELETE /clubs/me/solo-teams/:id/members/:userId`
 
+Adhésions de saison (#647) : `apps/backend/src/club-memberships/`. `:season` est
+l'année de début de la saison fédérale (2027 = du 01/09/2027 au 31/08/2028).
+
+- `GET /club-memberships/campaigns/:season` et `PUT` (compte club) : ouverture
+  de la campagne et formules ; saison en cours ou suivante seulement
+- `GET /club-memberships/campaigns/:season/members` (compte club) : suivi
+  « réglés, en attente, non renouvelés »
+- `PUT /club-memberships/campaigns/:season/members/:userId` et `DELETE`
+  (compte club) : enregistrer un règlement, corriger ou retirer une adhésion
+- `GET /club-memberships/me` et `PUT /club-memberships/me/:season` (licencié) :
+  voir la campagne de son club et choisir une formule
+
 ## 4) Integration client
 
 Points client principaux:
@@ -63,6 +75,17 @@ Ecrans relies:
 - Le partenariat peut impliquer un club secondaire et une validation explicite.
 - Les filtres d'eligibilite membres (categorie, age, niveau) sont appliques cote client en pre-validation UX.
 - Certaines operations club necessitent role `CLUB` (ou droits equvalents backend).
+- Adhésions (#647) :
+  - le libellé et le montant sont figés quand la formule est choisie : modifier
+    ou retirer une formule ne change pas ce qui est dû ;
+  - le membre peut changer d'avis tant que le club n'a pas enregistré le
+    règlement ; une adhésion réglée ne se modifie plus que par le club ;
+  - le suivi ne sert que le nom et l'adhésion des membres **actuels** du club :
+    ni e-mail, ni âge, ni licence (des membres sont mineurs) ;
+  - l'adhésion figure dans l'export des données du membre et disparaît avec son
+    compte ;
+  - pas encore d'écran, de paiement en ligne ni de relance. La politique de
+    confidentialité est à compléter avec l'arrivée des écrans.
 
 ## 6) Flux principal (couple club)
 
