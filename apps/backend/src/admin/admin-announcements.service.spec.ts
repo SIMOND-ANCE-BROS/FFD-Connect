@@ -5,14 +5,15 @@ import {
 } from "@nestjs/common";
 import { NotificationType, Prisma, type PrismaClient } from "@prisma/client";
 import { mockDeep, type DeepMockProxy } from "jest-mock-extended";
+import {
+  ANNOUNCEMENT_MAX_RECIPIENTS,
+  AnnouncementDeliveryService,
+} from "../announcements/announcement-delivery.service";
 import type { NotificationsService } from "../notifications/notifications.service";
 import type { PrismaService } from "../prisma/prisma.service";
 import type { AdminAuditService } from "./admin-audit.service";
 import { AdminAnnouncementsController } from "./admin-announcements.controller";
-import {
-  AdminAnnouncementsService,
-  ANNOUNCEMENT_MAX_RECIPIENTS,
-} from "./admin-announcements.service";
+import { AdminAnnouncementsService } from "./admin-announcements.service";
 
 const ID = "5b0c7d7e-7d5c-4a55-9d9b-2f5f1a0d6c01";
 const row = {
@@ -56,7 +57,10 @@ describe("Admin announcements (#648)", () => {
       new AdminAnnouncementsService(
         prisma as unknown as PrismaService,
         audit as unknown as AdminAuditService,
-        notifications as unknown as NotificationsService,
+        new AnnouncementDeliveryService(
+          prisma as unknown as PrismaService,
+          notifications as unknown as NotificationsService,
+        ),
       ),
     );
     givenRecipients(2);
@@ -218,6 +222,10 @@ describe("Admin announcements (#648)", () => {
     await expect(controller.list({})).resolves.toEqual({
       data: [expect.objectContaining({ id: ID, sentByName: null })],
       meta: { total: 1, skip: 0, take: 20, hasMore: false },
+    });
+    // What clubs send to their members stays theirs (#646).
+    expect(prisma.announcement.count).toHaveBeenCalledWith({
+      where: { sentByClubId: null },
     });
   });
 });

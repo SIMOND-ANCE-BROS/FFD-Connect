@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { StyleSheet, TextInput } from "react-native";
 import { AppText } from "../../../../components/AppText";
+import { FormField } from "../../../../components/FormField";
 import { FormModal } from "../../../../components/FormModal";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import type { MembershipPlanDto } from "../../../../services/api/club-membership-api";
@@ -47,30 +47,6 @@ export function MembershipPlanModal({
     });
   };
 
-  const field = (
-    name: string,
-    hint: string,
-    props: React.ComponentProps<typeof TextInput>,
-  ) => (
-    <>
-      <AppText
-        variant="caption"
-        style={{ color: theme.textSecondary }}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        {name}
-      </AppText>
-      <TextInput
-        accessibilityLabel={name}
-        accessibilityHint={hint}
-        placeholderTextColor={theme.placeholder}
-        style={[styles.input, { borderColor: theme.border, color: theme.text }]}
-        {...props}
-      />
-    </>
-  );
-
   return (
     <FormModal
       theme={theme}
@@ -84,29 +60,38 @@ export function MembershipPlanModal({
       }
       testID="membership-plan-modal"
     >
-      {field("Nom du tarif", "Par exemple Adulte", {
-        value: label,
-        onChangeText: setLabel,
-        placeholder: "Ex. Adulte",
-        maxLength: 80,
-        testID: "membership-plan-label",
-      })}
-      {field("Prix en euros", "Zéro pour une adhésion gratuite", {
-        value: price,
-        onChangeText: setPrice,
-        placeholder: "Ex. 250",
-        keyboardType: "decimal-pad",
-        maxLength: 10,
-        testID: "membership-plan-price",
-      })}
-      {field("Description (facultatif)", "À qui ce tarif s'adresse", {
-        value: description,
-        onChangeText: setDescription,
-        placeholder: "Ex. À partir de 18 ans",
-        maxLength: 300,
-        multiline: true,
-        testID: "membership-plan-description",
-      })}
+      <FormField
+        theme={theme}
+        label="Nom du tarif"
+        hint="Par exemple Adulte"
+        value={label}
+        onChangeText={setLabel}
+        placeholder="Ex. Adulte"
+        maxLength={80}
+        testID="membership-plan-label"
+      />
+      <FormField
+        theme={theme}
+        label="Prix en euros"
+        hint="Zéro pour une adhésion gratuite"
+        value={price}
+        onChangeText={setPrice}
+        placeholder="Ex. 250"
+        keyboardType="decimal-pad"
+        maxLength={10}
+        testID="membership-plan-price"
+      />
+      <FormField
+        theme={theme}
+        label="Description (facultatif)"
+        hint="À qui ce tarif s'adresse"
+        value={description}
+        onChangeText={setDescription}
+        placeholder="Ex. À partir de 18 ans"
+        maxLength={300}
+        multiline
+        testID="membership-plan-description"
+      />
       {plan && (
         <AppText variant="caption" style={{ color: theme.textSecondary }}>
           Les adhésions déjà prises gardent leur nom et leur montant.
@@ -115,14 +100,3 @@ export function MembershipPlanModal({
     </FormModal>
   );
 }
-
-const styles = StyleSheet.create({
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    marginTop: 4,
-    marginBottom: 12,
-  },
-});

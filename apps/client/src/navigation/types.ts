@@ -46,6 +46,7 @@ export type RootStackParamList = {
   ClubRegistrations: undefined;
   ClubRefundsDue: undefined;
   ClubMemberships: undefined;
+  ClubAnnouncements: undefined;
   // Import des résultats publiés par le club organisateur (#690).
   ClubResultsImport: { competitionId: ID; competitionTitle?: string };
   Scanner: { competitionId?: ID } | undefined;

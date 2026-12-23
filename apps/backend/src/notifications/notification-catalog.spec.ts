@@ -111,12 +111,6 @@ describe("catalogue des notifications", () => {
       );
     });
 
-    it("offers no switch for club announcements while nothing sends them (#646)", () => {
-      expect(CONFIGURABLE_NOTIFICATION_TYPES).not.toContain(
-        NotificationType.CLUB_ANNOUNCEMENT,
-      );
-    });
-
     it("expose tous les autres types, dans l'ordre de déclaration de l'enum", () => {
       // L'ordre est le contrat d'affichage de l'écran de réglages.
       expect(CONFIGURABLE_NOTIFICATION_TYPES).toEqual([
@@ -130,6 +124,7 @@ describe("catalogue des notifications", () => {
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
         NotificationType.FEDERATION_ANNOUNCEMENT,
+        NotificationType.CLUB_ANNOUNCEMENT,
       ]);
     });
   });
@@ -180,19 +175,15 @@ describe("catalogue des notifications", () => {
         UserRole.STAFF,
         UserRole.ADMIN,
       ],
-      // Audience chosen by the sender, whatever the role (#648, #646).
+      // Audience chosen by the sender, whatever the role (#648).
       [NotificationType.FEDERATION_ANNOUNCEMENT]: [
         UserRole.LICENSEE,
         UserRole.CLUB,
         UserRole.STAFF,
         UserRole.ADMIN,
       ],
-      [NotificationType.CLUB_ANNOUNCEMENT]: [
-        UserRole.LICENSEE,
-        UserRole.CLUB,
-        UserRole.STAFF,
-        UserRole.ADMIN,
-      ],
+      // ClubAnnouncementsService: withActiveRole(LICENSEE) of the club (#646).
+      [NotificationType.CLUB_ANNOUNCEMENT]: [UserRole.LICENSEE],
       // Chacun déclenche son propre diagnostic (type non réglable de toute façon).
       [NotificationType.DIAGNOSTIC_TEST]: [
         UserRole.LICENSEE,
@@ -238,6 +229,7 @@ describe("catalogue des notifications", () => {
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
         NotificationType.FEDERATION_ANNOUNCEMENT,
+        NotificationType.CLUB_ANNOUNCEMENT,
       ]);
       // Sous-suite de l'ordre global, jamais une réorganisation.
       expect(forLicensee).toEqual(

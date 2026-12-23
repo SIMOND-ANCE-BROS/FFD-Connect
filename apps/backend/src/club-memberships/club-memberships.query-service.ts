@@ -1,8 +1,7 @@
 import { Injectable } from "@nestjs/common";
-import { ClubMembershipStatus, Prisma, UserRole } from "@prisma/client";
-import { withActiveRole } from "../auth/roles";
+import { ClubMembershipStatus, Prisma } from "@prisma/client";
 import {
-  clubMembersScopeOf,
+  clubLicenseesWhere,
   findClubIdByName,
 } from "../competitions/competition-organizer";
 import { ClubsService } from "../clubs/clubs.service";
@@ -55,7 +54,7 @@ export class ClubMembershipsQueryService {
   ): Promise<MembershipFollowUpPageDto> {
     const { skip = 0, take = 10, followUp } = query;
     const clubId = await this.clubsService.getClubIdForOrganizer(clubUserId);
-    const members = await this.membersWhere(clubUserId);
+    const members = await clubLicenseesWhere(this.prisma, clubUserId);
     const inCampaign = { campaign: { clubId, season } };
     const having = (state?: MembershipFollowUp): Prisma.UserWhereInput => {
       if (!state) return members;
@@ -161,24 +160,11 @@ export class ClubMembershipsQueryService {
     clubUserId: string,
     memberId: string,
   ): Promise<boolean> {
-    const members = await this.membersWhere(clubUserId);
+    const members = await clubLicenseesWhere(this.prisma, clubUserId);
     return (
       (await this.prisma.user.count({
         where: { AND: [{ id: memberId }, members] },
       })) > 0
     );
-  }
-
-  private async membersWhere(
-    clubUserId: string,
-  ): Promise<Prisma.UserWhereInput> {
-    const account = await this.prisma.user.findUniqueOrThrow({
-      where: { id: clubUserId },
-      select: userClubRefSelect,
-    });
-    const scope = await clubMembersScopeOf(this.prisma, account);
-    // Same rule as the member lists (#749): no resolvable club, nobody.
-    if (!scope) return { id: { in: [] } };
-    return { AND: [withActiveRole(UserRole.LICENSEE), scope.members] };
   }
 }

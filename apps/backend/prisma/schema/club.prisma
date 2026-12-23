@@ -62,6 +62,7 @@ model Club {
   organizedCompetitions      Competition[]              @relation("CompetitionOrganizerClub")
   partnerRequests            PartnerRequest[]
   membershipCampaigns        ClubMembershipCampaign[]
+  sentAnnouncements          Announcement[]
   disciplines                ClubDiscipline[]
   // Copies sans casse ni accents (#566) pour la recherche et les filtres du back-office : colonnes
   // GÉNÉRÉES par PostgreSQL (ffd_search_fold), jamais écrites. Le dbgenerated reflète l'expression de
