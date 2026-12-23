@@ -120,7 +120,7 @@
     "eslint-plugin-react-native-a11y": "^3.5.1",
     "expo-build-properties": "~58.0.12",
     "expo-doctor": "1.21.9",
-    "globals": "^14.0.0",
+    "globals": "^17.15.0",
     "jest-expo": "~58.0.18",
     "msw": "^3.0.8",
     "react-native-dotenv": "^3.4.11",
