@@ -536,6 +536,9 @@ export const AuthService = {
         licenseNumber,
         lastName,
         firstName,
+        // This app can send the attestation (#987): the server then creates
+        // the account even when the licence is already held.
+        canProveLicence: true,
         // Minor (#61): the parent receives the consent link. Sent only when
         // given — an older backend rejects unknown fields.
         ...(parentEmail ? { parentEmail } : {}),

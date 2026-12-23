@@ -45,6 +45,7 @@ import { WdsfResultsScreen } from "../features/competitions/screens/WdsfResultsS
 import { VolunteerCheckinScreen } from "../features/competitions/screens/VolunteerCheckinScreen";
 
 // --- License screens ---
+import { LicenseClaimScreen } from "../features/license/screens/LicenseClaimScreen";
 import { LicenseRenewalScreen } from "../features/license/screens/LicenseRenewalScreen";
 import { ParentalConsentScreen } from "../features/parental-consent/ParentalConsentScreen";
 import { ScannerScreen } from "../features/license/screens/ScannerScreen";
@@ -338,6 +339,10 @@ export const AppNavigator = () => {
                   presentation: "fullScreenModal",
                   gestureEnabled: false,
                 }}
+              />
+              <Stack.Screen
+                name="LicenseClaim"
+                component={LicenseClaimScreen}
               />
               <Stack.Screen
                 name="LicenseRenewal"

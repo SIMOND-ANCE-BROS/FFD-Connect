@@ -36,7 +36,17 @@ describe("privacy policy in the app", () => {
       "accès officiel aux données de résultats de la FFD",
     );
     expect(section?.body).toContain("sinon par votre dossard");
-    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("24 décembre 2026");
+    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("25 décembre 2026");
+  });
+
+  it("says how a licence is proven and for how long the photo is kept (#987)", () => {
+    const body = (heading: string) =>
+      LEGAL_DOCUMENTS.privacy.sections.find((s) => s.heading === heading)?.body;
+    expect(body("Preuve de licence")).toContain("la photo n'est pas conservée");
+    expect(body("Preuve de licence")).toContain("titulaire mineur");
+    expect(body("Durées de conservation")).toContain(
+      "au plus tard 90 jours après son envoi",
+    );
   });
 
   it("says who sees a club membership, minors included (#647)", () => {

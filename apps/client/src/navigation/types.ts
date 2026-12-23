@@ -18,6 +18,7 @@ export type RootStackParamList = {
     | undefined;
   License: undefined;
   LicenseRenewal: undefined;
+  LicenseClaim: undefined;
   // Accord parental d'un compte de mineur (#61).
   ParentalConsent: undefined;
   Library: undefined;

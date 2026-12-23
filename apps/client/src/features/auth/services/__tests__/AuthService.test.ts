@@ -312,6 +312,7 @@ describe("AuthService", () => {
         password: "pass123",
         licenseNumber: "LIC-001",
         lastName: "Dupont",
+        canProveLicence: true,
       });
       expect(AsyncStorage.setItem).toHaveBeenCalledWith(
         "auth_config",

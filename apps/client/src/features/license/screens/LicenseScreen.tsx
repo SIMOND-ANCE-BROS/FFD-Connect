@@ -36,6 +36,7 @@ import {
   LicenseType,
   LicenseUser,
 } from "../components/LicenseCard";
+import { LicenseClaimBanner } from "../components/LicenseClaimBanner";
 import { LicenseRenewalBanner } from "../components/LicenseRenewalBanner";
 import { ParentalConsentBanner } from "../../parental-consent/ParentalConsentBanner";
 import { computeLicenseExpiry } from "../utils/licenseExpiry";
@@ -351,14 +352,20 @@ export const LicenseScreen: React.FC = () => {
         <ParentalConsentBanner
           onPress={() => navigation.getParent()?.navigate("ParentalConsent")}
         />
-        <LicenseRenewalBanner
-          validUntil={ffdValidUntilRaw}
-          onPress={() => navigation.getParent()?.navigate("LicenseRenewal")}
-        />
+        {state.awaitsLicence ? (
+          <LicenseClaimBanner
+            onPress={() => navigation.getParent()?.navigate("LicenseClaim")}
+          />
+        ) : (
+          <LicenseRenewalBanner
+            validUntil={ffdValidUntilRaw}
+            onPress={() => navigation.getParent()?.navigate("LicenseRenewal")}
+          />
+        )}
         {/* Beta: the displayed license (and its Wallet pass) is not yet
             accepted at competitions — shown above the cards and the
             Apple Wallet button. */}
-        {isGuest ? null : (
+        {isGuest || state.awaitsLicence ? null : (
           <BetaNotice
             title={BETA_NOTICES.license.title}
             message={BETA_NOTICES.license.message}

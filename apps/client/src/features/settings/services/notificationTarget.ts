@@ -41,6 +41,11 @@ export function notificationTargetOf(data: unknown): NotificationTarget | null {
   if (stringField(data, "type") === "LICENSE_RENEWAL_DECISION") {
     return { screen: "LicenseRenewal", params: undefined };
   }
+  // Decision on the proof of MY licence (#987), a licence withdrawn included.
+  // The administrators' LICENSE_CLAIM_TO_REVIEW falls through to null.
+  if (stringField(data, "type") === "LICENSE_CLAIM_DECISION") {
+    return { screen: "LicenseClaim", params: undefined };
+  }
   // Refund owed by the organising club (#516): its list of refunds due,
   // rather than the competition the payment was for.
   if (stringField(data, "type") === "club_payment_refund_owed") {
