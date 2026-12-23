@@ -4,9 +4,11 @@
  * by `migrate deploy`), ordering, inactive disciplines and unknown
  * capabilities, through the full HTTP pipeline without a token.
  */
+import type { DanceTempo } from "@ffd-connect/shared";
 import { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import { PrismaService } from "../src/prisma/prisma.service";
+import { SPORT_DANCES } from "./fixtures/sport-dances";
 import { buildHttpApp } from "./integration-app.builder";
 
 const ROUTE = "/api/v1/disciplines";
@@ -16,7 +18,12 @@ interface CatalogBody {
     code: string;
     label: string;
     capabilities: string[];
-    disciplines: { code: string; label: string; aliases: string[] }[];
+    disciplines: {
+      code: string;
+      label: string;
+      aliases: string[];
+      dances: DanceTempo[];
+    }[];
   }[];
 }
 
@@ -69,11 +76,13 @@ describe("GET /disciplines (integration, real DB, #1022)", () => {
           code: "LATIN",
           label: "Danses latines",
           aliases: ["latin", "latins", "latine", "latines", "danseslatines"],
+          dances: SPORT_DANCES.slice(5),
         },
         {
           code: "STANDARD",
           label: "Danses standards",
           aliases: ["standard", "standards", "dansesstandards"],
+          dances: SPORT_DANCES.slice(0, 5),
         },
         {
           code: "TEN_DANCE",
@@ -87,6 +96,7 @@ describe("GET /disciplines (integration, real DB, #1022)", () => {
             "10danses",
             "dixdanses",
           ],
+          dances: [],
         },
       ],
     });
@@ -137,8 +147,8 @@ describe("GET /disciplines (integration, real DB, #1022)", () => {
       label: "Domaine de test",
       capabilities: ["COUPLE"],
       disciplines: [
-        { code: disciplineCodes[1], label: "A", aliases: [] },
-        { code: disciplineCodes[0], label: "B", aliases: [] },
+        { code: disciplineCodes[1], label: "A", aliases: [], dances: [] },
+        { code: disciplineCodes[0], label: "B", aliases: [], dances: [] },
       ],
     });
   });

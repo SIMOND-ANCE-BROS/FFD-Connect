@@ -1825,12 +1825,31 @@ export const competitionTopTurnierIndexMatchSelect = {
  */
 export const DISCIPLINE_CATALOG_MAX_PER_DOMAIN = 100;
 
-/** A discipline as served by the public catalog (#1022). */
+/** A dance and its tempo rules (#1028): the `DanceTempo` of the shared package. */
+export const danceTempoSelect = {
+  code: true,
+  label: true,
+  bpmMin: true,
+  bpmMax: true,
+  beatsPerMeasure: true,
+  keywords: true,
+  aliases: true,
+} as const;
+
+/** Upper bound of the dances read, for one discipline or for all of them. */
+export const DANCES_MAX = 500;
+
+/** A discipline as served by the public catalog (#1022), with its dances (#1028). */
 export const disciplineCatalogSelect = {
   code: true,
   label: true,
   aliases: true,
-} as const;
+  dances: {
+    orderBy: [{ position: "asc" }, { code: "asc" }],
+    select: danceTempoSelect,
+    take: DANCES_MAX,
+  },
+} satisfies Prisma.DisciplineSelect;
 
 /**
  * A dance domain of the public catalog (#1022, ADR-0026): its capabilities

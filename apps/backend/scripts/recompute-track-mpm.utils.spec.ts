@@ -1,12 +1,10 @@
-import { BpmService } from "../src/tracks/bpm.service";
+import { SPORT_DANCES } from "../test/fixtures/sport-dances";
 import {
   plannedMpm,
   recomputeTrackMpm,
   TrackTempoRow,
   TrackTempoStore,
 } from "./recompute-track-mpm.utils";
-
-const rules = new BpmService();
 
 const row = (overrides: Partial<TrackTempoRow>): TrackTempoRow => ({
   id: "t1",
@@ -39,43 +37,49 @@ function memoryStore(rows: TrackTempoRow[]): TrackTempoStore & {
 describe("plannedMpm", () => {
   it("converts the raw BPM stored for a dance variant the backend missed", () => {
     expect(
-      plannedMpm(row({ style: "Valse anglaise", rawBpm: 87, bpm: 87 }), rules),
+      plannedMpm(
+        row({ style: "Valse anglaise", rawBpm: 87, bpm: 87 }),
+        SPORT_DANCES,
+      ),
     ).toBe(29);
   });
 
   it("converts a BPM typed as an MPM", () => {
     expect(
-      plannedMpm(row({ style: "Valse Lente", rawBpm: 0, bpm: 87 }), rules),
+      plannedMpm(
+        row({ style: "Valse Lente", rawBpm: 0, bpm: 87 }),
+        SPORT_DANCES,
+      ),
     ).toBe(29);
   });
 
   it("clears the raw BPM stored as MPM for an unknown dance", () => {
     expect(
-      plannedMpm(row({ style: "LATIN", rawBpm: 120, bpm: 120 }), rules),
+      plannedMpm(row({ style: "LATIN", rawBpm: 120, bpm: 120 }), SPORT_DANCES),
     ).toBe(0);
     expect(
-      plannedMpm(row({ style: null, rawBpm: 123.6, bpm: 124 }), rules),
+      plannedMpm(row({ style: null, rawBpm: 123.6, bpm: 124 }), SPORT_DANCES),
     ).toBe(0);
   });
 
   it("leaves correct or admin-set values alone", () => {
     // Correct conversion.
-    expect(plannedMpm(row({}), rules)).toBeNull();
+    expect(plannedMpm(row({}), SPORT_DANCES)).toBeNull();
     // Samba detected at 50 BPM: 50 MPM is the right conversion.
     expect(
-      plannedMpm(row({ style: "Samba", rawBpm: 50, bpm: 50 }), rules),
+      plannedMpm(row({ style: "Samba", rawBpm: 50, bpm: 50 }), SPORT_DANCES),
     ).toBeNull();
     // Admin MPM differing from the raw BPM, known or unknown dance.
-    expect(plannedMpm(row({ bpm: 27 }), rules)).toBeNull();
+    expect(plannedMpm(row({ bpm: 27 }), SPORT_DANCES)).toBeNull();
     expect(
-      plannedMpm(row({ style: null, rawBpm: 120, bpm: 30 }), rules),
+      plannedMpm(row({ style: null, rawBpm: 120, bpm: 30 }), SPORT_DANCES),
     ).toBeNull();
     // Already cleared, or no tempo at all.
     expect(
-      plannedMpm(row({ style: null, rawBpm: 120, bpm: 0 }), rules),
+      plannedMpm(row({ style: null, rawBpm: 120, bpm: 0 }), SPORT_DANCES),
     ).toBeNull();
     expect(
-      plannedMpm(row({ style: null, rawBpm: 0, bpm: 0 }), rules),
+      plannedMpm(row({ style: null, rawBpm: 0, bpm: 0 }), SPORT_DANCES),
     ).toBeNull();
   });
 });
@@ -90,7 +94,7 @@ describe("recomputeTrackMpm", () => {
 
   it("dry run: reports the corrections and writes nothing", async () => {
     const store = memoryStore(rows());
-    const report = await recomputeTrackMpm(store, rules, {
+    const report = await recomputeTrackMpm(store, SPORT_DANCES, {
       apply: false,
       pageSize: 2,
     });
@@ -110,17 +114,19 @@ describe("recomputeTrackMpm", () => {
 
   it("apply: writes the corrections, and a second run changes nothing", async () => {
     const store = memoryStore(rows());
-    await recomputeTrackMpm(store, rules, { apply: true, pageSize: 2 });
+    await recomputeTrackMpm(store, SPORT_DANCES, { apply: true, pageSize: 2 });
     expect(store.rows.map((r) => r.bpm)).toEqual([29, 25, 0, 44]);
 
-    const again = await recomputeTrackMpm(store, rules, { apply: true });
+    const again = await recomputeTrackMpm(store, SPORT_DANCES, { apply: true });
     expect(again).toMatchObject({ scanned: 4, corrected: 0, skipped: 0 });
   });
 
   it("skips a track edited between the read and the write", async () => {
     const store = memoryStore(rows());
     store.replaceMpm = jest.fn().mockResolvedValue(0);
-    const report = await recomputeTrackMpm(store, rules, { apply: true });
+    const report = await recomputeTrackMpm(store, SPORT_DANCES, {
+      apply: true,
+    });
     expect(report).toMatchObject({ corrected: 0, skipped: 3 });
   });
 });

@@ -18,7 +18,7 @@ import {
 import { AdminAuditService } from "../admin/admin-audit.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { idOnlySelect, trackAuditSelect } from "../utils/prisma-selects";
-import { BpmService } from "./bpm.service";
+import { SPORT_DANCES } from "../../test/fixtures/sport-dances";
 import { TrackFilesService } from "./track-files.service";
 import {
   TRACK_HAS_PENDING_CORRECTIONS_MESSAGE,
@@ -28,7 +28,6 @@ import {
 describe("TracksService", () => {
   let service: TracksService;
   let prisma: MockPrismaService;
-  let mockBpm: { calculateMpm: jest.Mock; toMpm: jest.Mock };
   let files: { remove: jest.Mock };
   let audit: { record: jest.Mock };
 
@@ -38,10 +37,7 @@ describe("TracksService", () => {
     // Interactive transaction: the callback gets the same mocked client.
     prisma.$transaction.mockImplementation(((fn: (tx: unknown) => unknown) =>
       fn(prisma)) as never);
-    mockBpm = {
-      calculateMpm: jest.fn((bpm: number) => Math.round(bpm)),
-      toMpm: jest.fn((tempo: number) => tempo),
-    };
+    prisma.dance.findMany.mockResolvedValue(SPORT_DANCES as never);
     files = { remove: jest.fn().mockResolvedValue(undefined) };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
 
@@ -49,7 +45,6 @@ describe("TracksService", () => {
       providers: [
         TracksService,
         { provide: PrismaService, useValue: prisma },
-        { provide: BpmService, useValue: mockBpm },
         { provide: TrackFilesService, useValue: files },
         { provide: AdminAuditService, useValue: audit },
       ],
@@ -330,11 +325,9 @@ describe("TracksService", () => {
       );
       // @ts-expect-error - testing partial return
       prisma.track.update.mockResolvedValue({});
-      mockBpm.calculateMpm.mockReturnValue(26);
 
       await service.updateTrack("t1", "user-1", false, { style: "Rumba" });
 
-      expect(mockBpm.calculateMpm).toHaveBeenCalledWith(104, "Rumba");
       expect(prisma.track.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ style: "Rumba", bpm: 26 }),
@@ -355,7 +348,6 @@ describe("TracksService", () => {
         bpm: 52,
       });
 
-      expect(mockBpm.calculateMpm).not.toHaveBeenCalled();
       expect(prisma.track.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ bpm: 52 }),
@@ -474,7 +466,6 @@ describe("TracksService", () => {
         clashTimecodes: [],
         status: TrackStatus.READY,
       } as never);
-      mockBpm.calculateMpm.mockReturnValue(26);
 
       await service.updateTrack("t1", "admin-1", true, {
         style: "Rumba",
@@ -626,34 +617,33 @@ describe("TracksService", () => {
   });
 
   describe("bpmForPatch", () => {
+    const bpmForPatch = (
+      rawBpm: number,
+      patch: { bpm?: number; style?: string },
+      currentStyle?: string,
+    ) => service.bpmForPatch(rawBpm, patch, currentStyle, SPORT_DANCES);
+
     it("returns an explicit MPM through the BPM guard of the new dance", () => {
-      expect(service.bpmForPatch(120, { bpm: 30, style: "Rumba" })).toBe(30);
-      expect(mockBpm.toMpm).toHaveBeenCalledWith(30, "Rumba");
-      expect(mockBpm.calculateMpm).not.toHaveBeenCalled();
+      expect(bpmForPatch(120, { bpm: 30, style: "Rumba" })).toBe(30);
     });
 
     it("converts an explicit BPM typed as an MPM (#338)", () => {
-      mockBpm.toMpm.mockReturnValueOnce(29);
-      expect(service.bpmForPatch(0, { bpm: 87 }, "Valse Lente")).toBe(29);
+      expect(bpmForPatch(0, { bpm: 87 }, "Valse Lente")).toBe(29);
       // No new dance in the patch: the track's current dance applies.
-      expect(mockBpm.toMpm).toHaveBeenCalledWith(87, "Valse Lente");
     });
 
     it("recomputes the MPM from the raw BPM when only the dance changes", () => {
-      mockBpm.calculateMpm.mockReturnValueOnce(25);
-      expect(service.bpmForPatch(100, { style: "Rumba" })).toBe(25);
-      expect(mockBpm.calculateMpm).toHaveBeenCalledWith(100, "Rumba");
+      expect(bpmForPatch(100, { style: "Rumba" })).toBe(25);
     });
 
     it("clears the MPM (0) when the new dance is unknown, never the raw BPM (#338)", () => {
-      mockBpm.calculateMpm.mockReturnValueOnce(0);
-      expect(service.bpmForPatch(100, { style: "LATIN" })).toBe(0);
+      expect(bpmForPatch(100, { style: "LATIN" })).toBe(0);
     });
 
     it("leaves the tempo untouched without raw BPM or dance", () => {
-      expect(service.bpmForPatch(0, { style: "Rumba" })).toBeUndefined();
-      expect(service.bpmForPatch(100, {})).toBeUndefined();
-      expect(service.bpmForPatch(100, { style: "" })).toBeUndefined();
+      expect(bpmForPatch(0, { style: "Rumba" })).toBeUndefined();
+      expect(bpmForPatch(100, {})).toBeUndefined();
+      expect(bpmForPatch(100, { style: "" })).toBeUndefined();
     });
   });
 

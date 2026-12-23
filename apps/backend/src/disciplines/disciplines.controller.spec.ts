@@ -15,7 +15,12 @@ const CATALOG: DisciplineCatalogDto = {
       label: "Latines & standards",
       capabilities: ["COUPLE", "PASSPORT"],
       disciplines: [
-        { code: "LATIN", label: "Danses latines", aliases: ["latin"] },
+        {
+          code: "LATIN",
+          label: "Danses latines",
+          aliases: ["latin"],
+          dances: [],
+        },
       ],
     },
   ],

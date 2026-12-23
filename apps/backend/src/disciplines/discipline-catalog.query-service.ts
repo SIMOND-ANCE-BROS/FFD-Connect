@@ -30,6 +30,7 @@ export class DisciplineCatalogQueryService {
           code: discipline.code,
           label: discipline.label,
           aliases: discipline.aliases,
+          dances: discipline.dances,
         })),
       })),
     };

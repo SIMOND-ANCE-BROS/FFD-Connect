@@ -38310,6 +38310,53 @@
         },
         "required": ["competitionId", "eventCount", "eventsWithResults", "resultsStatus"]
       },
+      "DanceCatalogItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "VALSE_LENTE",
+            "description": "Code stable"
+          },
+          "label": {
+            "type": "string",
+            "example": "Valse Lente",
+            "description": "Libellé français, aussi enregistré comme style d'un morceau"
+          },
+          "bpmMin": {
+            "type": "number",
+            "example": 78,
+            "description": "BPM minimum attendu"
+          },
+          "bpmMax": {
+            "type": "number",
+            "example": 98,
+            "description": "BPM maximum attendu"
+          },
+          "beatsPerMeasure": {
+            "type": "number",
+            "example": 3,
+            "description": "Temps par mesure : MPM = BPM / temps par mesure"
+          },
+          "keywords": {
+            "example": ["valselente", "slowwaltz"],
+            "description": "Mots reconnus n'importe où dans le style d'un morceau, normalisés",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "aliases": {
+            "example": ["valse", "waltz"],
+            "description": "Styles reconnus seulement en entier, normalisés",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["code", "label", "bpmMin", "bpmMax", "beatsPerMeasure", "keywords", "aliases"]
+      },
       "DisciplineCatalogItemDto": {
         "type": "object",
         "properties": {
@@ -38330,9 +38377,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "dances": {
+            "description": "Danses du lecteur de musique, dans l'ordre d'affichage",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DanceCatalogItemDto"
+            }
           }
         },
-        "required": ["code", "label", "aliases"]
+        "required": ["code", "label", "aliases", "dances"]
       },
       "DanceDomainCatalogItemDto": {
         "type": "object",

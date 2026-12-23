@@ -2,7 +2,12 @@
  * Core of scripts/recompute-track-mpm.ts (kept separate so it can be
  * unit-tested without a database). See the script header for the run book.
  */
-import { normalizeStyle } from "../src/tracks/bpm.service";
+import {
+  type DanceTempo,
+  findDance,
+  mpmFromRawBpm,
+  mpmFromTypedTempo,
+} from "@ffd-connect/shared";
 
 export interface TrackTempoRow {
   id: string;
@@ -11,12 +16,6 @@ export interface TrackTempoRow {
   bpm: number;
   /** Raw BPM detected at import (0 = none). */
   rawBpm: number;
-}
-
-/** The tempo rules of BpmService (BpmService satisfies it). */
-export interface MpmRules {
-  calculateMpm(rawBpm: number, style?: string | null): number;
-  toMpm(tempo: number, style?: string | null): number;
 }
 
 /** The two Prisma calls the recompute needs. */
@@ -51,13 +50,16 @@ export const TRACK_MPM_PAGE_SIZE = 200;
  * Any other value (an admin's MPM, a correct conversion) is left alone, so a
  * second run changes nothing.
  */
-export function plannedMpm(row: TrackTempoRow, rules: MpmRules): number | null {
+export function plannedMpm(
+  row: TrackTempoRow,
+  dances: readonly DanceTempo[],
+): number | null {
   const rawStoredAsMpm = row.rawBpm > 0 && row.bpm === Math.round(row.rawBpm);
   let target: number;
-  if (normalizeStyle(row.style) !== null) {
+  if (findDance(row.style, dances) !== null) {
     target = rawStoredAsMpm
-      ? rules.calculateMpm(row.rawBpm, row.style)
-      : rules.toMpm(row.bpm, row.style);
+      ? mpmFromRawBpm(row.rawBpm, row.style, dances)
+      : mpmFromTypedTempo(row.bpm, row.style, dances);
   } else {
     target = rawStoredAsMpm && row.bpm > 0 ? 0 : row.bpm;
   }
@@ -71,7 +73,7 @@ export function plannedMpm(row: TrackTempoRow, rules: MpmRules): number | null {
  */
 export async function recomputeTrackMpm(
   store: TrackTempoStore,
-  rules: MpmRules,
+  dances: readonly DanceTempo[],
   {
     apply,
     pageSize = TRACK_MPM_PAGE_SIZE,
@@ -89,7 +91,7 @@ export async function recomputeTrackMpm(
     const page = await store.findPage(cursor, pageSize);
     for (const row of page) {
       report.scanned += 1;
-      const next = plannedMpm(row, rules);
+      const next = plannedMpm(row, dances);
       if (next === null) continue;
       if (apply && (await store.replaceMpm(row.id, row.bpm, next)) === 0) {
         report.skipped += 1;
