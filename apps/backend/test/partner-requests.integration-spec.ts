@@ -8,6 +8,7 @@ import {
 } from "@prisma/client";
 import { PartnerRequestQueryService } from "../src/clubs/partner-request-query.service";
 import { PartnerRequestService } from "../src/clubs/partner-request.service";
+import { PartnershipService } from "../src/clubs/partnership.service";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { buildServiceModule } from "./integration-app.builder";
 
@@ -22,6 +23,7 @@ describe("Couple requests (integration, real DB)", () => {
   let prisma: PrismaService;
   let service: PartnerRequestService;
   let queries: PartnerRequestQueryService;
+  let partnerships: PartnershipService;
   const userIds: string[] = [];
   const clubIds: string[] = [];
   const licenseNumbers: string[] = [];
@@ -32,6 +34,7 @@ describe("Couple requests (integration, real DB)", () => {
     prisma = built.prisma;
     service = moduleRef.get(PartnerRequestService);
     queries = moduleRef.get(PartnerRequestQueryService);
+    partnerships = moduleRef.get(PartnershipService);
   });
 
   afterEach(async () => {
@@ -313,6 +316,38 @@ describe("Couple requests (integration, real DB)", () => {
 
       expect((await queries.getMine(a.id)).received).toEqual([]);
       expect((await row(fromB.id)).status).toBe(PartnerRequestStatus.CANCELLED);
+    });
+
+    it("a couple declared by the club closes an open request the same way whatever the partner's age", async () => {
+      const c = await club();
+      const organiser = await user(c.id, UserRole.CLUB);
+      const statusFor = async (birthDate: Date) => {
+        const number = `T-${randomUUID().slice(0, 8)}`;
+        const requester = await user(c.id, UserRole.LICENSEE);
+        const partner = await user(c.id, UserRole.LICENSEE, number, birthDate);
+        const { id } = await service.create(requester.id, number);
+        await partnerships.createPartnership(organiser.id, {
+          user1Id: requester.id,
+          user2Id: partner.id,
+        });
+        const { sent } = await queries.getMine(requester.id);
+        return sent.map((r) => ({
+          same: r.id === id,
+          status: r.status,
+          partner: r.partner,
+        }));
+      };
+      const minorBirthDate = new Date();
+      minorBirthDate.setUTCFullYear(minorBirthDate.getUTCFullYear() - 15);
+
+      const toMinor = await statusFor(minorBirthDate);
+
+      expect(toMinor).toEqual([
+        { same: true, status: PartnerRequestStatus.CANCELLED, partner: null },
+      ]);
+      expect(await statusFor(new Date("1990-01-01T00:00:00Z"))).toEqual(
+        toMinor,
+      );
     });
   });
 });

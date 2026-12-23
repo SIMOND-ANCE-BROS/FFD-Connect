@@ -204,8 +204,26 @@ export class PartnershipService {
         partnershipId: partnership.id,
       },
     });
+    // Including a request recorded without a link to the partner (an adult's to
+    // a minor, a recent refusal: #875), found by the number typed. Left open,
+    // it would differ from a linked one and tell its requester why.
+    const numbers = await db.license.findMany({
+      where: { userId: { in: [user1Id, user2Id] } },
+      select: { userId: true, number: true },
+      take: 2,
+    });
     await db.partnerRequest.updateMany({
-      where: { ...pair, status: PartnerRequestStatus.PENDING_PARTNER },
+      where: {
+        status: PartnerRequestStatus.PENDING_PARTNER,
+        OR: [
+          pair,
+          ...numbers.map(({ userId, number }) => ({
+            requesterId: userId === user1Id ? user2Id : user1Id,
+            partnerId: null,
+            partnerLicenseNumber: number,
+          })),
+        ],
+      },
       data: { status: PartnerRequestStatus.CANCELLED },
     });
 
