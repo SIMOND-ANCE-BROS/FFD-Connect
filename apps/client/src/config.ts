@@ -171,11 +171,3 @@ export const EXPO_PUBLIC_GOOGLE_API_KEY: string =
   (process.env.EXPO_GOOGLE_API_KEY as string | undefined) ??
   (process.env.GOOGLE_API_KEY as string | undefined) ??
   "";
-
-// Google Static Maps key (carte statique du détail compétition).
-// Était codée en dur dans CompetitionMapCard (fuite — secret-scanning) :
-// fournir une clé RESTREINTE via EXPO_PUBLIC_GOOGLE_MAPS_KEY (secret EAS).
-// À défaut, retombe sur la clé Google partagée ci-dessus.
-export const EXPO_PUBLIC_GOOGLE_MAPS_KEY: string =
-  (process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY as string | undefined) ??
-  EXPO_PUBLIC_GOOGLE_API_KEY;

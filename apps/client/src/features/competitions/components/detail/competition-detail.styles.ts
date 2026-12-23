@@ -14,6 +14,9 @@ export function getEligibilityReasonLabel(reason: string): string {
   return s;
 }
 
+/** Venue pin drawn over the centre of the map. */
+export const MAP_PIN_SIZE = 36;
+
 export const styles = StyleSheet.create({
   flexOne: {
     flex: 1,
@@ -240,6 +243,22 @@ export const styles = StyleSheet.create({
   mapImage: {
     width: "100%",
     height: "100%",
+  },
+  mapPin: {
+    position: "absolute",
+    left: "50%",
+    top: "50%",
+    marginLeft: -MAP_PIN_SIZE / 2,
+    // lucide's pin ends at 22/24 of its box.
+    marginTop: (-MAP_PIN_SIZE * 22) / 24,
+  },
+  mapCredit: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 6,
+    borderTopLeftRadius: 6,
+    backgroundColor: "rgba(255, 255, 255, 0.85)",
   },
   mapFallback: {
     flex: 1,
