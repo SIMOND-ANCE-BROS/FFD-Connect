@@ -27,7 +27,8 @@
  * 2026-12-18: couple requests by licence number (recipients, retention,
  * export of the requests sent and received, #875). 2026-12-23: rankings of
  * the WDSF, minors included, read from its API (#1186). 2026-12-24: season
- * memberships of a club, shown to its managers, minors included (#647).
+ * memberships of a club, shown to its managers, minors included (#647), and announcements of
+ * a club to its members (#646).
  */
 export const PRIVACY_POLICY_VERSION = "2026-12-24";
 

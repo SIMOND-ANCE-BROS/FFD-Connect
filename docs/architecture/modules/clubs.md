@@ -49,6 +49,13 @@ l'année de début de la saison fédérale (2027 = du 01/09/2027 au 31/08/2028).
 - `GET /club-memberships/me` et `PUT /club-memberships/me/:season` (licencié) :
   voir la campagne de son club et choisir une formule
 
+Annonces du club (#646) : `apps/backend/src/announcements/`.
+
+- `GET /club-announcements` (compte club) : annonces envoyées, nombre de membres
+  joignables et envois restants
+- `POST /club-announcements` (compte club) : envoyer un message à tous les
+  membres
+
 ## 4) Integration client
 
 Points client principaux:
@@ -92,6 +99,17 @@ Ecrans relies:
   - écrans : `ClubMemberships` pour le club (depuis le tableau de bord), section
     « Adhésion au club » de l'onglet Carrière pour le membre ;
   - pas encore de paiement en ligne ni de relance.
+- Annonces (#646) :
+  - destinataires : tous les licenciés **actuels** du club qui ont un compte
+    actif. Le club ne choisit pas de destinataire et n'apprend que leur nombre,
+    jamais leurs noms (des membres sont mineurs) ;
+  - 3 annonces au plus par 24 heures et par club ; un envoi rejoué avec le même
+    `id` est refusé (409), il n'y a donc pas de doublon ;
+  - le membre peut couper ces notifications dans ses réglages ; il ne peut pas
+    répondre ;
+  - l'envoi est partagé avec les annonces du back-office
+    (`AnnouncementDeliveryService`), dont l'historique exclut celles des clubs ;
+  - écran : `ClubAnnouncements`, depuis le tableau de bord du club.
 
 ## 6) Flux principal (couple club)
 
