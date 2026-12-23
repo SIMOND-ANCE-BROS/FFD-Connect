@@ -863,16 +863,16 @@ describe("selectTempoCompliant", () => {
     expect(kept.map((t) => t.id)).toEqual(["r-ok"]);
   });
 
-  it("checks an ambiguous style against the one dance it normalises to, as the backend does", () => {
-    // "Tango Jive" is a Jive for the backend (its MPM is a Jive MPM): only
-    // the Jive range (42-44) applies, not Tango's (31-33).
-    const jive = track("jive-ok", "Tango Jive", 43);
+  it("checks an ambiguous style against the one dance it is recognised as, like the backend does", () => {
+    // "Tango Jive" is a Tango for the backend (longest recognised word, see
+    // findDance): only the Tango range (31-33) applies, not Jive's (42-44).
+    const tango = track("tango-ok", "Tango Jive", 32);
     const kept = selectTempoCompliant([
-      track("tango-range", "Tango Jive", 32),
-      jive,
+      track("jive-range", "Tango Jive", 43),
+      tango,
       track("neither", "Tango Jive", 50),
     ]);
-    expect(kept).toEqual([jive]);
+    expect(kept).toEqual([tango]);
   });
 
   it("drops tracks matching no competition dance", () => {

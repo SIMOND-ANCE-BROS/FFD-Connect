@@ -3,9 +3,9 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
 import type { TrackCorrectionStatus } from "../../../services/api/track-correction-api";
-import { DANCE_GROUPS } from "../../player/utils/danceTempo";
+import { DancesUnavailable } from "../../../components/DancesUnavailable";
+import { useDanceGroups } from "../../../stores/danceCatalog.store";
 import { STATUS_LABELS } from "../utils/trackCorrections";
-import { formatDiscipline } from "../../../utils/discipline";
 
 interface ChoiceChipProps {
   label: string;
@@ -72,20 +72,22 @@ export const DanceChips = ({
   testIDPrefix,
 }: DanceChipsProps) => {
   const { theme } = useTheme();
+  const groups = useDanceGroups();
+  if (groups.length === 0) return <DancesUnavailable />;
   return (
     <>
-      {DANCE_GROUPS.map((group) => (
-        <View key={group.label}>
+      {groups.map((group) => (
+        <View key={group.code}>
           <AppText
             variant="caption"
             style={[styles.groupLabel, { color: theme.textSecondary }]}
           >
-            {formatDiscipline(group.label)}
+            {group.label}
           </AppText>
           <View style={styles.grid}>
-            {group.dances.map((dance) => (
+            {group.dances.map(({ code, label: dance }) => (
               <ChoiceChip
-                key={dance}
+                key={code}
                 label={dance}
                 selected={value === dance}
                 onPress={() => onChange(dance)}

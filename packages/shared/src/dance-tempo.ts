@@ -22,6 +22,9 @@ export interface DanceTempo {
   aliases: readonly string[];
 }
 
+/** Ce qui suffit à reconnaître une danse. */
+export type DanceNames = Pick<DanceTempo, 'label' | 'keywords' | 'aliases'>;
+
 /** Minuscules, sans accents ni caractère non alphanumérique. */
 function normalize(text: string): string {
   return text
@@ -35,7 +38,7 @@ function normalize(text: string): string {
  * style entier (libellé ou alias) l'emporte ; sinon le mot reconnu le plus
  * long, pour qu'un nom précis passe avant un nom plus général.
  */
-export function findDance<T extends DanceTempo>(
+export function findDance<T extends DanceNames>(
   style: string | null | undefined,
   dances: readonly T[],
 ): T | null {
