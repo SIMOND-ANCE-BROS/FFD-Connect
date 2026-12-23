@@ -37,6 +37,7 @@ import {
   becameAdultToMinorRequest,
   isAdultToMinorRequest,
 } from "./partner-request-age.util";
+import { partnerRequestPairWhere } from "./partner-request-pair.util";
 import { PartnershipService } from "./partnership.service";
 
 /**
@@ -394,7 +395,20 @@ export class PartnerRequestService {
         data: { status, clubRespondedAt: new Date() },
       });
       if (count === 0) throw new ConflictException(ALREADY_HANDLED_MESSAGE);
-      if (!accepted) return null;
+      if (!accepted) {
+        // The club refuses the couple, not one direction of it: a crossed
+        // request it also had to decide on must not take its place in the
+        // list (#1134). When accepted, the couple creation closes it.
+        await tx.partnerRequest.updateMany({
+          where: {
+            ...partnerRequestPairWhere(request.requesterId, partnerId),
+            clubId,
+            status: PartnerRequestStatus.PENDING_CLUB,
+          },
+          data: { status, clubRespondedAt: new Date() },
+        });
+        return null;
+      }
       return this.partnershipService.createPartnershipInTransaction(
         tx,
         clubId,

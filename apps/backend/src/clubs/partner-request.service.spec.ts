@@ -830,6 +830,21 @@ describe("PartnerRequestService", () => {
       expect(notifications.sendToUser.mock.calls[0][4]).toEqual(
         expect.objectContaining({ type: "partner_request_rejected_by_club" }),
       );
+      // The crossed request this club also had to decide on goes with it.
+      expect(prisma.partnerRequest.updateMany).toHaveBeenLastCalledWith({
+        where: {
+          OR: [
+            { requesterId: "alice", partnerId: "bob" },
+            { requesterId: "bob", partnerId: "alice" },
+          ],
+          clubId: "club-1",
+          status: PartnerRequestStatus.PENDING_CLUB,
+        },
+        data: {
+          status: PartnerRequestStatus.REJECTED_BY_CLUB,
+          clubRespondedAt: expect.any(Date),
+        },
+      });
     });
 
     it("refuses a double validation (conditional claim)", async () => {

@@ -4,6 +4,7 @@ import { Test } from "@nestjs/testing";
 import {
   ClubRegistrationMode,
   PartnershipManagementMode,
+  PartnerRequestStatus,
   PartnershipStatus,
   PrismaClient,
   UserRole,
@@ -78,6 +79,10 @@ describe("PartnershipService", () => {
 
   beforeEach(async () => {
     prisma = mockDeep<PrismaClient>();
+    // Interactive transaction: the callback runs on the same mock.
+    prisma.$transaction.mockImplementation(
+      (fn: (tx: typeof prisma) => Promise<unknown>) => fn(prisma),
+    );
     clubsService = {
       getClubIdForOrganizer: jest.fn().mockResolvedValue("club-1"),
     };
@@ -345,6 +350,28 @@ describe("PartnershipService", () => {
       }),
     );
     expect(typeof result.notifySecondClub).toBe("function");
+    // The pair's other open requests, either way, end with the couple; one
+    // the partner never answered is not turned into an acceptance.
+    const OR = [
+      { requesterId: "user-a", partnerId: "user-b" },
+      { requesterId: "user-b", partnerId: "user-a" },
+    ];
+    expect(
+      tx.partnerRequest.updateMany.mock.calls.map(([args]) => args),
+    ).toEqual([
+      {
+        where: { OR, status: PartnerRequestStatus.PENDING_CLUB },
+        data: {
+          status: PartnerRequestStatus.ACCEPTED,
+          clubRespondedAt: expect.any(Date),
+          partnershipId: result.partnership.id,
+        },
+      },
+      {
+        where: { OR, status: PartnerRequestStatus.PENDING_PARTNER },
+        data: { status: PartnerRequestStatus.CANCELLED },
+      },
+    ]);
   });
 
   it("in a transaction, the second club is notified only when the caller asks (after commit)", async () => {

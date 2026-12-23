@@ -6,6 +6,7 @@ import {
   PartnershipStatus,
   UserRole,
 } from "@prisma/client";
+import { PartnerRequestQueryService } from "../src/clubs/partner-request-query.service";
 import { PartnerRequestService } from "../src/clubs/partner-request.service";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { buildServiceModule } from "./integration-app.builder";
@@ -20,6 +21,7 @@ describe("Couple requests (integration, real DB)", () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
   let service: PartnerRequestService;
+  let queries: PartnerRequestQueryService;
   const userIds: string[] = [];
   const clubIds: string[] = [];
   const licenseNumbers: string[] = [];
@@ -29,6 +31,7 @@ describe("Couple requests (integration, real DB)", () => {
     moduleRef = built.module;
     prisma = built.prisma;
     service = moduleRef.get(PartnerRequestService);
+    queries = moduleRef.get(PartnerRequestQueryService);
   });
 
   afterEach(async () => {
@@ -231,6 +234,85 @@ describe("Couple requests (integration, real DB)", () => {
       status: PartnerRequestStatus.PENDING_CLUB,
       partnershipId: null,
       clubRespondedAt: null,
+    });
+  });
+
+  describe("crossed requests (#1134)", () => {
+    /** A asked B and B asked A; two clubs for an inter-club couple. */
+    const crossed = async (interClub: boolean) => {
+      const clubA = await club();
+      const clubB = interClub ? await club() : clubA;
+      const numberA = `T-${randomUUID().slice(0, 8)}`;
+      const numberB = `T-${randomUUID().slice(0, 8)}`;
+      const a = await user(clubA.id, UserRole.LICENSEE, numberA);
+      const b = await user(clubB.id, UserRole.LICENSEE, numberB);
+      const organiserA = await user(clubA.id, UserRole.CLUB);
+      const organiserB = interClub
+        ? await user(clubB.id, UserRole.CLUB)
+        : organiserA;
+      const fromA = await service.create(a.id, numberB);
+      const fromB = await service.create(b.id, numberA);
+      return { a, b, organiserA, organiserB, fromA, fromB };
+    };
+    const row = (id: string) =>
+      prisma.partnerRequest.findUniqueOrThrow({
+        where: { id },
+        select: { status: true, partnershipId: true },
+      });
+
+    it("one club: listed once, and the validation leaves nothing to decide", async () => {
+      const { a, b, organiserA, fromA, fromB } = await crossed(false);
+      await service.respond(b.id, fromA.id, true);
+      await service.respond(a.id, fromB.id, true);
+
+      const listed = await queries.getForClub(organiserA.id);
+      expect(listed.map((r) => r.id)).toEqual([fromA.id]);
+
+      const { partnershipId } = await service.validate(
+        organiserA.id,
+        fromA.id,
+        true,
+      );
+      expect(await queries.getForClub(organiserA.id)).toEqual([]);
+      expect(await row(fromB.id)).toEqual({
+        status: PartnerRequestStatus.ACCEPTED,
+        partnershipId,
+      });
+    });
+
+    it("one club: a refusal closes both", async () => {
+      const { a, b, organiserA, fromA, fromB } = await crossed(false);
+      await service.respond(b.id, fromA.id, true);
+      await service.respond(a.id, fromB.id, true);
+
+      await service.validate(organiserA.id, fromA.id, false);
+
+      expect(await queries.getForClub(organiserA.id)).toEqual([]);
+      expect((await row(fromB.id)).status).toBe(
+        PartnerRequestStatus.REJECTED_BY_CLUB,
+      );
+    });
+
+    it("two clubs: the couple closes the request waiting in the other club", async () => {
+      const { a, b, organiserA, organiserB, fromA, fromB } =
+        await crossed(true);
+      await service.respond(b.id, fromA.id, true);
+      await service.respond(a.id, fromB.id, true);
+      expect(await queries.getForClub(organiserB.id)).toHaveLength(1);
+
+      await service.validate(organiserA.id, fromA.id, true);
+
+      expect(await queries.getForClub(organiserB.id)).toEqual([]);
+    });
+
+    it("a request the other dancer had not answered yet is closed too", async () => {
+      const { a, b, organiserA, fromA, fromB } = await crossed(false);
+      await service.respond(b.id, fromA.id, true);
+
+      await service.validate(organiserA.id, fromA.id, true);
+
+      expect((await queries.getMine(a.id)).received).toEqual([]);
+      expect((await row(fromB.id)).status).toBe(PartnerRequestStatus.CANCELLED);
     });
   });
 });
