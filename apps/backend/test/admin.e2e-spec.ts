@@ -68,6 +68,16 @@ const ADMIN_ROUTES: Array<
     "post",
     "/api/v1/admin/license-renewals/00000000-0000-4000-8000-000000000000/reject",
   ],
+  ["get", "/api/v1/admin/disciplines"],
+  ["post", "/api/v1/admin/disciplines"],
+  ["patch", "/api/v1/admin/disciplines/00000000-0000-4000-8000-000000000000"],
+  ["delete", "/api/v1/admin/disciplines/00000000-0000-4000-8000-000000000000"],
+  ["post", "/api/v1/admin/dance-domains"],
+  ["patch", "/api/v1/admin/dance-domains/00000000-0000-4000-8000-000000000000"],
+  [
+    "delete",
+    "/api/v1/admin/dance-domains/00000000-0000-4000-8000-000000000000",
+  ],
 ];
 
 describe("Admin routes (e2e) — role matrix", () => {

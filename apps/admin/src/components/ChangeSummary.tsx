@@ -1,5 +1,6 @@
 import { Table } from '@mantine/core';
 import { PAYMENT_PROVIDER_LABELS, REGISTRATION_MODE_LABELS, ROLE_LABELS } from '../lib/labels';
+import { CAPABILITY_LABELS } from '../lib/danceCapabilities';
 import { formatDiscipline } from '../lib/discipline';
 import { formatTimecode } from '../lib/moderation';
 
@@ -25,6 +26,13 @@ const LABELS: Record<string, string> = {
   registrationMode: "Mode d'inscription",
   paymentProvider: 'Paiement en ligne',
   disciplines: 'Disciplines',
+  label: 'Libellé',
+  code: 'Code',
+  domain: 'Domaine',
+  position: "Rang d'affichage",
+  capabilities: 'Capacités',
+  active: 'Active',
+  aliases: 'Autres saisies reconnues',
   title: 'Titre',
   artist: 'Artiste',
   style: 'Danse',
@@ -45,6 +53,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   extraRoles: ROLE_LABELS,
   registrationMode: REGISTRATION_MODE_LABELS,
   paymentProvider: PAYMENT_PROVIDER_LABELS,
+  capabilities: CAPABILITY_LABELS,
   // Track status (audit rows of the track catalogue).
   status: { READY: 'Prête', PENDING: 'En attente', ERROR: 'En erreur' },
 };

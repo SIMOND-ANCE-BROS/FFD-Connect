@@ -51,6 +51,13 @@ export const AUDIT_ACTIONS = [
   "COMPETITION_RESULTS_IMPORT",
   // Imported results of an event removed (#690): event id and counts only.
   "COMPETITION_RESULTS_DELETE",
+  // Catalog of dance domains and disciplines (#1027).
+  "DANCE_DOMAIN_CREATE",
+  "DANCE_DOMAIN_UPDATE",
+  "DANCE_DOMAIN_DELETE",
+  "DISCIPLINE_CREATE",
+  "DISCIPLINE_UPDATE",
+  "DISCIPLINE_DELETE",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_TARGET_TYPES = [
@@ -60,6 +67,8 @@ export const AUDIT_TARGET_TYPES = [
   "TRACK",
   "LICENSE_RENEWAL",
   "COMPETITION",
+  "DANCE_DOMAIN",
+  "DISCIPLINE",
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 
