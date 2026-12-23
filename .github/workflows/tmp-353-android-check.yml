@@ -1,0 +1,46 @@
+name: TMP 353 Android check
+on:
+  push:
+    branches: [feat/353-r8-mapping-sentry]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    env:
+      EXPO_PUBLIC_APP_ENV: beta
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost
+      - uses: ./.github/actions/android-gradle-runner
+      - name: Prebuild with a fake Firebase config
+        working-directory: apps/client
+        run: |
+          D="$RUNNER_TEMP/eas-environment-secrets"; mkdir -p "$D"
+          echo '{"project_info":{"project_number":"1","project_id":"x","storage_bucket":"x"},"client":[{"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"fr.ffdanse.connect.beta"}},"oauth_client":[],"api_key":[{"current_key":"fake"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}' > "$D/gs.json"
+          echo "GOOGLE_SERVICES_JSON_BETA=$D/gs.json" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          GOOGLE_SERVICES_JSON_BETA="$D/gs.json" npx expo prebuild --platform android --no-install
+      - name: Release build without a token
+        working-directory: apps/client/android
+        run: ./gradlew :app:assembleRelease --console=plain -PreactNativeArchitectures=arm64-v8a
+      - name: ProGuard UUID in the binary
+        working-directory: apps/client/android
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          unzip -l "$APK" | grep -i sentry
+          unzip -p "$APK" assets/sentry-debug-meta.properties | tee /tmp/m
+          grep -Eq 'ProguardUuids=[0-9a-f-]{36}' /tmp/m
+          ls -l app/build/outputs/mapping/release/mapping.txt
+      - name: Invalid token, upload allowed to fail
+        working-directory: apps/client/android
+        env:
+          SENTRY_DISABLE_AUTO_UPLOAD: 'false'
+          SENTRY_ALLOW_FAILURE: 'true'
+          SENTRY_AUTH_TOKEN: invalid
+        run: ./gradlew :app:assembleRelease --console=plain -PreactNativeArchitectures=arm64-v8a 2>&1 | tee /tmp/up.log; grep -iE "sentry" /tmp/up.log | tail -40
