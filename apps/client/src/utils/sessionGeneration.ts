@@ -12,6 +12,11 @@ declare module "axios" {
      * re-sends that same config — carries it.
      */
     _sessionGeneration?: number;
+    /**
+     * Background refresh of content already on screen (#967): if the backend
+     * sleeps, wake it without the blocking overlay.
+     */
+    _silentWake?: boolean;
   }
 }
 

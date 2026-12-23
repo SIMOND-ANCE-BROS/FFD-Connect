@@ -11,10 +11,15 @@ type TracksApiResponse = {
 };
 
 export class TrackService implements TrackRepository {
-  async getTracksPage(skip: number, take: number): Promise<TracksPageResponse> {
+  async getTracksPage(
+    skip: number,
+    take: number,
+    options?: { background?: boolean },
+  ): Promise<TracksPageResponse> {
     try {
       const response = await api.get<TracksApiResponse>("/tracks", {
         params: { skip, take },
+        ...(options?.background ? { _silentWake: true } : {}),
       });
       const body = response.data;
       if (!Array.isArray(body.data)) {

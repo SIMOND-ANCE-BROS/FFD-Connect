@@ -79,6 +79,19 @@ describe("TracksService", () => {
       );
     });
 
+    it("orders pages totally so none repeats or misses a track (#967)", async () => {
+      prisma.track.findMany.mockResolvedValue([]);
+      prisma.track.count.mockResolvedValue(0);
+
+      await service.findAll();
+
+      expect(prisma.track.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        }),
+      );
+    });
+
     it("excludes blacklisted tracks via the library filter", async () => {
       prisma.track.findMany.mockResolvedValue([]);
       prisma.track.count.mockResolvedValue(0);

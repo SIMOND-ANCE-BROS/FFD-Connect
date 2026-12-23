@@ -140,7 +140,7 @@ api.interceptors.response.use(
       wakeStatus === 504;
     if (backendMaybeAsleep && !config._wakeRetry) {
       config._wakeRetry = true;
-      const ready = await wakeBackend();
+      const ready = await wakeBackend({ silent: config._silentWake });
       if (ready) {
         logger.info(`Backend réveillé — replay de ${url}`);
         return api.request(config);
