@@ -20,6 +20,13 @@ const renewalsSpy = (total: number) =>
     error: undefined,
   } as never);
 
+/** Same reading for the licence proofs badge (#987). */
+const claimsSpy = (total: number) =>
+  vi.spyOn(sdk, 'adminLicenseClaimsControllerList').mockResolvedValue({
+    data: { data: [], meta: { total, skip: 0, take: 1, hasMore: total > 1 } },
+    error: undefined,
+  } as never);
+
 /** #801: the optional chairperson page, enabled or not by the API. */
 const topTurnierSpy = (enabled: boolean) =>
   vi
@@ -47,6 +54,7 @@ describe('AppLayout', () => {
     vi.restoreAllMocks();
     user = setupUser();
     renewalsSpy(0);
+    claimsSpy(0);
     topTurnierSpy(false);
   });
 
@@ -78,7 +86,12 @@ describe('AppLayout', () => {
       'href',
       '/license-renewals',
     );
-    expect(order.indexOf('Renouvellements')).toBe(order.indexOf('Modération') + 1);
+    expect(screen.getByRole('link', { name: 'Preuves de licence' })).toHaveAttribute(
+      'href',
+      '/license-claims',
+    );
+    expect(order.indexOf('Preuves de licence')).toBe(order.indexOf('Modération') + 1);
+    expect(order.indexOf('Renouvellements')).toBe(order.indexOf('Preuves de licence') + 1);
     expect(screen.getByRole('link', { name: "Journal d'audit" })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Statistiques' })).toHaveAttribute('href', '/stats');
     expect(screen.getByRole('link', { name: "Usage de l'app" })).toHaveAttribute('href', '/usage');
@@ -93,6 +106,16 @@ describe('AppLayout', () => {
     const link = screen.getByRole('link', { name: /^Renouvellements/ });
     expect(await within(link).findByText('2')).toBeInTheDocument();
     expect(spy).toHaveBeenCalledWith({ query: { status: 'PENDING', take: 1 } });
+    await user.click(screen.getByRole('link', { name: 'Clubs' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+  });
+
+  it('badges « Preuves de licence » with the proofs to review, refreshed on navigation', async () => {
+    countSpy(0);
+    const spy = claimsSpy(4);
+    renderLayout();
+    const link = screen.getByRole('link', { name: /^Preuves de licence/ });
+    expect(await within(link).findByText('4')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Clubs' }));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
   });
@@ -192,6 +215,7 @@ describe('AppLayout', () => {
       '/chairperson-results',
       '/tracks',
       '/moderation',
+      '/license-claims',
       '/license-renewals',
       '/refunds-due',
       '/announcements',

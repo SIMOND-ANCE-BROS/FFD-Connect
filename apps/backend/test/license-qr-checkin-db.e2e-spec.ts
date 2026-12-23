@@ -49,6 +49,8 @@ describe("Signed license QR check-in (e2e)", () => {
       .send({ competitionId, token: "qr-volunteer-token", qrData });
 
   beforeAll(async () => {
+    // Links the licence at registration, without a proof (#987).
+    process.env.BETA_AUTO_LICENSE = "true";
     const qrService = new LicenseQrService({
       get: (key: string) =>
         ({
@@ -156,6 +158,7 @@ describe("Signed license QR check-in (e2e)", () => {
   });
 
   afterAll(async () => {
+    delete process.env.BETA_AUTO_LICENSE;
     await app.close();
   });
 

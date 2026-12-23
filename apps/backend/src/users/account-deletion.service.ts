@@ -9,7 +9,10 @@ import {
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RenewalDocumentFileCleaner } from "../storage/renewal-document-file-cleaner.service";
-import { licenseRenewalDocumentFileSelect } from "../utils/prisma-selects";
+import {
+  licenseClaimDocumentSelect,
+  licenseRenewalDocumentFileSelect,
+} from "../utils/prisma-selects";
 import { resultsPseudonymisationKey } from "../utils/results-pseudonym";
 import {
   affectedResultCompetitionIds,
@@ -36,7 +39,8 @@ export const MAX_RENEWAL_DOCUMENTS_TO_PURGE = 200;
  *
  * Cascades Prisma (schéma) : refreshTokens, passwordResetTokens,
  * deviceTokens, notificationPrefs, partnerships, soloTeamMemberships,
- * licenseRenewalRequests (et leurs licenseRenewalDocuments), parentalConsents.
+ * licenseRenewalRequests (et leurs licenseRenewalDocuments), licenseClaim,
+ * parentalConsents.
  * SetNull : licence (reste propriété fédération), tracks soumis,
  * propositions de correction de musiques (auteur ET relecteur).
  * Propositions de correction de l'utilisateur : commentaire libre effacé
@@ -114,6 +118,11 @@ export class AccountDeletionService {
       select: licenseRenewalDocumentFileSelect,
       take: MAX_RENEWAL_DOCUMENTS_TO_PURGE,
     });
+    // Licence attestation awaiting a decision (#987): same container.
+    const claim = await this.prisma.licenseClaim.findUnique({
+      where: { userId },
+      select: licenseClaimDocumentSelect,
+    });
     if (documents.length === MAX_RENEWAL_DOCUMENTS_TO_PURGE) {
       // Plafond atteint : des fichiers au-delà resteraient orphelins en
       // stockage. Pas d'identifiant utilisateur dans le log.
@@ -150,7 +159,10 @@ export class AccountDeletionService {
         : []),
     ]);
     await this.renewalDocumentFiles.deleteFiles(
-      documents.map((d) => d.filePath),
+      [
+        ...documents.map((d) => d.filePath),
+        ...(claim?.documentPath ? [claim.documentPath] : []),
+      ],
       "account-deletion",
     );
     await this.invalidateResultCaches(affectedResultCompetitionIds(plan));

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import {
   IsAscii,
+  IsBoolean,
   IsEmail,
   IsNotEmpty,
   IsOptional,
@@ -82,4 +83,13 @@ export class RegisterDto {
   @IsAscii({ message: STORED_EMAIL_ASCII_MESSAGE })
   @MaxLength(255)
   parentEmail?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "L'application sait demander l'attestation de licence (#987) : un numéro déjà rattaché ne refuse plus l'inscription, le compte est créé et doit prouver que la licence est la sienne. Absent (ancienne application) : 409.",
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  canProveLicence?: boolean;
 }

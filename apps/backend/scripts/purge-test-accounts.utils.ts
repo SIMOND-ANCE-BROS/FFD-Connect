@@ -21,6 +21,7 @@ import {
 import { retireLicenseNumberOperation } from "../src/licenses/retired-license-number";
 import {
   licenseNumbersOfUserSelect,
+  licenseClaimDocumentSelect,
   licenseRenewalDocumentFileSelect,
 } from "../src/utils/prisma-selects";
 
@@ -263,6 +264,10 @@ export async function purgeTestUser(
     select: licenseRenewalDocumentFileSelect,
     take: MAX_RENEWAL_DOCUMENTS_PER_USER,
   });
+  const claim = await prisma.licenseClaim.findUnique({
+    where: { userId },
+    select: licenseClaimDocumentSelect,
+  });
   if (documents.length === MAX_RENEWAL_DOCUMENTS_PER_USER) {
     deps.warn(
       `renewal document read hit the ${MAX_RENEWAL_DOCUMENTS_PER_USER} cap — remaining files may be orphaned, run scripts/list-orphan-renewal-blobs.ts`,
@@ -276,7 +281,10 @@ export async function purgeTestUser(
     buildPurgeUserOperations(prisma, userId, seededLicenses, plan),
   )) as [Prisma.BatchPayload, ...unknown[]];
 
-  const filePaths = documents.map((d) => d.filePath);
+  const filePaths = [
+    ...documents.map((d) => d.filePath),
+    ...(claim?.documentPath ? [claim.documentPath] : []),
+  ];
   const deleted = await deps.files.deleteFiles(filePaths, "account-deletion");
 
   return {

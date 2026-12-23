@@ -179,3 +179,48 @@ model HealthDataAccessLog {
   // Purge de rétention et tri du journal.
   @@index([createdAt])
 }
+
+/// Où en est la preuve de détention d'une licence (#987).
+enum LicenseClaimStatus {
+  AWAITING_PROOF // Numéro déclaré, attestation pas encore déposée
+  PENDING        // Attestation déposée : en attente de la décision du staff
+  APPROVED       // Licence rattachée au compte
+  REJECTED       // Refusée : une nouvelle attestation peut être déposée
+}
+
+/// Demande de rattachement d'une licence à un compte, sur preuve (#987,
+/// ADR-0027). Connaître un numéro ne suffit plus : l'attestation doit porter le
+/// nom et le numéro (lecture automatique), sinon le staff décide.
+///
+/// Une seule ligne par compte : un nouveau dépôt remplace le précédent (les
+/// décisions restent au journal d'audit).
+model LicenseClaim {
+  id                   String             @id @default(uuid())
+  userId               String             @unique
+  user                 User               @relation("LicenseClaimant", fields: [userId], references: [id], onDelete: Cascade)
+  /// Numéro déclaré. Pas de clé étrangère : l'identifiant de la licence change
+  /// à chaque rattachement (#881).
+  licenseNumber        String
+  status               LicenseClaimStatus @default(AWAITING_PROOF)
+  /// Attestation (nom de blob). Effacée dès la décision, au plus tard 90 jours
+  /// après le dépôt. Null quand l'automatique a suffi : jamais enregistrée.
+  documentPath         String?
+  /// Lecture automatique : le numéro / le nom du compte figurent-ils sur
+  /// l'attestation ? Jamais le texte lu.
+  numberMatches        Boolean?
+  nameMatches          Boolean?
+  submittedAt          DateTime?
+  reviewedById         String?
+  reviewedBy           User?              @relation("LicenseClaimsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt           DateTime?
+  /// Vrai quand la lecture automatique a suffi (aucune personne n'a décidé).
+  decidedAutomatically Boolean            @default(false)
+  /// Code de motif (`LICENSE_CLAIM_REJECTION_REASONS`), validé côté TypeScript.
+  rejectionReason      String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  // File du staff : filtre par statut, plus anciens dépôts d'abord.
+  @@index([status, submittedAt])
+  @@index([reviewedById])
+}

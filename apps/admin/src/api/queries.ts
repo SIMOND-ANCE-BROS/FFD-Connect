@@ -14,6 +14,8 @@ import {
   adminCommitteesControllerCompetitionCommittee,
   adminCommitteesControllerList,
   adminDisciplinesControllerGetCatalog,
+  adminLicenseClaimsControllerDetail,
+  adminLicenseClaimsControllerList,
   adminLicenseRenewalsControllerDetail,
   adminLicenseRenewalsControllerList,
   adminStatsControllerGet,
@@ -37,6 +39,7 @@ import type {
   AdminControllerAuditLogData,
   AdminControllerListClubsData,
   AdminControllerListUsersData,
+  AdminLicenseClaimsControllerListData,
   AdminLicenseRenewalsControllerListData,
   AdminRefundsDueControllerListData,
   AdminTracksControllerListData,
@@ -56,6 +59,7 @@ export type AuditFilter = NonNullable<AdminControllerAuditLogData['query']>;
 export type ModerationFilter = NonNullable<TrackCorrectionsControllerListData['query']>;
 export type TracksFilter = NonNullable<AdminTracksControllerListData['query']>;
 export type LicenseRenewalsFilter = NonNullable<AdminLicenseRenewalsControllerListData['query']>;
+export type LicenseClaimsFilter = NonNullable<AdminLicenseClaimsControllerListData['query']>;
 export type RefundsDueFilter = NonNullable<AdminRefundsDueControllerListData['query']>;
 export type HealthAccessFilter = NonNullable<HealthDataAccessLogControllerListData['query']>;
 
@@ -305,6 +309,40 @@ export const pendingRenewalsCountQuery = queryOptions({
   queryFn: async () => {
     const page = await unwrap(
       adminLicenseRenewalsControllerList({ query: { status: 'PENDING', take: 1 } }),
+    );
+    return { count: page.meta.total };
+  },
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  retry: false,
+});
+
+/** Licence proofs (#987). Same rule as the renewals: nothing wakes the backend. */
+export const licenseClaimsQuery = (q: LicenseClaimsFilter) =>
+  queryOptions({
+    queryKey: ['admin', 'license-claims', 'list', q],
+    queryFn: () => unwrap(adminLicenseClaimsControllerList({ query: q })),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+
+/** Each read of the detail is audited server-side (LICENSE_CLAIM_VIEW). */
+export const licenseClaimQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['admin', 'license-claims', 'item', id],
+    queryFn: () => unwrap(adminLicenseClaimsControllerDetail({ path: { id } })),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+
+/** Proofs waiting for a decision, for the menu badge (total of a one-row page). */
+export const pendingClaimsCountQuery = queryOptions({
+  queryKey: ['admin', 'license-claims', 'pending-count'],
+  queryFn: async () => {
+    const page = await unwrap(
+      adminLicenseClaimsControllerList({ query: { status: 'PENDING', take: 1 } }),
     );
     return { count: page.meta.total };
   },
