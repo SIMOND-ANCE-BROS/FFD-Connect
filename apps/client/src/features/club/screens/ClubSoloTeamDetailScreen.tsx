@@ -9,6 +9,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,7 +37,7 @@ export const ClubSoloTeamDetailScreen = ({ navigation, route }: Props) => {
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [headerH, setHeaderH] = useState(insets.top + 56);
   // Focus back on « Ajouter » when the member picker closes (#22).
-  const addButtonRef = useRef<View>(null);
+  const addButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(addModalVisible, addButtonRef);
 
   const { data: team, isLoading } = useQuery({

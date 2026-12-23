@@ -56,6 +56,8 @@ export const NotificationsScreen = ({ navigation }: Props) => {
         navigation.navigate("CompetitionDetail", target.params);
       } else if (target?.screen === "LicenseRenewal") {
         navigation.navigate("LicenseRenewal");
+      } else if (target?.screen === "LicenseClaim") {
+        navigation.navigate("LicenseClaim");
       } else if (target?.screen === "ClubRefundsDue") {
         navigation.navigate("ClubRefundsDue");
       } else if (target?.screen === "ClubCouples") {
@@ -302,7 +304,7 @@ export const NotificationsScreen = ({ navigation }: Props) => {
                   Tout effacer
                 </AppText>
               </TouchableOpacity>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <View

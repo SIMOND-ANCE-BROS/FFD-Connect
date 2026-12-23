@@ -431,6 +431,7 @@ describe("AuthController (integration with real DB)", () => {
             {} as never,
             {} as never,
             {} as never,
+            {} as never,
           ).manualCleanup();
         /** Pretend the token was issued and rotated `days` days ago. */
         const backdate = (tokenId: string, days: number) => {

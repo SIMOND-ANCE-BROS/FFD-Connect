@@ -71,7 +71,13 @@ describe("AuthService.register", () => {
       // E-mail lookup (#465): the address is free by default.
       $queryRaw: jest.fn().mockResolvedValue([]),
     };
-    configService = { get: jest.fn().mockReturnValue(undefined) };
+    // The licence is linked at once only under BETA_AUTO_LICENSE (#987); the
+    // proof flow has its own describe, with the flag off.
+    configService = {
+      get: jest.fn((name: string) =>
+        name === "BETA_AUTO_LICENSE" ? "true" : undefined,
+      ),
+    };
     authTokenService = {
       createRefreshToken: jest.fn().mockResolvedValue({ token: "refresh-tok" }),
     };
@@ -195,8 +201,8 @@ describe("AuthService.register", () => {
     );
 
     expect(logSpy).toHaveBeenCalledWith(
-      { userId: "user-1", birthDateResolved: false },
-      "New user registered via license verification",
+      { userId: "user-1", birthDateResolved: false, licenceLinked: true },
+      "New user registered",
     );
     const logged = JSON.stringify(logSpy.mock.calls);
     expect(logged).not.toContain("FFD-2025-001");
@@ -303,6 +309,7 @@ describe("AuthService.register", () => {
   });
 
   it("rejects if license number not found", async () => {
+    configService.get.mockReturnValue(undefined);
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.license.findUnique.mockResolvedValue(null);
 
@@ -1036,7 +1043,9 @@ describe("AuthService.register", () => {
     };
 
     const configure = (values: Record<string, string>) =>
-      configService.get.mockImplementation((key: string) => values[key]);
+      configService.get.mockImplementation(
+        (key: string) => ({ BETA_AUTO_LICENSE: "true", ...values })[key],
+      );
 
     const register = (number = "FFD-2025-001") =>
       authService.register("new@example.com", "MonPass1!abc", number, "Dupont");
@@ -1203,6 +1212,130 @@ describe("AuthService.register", () => {
       expect(prisma.erasedResultIdentity.findUnique).not.toHaveBeenCalled();
       expect(tx.license.create).toHaveBeenCalledTimes(1);
       expect(tx.license.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("proof of the licence (#987)", () => {
+    const MINOR_BIRTH = new Date(
+      Date.UTC(new Date().getUTCFullYear() - 10, 2, 1),
+    );
+    let tx: {
+      user: { create: jest.Mock };
+      license: { create: jest.Mock; updateMany: jest.Mock };
+      licenseClaim: { create: jest.Mock };
+    };
+
+    const numberBornOn = (date: Date) =>
+      `${date.toISOString().slice(0, 10).replace(/-/g, "")}-abc-de01`;
+    const register = (canProveLicence: boolean) =>
+      authService.register(
+        "new@example.com",
+        "MonPass1!abc",
+        validLicense.number,
+        "Dupont",
+        "Marie",
+        { canProveLicence },
+      );
+
+    beforeEach(() => {
+      configService.get.mockReturnValue(undefined);
+      prisma.user.findUnique.mockResolvedValue(null);
+      tx = {
+        user: {
+          create: jest.fn().mockResolvedValue({
+            id: "user-new",
+            email: "new@example.com",
+            role: "LICENSEE",
+            clubName: null,
+            category: null,
+          }),
+        },
+        license: { create: jest.fn(), updateMany: jest.fn() },
+        licenseClaim: { create: jest.fn().mockResolvedValue({ id: "c1" }) },
+      };
+      prisma.$transaction.mockImplementation(
+        async (fn: (t: unknown) => Promise<unknown>) => fn(tx),
+      );
+    });
+
+    const expectUnproven = () => {
+      expect(tx.license.create).not.toHaveBeenCalled();
+      expect(tx.license.updateMany).not.toHaveBeenCalled();
+      expect(tx.licenseClaim.create).toHaveBeenCalledWith({
+        data: { userId: "user-new", licenseNumber: validLicense.number },
+        select: { id: true },
+      });
+      // Nothing the licence says is granted before the proof.
+      expect(tx.user.create.mock.calls[0][0].data).toMatchObject({
+        clubName: null,
+        category: null,
+        birthDate: null,
+      });
+    };
+
+    it.each([true, false])(
+      "opens the account without linking a free licence (canProveLicence: %s)",
+      async (canProve) => {
+        prisma.license.findUnique.mockResolvedValue(validLicense);
+
+        const result = await register(canProve);
+
+        expectUnproven();
+        expect(result.user.licenseNumber).toBeUndefined();
+        expect(result.access_token).toBe("jwt-tok");
+      },
+    );
+
+    it.each([
+      ["linked to another account", { userId: "other-user" }],
+      ["released by a deleted account", { releasedAt: new Date() }],
+    ])("opens the account when the licence is %s", async (_, state) => {
+      prisma.license.findUnique.mockResolvedValue({
+        ...validLicense,
+        ...state,
+      });
+
+      await register(true);
+
+      expectUnproven();
+    });
+
+    it("never links a taken licence on staging either", async () => {
+      configService.get.mockImplementation((key: string) =>
+        key === "BETA_AUTO_LICENSE" ? "true" : undefined,
+      );
+      prisma.license.findUnique.mockResolvedValue({
+        ...validLicense,
+        userId: "other-user",
+      });
+
+      await register(true);
+
+      expectUnproven();
+    });
+
+    it("keeps the birth date of a minor before the proof: it protects the account", async () => {
+      prisma.license.findUnique.mockResolvedValue({
+        ...validLicense,
+        number: numberBornOn(MINOR_BIRTH),
+      });
+
+      await register(true);
+
+      expect(tx.user.create.mock.calls[0][0].data.birthDate).toEqual(
+        MINOR_BIRTH,
+      );
+    });
+
+    it("leaves an adult's birth date unknown before the proof", async () => {
+      prisma.license.findUnique.mockResolvedValue({
+        ...validLicense,
+        number: numberBornOn(new Date("1990-01-01T00:00:00Z")),
+      });
+
+      await register(true);
+
+      expect(tx.user.create.mock.calls[0][0].data.birthDate).toBeNull();
     });
   });
 });

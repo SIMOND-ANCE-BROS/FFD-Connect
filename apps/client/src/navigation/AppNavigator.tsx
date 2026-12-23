@@ -7,7 +7,7 @@ import {
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useRef, useState } from "react";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useTheme } from "../context/ThemeContext";
 import { useAuthStore } from "../stores/auth.store";
 import { useAuthReturnStore } from "../stores/authReturn.store";
@@ -45,6 +45,7 @@ import { WdsfResultsScreen } from "../features/competitions/screens/WdsfResultsS
 import { VolunteerCheckinScreen } from "../features/competitions/screens/VolunteerCheckinScreen";
 
 // --- License screens ---
+import { LicenseClaimScreen } from "../features/license/screens/LicenseClaimScreen";
 import { LicenseRenewalScreen } from "../features/license/screens/LicenseRenewalScreen";
 import { ParentalConsentScreen } from "../features/parental-consent/ParentalConsentScreen";
 import { ScannerScreen } from "../features/license/screens/ScannerScreen";
@@ -56,6 +57,7 @@ import { PerformanceSetupScreen } from "../features/performance/screens/Performa
 
 // --- Other screens ---
 import { ViewCareerScreen } from "../features/career/screens/ViewCareerScreen";
+import { RegulationsScreen } from "../features/regulations/screens/RegulationsScreen";
 import { TopBannersLayout } from "../components/TopBannersLayout";
 import { CguAcceptanceModal } from "../features/legal/CguAcceptanceModal";
 import { PrivacyPolicyNotice } from "../features/legal/PrivacyPolicyNotice";
@@ -318,11 +320,6 @@ export const AppNavigator = () => {
                   presentation: "modal",
                   gestureEnabled: true,
                   gestureDirection: "vertical",
-                  ...Platform.select({
-                    ios: {
-                      presentation: "modal",
-                    },
-                  }),
                 }}
               />
 
@@ -340,6 +337,10 @@ export const AppNavigator = () => {
                 }}
               />
               <Stack.Screen
+                name="LicenseClaim"
+                component={LicenseClaimScreen}
+              />
+              <Stack.Screen
                 name="LicenseRenewal"
                 component={LicenseRenewalScreen}
               />
@@ -348,6 +349,7 @@ export const AppNavigator = () => {
                 component={ParentalConsentScreen}
               />
               <Stack.Screen name="ViewCareer" component={ViewCareerScreen} />
+              <Stack.Screen name="Regulations" component={RegulationsScreen} />
               <Stack.Screen
                 name="TrackCorrectionsReview"
                 component={TrackCorrectionsReviewScreen}

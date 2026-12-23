@@ -27,6 +27,7 @@ const TARGET_LINKS: Record<AuditLogEntryDto['targetType'], { path: string; label
     TRACK_CORRECTION: { path: 'moderation', label: 'Voir la proposition' },
     TRACK: { path: 'tracks', label: 'Voir la musique' },
     LICENSE_RENEWAL: { path: 'license-renewals', label: 'Voir la demande' },
+    LICENSE_CLAIM: { path: 'license-claims', label: 'Voir la demande' },
     COMPETITION: { path: 'competitions', label: 'Voir la compétition' },
     DANCE_DOMAIN: null,
     DISCIPLINE: null,

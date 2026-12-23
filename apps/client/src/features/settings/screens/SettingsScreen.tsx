@@ -8,6 +8,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import {
   SafeAreaView,
@@ -187,11 +188,11 @@ export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
 
   // Screen-reader focus goes back to the row that opened each modal (#22):
   // without it VoiceOver lands on the top of the screen after closing.
-  const changePasswordRef = useRef<View>(null);
-  const deleteAccountRef = useRef<View>(null);
-  const reportRef = useRef<View>(null);
-  const helloAssoRef = useRef<View>(null);
-  const impersonationRef = useRef<View>(null);
+  const changePasswordRef = useRef<ViewInstance>(null);
+  const deleteAccountRef = useRef<ViewInstance>(null);
+  const reportRef = useRef<ViewInstance>(null);
+  const helloAssoRef = useRef<ViewInstance>(null);
+  const impersonationRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(changePasswordModalVisible, changePasswordRef);
   useRestoreFocusOnClose(deleteAccountModalVisible, deleteAccountRef);
   useRestoreFocusOnClose(reportModalVisible, reportRef);

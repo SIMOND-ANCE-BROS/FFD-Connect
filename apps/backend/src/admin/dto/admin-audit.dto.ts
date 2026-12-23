@@ -47,6 +47,12 @@ export const AUDIT_ACTIONS = [
   "LICENSE_RENEWAL_DOCUMENT_VIEW",
   "LICENSE_RENEWAL_APPROVE",
   "LICENSE_RENEWAL_REJECT",
+  // Proof that a licence belongs to an account (#987). Views are logged: the
+  // attestation carries identity data. Never the licence number.
+  "LICENSE_CLAIM_VIEW",
+  "LICENSE_CLAIM_DOCUMENT_VIEW",
+  "LICENSE_CLAIM_APPROVE",
+  "LICENSE_CLAIM_REJECT",
   // Published results imported for a competition (#652): counts only.
   "COMPETITION_RESULTS_IMPORT",
   // Imported results of an event removed (#690): event id and counts only.
@@ -74,6 +80,7 @@ export const AUDIT_TARGET_TYPES = [
   "TRACK_CORRECTION",
   "TRACK",
   "LICENSE_RENEWAL",
+  "LICENSE_CLAIM",
   "COMPETITION",
   "DANCE_DOMAIN",
   "DISCIPLINE",

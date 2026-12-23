@@ -1,5 +1,5 @@
 /**
- * Jest Polyfills for React 19 / RN 0.86
+ * Jest Polyfills for React 19 / RN 0.88
  * This file must run before anything else.
  */
 

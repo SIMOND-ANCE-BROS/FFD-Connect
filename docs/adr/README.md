@@ -30,3 +30,4 @@ Ce dossier contient les ADRs (Architecture Decision Records) du projet FFD-Conne
 | [0024](0024-qr-entree-tournant-hors-ligne.md)                    | QR d'entree tournant, verifiable hors ligne                | proposed   | 2026-10-16 |
 | [0025](0025-migrations-prisma-au-deploiement-image-slim.md)      | Migrations Prisma au deploiement, image runtime sans CLI   | accepted   | 2026-10-16 |
 | [0026](0026-referentiel-disciplines-capacites-par-domaine.md)    | Referentiel de disciplines et capacites par domaine        | accepted   | 2026-11-24 |
+| [0027](0027-preuve-de-licence.md)                                | Preuve de licence avant tout rattachement a un compte      | proposed   | 2026-12-23 |

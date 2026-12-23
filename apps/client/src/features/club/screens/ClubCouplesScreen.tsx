@@ -1,7 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
 import { Plus, Users } from "lucide-react-native";
 import React, { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Alert, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  TouchableOpacity,
+  View,
+  type ViewInstance,
+} from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,7 +55,7 @@ export const ClubCouplesScreen = () => {
     string | null
   >(null);
   // Focus back on « Créer un couple » when its modal closes (#22).
-  const createButtonRef = useRef<View>(null);
+  const createButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(createModalVisible, createButtonRef);
 
   const activeOnly = tab === "active";

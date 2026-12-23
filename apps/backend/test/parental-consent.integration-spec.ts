@@ -84,6 +84,8 @@ describe("Parental consent (integration, real DB, #61)", () => {
       .set("Authorization", `Bearer ${token}`);
 
   beforeAll(async () => {
+    // Links the licence at registration, without a proof (#987).
+    process.env.BETA_AUTO_LICENSE = "true";
     const built = await buildHttpApp({
       redis: true,
       extra: (builder) =>
@@ -101,6 +103,7 @@ describe("Parental consent (integration, real DB, #61)", () => {
   });
 
   afterAll(async () => {
+    delete process.env.BETA_AUTO_LICENSE;
     await prisma.user.deleteMany({ where: { id: { in: created } } });
     await prisma.license.deleteMany({ where: { number: { in: numbers } } });
     await app.close();

@@ -17,6 +17,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {
@@ -98,9 +99,21 @@ function formatDistance(km: number): string {
 /** French federation competitions, or the WDSF international calendar. */
 type CompetitionSource = "FRANCE" | "WDSF";
 
-const SOURCE_OPTIONS: { label: string; value: CompetitionSource }[] = [
-  { label: "France", value: "FRANCE" },
-  { label: "International", value: "WDSF" },
+const SOURCE_OPTIONS: {
+  label: string;
+  value: CompetitionSource;
+  accessibilityLabel: string;
+}[] = [
+  {
+    label: "FFD",
+    value: "FRANCE",
+    accessibilityLabel: "FFD, compétitions en France",
+  },
+  {
+    label: "WDSF",
+    value: "WDSF",
+    accessibilityLabel: "WDSF, compétitions internationales",
+  },
 ];
 
 const WDSF_PERIOD_OPTIONS: { label: string; value: WdsfPeriod }[] = [
@@ -160,7 +173,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   // Feuille de filtres avancés (discipline + style + distance + période)
   const [filterVisible, setFilterVisible] = useState(false);
   // Screen-reader focus goes back to the filter button when the sheet closes.
-  const filterButtonRef = useRef<View>(null);
+  const filterButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(filterVisible, filterButtonRef);
   // Saisie distance perso (km) + quel champ date le calendrier édite.
   const [customKm, setCustomKm] = useState("");

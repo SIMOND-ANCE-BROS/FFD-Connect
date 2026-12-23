@@ -3,15 +3,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
 } from "@nestjs/common";
 import {
   LicenseRenewalDocumentType,
   LicenseRenewalStatus,
   Prisma,
 } from "@prisma/client";
-import { extname } from "path";
-import { Readable } from "stream";
 import { AdminAuditService } from "../admin/admin-audit.service";
 import type { AuditAction } from "../admin/dto/admin-audit.dto";
 import { CircuitBreakerService } from "../common/circuit-breaker/circuit-breaker.service";
@@ -22,7 +19,10 @@ import { HEALTH_DATA_ACCESS_ROUTES } from "../health-data-access/dto/health-data
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { BlobStorageService } from "../storage/blob-storage.service";
-import { getErrorMessage } from "../utils/error.utils";
+import {
+  openStoredDocument,
+  type StoredDocumentFile,
+} from "../storage/open-stored-document";
 import {
   auditTargetIdSelect,
   licenseRenewalAdminDetailSelect,
@@ -30,7 +30,6 @@ import {
   licenseRenewalDocumentFileTargetSelect,
   licenseRenewalHistorySelect,
 } from "../utils/prisma-selects";
-import { withTimeout } from "../utils/timeout.utils";
 import {
   ADMIN_RENEWAL_PAGE_DEFAULT,
   AdminLicenseRenewalDetailDto,
@@ -67,16 +66,6 @@ const DEFAULT_RENEWAL_ORDER: RenewalOrder[] = [
 
 /** Other requests of the same user shown in the detail. */
 const HISTORY_TAKE = 20;
-/** Opening a document stream from Blob Storage (ADR-0009). */
-export const RENEWAL_DOCUMENT_DOWNLOAD_TIMEOUT_MS = 10_000;
-
-/** Content types a renewal document may be served with (upload allowlist). */
-const CONTENT_TYPES: Readonly<Record<string, string>> = {
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".png": "image/png",
-  ".pdf": "application/pdf",
-};
 
 type ListRow = Prisma.LicenseRenewalRequestGetPayload<{
   select: typeof licenseRenewalAdminListSelect;
@@ -84,11 +73,6 @@ type ListRow = Prisma.LicenseRenewalRequestGetPayload<{
 type DetailRow = Prisma.LicenseRenewalRequestGetPayload<{
   select: typeof licenseRenewalAdminDetailSelect;
 }>;
-
-export interface RenewalDocumentFile {
-  stream: Readable;
-  contentType: string;
-}
 
 /** Audit actions written by an administrator's decision (#266). */
 const RENEWAL_DECISION_ACTIONS: readonly AuditAction[] = [
@@ -232,7 +216,7 @@ export class LicenseRenewalModerationQueryService {
     adminId: string,
     requestId: string,
     documentId: string,
-  ): Promise<RenewalDocumentFile> {
+  ): Promise<StoredDocumentFile> {
     const document = await this.prisma.licenseRenewalDocument.findFirst({
       where: { id: documentId, requestId },
       select: licenseRenewalDocumentFileTargetSelect,
@@ -277,58 +261,14 @@ export class LicenseRenewalModerationQueryService {
     }
     await this.prisma.$transaction(traces);
 
-    let stream: Readable | null;
-    try {
-      stream = await this.circuitBreaker.fire("azure-blob", () =>
-        this.downloadWithTimeout(document.filePath),
-      );
-    } catch (error) {
-      // Opaque reference only: no user id, no document content.
-      this.logger.warn(
-        `Renewal document download failed for "${document.filePath}": ${getErrorMessage(error)}`,
-      );
-      throw new ServiceUnavailableException(
-        "Stockage des documents momentanément indisponible, réessayez dans un instant.",
-      );
-    }
-    if (!stream) throw new NotFoundException("Fichier indisponible");
-    return {
-      stream,
-      contentType:
-        CONTENT_TYPES[extname(document.filePath).toLowerCase()] ??
-        "application/octet-stream",
-    };
-  }
-
-  /**
-   * Download behind the shared `azure-blob` breaker:
-   * - a missing blob resolves to null INSIDE the breaker, so a few missing
-   *   files cannot open it for every blob read (music streaming included);
-   * - if the timeout fires first, the stream that arrives later is destroyed
-   *   instead of leaking an open connection to the storage.
-   */
-  private async downloadWithTimeout(
-    blobName: string,
-  ): Promise<Readable | null> {
-    const download = this.blobStorage
-      .downloadStream(blobName, this.blobStorage.getUploadsContainer())
-      .catch((error: unknown) => {
-        if (isNotFound(error)) return null;
-        throw error;
-      });
-    try {
-      return await withTimeout(
-        download,
-        RENEWAL_DOCUMENT_DOWNLOAD_TIMEOUT_MS,
-        "blob download (renewal document)",
-      );
-    } catch (error) {
-      void download.then(
-        (late) => late?.destroy(),
-        () => undefined,
-      );
-      throw error;
-    }
+    return openStoredDocument(
+      {
+        blobStorage: this.blobStorage,
+        circuitBreaker: this.circuitBreaker,
+        logger: this.logger,
+      },
+      document.filePath,
+    );
   }
 
   /**
@@ -397,13 +337,4 @@ export class LicenseRenewalModerationQueryService {
       history,
     };
   }
-}
-
-function isNotFound(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "statusCode" in error &&
-    (error as { statusCode?: unknown }).statusCode === 404
-  );
 }

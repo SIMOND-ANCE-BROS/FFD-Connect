@@ -33,6 +33,7 @@ import {
   parentalConsentExportSelect,
   licenseBaseSelect,
   clubMembershipExportSelect,
+  licenseClaimExportSelect,
   licenseRenewalRequestExportSelect,
   notificationPreferenceExportSelect,
   partnerRegistrationExportSelect,
@@ -655,6 +656,9 @@ export class UsersService {
           orderBy: { createdAt: "desc" },
           take: EXPORT_LIST_LIMITS.licenseRenewalRequests,
         },
+        // Preuve de licence (#987) : l'état de la demande, sans le fichier ni
+        // l'administrateur.
+        licenseClaim: { select: licenseClaimExportSelect },
         soloTeamMemberships: {
           select: soloTeamMembershipExportSelect,
           orderBy: { createdAt: "desc" },

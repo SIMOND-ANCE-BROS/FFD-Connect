@@ -96,6 +96,17 @@ export const simulatedRenewalSubmit: SimulatedResponseBuilder = (ctx) => {
   return renewalRequest(ctx, id, "PENDING", simulatedDocuments(ctx, id));
 };
 
+/** POST /licenses/claim: the proof now awaits a decision. */
+export const simulatedLicenseClaim: SimulatedResponseBuilder = (ctx) => ({
+  hasLicense: false,
+  status: "PENDING",
+  licenseNumber: asRecord(ctx.body).licenseNumber ?? null,
+  submittedAt: iso(ctx.now),
+  reviewedAt: null,
+  rejectionReason: null,
+  simulated: true,
+});
+
 /** POST /competitions/:id/checkin: the scanner renders user + registrations. */
 export const simulatedCheckIn: SimulatedResponseBuilder = () => ({
   user: { firstName: "Licencié", lastName: "Démonstration" },

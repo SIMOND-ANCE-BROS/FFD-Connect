@@ -69,8 +69,25 @@ async function loadReferencedFilePaths(
       ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
     });
     for (const doc of page) filePaths.push(doc.filePath);
-    if (page.length < DB_PAGE_SIZE) return filePaths;
+    if (page.length < DB_PAGE_SIZE) break;
     cursor = page[page.length - 1].id;
+  }
+  // Licence attestations awaiting a decision (#987) share the container and
+  // the naming: without them they would be listed as orphans.
+  let claimCursor: string | undefined;
+  for (;;) {
+    const claims = await prisma.licenseClaim.findMany({
+      where: { documentPath: { not: null } },
+      select: { id: true, documentPath: true },
+      orderBy: { id: "asc" },
+      take: DB_PAGE_SIZE,
+      ...(claimCursor ? { skip: 1, cursor: { id: claimCursor } } : {}),
+    });
+    for (const claim of claims) {
+      if (claim.documentPath) filePaths.push(claim.documentPath);
+    }
+    if (claims.length < DB_PAGE_SIZE) return filePaths;
+    claimCursor = claims[claims.length - 1].id;
   }
 }
 

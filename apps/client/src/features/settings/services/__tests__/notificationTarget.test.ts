@@ -22,6 +22,18 @@ describe("notificationTargetOf", () => {
     });
   });
 
+  it("opens the proof screen on a decision about my licence (#987)", () => {
+    for (const status of ["APPROVED", "REJECTED", "WITHDRAWN"]) {
+      expect(
+        notificationTargetOf({ type: "LICENSE_CLAIM_DECISION", status }),
+      ).toEqual({ screen: "LicenseClaim", params: undefined });
+    }
+    // The administrators' one has no mobile screen.
+    expect(
+      notificationTargetOf({ type: "LICENSE_CLAIM_TO_REVIEW" }),
+    ).toBeNull();
+  });
+
   it("opens the licence renewal screen on a renewal decision (#269)", () => {
     for (const status of ["APPROVED", "REJECTED"]) {
       expect(

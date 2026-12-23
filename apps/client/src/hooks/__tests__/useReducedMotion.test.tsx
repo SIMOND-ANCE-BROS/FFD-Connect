@@ -20,10 +20,8 @@ describe("useReducedMotion", () => {
     jest
       .spyOn(AccessibilityInfo, "addEventListener")
       .mockImplementation((_event, handler) => {
-        listener = handler as Listener;
-        return { remove } as unknown as ReturnType<
-          typeof AccessibilityInfo.addEventListener
-        >;
+        listener = handler;
+        return { remove };
       });
   });
 

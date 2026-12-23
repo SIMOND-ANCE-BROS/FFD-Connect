@@ -28,7 +28,7 @@ runs:
   steps:
     # ccache: official release (universal static binary), checked against the
     # SHA-256 published on its GitHub release, bumped by hand (Dependabot does
-    # not see it). Not preinstalled on macos-26. Any failure here only warns:
+    # not see it). Not preinstalled on the macOS images. Any failure here only warns:
     # the build then runs without a compiler cache (USE_CCACHE stays unset).
     - name: Install ccache (iOS)
       id: setup

@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   UIManager,
   View,
+  type ViewInstance,
 } from "react-native";
 import {
   SafeAreaView,
@@ -36,6 +37,7 @@ import {
   LicenseType,
   LicenseUser,
 } from "../components/LicenseCard";
+import { LicenseClaimBanner } from "../components/LicenseClaimBanner";
 import { LicenseRenewalBanner } from "../components/LicenseRenewalBanner";
 import { ParentalConsentBanner } from "../../parental-consent/ParentalConsentBanner";
 import { computeLicenseExpiry } from "../utils/licenseExpiry";
@@ -99,7 +101,7 @@ export const LicenseScreen: React.FC = () => {
     height: number;
   } | null>(null);
   // Focus back on « Ajouter la licence WDSF » when its modal closes (#22).
-  const addWdsfCardRef = useRef<View>(null);
+  const addWdsfCardRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(state.wdsfModalVisible, addWdsfCardRef);
 
   // Support access (#759): the server withholds the licence QR and the
@@ -351,14 +353,20 @@ export const LicenseScreen: React.FC = () => {
         <ParentalConsentBanner
           onPress={() => navigation.getParent()?.navigate("ParentalConsent")}
         />
-        <LicenseRenewalBanner
-          validUntil={ffdValidUntilRaw}
-          onPress={() => navigation.getParent()?.navigate("LicenseRenewal")}
-        />
+        {state.awaitsLicence ? (
+          <LicenseClaimBanner
+            onPress={() => navigation.getParent()?.navigate("LicenseClaim")}
+          />
+        ) : (
+          <LicenseRenewalBanner
+            validUntil={ffdValidUntilRaw}
+            onPress={() => navigation.getParent()?.navigate("LicenseRenewal")}
+          />
+        )}
         {/* Beta: the displayed license (and its Wallet pass) is not yet
             accepted at competitions — shown above the cards and the
             Apple Wallet button. */}
-        {isGuest ? null : (
+        {isGuest || state.awaitsLicence ? null : (
           <BetaNotice
             title={BETA_NOTICES.license.title}
             message={BETA_NOTICES.license.message}

@@ -629,4 +629,47 @@ describe("OcrService", () => {
       expect(loggedText(spies)).not.toContain(SENTINEL);
     });
   });
+
+  describe("matchLicenseProof (#987)", () => {
+    const expected = {
+      licenseNumber: "FFD-2025-12345",
+      firstName: "Marie",
+      lastName: "Dupont",
+    };
+    const none = { numberMatches: false, nameMatches: false };
+    const photo = Buffer.from("photo");
+
+    it("compares the text read, and never logs it", async () => {
+      const log = jest.spyOn(Logger.prototype, "log").mockImplementation();
+      mockDetectText.mockResolvedValue(
+        "Attestation de licence\nMarie DUPONT\nn° FFD-2025-12345",
+      );
+
+      await expect(service.matchLicenseProof(photo, expected)).resolves.toEqual(
+        { numberMatches: true, nameMatches: true },
+      );
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/DUPONT|12345/);
+      log.mockRestore();
+    });
+
+    it.each([
+      ["the reading fails", new Error("timeout")],
+      ["the circuit is open", new ServiceUnavailableException()],
+    ])("matches nothing when %s: a person decides", async (_, error) => {
+      jest.spyOn(Logger.prototype, "error").mockImplementationOnce(() => {});
+      mockDetectText.mockRejectedValue(error);
+      await expect(service.matchLicenseProof(photo, expected)).resolves.toEqual(
+        none,
+      );
+    });
+
+    it("matches nothing without an OCR service: the mock proves nothing", async () => {
+      mockConfig.get.mockReturnValue(undefined);
+      service.onModuleInit();
+      await expect(service.matchLicenseProof(photo, expected)).resolves.toEqual(
+        none,
+      );
+      expect(mockDetectText).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -17,6 +17,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ViewInstance,
 } from "react-native";
 import {
   SafeAreaView,
@@ -115,7 +116,7 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   const danceGroups = useDanceGroups();
   const [filterVisible, setFilterVisible] = useState(false);
   // Screen-reader focus goes back to the filter button when the sheet closes.
-  const filterButtonRef = useRef<View>(null);
+  const filterButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(filterVisible, filterButtonRef);
   const [styleFilter, setStyleFilter] = useState<Set<string>>(new Set());
   const [mpmMin, setMpmMin] = useState("");
@@ -254,12 +255,15 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   // Reader focus goes back to the long-pressed row once the sheet — and the
   // edit / correction modal it may open — is closed (#22). Every Library
   // modal but the filters comes from this sheet.
-  const trackRows = useRef(new Map<string, View | null>());
-  const sheetRowRef = useRef<View | null>(null);
-  const registerTrackRow = useCallback((id: string, node: View | null) => {
-    if (node) trackRows.current.set(id, node);
-    else trackRows.current.delete(id);
-  }, []);
+  const trackRows = useRef(new Map<string, ViewInstance | null>());
+  const sheetRowRef = useRef<ViewInstance | null>(null);
+  const registerTrackRow = useCallback(
+    (id: string, node: ViewInstance | null) => {
+      if (node) trackRows.current.set(id, node);
+      else trackRows.current.delete(id);
+    },
+    [],
+  );
   useRestoreFocusOnClose(
     sheetVisible || isModalVisible || reportVisible,
     sheetRowRef,

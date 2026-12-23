@@ -5,7 +5,7 @@ import {
   RequestMethod,
   Res,
 } from "@nestjs/common";
-import type { RouteInfo } from "@nestjs/common/interfaces";
+import type { RouteInfo } from "@nestjs/common/internal";
 import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { HealthService } from "./health.service";

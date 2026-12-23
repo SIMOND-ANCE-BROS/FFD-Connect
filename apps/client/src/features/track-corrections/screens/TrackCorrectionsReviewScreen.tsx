@@ -197,7 +197,7 @@ export const TrackCorrectionsReviewScreen = ({ navigation, route }: Props) => {
               style={styles.footer}
               testID="corrections-loading-more"
             />
-          ) : null
+          ) : undefined
         }
         refreshControl={
           <RefreshControl

@@ -3,7 +3,9 @@
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": ".*(\\.integration-spec\\.ts|-integration\\.e2e-spec\\.ts|-db\\.e2e-spec\\.ts)$",
+  "transformIgnorePatterns": ["/node_modules/(?!@nestjs/)"],
   "transform": {
+    "/node_modules/.+\\.m?js$": "<rootDir>/../jest.esm-transformer.js",
     "^.+\\.(t|j)s$": "ts-jest"
   },
   "moduleNameMapper": {
@@ -11,6 +13,7 @@
   },
   "testTimeout": 60000,
   "maxWorkers": 1,
+  "workerIdleMemoryLimit": "1.5GB",
   "globalSetup": "./setup/global-setup.ts",
   "globalTeardown": "./setup/global-teardown.ts"
 }

@@ -45,6 +45,12 @@ const mockEntryQrBatch = jest.fn((_enabled: boolean): unknown => null);
 jest.mock("../../hooks/useEntryQrBatch", () => ({
   useEntryQrBatch: (enabled: boolean) => mockEntryQrBatch(enabled),
 }));
+jest.mock("../../components/LicenseClaimBanner", () => ({
+  LicenseClaimBanner: () => {
+    const { View } = require("react-native");
+    return <View testID="license-claim-banner" />;
+  },
+}));
 const mockRenewalPending = jest.fn(() => false);
 jest.mock("../../hooks/useRenewalPending", () => ({
   useRenewalPending: () => mockRenewalPending(),
@@ -222,6 +228,25 @@ describe("LicenseScreen Integration", () => {
     expect(getByTestId("license-screen-scroll-view")).toBeTruthy();
     expect(getByTestId("license-screen-card-FFD")).toBeTruthy();
     expect(getByTestId("license-screen-add-wdsf-card")).toBeTruthy();
+  });
+
+  it("asks for the attestation when no licence is linked (#987)", async () => {
+    (useLicenseLogic as jest.Mock).mockReturnValue({
+      state: {
+        ...mockState,
+        role: "LICENSEE",
+        listItems: [],
+        awaitsLicence: true,
+      },
+      actions: mockActions,
+    });
+
+    const { getByTestId, queryByTestId } = await render(<LicenseScreen />);
+
+    expect(getByTestId("license-claim-banner")).toBeTruthy();
+    expect(queryByTestId("license-unavailable")).toBeNull();
+    expect(queryByTestId("license-beta-notice")).toBeNull();
+    expect(queryByTestId("apple-wallet-slot")).toBeNull();
   });
 
   it("says a renewal request is being checked (#268)", async () => {

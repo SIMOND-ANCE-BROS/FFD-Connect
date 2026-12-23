@@ -39,6 +39,7 @@ describe("HttpExceptionFilter", () => {
     };
     mockRequest = {
       url: "/test",
+      originalUrl: "/test",
       method: "GET",
     };
     mockArgumentsHost = {
@@ -52,6 +53,15 @@ describe("HttpExceptionFilter", () => {
       switchToRpc: jest.fn(),
       switchToWs: jest.fn(),
     };
+  });
+
+  it("reports the full path, prefix included, on an unmatched route", () => {
+    mockRequest.url = "/nope";
+    mockRequest.originalUrl = "/api/v1/nope";
+    filter.catch(new NotFoundException(), mockArgumentsHost);
+    expect(mockResponse.json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 404, path: "/api/v1/nope" }),
+    );
   });
 
   it("should be defined", () => {
@@ -75,7 +85,7 @@ describe("HttpExceptionFilter", () => {
 
   it("never logs nor echoes a Wallet pass token from the URL", () => {
     const token = "q3Vw8pZ0nC1rL5xT7yB2mK9dF4hJ6sA0eG3iN8oR1uW";
-    mockRequest.url = `/api/v1/licenses/wallet/apple/${token}`;
+    mockRequest.originalUrl = `/api/v1/licenses/wallet/apple/${token}`;
 
     filter.catch(
       new HttpException("Too Many Requests", HttpStatus.TOO_MANY_REQUESTS),

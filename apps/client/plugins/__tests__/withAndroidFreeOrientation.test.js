@@ -3,8 +3,8 @@
  * @jest-environment-options {"customExportConditions": ["node", "require"]}
  *
  * Config plugins run in Node during `expo prebuild`, never in the app bundle,
- * so they are tested under Node's export conditions (see
- * withFirebaseHeadlessLaunch.test.js).
+ * so they are tested under Node's export conditions, not the react-native ones
+ * of the jest-expo preset.
  */
 const {
   removeOrientationRestrictions,

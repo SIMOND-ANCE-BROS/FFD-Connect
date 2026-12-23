@@ -21,6 +21,7 @@ export const TARGET_TYPE_LABELS: Record<AuditTargetType, string> = {
   TRACK_CORRECTION: 'Proposition de correction',
   TRACK: 'Musique',
   LICENSE_RENEWAL: 'Renouvellement de licence',
+  LICENSE_CLAIM: 'Preuve de licence',
   COMPETITION: 'Compétition',
   DANCE_DOMAIN: 'Domaine de danse',
   DISCIPLINE: 'Discipline',

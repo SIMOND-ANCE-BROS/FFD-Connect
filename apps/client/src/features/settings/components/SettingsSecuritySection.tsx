@@ -1,6 +1,11 @@
 import { ChevronRight, Key, Shield } from "lucide-react-native";
 import React, { type RefObject } from "react";
-import { Switch, TouchableOpacity, View } from "react-native";
+import {
+  Switch,
+  TouchableOpacity,
+  View,
+  type ViewInstance,
+} from "react-native";
 import { AppText } from "../../../components/AppText";
 import { AppTheme } from "../../../context/ThemeContext";
 import { styles } from "./settings.styles";
@@ -14,7 +19,7 @@ interface SettingsSecuritySectionProps {
   onChangePassword: () => void;
   isGuest?: boolean;
   /** Receives the screen-reader focus back when the modal closes. */
-  changePasswordRef?: RefObject<View | null>;
+  changePasswordRef?: RefObject<ViewInstance | null>;
 }
 
 export const SettingsSecuritySection: React.FC<

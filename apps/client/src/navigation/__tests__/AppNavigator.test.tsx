@@ -258,6 +258,12 @@ jest.mock("../../features/club/screens/ClubRegistrationsScreen", () => ({
     return <Text testID="screen-ClubRegistrations">ClubRegistrations</Text>;
   },
 }));
+jest.mock("../../features/license/screens/LicenseClaimScreen", () => ({
+  LicenseClaimScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-LicenseClaim">LicenseClaim</Text>;
+  },
+}));
 jest.mock("../../features/license/screens/LicenseRenewalScreen", () => ({
   LicenseRenewalScreen: () => {
     const { Text } = require("react-native");
@@ -292,6 +298,12 @@ jest.mock("../../features/career/screens/ViewCareerScreen", () => ({
   ViewCareerScreen: () => {
     const { Text } = require("react-native");
     return <Text testID="screen-ViewCareer">ViewCareer</Text>;
+  },
+}));
+jest.mock("../../features/regulations/screens/RegulationsScreen", () => ({
+  RegulationsScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-Regulations">Regulations</Text>;
   },
 }));
 jest.mock("../../features/competitions/screens/VolunteerCheckinScreen", () => ({

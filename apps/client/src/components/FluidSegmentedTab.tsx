@@ -14,7 +14,12 @@ import { theme as appTheme } from "../theme";
 import { AppText } from "./AppText";
 
 interface FluidSegmentedTabProps {
-  options: { label: string; value: string }[];
+  options: {
+    label: string;
+    value: string;
+    /** Spoken instead of `label`, for an abbreviation. Must contain it. */
+    accessibilityLabel?: string;
+  }[];
   activeValue: string;
   onChange: (value: string) => void;
   testID?: string;
@@ -170,6 +175,7 @@ export const FluidSegmentedTab: React.FC<FluidSegmentedTabProps> = ({
           <View style={styles.contentContainer}>
             {options.map((opt) => {
               const isActive = activeValue === opt.value;
+              const spokenLabel = opt.accessibilityLabel ?? opt.label;
               const textColor = isActive
                 ? "#FFFFFF"
                 : theme.dark
@@ -179,10 +185,10 @@ export const FluidSegmentedTab: React.FC<FluidSegmentedTabProps> = ({
               return (
                 <Pressable
                   accessibilityRole="tab"
-                  accessibilityLabel={opt.label}
+                  accessibilityLabel={spokenLabel}
                   accessibilityState={{ selected: isActive }}
                   accessibilityHint={
-                    isActive ? "Filtre actif" : `Affiche : ${opt.label}`
+                    isActive ? "Filtre actif" : `Affiche : ${spokenLabel}`
                   }
                   key={opt.value}
                   // The segment is 40pt tall inside a 48pt capsule: extend the

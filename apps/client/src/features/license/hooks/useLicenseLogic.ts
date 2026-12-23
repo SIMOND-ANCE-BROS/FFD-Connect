@@ -3,7 +3,7 @@ import axios from "axios";
 import * as Sharing from "expo-sharing";
 import { useCallback, useState } from "react";
 import { Alert, Platform } from "react-native";
-import { Gesture, PanGesture } from "react-native-gesture-handler";
+import { Gesture, type LegacyPanGesture } from "react-native-gesture-handler";
 import {
   Easing,
   runOnJS,
@@ -98,8 +98,10 @@ interface LicenseLogicState {
    * when the license is available.
    */
   licenseUnavailableReason: LicenseUnavailableReason | null;
+  /** Licensee whose account has no licence yet: the attestation is asked (#987). */
+  awaitsLicence: boolean;
   pullY: SharedValue<number>;
-  pullGesture: PanGesture;
+  pullGesture: LegacyPanGesture;
 }
 
 /**
@@ -122,7 +124,7 @@ interface LicenseLogicState {
  * @returns {UserRole} state.role - Rôle de l'utilisateur
  * @returns {Array} state.listItems - Liste des éléments de licence
  * @returns {SharedValue<number>} state.pullY - Valeur partagée pour l'animation de pull
- * @returns {PanGesture} state.pullGesture - Geste de pan pour l'interaction
+ * @returns {LegacyPanGesture} state.pullGesture - Geste de pan pour l'interaction
  * @returns {Object} actions - Actions disponibles
  * @returns {Function} actions.setWdsfModalVisible - Affiche/masque le modal WDSF
  * @returns {Function} actions.setShowQr - Affiche/masque le QR code
@@ -614,6 +616,11 @@ export const useLicenseLogic = (): {
       }
     });
 
+  // Known without a licence, not « failed to load »: nothing to show as a
+  // card, the screen asks for the attestation instead (#987).
+  const awaitsLicence =
+    role === "LICENSEE" && ffdUser?.licenseNumber === NO_LICENSE_NUMBER;
+
   // List Logic
   const getListItems = () => {
     if (role === "GUEST") {
@@ -642,13 +649,17 @@ export const useLicenseLogic = (): {
 
     // LICENSEE
     const items = [];
-    if (ffdUser) {
+    if (ffdUser && !awaitsLicence) {
       items.push({ type: "FFD", data: ffdUser });
     }
 
     if (showWdsf && wdsfUser) {
       items.push({ type: "WDSF", data: wdsfUser });
-    } else if (!showWdsf && !(licenseUnavailable && !ffdUser)) {
+    } else if (
+      !showWdsf &&
+      !awaitsLicence &&
+      !(licenseUnavailable && !ffdUser)
+    ) {
       // No pull-to-add WDSF card on the "license unavailable" state: adding a
       // WDSF license needs the network and the FFD card it stacks on.
       items.push({ type: "ADD_WDSF", data: null });
@@ -682,6 +693,7 @@ export const useLicenseLogic = (): {
       offlineSince,
       licenseUnavailable,
       licenseUnavailableReason,
+      awaitsLicence,
     },
     actions: {
       setWdsfModalVisible,

@@ -50,6 +50,28 @@ describe("FluidSegmentedTab accessibility", () => {
     expect(getByRole("tab", { name: "À venir", selected: false })).toBeTruthy();
   });
 
+  it("speaks the full name of an abbreviated segment", async () => {
+    const { getByRole, getByText } = await render(
+      <FluidSegmentedTab
+        options={[
+          {
+            label: "FFD",
+            value: "FRANCE",
+            accessibilityLabel: "FFD, compétitions en France",
+          },
+          { label: "WDSF", value: "WDSF" },
+        ]}
+        activeValue="WDSF"
+        onChange={jest.fn()}
+      />,
+    );
+    expect(getByText("FFD")).toBeTruthy();
+    const tab = getByRole("tab", { name: "FFD, compétitions en France" });
+    expect(tab.props.accessibilityHint).toBe(
+      "Affiche : FFD, compétitions en France",
+    );
+  });
+
   it("keeps per-segment testIDs and a 44pt touch area", async () => {
     const onChange = jest.fn();
     const { getByRole } = await render(

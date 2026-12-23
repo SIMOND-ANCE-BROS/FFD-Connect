@@ -35,6 +35,10 @@ pnpm test:integration -- competitions-db.e2e-spec      # un fichier
 docker stop ffd-test-pg ffd-test-redis
 ```
 
+La suite tourne dans un seul processus à la fois (base partagée), relancé dès qu'il
+dépasse 1,5 Go (`workerIdleMemoryLimit`) : sans cela, elle atteint la limite mémoire de
+Node en CI. Ne pas remettre `--runInBand`, qui désactive ce relancement.
+
 Les ports 5440 et 6390 évitent la Postgres et le Redis de `docker compose --profile infra`. Sans Redis, une suite peut échouer au teardown alors que tous ses tests passent.
 
 ## Base de test : migrations réelles (#272)

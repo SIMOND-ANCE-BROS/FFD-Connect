@@ -1,6 +1,12 @@
 import { render } from "@testing-library/react-native";
 import React, { useRef } from "react";
-import { AccessibilityInfo, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Text,
+  View,
+  type ViewInstance,
+  type TextInstance,
+} from "react-native";
 import {
   A11Y_FOCUS_DELAY_MS,
   type A11yFocusTarget,
@@ -60,7 +66,7 @@ describe("a11yFocus", () => {
 
   describe("useRestoreFocusOnClose", () => {
     const Harness = ({ visible }: { visible: boolean }) => {
-      const ref = useRef<View>(null);
+      const ref = useRef<ViewInstance>(null);
       useRestoreFocusOnClose(visible, ref, 0);
       return (
         <View ref={ref} accessible>
@@ -87,7 +93,7 @@ describe("a11yFocus", () => {
 
   describe("useFocusOnChange", () => {
     const Harness = ({ step }: { step: number }) => {
-      const ref = useRef<Text>(null);
+      const ref = useRef<TextInstance>(null);
       useFocusOnChange(step, ref, 0);
       return <Text ref={ref}>Étape {step}</Text>;
     };

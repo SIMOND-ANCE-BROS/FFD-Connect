@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
+  type TextInputInstance,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FadeInView } from "../../../components/AnimatedComponents";
@@ -34,13 +35,13 @@ export const RegisterScreen = ({ navigation }: RegisterScreenProps) => {
   const { state, actions } = useRegisterLogic({ navigation });
   const { theme: currentTheme, isDark } = useTheme();
 
-  const emailRef = useRef<TextInput>(null);
-  const licenseRef = useRef<TextInput>(null);
-  const lastNameRef = useRef<TextInput>(null);
-  const firstNameRef = useRef<TextInput>(null);
-  const parentEmailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const licenseRef = useRef<TextInputInstance>(null);
+  const lastNameRef = useRef<TextInputInstance>(null);
+  const firstNameRef = useRef<TextInputInstance>(null);
+  const parentEmailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
 
   const inputStyle = (field: string) => [
     styles.input,
@@ -60,7 +61,10 @@ export const RegisterScreen = ({ navigation }: RegisterScreenProps) => {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.keyboardView}
       >
-        <TouchableWithoutFeedback accessible={false} onPress={Keyboard.dismiss}>
+        <TouchableWithoutFeedback
+          accessible={false}
+          onPress={() => Keyboard.dismiss()}
+        >
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
@@ -131,6 +135,15 @@ export const RegisterScreen = ({ navigation }: RegisterScreenProps) => {
                     blurOnSubmit={false}
                   />
                 </Pressable>
+                {/* #987: typing a number is no proof of holding it. */}
+                <AppText
+                  variant="caption"
+                  color={currentTheme.textSecondary}
+                  testID="register-license-hint"
+                >
+                  Une photo de votre attestation de licence pourra vous être
+                  demandée ensuite.
+                </AppText>
               </View>
 
               {/* Parent's e-mail — minors only (#61) */}

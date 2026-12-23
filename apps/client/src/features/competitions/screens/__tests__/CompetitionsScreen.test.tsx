@@ -170,7 +170,7 @@ describe("CompetitionsScreen", () => {
     );
     expect(screen.queryByTestId("wdsf-list")).toBeNull();
 
-    await fireEvent.press(screen.getByText("International"));
+    await fireEvent.press(screen.getByText("WDSF"));
     expect(screen.getByText("upcoming|")).toBeTruthy();
     expect(screen.queryByTestId("competitions-filter-button")).toBeNull();
     await fireEvent.press(screen.getByText("Passées"));
@@ -184,7 +184,7 @@ describe("CompetitionsScreen", () => {
       eventId: "8805",
     });
 
-    await fireEvent.press(screen.getByText("France"));
+    await fireEvent.press(screen.getByText("FFD"));
     expect(screen.queryByTestId("wdsf-list")).toBeNull();
     expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
   });

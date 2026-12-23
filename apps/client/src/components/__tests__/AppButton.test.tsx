@@ -1,6 +1,6 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { View } from "react-native";
+import { type ViewInstance } from "react-native";
 import { ThemeProvider } from "../../context/ThemeContext";
 import {
   AuthProvider,
@@ -150,7 +150,7 @@ describe("AppButton", () => {
   });
 
   it("forwards its ref to the pressable, for focus restore (#22)", async () => {
-    const ref = React.createRef<View>();
+    const ref = React.createRef<ViewInstance>();
     const { getByRole } = await renderWithTheme(
       <AppButton ref={ref} title="Générer" onPress={jest.fn()} />,
     );

@@ -78,7 +78,9 @@ jest.mock("lucide-react-native", () => {
   return {
     Award: () => <Text>Award</Text>,
     Bell: () => <Text>Bell</Text>,
+    BookOpen: () => <Text>BookOpen</Text>,
     Calendar: () => <Text>Calendar</Text>,
+    ChevronRight: () => <Text>ChevronRight</Text>,
     MapPin: () => <Text>MapPin</Text>,
     Search: () => <Text>Search</Text>,
     Trophy: () => <Text>Trophy</Text>,
@@ -557,6 +559,17 @@ describe("CareerScreen (MSW)", () => {
     expect(
       getByText("Léa Martin (Danse Club) souhaite former un couple avec vous"),
     ).toBeTruthy();
+  });
+
+  it("ouvre la recherche dans les règlements", async () => {
+    const parentNavigate = jest.fn();
+    (props.navigation.getParent as unknown as jest.Mock).mockReturnValue({
+      navigate: parentNavigate,
+    });
+    useCareerLogic.mockReturnValue(makeCareerState());
+    const { getByTestId } = await render(<CareerScreen {...props} />);
+    await fireEvent.press(getByTestId("career-regulations"));
+    expect(parentNavigate).toHaveBeenCalledWith("Regulations");
   });
 
   it("recharge les demandes de couple après un échec", async () => {

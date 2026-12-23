@@ -18,6 +18,7 @@ export type RootStackParamList = {
     | undefined;
   License: undefined;
   LicenseRenewal: undefined;
+  LicenseClaim: undefined;
   // Accord parental d'un compte de mineur (#61).
   ParentalConsent: undefined;
   Library: undefined;
@@ -55,6 +56,7 @@ export type RootStackParamList = {
   ForgotPassword: undefined;
   ResetPassword: { token?: string } | undefined;
   ViewCareer: { userId: string; userName?: string };
+  Regulations: undefined;
   // Param optionnel : deep link nu → CGU par défaut (voir LegalScreen)
   Legal: { doc: "cgu" | "privacy" | "mentions" } | undefined;
   // Propositions de correction des musiques : file admin (centrée sur une

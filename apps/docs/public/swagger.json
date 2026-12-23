@@ -15,7 +15,7 @@
     },
     "/auth/register": {
       "post": {
-        "description": "Crée un compte utilisateur en vérifiant que le numéro de licence FFD existe, est valide, n'est pas déjà associé à un compte et n'a pas été libérée par la suppression d'un compte (#897).",
+        "description": "Crée un compte utilisateur en vérifiant que le numéro de licence FFD existe et est valide. La licence n'est rattachée qu'une fois prouvée (POST /licenses/claim, #987) : `user.licenseNumber` est absent d'ici là.",
         "operationId": "AuthController_register",
         "parameters": [],
         "requestBody": {
@@ -87,7 +87,7 @@
             "description": "Numéro de licence introuvable"
           },
           "409": {
-            "description": "Email déjà utilisé, ou licence non rattachable (déjà associée à un compte, ou libérée par la suppression d'un compte, #897 : même réponse dans les deux cas)"
+            "description": "Email déjà utilisé, ou, sans `canProveLicence`, licence non rattachable (déjà associée à un compte, ou libérée par la suppression d'un compte, #897 : même réponse dans les deux cas)"
           },
           "429": {
             "description": "Trop de requêtes - Rate limit dépassé",
@@ -4459,6 +4459,7 @@
                 "TRACK_CORRECTION",
                 "TRACK",
                 "LICENSE_RENEWAL",
+                "LICENSE_CLAIM",
                 "COMPETITION",
                 "DANCE_DOMAIN",
                 "DISCIPLINE",
@@ -4504,6 +4505,10 @@
                 "LICENSE_RENEWAL_DOCUMENT_VIEW",
                 "LICENSE_RENEWAL_APPROVE",
                 "LICENSE_RENEWAL_REJECT",
+                "LICENSE_CLAIM_VIEW",
+                "LICENSE_CLAIM_DOCUMENT_VIEW",
+                "LICENSE_CLAIM_APPROVE",
+                "LICENSE_CLAIM_REJECT",
                 "COMPETITION_RESULTS_IMPORT",
                 "COMPETITION_RESULTS_DELETE",
                 "DANCE_DOMAIN_CREATE",
@@ -4545,7 +4550,7 @@
             "name": "filters",
             "required": false,
             "in": "query",
-            "description": "Filtres de colonne, tableau JSON de { field, op, value, join }. Un champ peut porter jusqu'à 5 conditions, reliées par join (and par défaut, or : identique pour toutes les conditions du champ) ; les champs différents sont combinés par ET (10 conditions au plus). Dates AAAA-MM-JJ (jours de Paris) ; between : [début, fin] inclus ; in / notIn : liste de valeurs ; isEmpty / isNotEmpty : sans value. Champs : createdAt (date : lt|gt|eq|between) ; actor (text : contains|notContains|equals|startsWith|isEmpty|isNotEmpty) ; action (enum [USER_UPDATE, CLUB_ACCOUNT_CREATE, INVITATION_RESEND, USER_CREATE, USER_DISABLE, USER_ENABLE, USER_DELETE, USER_IDENTIFIERS_UPDATE, CLUB_CREATE, CLUB_UPDATE, CLUB_DISABLE, CLUB_ENABLE, CLUB_DELETE, TRACK_CORRECTION_APPROVE, TRACK_CORRECTION_REJECT, TRACK_CREATE, TRACK_UPDATE, TRACK_DELETE, LICENSE_RENEWAL_VIEW, LICENSE_RENEWAL_DOCUMENT_VIEW, LICENSE_RENEWAL_APPROVE, LICENSE_RENEWAL_REJECT, COMPETITION_RESULTS_IMPORT, COMPETITION_RESULTS_DELETE, DANCE_DOMAIN_CREATE, DANCE_DOMAIN_UPDATE, DANCE_DOMAIN_DELETE, DISCIPLINE_CREATE, DISCIPLINE_UPDATE, DISCIPLINE_DELETE, ANNOUNCEMENT_SEND, COMMITTEE_CREATE, COMMITTEE_UPDATE, COMMITTEE_DELETE, COMMITTEE_CLUBS_UPDATE, COMPETITION_COMMITTEE_UPDATE] : in|notIn) ; targetType (enum [USER, CLUB, TRACK_CORRECTION, TRACK, LICENSE_RENEWAL, COMPETITION, DANCE_DOMAIN, DISCIPLINE, ANNOUNCEMENT, COMMITTEE] : in|notIn)",
+            "description": "Filtres de colonne, tableau JSON de { field, op, value, join }. Un champ peut porter jusqu'à 5 conditions, reliées par join (and par défaut, or : identique pour toutes les conditions du champ) ; les champs différents sont combinés par ET (10 conditions au plus). Dates AAAA-MM-JJ (jours de Paris) ; between : [début, fin] inclus ; in / notIn : liste de valeurs ; isEmpty / isNotEmpty : sans value. Champs : createdAt (date : lt|gt|eq|between) ; actor (text : contains|notContains|equals|startsWith|isEmpty|isNotEmpty) ; action (enum [USER_UPDATE, CLUB_ACCOUNT_CREATE, INVITATION_RESEND, USER_CREATE, USER_DISABLE, USER_ENABLE, USER_DELETE, USER_IDENTIFIERS_UPDATE, CLUB_CREATE, CLUB_UPDATE, CLUB_DISABLE, CLUB_ENABLE, CLUB_DELETE, TRACK_CORRECTION_APPROVE, TRACK_CORRECTION_REJECT, TRACK_CREATE, TRACK_UPDATE, TRACK_DELETE, LICENSE_RENEWAL_VIEW, LICENSE_RENEWAL_DOCUMENT_VIEW, LICENSE_RENEWAL_APPROVE, LICENSE_RENEWAL_REJECT, LICENSE_CLAIM_VIEW, LICENSE_CLAIM_DOCUMENT_VIEW, LICENSE_CLAIM_APPROVE, LICENSE_CLAIM_REJECT, COMPETITION_RESULTS_IMPORT, COMPETITION_RESULTS_DELETE, DANCE_DOMAIN_CREATE, DANCE_DOMAIN_UPDATE, DANCE_DOMAIN_DELETE, DISCIPLINE_CREATE, DISCIPLINE_UPDATE, DISCIPLINE_DELETE, ANNOUNCEMENT_SEND, COMMITTEE_CREATE, COMMITTEE_UPDATE, COMMITTEE_DELETE, COMMITTEE_CLUBS_UPDATE, COMPETITION_COMMITTEE_UPDATE] : in|notIn) ; targetType (enum [USER, CLUB, TRACK_CORRECTION, TRACK, LICENSE_RENEWAL, LICENSE_CLAIM, COMPETITION, DANCE_DOMAIN, DISCIPLINE, ANNOUNCEMENT, COMMITTEE] : in|notIn)",
             "schema": {
               "type": "string"
             }
@@ -33355,6 +33360,374 @@
         "tags": ["licenses"]
       }
     },
+    "/licenses/claim": {
+      "get": {
+        "description": "Dit si une licence est rattachée au compte et, sinon, où en est la preuve demandée.",
+        "operationId": "LicenseClaimController_getMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseClaimDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide - Erreur de validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": ["email must be an email", "password is required"]
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Bad Request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit - Permissions insuffisantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Forbidden resource"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource non trouvée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 404
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource not found"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Not Found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit - La ressource existe déjà",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 409
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource already exists"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Conflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Ma demande de rattachement de licence",
+        "tags": ["licenses"]
+      },
+      "post": {
+        "description": "Envoie l'attestation de licence. Si elle porte le numéro et le nom du compte, et qu'aucun compte n'a jamais détenu la licence, celle-ci est rattachée tout de suite et le fichier n'est pas conservé. Sinon la demande attend la décision d'un administrateur.",
+        "operationId": "LicenseClaimController_submit",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["licenseNumber", "document"],
+                "properties": {
+                  "licenseNumber": {
+                    "type": "string",
+                    "example": "FFD-2025-12345"
+                  },
+                  "document": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseClaimDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Fichier ou licence invalide"
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit - Permissions insuffisantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Forbidden resource"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Numéro de licence introuvable"
+          },
+          "409": {
+            "description": "Conflit - La ressource existe déjà",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 409
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource already exists"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Conflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Prouver qu'une licence est la mienne",
+        "tags": ["licenses"]
+      }
+    },
     "/admin/license-renewals": {
       "get": {
         "description": "Paginée (take ≤ 50), plus anciennes soumissions d'abord. Filtre status (par défaut PENDING). Ni fichier, ni donnée lue sur les documents.",
@@ -33366,7 +33739,12 @@
             "in": "query",
             "description": "Statut des demandes listées (par défaut : en attente)",
             "schema": {
-              "$ref": "#/components/schemas/LicenseRenewalStatus"
+              "default": "PENDING",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LicenseRenewalStatus"
+                }
+              ]
             }
           },
           {
@@ -34272,6 +34650,937 @@
           }
         ],
         "summary": "Refuser une demande",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/license-claims": {
+      "get": {
+        "description": "Paginée (take ≤ 50), plus anciens dépôts d'abord. Filtre status (par défaut PENDING).",
+        "operationId": "AdminLicenseClaimsController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "PENDING",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LicenseClaimStatus"
+                }
+              ]
+            }
+          },
+          {
+            "name": "skip",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "take",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLicenseClaimsPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide - Erreur de validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": ["email must be an email", "password is required"]
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Bad Request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit - Permissions insuffisantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Forbidden resource"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource non trouvée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 404
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource not found"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Not Found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit - La ressource existe déjà",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 409
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource already exists"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Conflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "File des preuves de licence",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/license-claims/{id}": {
+      "get": {
+        "description": "Demande et situation de la licence (libre, libérée, détenue par un autre compte). Consultation tracée (LICENSE_CLAIM_VIEW).",
+        "operationId": "AdminLicenseClaimsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLicenseClaimDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide - Erreur de validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": ["email must be an email", "password is required"]
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Bad Request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit - Permissions insuffisantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Forbidden resource"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Demande non trouvée"
+          },
+          "409": {
+            "description": "Conflit - La ressource existe déjà",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 409
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource already exists"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Conflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Détail d'une preuve de licence",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/license-claims/{id}/file": {
+      "get": {
+        "description": "Servie en flux authentifié, jamais mise en cache, uniquement tant que la demande est en attente (410 ensuite). Consultation tracée (LICENSE_CLAIM_DOCUMENT_VIEW).",
+        "operationId": "AdminLicenseClaimsController_file",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contenu du fichier",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide - Erreur de validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": ["email must be an email", "password is required"]
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Bad Request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit - Permissions insuffisantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Forbidden resource"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fichier introuvable"
+          },
+          "409": {
+            "description": "Conflit - La ressource existe déjà",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 409
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource already exists"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Conflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Demande traitée"
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Stockage indisponible"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Attestation déposée",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/license-claims/{id}/approve": {
+      "post": {
+        "description": "Rattache la licence au compte. Si un autre compte la détient, `takeOver` doit confirmer qu'elle lui est retirée. L'attestation est effacée. Tracé (LICENSE_CLAIM_APPROVE).",
+        "operationId": "AdminLicenseClaimsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveLicenseClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLicenseClaimDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide - Erreur de validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": ["email must be an email", "password is required"]
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Bad Request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Demande de l'admin lui-même"
+          },
+          "404": {
+            "description": "Demande non trouvée"
+          },
+          "409": {
+            "description": "Demande déjà traitée, ou licence détenue sans `takeOver`"
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Accepter une preuve (rattache la licence)",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/license-claims/{id}/reject": {
+      "post": {
+        "description": "Motif obligatoire, montré au licencié, qui peut envoyer une autre attestation. L'attestation est effacée. Tracé (LICENSE_CLAIM_REJECT).",
+        "operationId": "AdminLicenseClaimsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectLicenseClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLicenseClaimDetailDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide - Erreur de validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": ["email must be an email", "password is required"]
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Bad Request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Demande de l'admin lui-même"
+          },
+          "404": {
+            "description": "Demande non trouvée"
+          },
+          "409": {
+            "description": "Demande déjà traitée"
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Refuser une preuve",
         "tags": ["admin"]
       }
     },
@@ -36709,6 +38018,11 @@
             "type": "string",
             "description": "E-mail d'un parent ou représentant légal (#61). Utilisé seulement si la licence désigne un mineur : un lien d'accord lui est envoyé. Ignoré pour un majeur.",
             "example": "parent@example.com"
+          },
+          "canProveLicence": {
+            "type": "boolean",
+            "description": "L'application sait demander l'attestation de licence (#987) : un numéro déjà rattaché ne refuse plus l'inscription, le compte est créé et doit prouver que la licence est la sienne. Absent (ancienne application) : 409.",
+            "default": false
           }
         },
         "required": ["email", "password", "licenseNumber", "lastName", "firstName"]
@@ -37519,6 +38833,10 @@
               "LICENSE_RENEWAL_DOCUMENT_VIEW",
               "LICENSE_RENEWAL_APPROVE",
               "LICENSE_RENEWAL_REJECT",
+              "LICENSE_CLAIM_VIEW",
+              "LICENSE_CLAIM_DOCUMENT_VIEW",
+              "LICENSE_CLAIM_APPROVE",
+              "LICENSE_CLAIM_REJECT",
               "COMPETITION_RESULTS_IMPORT",
               "COMPETITION_RESULTS_DELETE",
               "DANCE_DOMAIN_CREATE",
@@ -37543,6 +38861,7 @@
               "TRACK_CORRECTION",
               "TRACK",
               "LICENSE_RENEWAL",
+              "LICENSE_CLAIM",
               "COMPETITION",
               "DANCE_DOMAIN",
               "DISCIPLINE",
@@ -43642,6 +44961,55 @@
         },
         "required": ["capabilities"]
       },
+      "LicenseClaimDto": {
+        "type": "object",
+        "properties": {
+          "hasLicense": {
+            "type": "boolean",
+            "description": "Vrai si une licence est rattachée au compte : il n'y a rien à prouver"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["AWAITING_PROOF", "PENDING", "APPROVED", "REJECTED", null],
+            "nullable": true,
+            "description": "État de la demande, null si aucune n'a été faite"
+          },
+          "licenseNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "rejectionReason": {
+            "type": "string",
+            "enum": [
+              "ILLEGIBLE",
+              "NOT_AN_ATTESTATION",
+              "NAME_MISMATCH",
+              "NUMBER_MISMATCH",
+              "OTHER",
+              null
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "hasLicense",
+          "status",
+          "licenseNumber",
+          "submittedAt",
+          "reviewedAt",
+          "rejectionReason"
+        ]
+      },
       "AdminLicenseRenewalsFilterDto": {
         "type": "object",
         "properties": {
@@ -44058,6 +45426,260 @@
             "type": "string",
             "maxLength": 500,
             "description": "Commentaire adressé au licencié. Effacé avec le certificat par la purge de rétention."
+          }
+        },
+        "required": ["reason"]
+      },
+      "LicenseClaimStatus": {
+        "type": "string",
+        "enum": ["AWAITING_PROOF", "PENDING", "APPROVED", "REJECTED"]
+      },
+      "LicenseClaimPersonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "firstName", "lastName"]
+      },
+      "AdminLicenseClaimListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseClaimStatus"
+              }
+            ]
+          },
+          "licenseNumber": {
+            "type": "string"
+          },
+          "numberMatches": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Numéro retrouvé sur l'attestation (lecture automatique)"
+          },
+          "nameMatches": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Nom du compte retrouvé sur l'attestation"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "decidedAutomatically": {
+            "type": "boolean"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "enum": [
+              "ILLEGIBLE",
+              "NOT_AN_ATTESTATION",
+              "NAME_MISMATCH",
+              "NUMBER_MISMATCH",
+              "OTHER",
+              null
+            ],
+            "nullable": true
+          },
+          "user": {
+            "$ref": "#/components/schemas/LicenseClaimPersonDto"
+          },
+          "reviewedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseClaimPersonDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "licenseNumber",
+          "numberMatches",
+          "nameMatches",
+          "submittedAt",
+          "reviewedAt",
+          "decidedAutomatically",
+          "rejectionReason",
+          "user",
+          "reviewedBy"
+        ]
+      },
+      "AdminLicenseClaimsPageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLicenseClaimListItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminPageMetaDto"
+          }
+        },
+        "required": ["data", "meta"]
+      },
+      "LicenseClaimTargetDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["FREE", "RELEASED", "HELD", "UNKNOWN"]
+          },
+          "validUntil": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "clubName": {
+            "type": "string",
+            "nullable": true
+          },
+          "holder": {
+            "nullable": true,
+            "description": "Compte qui détient la licence (HELD seulement)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseClaimPersonDto"
+              }
+            ]
+          }
+        },
+        "required": ["state", "validUntil", "clubName", "holder"]
+      },
+      "AdminLicenseClaimDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseClaimStatus"
+              }
+            ]
+          },
+          "licenseNumber": {
+            "type": "string"
+          },
+          "numberMatches": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Numéro retrouvé sur l'attestation (lecture automatique)"
+          },
+          "nameMatches": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Nom du compte retrouvé sur l'attestation"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "reviewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "decidedAutomatically": {
+            "type": "boolean"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "enum": [
+              "ILLEGIBLE",
+              "NOT_AN_ATTESTATION",
+              "NAME_MISMATCH",
+              "NUMBER_MISMATCH",
+              "OTHER",
+              null
+            ],
+            "nullable": true
+          },
+          "user": {
+            "$ref": "#/components/schemas/LicenseClaimPersonDto"
+          },
+          "reviewedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseClaimPersonDto"
+              }
+            ]
+          },
+          "hasDocument": {
+            "type": "boolean",
+            "description": "Vrai si l'attestation peut être ouverte (effacée après décision)"
+          },
+          "licence": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LicenseClaimTargetDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "licenseNumber",
+          "numberMatches",
+          "nameMatches",
+          "submittedAt",
+          "reviewedAt",
+          "decidedAutomatically",
+          "rejectionReason",
+          "user",
+          "reviewedBy",
+          "hasDocument",
+          "licence"
+        ]
+      },
+      "ApproveLicenseClaimDto": {
+        "type": "object",
+        "properties": {
+          "takeOver": {
+            "type": "boolean",
+            "default": false,
+            "description": "Confirme le retrait de la licence au compte qui la détient. Obligatoire quand la licence est déjà rattachée (sinon 409)."
+          }
+        }
+      },
+      "RejectLicenseClaimDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["ILLEGIBLE", "NOT_AN_ATTESTATION", "NAME_MISMATCH", "NUMBER_MISMATCH", "OTHER"]
           }
         },
         "required": ["reason"]

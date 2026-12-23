@@ -611,12 +611,12 @@ jobs:
       && needs.gate.outputs.client_changed == 'true'
       && needs.gate.outputs.native == 'true'
     # Builder (#508): GitHub runner by default (`eas build --local`, iOS on
-    # macos-26 with Xcode pinned, Android on Ubuntu), outside the EAS build
+    # xcode-27 with Xcode pinned, Android on Ubuntu), outside the EAS build
     # quota and free on a public repository. One matrix leg per platform the
     # gate found without a build of the current fingerprint. Fallback: the
     # repository variable NATIVE_BUILDER=eas replaces the legs by a single
     # `eas build` in the EAS cloud (quota of the free plan), as before #508.
-    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.platform == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -735,8 +735,9 @@ jobs:
 
       # Same path as the beta promotion (promote-beta, builder=github): Firebase
       # config from this job's GitHub environment secrets, credentials frozen,
-      # no Sentry source map upload. The binary never leaves the runner except
-      # to EAS (next step): no GitHub artifact, the repository is public.
+      # Sentry upload only when SENTRY_AUTH_TOKEN is set (#353). The binary never
+      # leaves the runner except to EAS (next step): no GitHub artifact, the
+      # repository is public.
       - name: Build preview (GitHub runner)
         id: build
         if: matrix.platform != 'eas'
@@ -754,6 +755,7 @@ jobs:
           firebase-secret-name: >-
             ${{ matrix.platform == 'ios' && 'FIREBASE_IOS_PLIST_PREVIEW_B64'
             || 'FIREBASE_ANDROID_JSON_PREVIEW_B64' }}
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # `eas upload` registers the local binary on expo.dev: install link /
       # download from the project's build page, and an EAS record carrying its
@@ -901,7 +903,7 @@ jobs:
   #              scripts/play-distribute.ts, notes de version de la piste
   #              `alpha`, test fermé). Plan EAS gratuit.
   #              Input `builder` : `github` (défaut) construit SUR LE RUNNER
-  #              (`eas build --local` : iOS sur macos-26, Android sur Ubuntu),
+  #              (`eas build --local` : iOS sur xcode-27, Android sur Ubuntu),
   #              hors quota EAS et gratuit en dépôt public, puis envoie le
   #              binaire avec `eas submit --path` ; `eas` = build cloud EAS.
   #   - resume → reprend un build `beta` DÉJÀ FAIT (input build_id, et
@@ -950,7 +952,7 @@ jobs:
     # macOS) : ni `mapfile`, ni `sed -i`, ni tableau vide développé sous set -u.
     runs-on: >-
       ${{ inputs.action == 'build' && inputs.builder != 'eas'
-      && matrix.platform == 'ios' && 'macos-26' || 'ubuntu-24.04' }}
+      && matrix.platform == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
     strategy:
       # Une plateforme en échec n'interrompt pas l'autre.
       fail-fast: false
@@ -1091,20 +1093,21 @@ jobs:
           echo "Aucun tag beta $PLATFORM sur ${HEAD_SHA:0:7} : build autorisé."
 
       # Build iOS sur runner : Xcode ÉPINGLÉ, pour qu'un changement du Xcode par
-      # défaut de l'image ne change pas le binaire en silence. 26.6 compile
-      # expo-modules-jsi 57.1.1 (26.3 non : #468). Chemin vérifié sur l'image
-      # macos-26 (actions/runner-images, macos-26-arm64-Readme.md) ; fastlane et
+      # défaut de l'image ne change pas le binaire en silence. 27.x apporte le
+      # SDK iOS 27, exigé par App Store Connect à partir d'avril 2027 (#1178).
+      # Chemin vérifié sur l'image xcode-27 (actions/runner-images,
+      # xcode-27-arm64-Readme.md) ; fastlane et
       # CocoaPods, requis par `eas build --local`, y sont préinstallés.
       - name: Select Xcode (GitHub build, iOS)
         if: >-
           inputs.action == 'build' && inputs.builder != 'eas'
           && matrix.platform == 'ios'
         env:
-          XCODE_APP: /Applications/Xcode_26.6.app
+          XCODE_APP: /Applications/Xcode_27.2.app
         run: |
           set -euo pipefail
           if [ ! -d "$XCODE_APP" ]; then
-            echo "::error::$XCODE_APP absent de l'image macos-26 : choisir un Xcode présent (actions/runner-images)"
+            echo "::error::$XCODE_APP absent de l'image xcode-27 : choisir un Xcode présent (actions/runner-images)"
             exit 1
           fi
           sudo xcode-select -s "$XCODE_APP"
@@ -1458,8 +1461,9 @@ jobs:
       #   dans $RUNNER_TEMP/eas-environment-secrets/ — nom de dossier imposé :
       #   fingerprint.config.js l'ignore, sinon l'empreinte calculée avant le
       #   build diffère de celle du build (« Runtime version … not equal ») ;
-      # - SENTRY_AUTH_TOKEN (secret EAS) : pas d'envoi des source maps
-      #   (SENTRY_DISABLE_AUTO_UPLOAD) ; les crashs remontent quand même.
+      # - SENTRY_AUTH_TOKEN (secret EAS) : lu ici depuis le même environnement
+      #   GitHub (#353). Absent, rien n'est envoyé (SENTRY_DISABLE_AUTO_UPLOAD)
+      #   et les crashs remontent quand même, avec des piles illisibles.
       # Les variables EAS « sensitive » (clés Maps, WAKE_KEY…) sont, elles,
       # chargées par eas-cli en local.
       - name: Build beta (GitHub runner)
@@ -1474,7 +1478,10 @@ jobs:
             ${{ matrix.platform == 'ios' && secrets.FIREBASE_IOS_PLIST_BETA_B64
             || matrix.platform == 'android' && secrets.FIREBASE_ANDROID_JSON_BETA_B64 || '' }}
           EXPO_PUBLIC_APP_ENV: beta
-          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DISABLE_AUTO_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && 'true' || 'false' }}
+          # Une panne de Sentry ne doit pas faire perdre un build.
+          SENTRY_ALLOW_FAILURE: 'true'
           EAS_BUILD_DISABLE_EXPO_DOCTOR_STEP: '1'
           # Android : bundletool lit le versionCode DANS le .aab (#480 ; absent
           # de l'image ubuntu-24.04). Jar officiel google/bundletool, vérifié
@@ -1503,7 +1510,7 @@ jobs:
             android)
               SECRET=FIREBASE_ANDROID_JSON_BETA_B64 VAR=GOOGLE_SERVICES_JSON_BETA
               FILE="$SECRETS_DIR/google-services.beta.json" OUT="$RUNNER_TEMP/ffd-connect-beta.aab"
-              # JDK 17 (React Native 0.86), quel que soit le JDK par défaut.
+              # JDK 17 (React Native 0.88), quel que soit le JDK par défaut.
               export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
               ;;
             *)
@@ -2787,12 +2794,12 @@ jobs:
       && needs.gate.outputs.client_changed == 'true'
       && needs.gate.outputs.native == 'true'
     # Builder (#508): GitHub runner by default (`eas build --local`, iOS on
-    # macos-26 with Xcode pinned, Android on Ubuntu), outside the EAS build
+    # xcode-27 with Xcode pinned, Android on Ubuntu), outside the EAS build
     # quota and free on a public repository. One matrix leg per platform the
     # gate found without a build of the current fingerprint. Fallback: the
     # repository variable NATIVE_BUILDER=eas replaces the legs by a single
     # `eas build` in the EAS cloud (quota of the free plan), as before #508.
-    runs-on: ${{ matrix.platform == 'ios' && 'macos-26' || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.platform == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -2912,8 +2919,9 @@ jobs:
 
       # Same path as the beta promotion (promote-beta, builder=github): Firebase
       # config from this job's GitHub environment secrets, credentials frozen,
-      # no Sentry source map upload. The binary never leaves the runner except
-      # to EAS (next step): no GitHub artifact, the repository is public.
+      # Sentry upload only when SENTRY_AUTH_TOKEN is set (#353). The binary never
+      # leaves the runner except to EAS (next step): no GitHub artifact, the
+      # repository is public.
       - name: Build production (GitHub runner)
         id: build
         if: matrix.platform != 'eas'
@@ -2928,6 +2936,7 @@ jobs:
           firebase-secret-name: >-
             ${{ matrix.platform == 'ios' && 'FIREBASE_IOS_PLIST_PRODUCTION_B64'
             || 'FIREBASE_ANDROID_JSON_PRODUCTION_B64' }}
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # `eas upload` registers the local binary on expo.dev: install link /
       # download from the project's build page, and an EAS record carrying its

@@ -61,10 +61,13 @@ describe("Beta licence category (integration, real DB, #555)", () => {
   };
 
   beforeAll(async () => {
+    // Links the licence at registration, without a proof (#987).
+    process.env.BETA_AUTO_LICENSE = "true";
     ({ app, prisma } = await buildHttpApp());
   });
 
   afterAll(async () => {
+    delete process.env.BETA_AUTO_LICENSE;
     await prisma.license.deleteMany({
       where: { number: { in: licenseNumbers } },
     });

@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react-native";
 import React, { useRef } from "react";
-import { StyleSheet, View, ViewStyle } from "react-native";
+import { StyleSheet, View, ViewStyle, type ViewInstance } from "react-native";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -29,7 +29,7 @@ export const AddLicenseCard: React.FC<AddLicenseCardProps> = ({
   pullY,
   onPlusLayout,
 }) => {
-  const iconRef = useRef<View>(null);
+  const iconRef = useRef<ViewInstance>(null);
   const animatedStyle = useAnimatedStyle(() => {
     const scale = interpolate(
       pullY.value,
