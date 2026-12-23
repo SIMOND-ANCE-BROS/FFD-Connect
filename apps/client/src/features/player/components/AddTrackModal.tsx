@@ -18,8 +18,13 @@ import { useMotionEnabled } from "../../../hooks/useReducedMotion";
 import { announce } from "../../../utils/announce";
 import { BackendService } from "../../../services/BackendService";
 import { useLibrary } from "../context/LibraryContext";
-import { DANCE_GROUPS, mpmFromBpm } from "../utils/danceTempo";
-import { formatDiscipline } from "../../../utils/discipline";
+import { mpmFromRawBpm } from "@ffd-connect/shared";
+import { DancesUnavailable } from "../../../components/DancesUnavailable";
+import {
+  useDanceCatalogStore,
+  useDanceGroups,
+} from "../../../stores/danceCatalog.store";
+import { dancesOf, tempoUnitOf } from "../../../utils/danceCatalog";
 
 export interface EditableTrack {
   id: string;
@@ -39,13 +44,11 @@ interface AddTrackModalProps {
   editTrack?: EditableTrack | null;
 }
 
-const STYLES_LIST = DANCE_GROUPS.flatMap((g) => g.dances);
-
 /**
  * Éditeur de métadonnées d'une piste (titre / artiste / danse / MPM). L'ancien
  * système d'import (URL YouTube/Spotify → download yt-dlp) a été retiré ; ce
  * modal ne sert plus qu'à modifier une piste existante (admin). La conversion
- * BPM→MPM (danceTempo) est conservée pour recalculer le MPM au changement de
+ * BPM→MPM est conservée pour recalculer le MPM au changement de
  * danse.
  */
 export const AddTrackModal = ({
@@ -67,7 +70,10 @@ export const AddTrackModal = ({
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [bpm, setBpm] = useState("");
-  const [selectedStyle, setSelectedStyle] = useState(STYLES_LIST[0]);
+  const [selectedStyle, setSelectedStyle] = useState("");
+  const danceGroups = useDanceGroups();
+  // The field shows the unit of the dance; the server always stores MPM.
+  const unit = tempoUnitOf(selectedStyle, danceGroups);
 
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const cardTranslateY = useRef(new Animated.Value(20)).current;
@@ -118,8 +124,10 @@ export const AddTrackModal = ({
     rawBpmRef.current = editTrack.rawBpm ?? editTrack.bpm;
     setTitle(editTrack.title);
     setArtist(editTrack.artist);
-    setSelectedStyle(editTrack.style ?? STYLES_LIST[0]);
-    setBpm(editTrack.bpm ? String(editTrack.bpm) : "");
+    setSelectedStyle(editTrack.style ?? "");
+    const { groups } = useDanceCatalogStore.getState();
+    const { factor } = tempoUnitOf(editTrack.style, groups);
+    setBpm(editTrack.bpm ? String(editTrack.bpm * factor) : "");
     editedTitleRef.current = false;
     editedArtistRef.current = false;
     editedBpmRef.current = false;
@@ -129,14 +137,18 @@ export const AddTrackModal = ({
 
   // Recompute the dance-aware MPM shown in the editable field whenever the
   // dance changes — unless the user has manually overridden the tempo.
-  const applyAutoMpm = useCallback((dance: string) => {
-    if (editedBpmRef.current) return;
-    const raw = rawBpmRef.current;
-    if (raw <= 0) return;
-    // Unknown dance: no MPM rather than the raw BPM shown as one (#338).
-    const mpm = mpmFromBpm(raw, dance);
-    setBpm(mpm > 0 ? String(mpm) : "");
-  }, []);
+  const applyAutoMpm = useCallback(
+    (dance: string) => {
+      if (editedBpmRef.current) return;
+      const raw = rawBpmRef.current;
+      if (raw <= 0) return;
+      // Unknown dance: no MPM rather than the raw BPM shown as one (#338).
+      const mpm = mpmFromRawBpm(raw, dance, dancesOf(danceGroups));
+      const { factor } = tempoUnitOf(dance, danceGroups);
+      setBpm(mpm > 0 ? String(mpm * factor) : "");
+    },
+    [danceGroups],
+  );
 
   const buildPatch = () => {
     const patch: {
@@ -149,7 +161,9 @@ export const AddTrackModal = ({
     if (editedArtistRef.current && artist.trim()) patch.artist = artist.trim();
     if (editedBpmRef.current) {
       const n = parseInt(bpm, 10);
-      if (Number.isFinite(n) && n >= 0) patch.bpm = n;
+      if (Number.isFinite(n) && n >= 0) {
+        patch.bpm = Math.round(n / unit.factor);
+      }
     }
     if (selectedStyle) patch.style = selectedStyle;
     return patch;
@@ -345,11 +359,11 @@ export const AddTrackModal = ({
                 accessibilityElementsHidden
                 importantForAccessibility="no"
               >
-                MPM (mesures/min)
+                {unit.label} ({unit.name})
               </AppText>
               <TextInput
-                accessibilityLabel="Cadence en MPM (mesures par minute)"
-                accessibilityHint="Modifiez la cadence en MPM"
+                accessibilityLabel={`Cadence en ${unit.label} (${unit.name})`}
+                accessibilityHint={`Modifiez la cadence en ${unit.label}`}
                 style={[
                   styles.input,
                   isDark ? styles.bgDarkInput : styles.bgLightInput,
@@ -374,8 +388,9 @@ export const AddTrackModal = ({
               >
                 Danse
               </AppText>
-              {DANCE_GROUPS.map((group) => (
-                <View key={group.label}>
+              {danceGroups.length === 0 && <DancesUnavailable />}
+              {danceGroups.map((group) => (
+                <View key={group.code}>
                   <AppText
                     variant="caption"
                     style={[
@@ -383,19 +398,19 @@ export const AddTrackModal = ({
                       { color: currentTheme.textSecondary },
                     ]}
                   >
-                    {formatDiscipline(group.label)}
+                    {group.label}
                   </AppText>
                   <View style={styles.styleGrid}>
-                    {group.dances.map((s) => (
+                    {group.dances.map(({ code, label: s }) => (
                       <TouchableOpacity
                         accessibilityRole="button"
                         accessibilityLabel={s}
-                        accessibilityHint="Choisit cette danse et recalcule le MPM"
+                        accessibilityHint="Choisit cette danse et recalcule la cadence"
                         accessibilityState={{ selected: selectedStyle === s }}
                         testID={`add-track-dance-${s}`}
                         // 44pt target: the pill itself is ~31pt high.
                         hitSlop={{ top: 7, bottom: 7 }}
-                        key={s}
+                        key={code}
                         style={[
                           styles.styleChip,
                           isDark ? styles.bgDarkChip : styles.bgLightChip,

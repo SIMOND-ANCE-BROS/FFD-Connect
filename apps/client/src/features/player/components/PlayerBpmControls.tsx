@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { AppText } from "../../../components/AppText";
 import { AppTheme } from "../../../context/ThemeContext";
+import { MPM_UNIT, type TempoUnit } from "../../../utils/danceCatalog";
 import { audioPlayerStyles as styles } from "./audio-player.styles";
 
 /** Minimum delay between two playback-rate updates while dragging. */
@@ -21,6 +22,8 @@ interface PlayerBpmControlsProps {
   // Tempo lock (lifted to the player logic so it persists across track changes).
   locked: boolean;
   onToggleLock: () => void;
+  /** Unit shown; the values themselves always stay in MPM. */
+  unit?: TempoUnit;
 }
 
 export const PlayerBpmControls = ({
@@ -34,6 +37,7 @@ export const PlayerBpmControls = ({
   resetBpm,
   locked,
   onToggleLock,
+  unit = MPM_UNIT,
 }: PlayerBpmControlsProps) => {
   // While dragging, the slider owns its value: feeding the store value back
   // through `value` on every tick made the thumb lag behind the finger, and
@@ -117,14 +121,14 @@ export const PlayerBpmControls = ({
         </AppText>
         <View style={styles.rowBaseline}>
           <Text style={[styles.bpmValueSmall, { color: currentTheme.primary }]}>
-            {shownBpm.toFixed(1)}
+            {(shownBpm * unit.factor).toFixed(1)}
           </Text>
           <AppText
             variant="caption"
             color={currentTheme.textSecondary}
             style={styles.marginLeft4}
           >
-            MPM
+            {unit.label}
           </AppText>
           <AppText
             style={[
@@ -140,7 +144,7 @@ export const PlayerBpmControls = ({
             ]}
           >
             {shownDiff > 0 ? "+" : ""}
-            {shownDiff.toFixed(1)}
+            {(shownDiff * unit.factor).toFixed(1)}
           </AppText>
         </View>
         <TouchableOpacity
@@ -172,11 +176,11 @@ export const PlayerBpmControls = ({
         key={rangeKey}
         style={styles.speedSliderSmall}
         testID="audio-player-bpm-slider"
-        accessibilityLabel="Tempo en mesures par minute"
+        accessibilityLabel={`Tempo en ${unit.name}`}
         accessibilityHint="Balayez vers le haut ou le bas pour changer le tempo"
         accessibilityState={{ disabled: locked }}
         accessibilityValue={{
-          text: `${(dragValue ?? bpm).toFixed(1)} MPM`,
+          text: `${(shownBpm * unit.factor).toFixed(1)} ${unit.label}`,
         }}
         value={dragValue === null ? bpm : frozenValueRef.current}
         minimumValue={minMpm}
@@ -203,7 +207,7 @@ export const PlayerBpmControls = ({
         <TouchableOpacity
           testID="audio-player-bpm-min-button"
           accessibilityRole="button"
-          accessibilityLabel="MPM minimum"
+          accessibilityLabel={`${unit.label} minimum`}
           accessibilityHint="Règle la vitesse au minimum"
           accessibilityState={{ disabled: locked }}
           hitSlop={12}
@@ -221,7 +225,7 @@ export const PlayerBpmControls = ({
         <TouchableOpacity
           testID="audio-player-bpm-reset-button"
           accessibilityRole="button"
-          accessibilityLabel="Réinitialiser le MPM"
+          accessibilityLabel={`Réinitialiser le ${unit.label}`}
           accessibilityHint="Rétablit la vitesse originale de la musique"
           accessibilityState={{ disabled: locked }}
           hitSlop={12}
@@ -244,7 +248,7 @@ export const PlayerBpmControls = ({
         <TouchableOpacity
           testID="audio-player-bpm-max-button"
           accessibilityRole="button"
-          accessibilityLabel="MPM maximum"
+          accessibilityLabel={`${unit.label} maximum`}
           accessibilityHint="Règle la vitesse au maximum"
           accessibilityState={{ disabled: locked }}
           hitSlop={12}

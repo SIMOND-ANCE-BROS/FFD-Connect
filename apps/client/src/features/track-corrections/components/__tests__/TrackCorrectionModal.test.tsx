@@ -6,6 +6,7 @@ import {
   TrackCorrectionApi,
   TrackCorrectionApiError,
 } from "../../../../services/api/track-correction-api";
+import { seedDances } from "../../../../__tests__/mocks/danceCatalog";
 import { TrackCorrectionModal } from "../TrackCorrectionModal";
 
 jest.mock("../../../../services/api/track-correction-api", () => {
@@ -61,6 +62,7 @@ const renderModal = (
 
 describe("TrackCorrectionModal", () => {
   beforeEach(() => {
+    seedDances();
     jest.clearAllMocks();
     createMock.mockResolvedValue({ id: "c1" });
     jest.spyOn(Alert, "alert").mockImplementation(jest.fn());

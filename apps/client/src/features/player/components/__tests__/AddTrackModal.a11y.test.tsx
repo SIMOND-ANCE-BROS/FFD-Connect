@@ -1,5 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
+import { seedDances } from "../../../../__tests__/mocks/danceCatalog";
 import { AddTrackModal } from "../AddTrackModal";
 
 // Screen-reader contract of the track editor modal (RGAA, issue #22).
@@ -39,6 +40,8 @@ const editTrack = {
 };
 
 describe("AddTrackModal accessibility", () => {
+  beforeEach(() => seedDances());
+
   it("exposes the title as a heading and names the close button", async () => {
     const onClose = jest.fn();
     const { getByRole } = await render(

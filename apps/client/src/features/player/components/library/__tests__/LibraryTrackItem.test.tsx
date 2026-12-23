@@ -3,6 +3,7 @@ import React from "react";
 import { Animated, StyleSheet } from "react-native";
 import type { AppTheme } from "../../../../../context/ThemeContext";
 import type { TrackData } from "../../../context/PlayerContext";
+import { seedDances } from "../../../../../__tests__/mocks/danceCatalog";
 import { LibraryTrackItem, pasoClashLabel } from "../LibraryTrackItem";
 import { EQ_BAR_MAX_HEIGHT } from "../library.styles";
 
@@ -82,6 +83,28 @@ describe("LibraryTrackItem", () => {
       track({ style: "Rumba", clashTimecodes: [] }),
     );
     expect(queryByTestId("library-track-t1-clashes")).toBeNull();
+  });
+});
+
+describe("LibraryTrackItem — tempo unit (#1028)", () => {
+  beforeEach(() => seedDances());
+
+  it("shows a sport dance in MPM", async () => {
+    const { getByText, getByTestId } = await renderItem(track());
+    expect(getByText("MPM")).toBeTruthy();
+    expect(getByTestId("library-track-t1").props.accessibilityLabel).toContain(
+      "60 MPM",
+    );
+  });
+
+  it("shows any other dance in BPM", async () => {
+    const { getByText, getByTestId } = await renderItem(
+      track({ style: "Rock 4 temps", baseBpm: 40 }),
+    );
+    expect(getByText("160")).toBeTruthy();
+    expect(getByTestId("library-track-t1").props.accessibilityLabel).toContain(
+      "160 BPM",
+    );
   });
 });
 
