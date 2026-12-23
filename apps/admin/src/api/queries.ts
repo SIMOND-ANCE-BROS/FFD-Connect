@@ -8,6 +8,7 @@ import {
   adminControllerListClubs,
   adminControllerListUsers,
   adminControllerReferenceData,
+  adminDisciplinesControllerGetCatalog,
   adminLicenseRenewalsControllerDetail,
   adminLicenseRenewalsControllerList,
   adminStatsControllerGet,
@@ -21,7 +22,6 @@ import {
   competitionsControllerFindAll,
   competitionsControllerFindOne,
   competitionsControllerGetProgram,
-  disciplinesControllerGetCatalog,
   trackCorrectionsControllerFindOne,
   trackCorrectionsControllerList,
   trackCorrectionsControllerPendingCount,
@@ -86,11 +86,14 @@ export const clubDisciplinesQuery = (id: string) =>
     queryFn: () => unwrap(adminClubDisciplinesControllerGetClubDisciplines({ path: { id } })),
   });
 
-/** Public catalogue of dance domains and disciplines (ADR-0026). */
+/**
+ * Whole catalogue of dance domains and disciplines, inactive ones included
+ * (#1027). Not the public one: browsers keep that answer for an hour, so a
+ * discipline just added could not be given to a club.
+ */
 export const disciplineCatalogQuery = queryOptions({
-  queryKey: ['disciplines'],
-  queryFn: () => unwrap(disciplinesControllerGetCatalog()),
-  staleTime: 60 * 60_000,
+  queryKey: ['admin', 'disciplines'],
+  queryFn: () => unwrap(adminDisciplinesControllerGetCatalog()),
 });
 
 export const referenceQuery = queryOptions({

@@ -22,6 +22,8 @@ export const TARGET_TYPE_LABELS: Record<AuditTargetType, string> = {
   TRACK: 'Musique',
   LICENSE_RENEWAL: 'Renouvellement de licence',
   COMPETITION: 'Compétition',
+  DANCE_DOMAIN: 'Domaine de danse',
+  DISCIPLINE: 'Discipline',
 };
 
 export type AuditFilterField = AuditLogFilterDto['field'];

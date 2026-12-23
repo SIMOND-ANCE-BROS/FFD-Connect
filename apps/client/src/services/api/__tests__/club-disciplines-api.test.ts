@@ -2,6 +2,7 @@ import {
   clubDisciplinesControllerGetMyClubDisciplines,
   clubDisciplinesControllerSetMyClubDisciplines,
   disciplinesControllerGetCatalog,
+  myCapabilitiesControllerGetMyCapabilities,
 } from "../../../api/generated";
 import { ERROR_MESSAGES } from "../../../constants/errorMessages";
 import { ClubDisciplinesApi } from "../club-disciplines-api";
@@ -11,11 +12,14 @@ jest.mock("../../../api/generated", () => ({
   clubDisciplinesControllerGetMyClubDisciplines: jest.fn(),
   clubDisciplinesControllerSetMyClubDisciplines: jest.fn(),
   disciplinesControllerGetCatalog: jest.fn(),
+  myCapabilitiesControllerGetMyCapabilities: jest.fn(),
 }));
 
 const getMine = clubDisciplinesControllerGetMyClubDisciplines as jest.Mock;
 const setMine = clubDisciplinesControllerSetMyClubDisciplines as jest.Mock;
 const getCatalog = disciplinesControllerGetCatalog as jest.Mock;
+
+const getCapabilities = myCapabilitiesControllerGetMyCapabilities as jest.Mock;
 
 const stored = { disciplines: [], capabilities: ["COUPLE"], declared: true };
 const ok = (data: unknown) => ({ data, response: { status: 200 } });
@@ -55,6 +59,21 @@ describe("ClubDisciplinesApi (#1025)", () => {
     ]);
     getCatalog.mockResolvedValue(ok({}));
     await expect(ClubDisciplinesApi.getCatalog()).resolves.toEqual([]);
+  });
+
+  it("reads the known capabilities, null when the server cannot tell", async () => {
+    getCapabilities.mockResolvedValue(ok({ capabilities: ["COUPLE", "NEW"] }));
+    await expect(ClubDisciplinesApi.getMyCapabilities()).resolves.toEqual([
+      "COUPLE",
+    ]);
+    getCapabilities.mockResolvedValue(ok({}));
+    await expect(ClubDisciplinesApi.getMyCapabilities()).resolves.toBeNull();
+    getCapabilities.mockResolvedValue(ko(404));
+    await expect(ClubDisciplinesApi.getMyCapabilities()).resolves.toBeNull();
+    getCapabilities.mockResolvedValue(ko(500));
+    await expect(ClubDisciplinesApi.getMyCapabilities()).rejects.toThrow(
+      ERROR_MESSAGES.LOADING_FAILED,
+    );
   });
 
   it("sends the whole list and returns the stored one", async () => {

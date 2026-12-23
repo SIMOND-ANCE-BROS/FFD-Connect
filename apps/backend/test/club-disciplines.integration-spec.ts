@@ -12,6 +12,7 @@ import { UserRole } from "@prisma/client";
 import { AdminClubDisciplinesService } from "../src/admin/admin-club-disciplines.service";
 import { ClubDisciplinesQueryService } from "../src/clubs/club-disciplines.query-service";
 import { ClubDisciplinesService } from "../src/clubs/club-disciplines.service";
+import { MyCapabilitiesQueryService } from "../src/disciplines/my-capabilities.query-service";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { buildServiceModule } from "./integration-app.builder";
 
@@ -108,6 +109,31 @@ describe("Club disciplines (#1025, integration, real DB)", () => {
     const chosen = await clubRead.getMyClubDisciplines(memberId);
     expect(chosen.declared).toBe(true);
     expect(chosen.disciplines.map((d) => d.code)).toEqual(["STANDARD"]);
+  });
+
+  it("gives a member the capabilities of the club's choice (#1026)", async () => {
+    const mine = moduleRef.get(MyCapabilitiesQueryService);
+    expect(await mine.getMyCapabilities(memberId)).toContain("PASSPORT");
+
+    const code = `IT_ROCK_${suffix}`;
+    const domain = await prisma.danceDomain.create({
+      data: {
+        code,
+        label: "Rock",
+        position: 99,
+        capabilities: ["COUPLE"],
+        disciplines: { create: { code, label: "Rock", position: 1 } },
+      },
+    });
+    try {
+      await clubWrite.setMyClubDisciplines(accountId, [code]);
+      expect(await mine.getMyCapabilities(memberId)).toEqual(["COUPLE"]);
+      expect(await mine.getMyCapabilities(accountId)).toEqual(["COUPLE"]);
+    } finally {
+      await prisma.clubDiscipline.deleteMany({ where: { clubId } });
+      await prisma.discipline.deleteMany({ where: { code } });
+      await prisma.danceDomain.delete({ where: { id: domain.id } });
+    }
   });
 
   it("refuses a licensee and an unknown discipline, keeping the list", async () => {

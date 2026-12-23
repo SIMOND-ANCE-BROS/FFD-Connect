@@ -12,6 +12,7 @@ import { promises as fsp } from "fs";
 import * as os from "os";
 import * as path from "path";
 import { AdminAuditService } from "../admin/admin-audit.service";
+import { readDances } from "../disciplines/dances";
 import { PrismaService } from "../prisma/prisma.service";
 import { getErrorMessage } from "../utils/error.utils";
 import { idOnlySelect, trackDuplicateSelect } from "../utils/prisma-selects";
@@ -269,15 +270,21 @@ export class TrackImportService {
     const rawBpm = dto.rawBpm ?? (await this.analyze(audio));
     if (rawBpm > 0) {
       const bpm =
-        this.tracks.bpmForPatch(rawBpm, { bpm: dto.mpm, style: dto.style }) ??
-        0;
+        this.tracks.bpmForPatch(
+          rawBpm,
+          { bpm: dto.mpm, style: dto.style },
+          null,
+          await readDances(this.prisma),
+        ) ?? 0;
       return { rawBpm, bpm, status: TrackStatus.READY };
     }
     if (dto.mpm !== undefined) {
-      const bpm = this.tracks.bpmForPatch(0, {
-        bpm: dto.mpm,
-        style: dto.style,
-      });
+      const bpm = this.tracks.bpmForPatch(
+        0,
+        { bpm: dto.mpm, style: dto.style },
+        null,
+        await readDances(this.prisma),
+      );
       return { rawBpm: 0, bpm: bpm ?? dto.mpm, status: TrackStatus.READY };
     }
     return { rawBpm: 0, bpm: 0, status: TrackStatus.ERROR };

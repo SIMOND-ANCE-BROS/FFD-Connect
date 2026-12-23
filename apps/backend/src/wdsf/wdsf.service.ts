@@ -19,7 +19,7 @@ import { parsePersonsToAthlete } from "./wdsf.utils";
  * @see https://github.com/jaykay-design/WDSF-API/wiki/Accessing-the-service
  */
 const DEFAULT_WDSF_V1_URL = "https://services.worlddancesport.org/api/1";
-const DEFAULT_WDSF_V2_URL = "https://api.wdsf.org/api/2";
+export const DEFAULT_WDSF_V2_URL = "https://api.wdsf.org/api/2";
 
 /** Accept header pour la liste de personnes (doc: https://github.com/jaykay-design/WDSF-API/wiki/Media-Types#applicationvndworlddancesportpersons) */
 const WDSF_ACCEPT_PERSONS_JSON = "application/vnd.worlddancesport.persons+json";

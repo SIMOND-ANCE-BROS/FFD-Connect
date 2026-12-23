@@ -27,6 +27,7 @@ import { RootStackParamList } from "../../../navigation/types";
 import { formatCompetitionLevels } from "../../../utils/competitionLevel";
 import { formatDiscipline } from "../../../utils/discipline";
 import { formatFfdValidUntil } from "../../license/utils/licenseSeason";
+import { useHasCapability } from "../../../stores/capability.store";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ClubMemberEditor">;
 
@@ -59,6 +60,10 @@ export const ClubMemberEditorScreen: React.FC<Props> = ({
   route,
 }) => {
   const { theme } = useTheme();
+  const hasLevels = useHasCapability("COMPETITION_LEVELS");
+  const hasPassport = useHasCapability("PASSPORT");
+  const hasCouples = useHasCapability("COUPLE");
+  const hasTeams = useHasCapability("TEAM");
 
   const member = route.params?.member;
   const isEditing = !!member?.id;
@@ -292,36 +297,42 @@ export const ClubMemberEditorScreen: React.FC<Props> = ({
             </AppText>
           </View>
         </View>
-        <View style={[styles.readOnlyRow, { borderColor: theme.border }]}>
-          <View style={styles.readOnlyContent} accessible>
-            <AppText variant="caption" style={{ color: theme.textSecondary }}>
-              Niveau de compétition
-            </AppText>
-            <AppText variant="body" style={{ color: theme.text }}>
-              {fieldValue(competitionLevels)}
-            </AppText>
+        {hasLevels && (
+          <View style={[styles.readOnlyRow, { borderColor: theme.border }]}>
+            <View style={styles.readOnlyContent} accessible>
+              <AppText variant="caption" style={{ color: theme.textSecondary }}>
+                Niveau de compétition
+              </AppText>
+              <AppText variant="body" style={{ color: theme.text }}>
+                {fieldValue(competitionLevels)}
+              </AppText>
+            </View>
           </View>
-        </View>
-        <View style={[styles.readOnlyRow, { borderColor: theme.border }]}>
-          <View style={styles.readOnlyContent} accessible>
-            <AppText variant="caption" style={{ color: theme.textSecondary }}>
-              Couleur du passeport (Latines)
-            </AppText>
-            <AppText variant="body" style={{ color: theme.text }}>
-              {passportLabel(passportLatin)}
-            </AppText>
+        )}
+        {hasPassport && (
+          <View style={[styles.readOnlyRow, { borderColor: theme.border }]}>
+            <View style={styles.readOnlyContent} accessible>
+              <AppText variant="caption" style={{ color: theme.textSecondary }}>
+                Couleur du passeport (Latines)
+              </AppText>
+              <AppText variant="body" style={{ color: theme.text }}>
+                {passportLabel(passportLatin)}
+              </AppText>
+            </View>
           </View>
-        </View>
-        <View style={[styles.readOnlyRow, { borderColor: theme.border }]}>
-          <View style={styles.readOnlyContent} accessible>
-            <AppText variant="caption" style={{ color: theme.textSecondary }}>
-              Couleur du passeport (Standard)
-            </AppText>
-            <AppText variant="body" style={{ color: theme.text }}>
-              {passportLabel(passportStandard)}
-            </AppText>
+        )}
+        {hasPassport && (
+          <View style={[styles.readOnlyRow, { borderColor: theme.border }]}>
+            <View style={styles.readOnlyContent} accessible>
+              <AppText variant="caption" style={{ color: theme.textSecondary }}>
+                Couleur du passeport (Standard)
+              </AppText>
+              <AppText variant="body" style={{ color: theme.text }}>
+                {passportLabel(passportStandard)}
+              </AppText>
+            </View>
           </View>
-        </View>
+        )}
       </View>
 
       {/* Licence WDSF (affiché uniquement si le membre a lié sa licence WDSF) */}
@@ -390,60 +401,69 @@ export const ClubMemberEditorScreen: React.FC<Props> = ({
       )}
 
       {/* Partenaire / Équipe */}
-      <View style={[styles.section, { backgroundColor: theme.surface }]}>
-        <AppText
-          variant="caption"
-          style={[styles.sectionLabel, { color: theme.textSecondary }]}
-          accessibilityRole="header"
-        >
-          Partenaire & équipes
-        </AppText>
-        {partnerName ? (
-          <View style={[styles.readOnlyRow, { borderColor: theme.border }]}>
-            <View style={styles.readOnlyContent} accessible>
-              <AppText variant="caption" style={{ color: theme.textSecondary }}>
-                Partenaire (fréquent)
-              </AppText>
-              <AppText variant="body" style={{ color: theme.text }}>
-                {partnerName}
-              </AppText>
-            </View>
-          </View>
-        ) : (
+      {(hasCouples || hasTeams || partnerName) && (
+        <View style={[styles.section, { backgroundColor: theme.surface }]}>
           <AppText
-            variant="body"
-            style={[styles.padV8, { color: theme.textSecondary }]}
+            variant="caption"
+            style={[styles.sectionLabel, { color: theme.textSecondary }]}
+            accessibilityRole="header"
           >
-            Aucun partenaire enregistré pour les inscriptions.
+            Partenaire & équipes
           </AppText>
-        )}
-        <View style={styles.linkRow}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Gérer les couples"
-            accessibilityHint="Ouvre la liste des couples du club"
-            style={[styles.linkButton, { borderColor: theme.border }]}
-            onPress={() => navigation.navigate("ClubCouples")}
-          >
-            <Users size={18} color={theme.primary} />
-            <AppText variant="button" style={{ color: theme.primary }}>
-              Gérer les couples
+          {partnerName ? (
+            <View style={[styles.readOnlyRow, { borderColor: theme.border }]}>
+              <View style={styles.readOnlyContent} accessible>
+                <AppText
+                  variant="caption"
+                  style={{ color: theme.textSecondary }}
+                >
+                  Partenaire (fréquent)
+                </AppText>
+                <AppText variant="body" style={{ color: theme.text }}>
+                  {partnerName}
+                </AppText>
+              </View>
+            </View>
+          ) : hasCouples ? (
+            <AppText
+              variant="body"
+              style={[styles.padV8, { color: theme.textSecondary }]}
+            >
+              Aucun partenaire enregistré pour les inscriptions.
             </AppText>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Voir les Solo Teams"
-            accessibilityHint="Ouvre la liste des équipes du club"
-            style={[styles.linkButton, { borderColor: theme.border }]}
-            onPress={() => navigation.navigate("ClubSoloTeams")}
-          >
-            <UsersRound size={18} color={theme.primary} />
-            <AppText variant="button" style={{ color: theme.primary }}>
-              Voir les Solo Teams
-            </AppText>
-          </TouchableOpacity>
+          ) : null}
+          <View style={styles.linkRow}>
+            {hasCouples && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Gérer les couples"
+                accessibilityHint="Ouvre la liste des couples du club"
+                style={[styles.linkButton, { borderColor: theme.border }]}
+                onPress={() => navigation.navigate("ClubCouples")}
+              >
+                <Users size={18} color={theme.primary} />
+                <AppText variant="button" style={{ color: theme.primary }}>
+                  Gérer les couples
+                </AppText>
+              </TouchableOpacity>
+            )}
+            {hasTeams && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Voir les Solo Teams"
+                accessibilityHint="Ouvre la liste des équipes du club"
+                style={[styles.linkButton, { borderColor: theme.border }]}
+                onPress={() => navigation.navigate("ClubSoloTeams")}
+              >
+                <UsersRound size={18} color={theme.primary} />
+                <AppText variant="button" style={{ color: theme.primary }}>
+                  Voir les Solo Teams
+                </AppText>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
-      </View>
+      )}
 
       <View style={styles.footerSpacer} />
     </>

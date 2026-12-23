@@ -1,3 +1,4 @@
+import { SPORT_DANCES } from "../../test/fixtures/sport-dances";
 import { NotFoundException } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
 import { TrackCorrectionReason, TrackCorrectionStatus } from "@prisma/client";
@@ -56,6 +57,7 @@ describe("TrackCorrectionsQueryService", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     prisma = createMockPrismaService();
+    prisma.dance.findMany.mockResolvedValue(SPORT_DANCES as never);
     // Règle de TracksService.bpmForPatch reproduite (MPM = BPM brut / 2 ici).
     tracks = {
       bpmForPatch: jest.fn(
@@ -278,6 +280,7 @@ describe("TrackCorrectionsQueryService", () => {
         120,
         { bpm: undefined, style: "Rumba" },
         adminRow.track.style,
+        SPORT_DANCES,
       );
       expect(dto.resultingBpm).toBe(60);
       expect(dto.track.bpm).toBe(60);

@@ -1,0 +1,92 @@
+[
+  {
+    "code": "VALSE_LENTE",
+    "label": "Valse Lente",
+    "bpmMin": 78,
+    "bpmMax": 98,
+    "beatsPerMeasure": 3,
+    "keywords": ["valselente", "valseanglaise", "slowwaltz"],
+    "aliases": ["waltz", "valse"]
+  },
+  {
+    "code": "TANGO",
+    "label": "Tango",
+    "bpmMin": 115,
+    "bpmMax": 140,
+    "beatsPerMeasure": 4,
+    "keywords": ["tango"],
+    "aliases": []
+  },
+  {
+    "code": "VALSE_VIENNOISE",
+    "label": "Valse Viennoise",
+    "bpmMin": 168,
+    "bpmMax": 190,
+    "beatsPerMeasure": 3,
+    "keywords": ["vienn", "valserapide"],
+    "aliases": []
+  },
+  {
+    "code": "QUICKSTEP",
+    "label": "Quickstep",
+    "bpmMin": 188,
+    "bpmMax": 220,
+    "beatsPerMeasure": 4,
+    "keywords": ["quickstep"],
+    "aliases": []
+  },
+  {
+    "code": "SLOW_FOX",
+    "label": "Slow Fox",
+    "bpmMin": 100,
+    "bpmMax": 128,
+    "beatsPerMeasure": 4,
+    "keywords": ["slowfox", "foxtrot"],
+    "aliases": ["fox"]
+  },
+  {
+    "code": "SAMBA",
+    "label": "Samba",
+    "bpmMin": 90,
+    "bpmMax": 115,
+    "beatsPerMeasure": 2,
+    "keywords": ["samba"],
+    "aliases": []
+  },
+  {
+    "code": "CHA_CHA",
+    "label": "Cha-cha",
+    "bpmMin": 115,
+    "bpmMax": 140,
+    "beatsPerMeasure": 4,
+    "keywords": ["chacha"],
+    "aliases": []
+  },
+  {
+    "code": "RUMBA",
+    "label": "Rumba",
+    "bpmMin": 95,
+    "bpmMax": 115,
+    "beatsPerMeasure": 4,
+    "keywords": ["rumba"],
+    "aliases": []
+  },
+  {
+    "code": "PASO_DOBLE",
+    "label": "Paso Doble",
+    "bpmMin": 110,
+    "bpmMax": 130,
+    "beatsPerMeasure": 2,
+    "keywords": ["paso"],
+    "aliases": []
+  },
+  {
+    "code": "JIVE",
+    "label": "Jive",
+    "bpmMin": 158,
+    "bpmMax": 186,
+    "beatsPerMeasure": 4,
+    "keywords": ["jive"],
+    "aliases": []
+  }
+]

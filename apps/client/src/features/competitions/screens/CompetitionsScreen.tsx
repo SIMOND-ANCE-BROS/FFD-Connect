@@ -38,7 +38,9 @@ import { FilterChip } from "../../../components/FilterChip";
 import { useTheme } from "../../../context/ThemeContext";
 import { theme as themeTokens } from "../../../theme";
 import { RootStackParamList } from "../../../navigation/types";
+import type { WdsfPeriod } from "../../../services/api/wdsf-events-api";
 import { useWakeStore } from "../../../stores/wake.store";
+import { WdsfEventsList } from "../components/WdsfEventsList";
 import { Competition } from "../context/CompetitionContext";
 import {
   CompetitionDatePeriod,
@@ -94,6 +96,19 @@ function formatDistance(km: number): string {
   return `~${Math.round(km)} km`;
 }
 
+/** French federation competitions, or the WDSF international calendar. */
+type CompetitionSource = "FRANCE" | "WDSF";
+
+const SOURCE_OPTIONS: { label: string; value: CompetitionSource }[] = [
+  { label: "France", value: "FRANCE" },
+  { label: "International", value: "WDSF" },
+];
+
+const WDSF_PERIOD_OPTIONS: { label: string; value: WdsfPeriod }[] = [
+  { label: "À venir", value: "upcoming" },
+  { label: "Passées", value: "past" },
+];
+
 type Props = CompositeScreenProps<
   BottomTabScreenProps<RootStackParamList, "Competitions">,
   NativeStackScreenProps<RootStackParamList>
@@ -137,6 +152,11 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const wakeOverlayVisible = useWakeStore((s) => s.waking && s.visible);
+
+  const [source, setSource] = useState<CompetitionSource>("FRANCE");
+  const [wdsfPeriod, setWdsfPeriod] = useState<WdsfPeriod>("upcoming");
+  const [wdsfSearch, setWdsfSearch] = useState("");
+  const isWdsf = source === "WDSF";
 
   // Feuille de filtres avancés (discipline + style + distance + période)
   const [filterVisible, setFilterVisible] = useState(false);
@@ -553,6 +573,40 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
 
   const emptyState = getEmptyMessage();
 
+  const sourceTabs = (
+    <View style={[styles.listHeaderTabs, styles.fluidTabWrapper]}>
+      <FluidSegmentedTab
+        testID="competitions-source"
+        activeValue={source}
+        onChange={(val: string) =>
+          setSource(val === "WDSF" ? "WDSF" : "FRANCE")
+        }
+        options={SOURCE_OPTIONS}
+      />
+    </View>
+  );
+
+  const wdsfFilters = (
+    <>
+      <SearchBar
+        value={wdsfSearch}
+        onChangeText={setWdsfSearch}
+        placeholder="Rechercher une ville, un pays…"
+        testID="wdsf-search"
+      />
+      <View style={[styles.listHeaderTabs, styles.tabWrapper]}>
+        <FluidSegmentedTab
+          testID="wdsf-period"
+          activeValue={wdsfPeriod}
+          onChange={(val: string) =>
+            setWdsfPeriod(val === "past" ? "past" : "upcoming")
+          }
+          options={WDSF_PERIOD_OPTIONS}
+        />
+      </View>
+    </>
+  );
+
   const pinnedFilters = (
     <>
       <SearchBar
@@ -588,103 +642,117 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
       <StatusBar barStyle={theme.dark ? "light-content" : "dark-content"} />
 
       <View style={styles.container}>
-        {/* Single full-screen loader; hidden while the wake overlay (which
+        {isWdsf ? (
+          <WdsfEventsList
+            period={wdsfPeriod}
+            search={wdsfSearch}
+            topInset={headerH}
+            onOpen={(eventId) => navigation.navigate("WdsfEvent", { eventId })}
+          />
+        ) : (
+          <>
+            {/* Single full-screen loader; hidden while the wake overlay (which
             has its own spinner) is up, so only one spinner is ever on screen. */}
-        {isLoading && !wakeOverlayVisible ? (
-          <View
-            testID="competitions-loading"
-            style={[styles.emptyContainer, { paddingTop: headerH }]}
-          >
-            <ActivityIndicator size="large" color={theme.primary} />
-          </View>
-        ) : null}
-
-        <FlashList
-          data={competitions}
-          keyExtractor={(item: Competition) => item.id}
-          renderItem={renderItem}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              progressViewOffset={headerH}
-              onRefresh={() => {
-                onRefresh().catch(() => {});
-              }}
-              tintColor={theme.primary}
-            />
-          }
-          onEndReached={() => {
-            // onLoadMore renews the auto-fetch budget: only a real scroll to
-            // the end of a non-empty list may do that. An empty list can fire
-            // onEndReached on layout, which would re-open unbounded fetching.
-            if (competitions.length === 0) return;
-            onLoadMore().catch(() => {});
-          }}
-          onEndReachedThreshold={0.5}
-          ListFooterComponent={
-            <ListFooter
-              isLoadingMore={isLoadingMore}
-              // In the empty state the button lives there instead.
-              canLoadMore={canLoadMoreManually && competitions.length > 0}
-              onLoadMore={onLoadMore}
-            />
-          }
-          // headerH already includes the header's fade tail (and the filters
-          // keep their own bottom margin): no extra offset on top of it.
-          contentContainerStyle={{
-            ...styles.listContent,
-            paddingTop: headerH,
-          }}
-          showsVerticalScrollIndicator={false}
-          ListHeaderComponent={
-            // Beta: competitions are informative only, the app is not
-            // connected to the federation registrations yet.
-            <BetaNotice
-              title={BETA_NOTICES.competitions.title}
-              message={BETA_NOTICES.competitions.message}
-              style={styles.betaNotice}
-              testID="competitions-beta-notice"
-            />
-          }
-          ListEmptyComponent={
-            // While pages may still hold matches, the loader above is shown
-            // instead of a premature "no competition" message.
-            isLoading ? null : (
-              <View style={styles.emptyContainer}>
-                <AppText
-                  variant="h3"
-                  align="center"
-                  style={{ color: theme.text }}
-                >
-                  {emptyState.title}
-                </AppText>
-                <AppText
-                  variant="body"
-                  align="center"
-                  style={[styles.emptySubtitle, { color: theme.textSecondary }]}
-                >
-                  {emptyState.subtitle}
-                </AppText>
-                {scope === "FOR_ME" && role !== "CLUB" ? (
-                  <AppText
-                    variant="caption"
-                    align="center"
-                    style={[
-                      styles.emptySubtitle,
-                      { color: theme.textSecondary },
-                    ]}
-                    testID="competitions-empty-beta-hint"
-                  >
-                    {BETA_NOTICES.competitionsEmptyHint}
-                  </AppText>
-                ) : null}
-                {canLoadMoreManually ? (
-                  <LoadMoreButton onLoadMore={onLoadMore} />
-                ) : null}
+            {isLoading && !wakeOverlayVisible ? (
+              <View
+                testID="competitions-loading"
+                style={[styles.emptyContainer, { paddingTop: headerH }]}
+              >
+                <ActivityIndicator size="large" color={theme.primary} />
               </View>
-            )
-          }
-        />
+            ) : null}
+
+            <FlashList
+              data={competitions}
+              keyExtractor={(item: Competition) => item.id}
+              renderItem={renderItem}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  progressViewOffset={headerH}
+                  onRefresh={() => {
+                    onRefresh().catch(() => {});
+                  }}
+                  tintColor={theme.primary}
+                />
+              }
+              onEndReached={() => {
+                // onLoadMore renews the auto-fetch budget: only a real scroll to
+                // the end of a non-empty list may do that. An empty list can fire
+                // onEndReached on layout, which would re-open unbounded fetching.
+                if (competitions.length === 0) return;
+                onLoadMore().catch(() => {});
+              }}
+              onEndReachedThreshold={0.5}
+              ListFooterComponent={
+                <ListFooter
+                  isLoadingMore={isLoadingMore}
+                  // In the empty state the button lives there instead.
+                  canLoadMore={canLoadMoreManually && competitions.length > 0}
+                  onLoadMore={onLoadMore}
+                />
+              }
+              // headerH already includes the header's fade tail (and the filters
+              // keep their own bottom margin): no extra offset on top of it.
+              contentContainerStyle={{
+                ...styles.listContent,
+                paddingTop: headerH,
+              }}
+              showsVerticalScrollIndicator={false}
+              ListHeaderComponent={
+                // Beta: competitions are informative only, the app is not
+                // connected to the federation registrations yet.
+                <BetaNotice
+                  title={BETA_NOTICES.competitions.title}
+                  message={BETA_NOTICES.competitions.message}
+                  style={styles.betaNotice}
+                  testID="competitions-beta-notice"
+                />
+              }
+              ListEmptyComponent={
+                // While pages may still hold matches, the loader above is shown
+                // instead of a premature "no competition" message.
+                isLoading ? null : (
+                  <View style={styles.emptyContainer}>
+                    <AppText
+                      variant="h3"
+                      align="center"
+                      style={{ color: theme.text }}
+                    >
+                      {emptyState.title}
+                    </AppText>
+                    <AppText
+                      variant="body"
+                      align="center"
+                      style={[
+                        styles.emptySubtitle,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      {emptyState.subtitle}
+                    </AppText>
+                    {scope === "FOR_ME" && role !== "CLUB" ? (
+                      <AppText
+                        variant="caption"
+                        align="center"
+                        style={[
+                          styles.emptySubtitle,
+                          { color: theme.textSecondary },
+                        ]}
+                        testID="competitions-empty-beta-hint"
+                      >
+                        {BETA_NOTICES.competitionsEmptyHint}
+                      </AppText>
+                    ) : null}
+                    {canLoadMoreManually ? (
+                      <LoadMoreButton onLoadMore={onLoadMore} />
+                    ) : null}
+                  </View>
+                )
+              }
+            />
+          </>
+        )}
 
         {/* En-tête verre FIXE (titre + cloche + recherche + filtres épinglés) ;
             la liste défile dessous. */}
@@ -695,33 +763,36 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           onHeightChange={setHeaderH}
           right={
             <View style={styles.headerActions}>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={
-                  activeFilterCount > 0
-                    ? `Filtres, ${activeFilterCount} actif${activeFilterCount > 1 ? "s" : ""}`
-                    : "Filtres"
-                }
-                accessibilityHint="Filtrer par distance et période"
-                testID="competitions-filter-button"
-                ref={filterButtonRef}
-                onPress={() => setFilterVisible(true)}
-                style={[
-                  styles.headerActionButton,
-                  {
-                    backgroundColor: isDark
-                      ? "rgba(255,255,255,0.05)"
-                      : "#F5F5F5",
-                    borderColor:
-                      activeFilterCount > 0 ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <SlidersHorizontal
-                  color={activeFilterCount > 0 ? theme.primary : theme.text}
-                  size={20}
-                />
-              </TouchableOpacity>
+              {/* The advanced filters only apply to the French list. */}
+              {isWdsf ? null : (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    activeFilterCount > 0
+                      ? `Filtres, ${activeFilterCount} actif${activeFilterCount > 1 ? "s" : ""}`
+                      : "Filtres"
+                  }
+                  accessibilityHint="Filtrer par distance et période"
+                  testID="competitions-filter-button"
+                  ref={filterButtonRef}
+                  onPress={() => setFilterVisible(true)}
+                  style={[
+                    styles.headerActionButton,
+                    {
+                      backgroundColor: isDark
+                        ? "rgba(255,255,255,0.05)"
+                        : "#F5F5F5",
+                      borderColor:
+                        activeFilterCount > 0 ? theme.primary : theme.border,
+                    },
+                  ]}
+                >
+                  <SlidersHorizontal
+                    color={activeFilterCount > 0 ? theme.primary : theme.text}
+                    size={20}
+                  />
+                </TouchableOpacity>
+              )}
               {!state.isGuest && (
                 <NotificationBell
                   theme={theme}
@@ -733,7 +804,8 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             </View>
           }
         >
-          {pinnedFilters}
+          {sourceTabs}
+          {isWdsf ? wdsfFilters : pinnedFilters}
         </PinnedHeader>
       </View>
 

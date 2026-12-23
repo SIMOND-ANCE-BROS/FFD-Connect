@@ -1,4 +1,5 @@
 import { Test } from "@nestjs/testing";
+import { SPORT_DANCES } from "../../test/fixtures/sport-dances";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   danceDomainCatalogSelect,
@@ -51,8 +52,18 @@ describe("DisciplineCatalogQueryService (#1022)", () => {
         label: "Latines & standards",
         capabilities: ["COUPLE", "FUTURE_CAPABILITY", "PASSPORT"],
         disciplines: [
-          { code: "LATIN", label: "Danses latines", aliases: ["latin"] },
-          { code: "STANDARD", label: "Danses standards", aliases: [] },
+          {
+            code: "LATIN",
+            label: "Danses latines",
+            aliases: ["latin"],
+            dances: [SPORT_DANCES[5]],
+          },
+          {
+            code: "STANDARD",
+            label: "Danses standards",
+            aliases: [],
+            dances: [],
+          },
         ],
       },
       {
@@ -70,8 +81,18 @@ describe("DisciplineCatalogQueryService (#1022)", () => {
           label: "Latines & standards",
           capabilities: ["COUPLE", "PASSPORT"],
           disciplines: [
-            { code: "LATIN", label: "Danses latines", aliases: ["latin"] },
-            { code: "STANDARD", label: "Danses standards", aliases: [] },
+            {
+              code: "LATIN",
+              label: "Danses latines",
+              aliases: ["latin"],
+              dances: [SPORT_DANCES[5]],
+            },
+            {
+              code: "STANDARD",
+              label: "Danses standards",
+              aliases: [],
+              dances: [],
+            },
           ],
         },
         // A domain with no active discipline is still served (registration
