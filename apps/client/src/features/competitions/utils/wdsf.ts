@@ -123,7 +123,14 @@ const STATUS_LABELS: Record<WdsfCompetitionDto["status"], string> = {
   POSTPONED: "Reportée",
 };
 
-export function wdsfStatusLabel(status: WdsfCompetitionDto["status"]): string {
+/** WDSF may leave a past competition in a status from before its start. */
+export function wdsfStatusLabel(
+  { status, date }: Pick<WdsfCompetitionDto, "status" | "date">,
+  now: Date = new Date(),
+): string {
+  if (status === "SCHEDULED" && date < now.toISOString().slice(0, 10)) {
+    return "Classement non publié";
+  }
   return STATUS_LABELS[status];
 }
 

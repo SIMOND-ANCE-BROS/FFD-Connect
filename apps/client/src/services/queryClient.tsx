@@ -127,6 +127,9 @@ const NON_PERSISTED_QUERY_ROOTS: readonly string[] = [
   "license-renewal",
   // Parental consent (#61): carries a parent's (masked) address.
   "parental-consent",
+  // WDSF rankings (#1186): names of other people, minors included; a copy on
+  // the phone would outlive an objection.
+  "wdsf",
 ];
 
 /** Filtre de persistance : le défaut de React Query, moins les exclusions. */

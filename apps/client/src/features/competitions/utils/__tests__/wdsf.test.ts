@@ -5,6 +5,7 @@ import {
   formatWdsfRange,
   matchesSearch,
   placeLabel,
+  wdsfStatusLabel,
 } from "../wdsf";
 
 describe("wdsf helpers", () => {
@@ -34,6 +35,15 @@ describe("wdsf helpers", () => {
     expect(matchesSearch(" norvege ", "Oslo, Norvège")).toBe(true);
     expect(matchesSearch("", "x")).toBe(true);
     expect(matchesSearch("riga", "Oslo", "Norway")).toBe(false);
+  });
+
+  it("never calls a past competition upcoming", () => {
+    const now = new Date("2026-12-23T11:00:00Z");
+    const label = (date: string, status: "SCHEDULED" | "RESULTS") =>
+      wdsfStatusLabel({ date, status }, now);
+    expect(label("2026-12-22", "SCHEDULED")).toBe("Classement non publié");
+    expect(label("2026-12-23", "SCHEDULED")).toBe("À venir");
+    expect(label("2026-12-22", "RESULTS")).toBe("Classement disponible");
   });
 
   it("counts competitions", () => {

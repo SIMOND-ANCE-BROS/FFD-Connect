@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type {
   WdsfCompetitionDto,
   WdsfEventResponseDto,
@@ -35,6 +35,11 @@ const MAX_PAGES = 60;
 /** Bound of a ranking; the largest WDSF opens stay below 500 entries. */
 const MAX_PARTICIPANTS = 700;
 const RANKING_WORKERS = 6;
+/**
+ * Rankings read at the same time, all users together. The endpoint is public
+ * and a ranking takes hundreds of paced reads: beyond it, ask again later.
+ */
+const MAX_PARALLEL_RANKINGS = 3;
 
 const PARTICIPANT_KINDS = ["couple", "single", "team"] as const;
 
@@ -60,6 +65,8 @@ function toSummary(event: WdsfEvent): WdsfEventSummaryDto {
 /** WDSF calendar and rankings, read on demand from the API v2. */
 @Injectable()
 export class WdsfEventsQueryService {
+  private runningRankings = 0;
+
   constructor(
     private readonly api: WdsfApiClient,
     private readonly cache: WdsfSnapshotCache,
@@ -118,7 +125,7 @@ export class WdsfEventsQueryService {
   private calendar(): Promise<WdsfSnapshot<WdsfEvent[]>> {
     return this.cache.read(
       "calendar",
-      { freshMs: 3 * HOUR_MS, keepMs: 7 * DAY_MS },
+      { freshMs: 3 * HOUR_MS, staleMs: 12 * HOUR_MS, keepMs: 7 * DAY_MS },
       () => this.loadCalendar(),
     );
   }
@@ -169,21 +176,30 @@ export class WdsfEventsQueryService {
   ): Promise<WdsfSnapshot<WdsfRankingRowDto[]>> {
     const hidden = this.hiddenMins();
     // A new opposition changes the key: the copy naming the dancer is no
-    // longer served.
-    const version = createHash("sha256")
+    // longer served. Keyed hash: the MINs cannot be guessed from the key.
+    const secret = this.configService.get<string>("WDSF_API_KEY") ?? "";
+    const version = createHmac("sha256", secret)
       .update(hidden.join(","))
       .digest("hex")
       .slice(0, 8);
     const final = competition.status === "RESULTS";
     return this.cache.read(
-      `ranking:${competition.id}:${final ? "final" : "provisional"}:${version}`,
+      `ranking:${competition.id}:${final ? "final" : "provisional"}#${version}`,
       {
         // Results are sometimes published a little after the status changes.
         freshMs: (rows) =>
           final && rows.length > 0 ? 7 * DAY_MS : 10 * MINUTE_MS,
         keepMs: 7 * DAY_MS,
+        canStart: () => this.runningRankings < MAX_PARALLEL_RANKINGS,
       },
-      () => this.loadRanking(competition.id, new Set(hidden)),
+      async () => {
+        this.runningRankings++;
+        try {
+          return await this.loadRanking(competition.id, new Set(hidden));
+        } finally {
+          this.runningRankings--;
+        }
+      },
     );
   }
 

@@ -38,7 +38,10 @@ describe("WdsfApiClient", () => {
 
   it("reads the API v2 through the circuit breaker", async () => {
     await client.get("list", "/participant", ["a", "b"], { competitionId: 1 });
-    expect(breaker.fire).toHaveBeenCalledWith("wdsf", expect.any(Function));
+    expect(breaker.fire).toHaveBeenCalledWith(
+      "wdsf-events",
+      expect.any(Function),
+    );
     expect(http.get).toHaveBeenCalledWith(
       "https://api.wdsf.org/api/2/participant",
       expect.objectContaining({

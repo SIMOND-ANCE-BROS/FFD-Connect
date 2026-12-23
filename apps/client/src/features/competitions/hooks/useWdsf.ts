@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   WdsfEventsApi,
   type WdsfPeriod,
@@ -13,19 +13,28 @@ function useWdsfQuery<T extends { state: string }>(
   key: readonly (string | number)[],
   queryFn: () => Promise<T>,
 ) {
+  const client = useQueryClient();
+  const queryKey = ["wdsf", ...key];
   const query = useQuery({
-    queryKey: ["wdsf", ...key],
-    queryFn,
-    // Only good answers are kept: LOADING / UNAVAILABLE are asked again.
+    queryKey,
+    // LOADING / UNAVAILABLE never replace data already on screen.
+    queryFn: async () => {
+      const next = await queryFn();
+      const shown = client.getQueryData<T>(queryKey);
+      return next.state !== "READY" && shown?.state === "READY" ? shown : next;
+    },
     staleTime: ({ state }) =>
       state.data?.state === "READY" ? STALE_TIME_MS : 0,
+    // A failed request keeps the former LOADING answer: stop asking then.
     refetchInterval: ({ state }) =>
-      state.data?.state === "LOADING" ? WDSF_LOADING_POLL_MS : false,
+      state.status !== "error" && state.data?.state === "LOADING"
+        ? WDSF_LOADING_POLL_MS
+        : false,
   });
   const state = query.data?.state;
   return {
     data: query.data,
-    isLoading: query.isLoading || state === "LOADING",
+    isLoading: query.isLoading || (state === "LOADING" && !query.isError),
     isUnavailable:
       state === "UNAVAILABLE" || (query.isError && state !== "READY"),
     refetch: query.refetch,

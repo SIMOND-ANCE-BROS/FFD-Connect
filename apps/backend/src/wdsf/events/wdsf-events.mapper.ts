@@ -160,10 +160,11 @@ export function toRankingRow(
   const rank = toId(raw.rank);
   if (id === null || rank === null) return null;
   const athletes = Array.isArray(raw.athletes) ? (raw.athletes as Raw[]) : [];
-  const hidden = athletes.some((athlete) => {
-    const min = toId(athlete.min);
-    return min !== null && hiddenMins.has(String(min));
-  });
+  const mins = athletes.flatMap((athlete) => toId(athlete.min) ?? []);
+  // Without a MIN an objection cannot be checked: no name is safer.
+  const hidden =
+    hiddenMins.size > 0 &&
+    (mins.length === 0 || mins.some((min) => hiddenMins.has(String(min))));
   const name = text(raw.name) || text(raw.team);
   return {
     id,

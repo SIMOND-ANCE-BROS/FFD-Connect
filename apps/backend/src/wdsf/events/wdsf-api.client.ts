@@ -80,13 +80,14 @@ export class WdsfApiClient {
     };
 
     await this.waitForSlot(kind);
-    return this.circuitBreakerService.fire("wdsf", async () => {
+    return this.circuitBreakerService.fire("wdsf-events", async () => {
       try {
         return await send();
       } catch (error: unknown) {
         const wait = retryAfterMs(error);
         if (wait === null) throw error;
         await sleep(wait);
+        await this.waitForSlot(kind);
         return send();
       }
     });

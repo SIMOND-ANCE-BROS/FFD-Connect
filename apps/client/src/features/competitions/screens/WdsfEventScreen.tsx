@@ -49,7 +49,7 @@ export const WdsfEventScreen = ({ route, navigation }: Props) => {
 
   const renderItem = ({ item }: { item: WdsfCompetitionDto }) => {
     const opens = hasWdsfResults(item.status);
-    const status = wdsfStatusLabel(item.status);
+    const status = wdsfStatusLabel(item);
     return (
       <TouchableOpacity
         testID={`wdsf-competition-${item.id}`}

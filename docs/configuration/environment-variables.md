@@ -147,6 +147,13 @@ ans après la sortie de la v2 (annonce de décembre 2026). Voir `.env.example`.
 | `WDSF_API_V2_URL`  | `https://api.wdsf.org/api/2`                 | URL de l'API v2 (vide = défaut).                                                                                    |
 | `WDSF_HIDDEN_MINS` | —                                            | Numéros MIN (séparés par des virgules) des danseurs à ne pas nommer dans les classements WDSF (droit d'opposition). |
 
+`WDSF_HIDDEN_MINS` désigne des personnes : c'est une donnée personnelle, à
+stocker comme un secret (Key Vault), jamais en clair dans la configuration ni
+dans une issue. Pour traiter une opposition : retrouver le numéro MIN de la
+personne sur son profil WDSF, l'ajouter à la liste, redémarrer la révision, puis
+vérifier qu'un de ses classements affiche « Nom masqué ». Une liste mal formée
+empêche le démarrage.
+
 ## GitHub (rapports de bugs)
 
 | Variable       | Défaut | Rôle                                                      |

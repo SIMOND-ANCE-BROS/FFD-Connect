@@ -119,6 +119,12 @@ describe("toRankingRow", () => {
     expect(JSON.stringify(row)).not.toContain("Dupont");
   });
 
+  it("hides a name it cannot check against the objections", () => {
+    const { athletes: _athletes, ...unknown } = participant;
+    expect(toRankingRow(unknown, new Set(["1"]))?.name).toBe(HIDDEN_NAME);
+    expect(toRankingRow(participant, new Set(["1"]))?.name).toContain("Dupont");
+  });
+
   it("reads the name of a team", () => {
     expect(
       toRankingRow({ id: 1, rank: 1, team: "Team A" }, new Set()),

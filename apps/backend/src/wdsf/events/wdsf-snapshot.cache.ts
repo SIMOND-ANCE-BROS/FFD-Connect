@@ -11,8 +11,15 @@ export type WdsfSnapshot<T> =
 export interface SnapshotOptions<T> {
   /** Age from which a copy is refreshed (the old one is still served). */
   freshMs: number | ((value: T) => number);
+  /**
+   * Age from which a copy is too old to be served at once: the refresh is
+   * awaited, the copy only serves if it is late or fails.
+   */
+  staleMs?: number;
   /** Age from which a copy is deleted. */
   keepMs: number;
+  /** Refuses to start a new read for now (answer: LOADING). */
+  canStart?: () => boolean;
 }
 
 interface Entry {
@@ -61,9 +68,20 @@ export class WdsfSnapshotCache {
     const paused =
       failedAt !== undefined &&
       Date.now() - failedAt < SNAPSHOT_FAILURE_PAUSE_MS;
-    const refresh = paused ? null : this.refresh(key, options.keepMs, load);
+    const busy =
+      !paused && !this.inFlight.has(key) && options.canStart?.() === false;
+    const refresh =
+      paused || busy ? null : this.refresh(key, options.keepMs, load);
 
-    if (value !== null) return { state: "READY", value };
+    if (entry && value !== null) {
+      const tooOld =
+        options.staleMs !== undefined &&
+        Date.now() - entry.at >= options.staleMs;
+      if (!refresh || !tooOld) return { state: "READY", value };
+      const latest = await this.waitFor(refresh);
+      return latest.state === "READY" ? latest : { state: "READY", value };
+    }
+    if (busy) return { state: "LOADING", value: null };
     if (!refresh) return { state: "UNAVAILABLE", value: null };
     return this.waitFor(refresh);
   }
@@ -98,7 +116,7 @@ export class WdsfSnapshotCache {
         return value;
       } catch (error: unknown) {
         this.logger.warn(
-          `WDSF read "${key}" failed: ${getErrorMessage(error)}`,
+          `WDSF read "${key.split("#")[0]}" failed: ${getErrorMessage(error)}`,
         );
         this.rememberFailure(key);
         return null;

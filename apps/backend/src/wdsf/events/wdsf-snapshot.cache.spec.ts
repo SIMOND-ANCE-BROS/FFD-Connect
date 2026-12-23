@@ -74,6 +74,30 @@ describe("WdsfSnapshotCache", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("waits for the refresh of a copy that is too old", async () => {
+    const old = { ...options, staleMs: 5_000 };
+    const load = jest
+      .fn()
+      .mockResolvedValueOnce("old")
+      .mockResolvedValueOnce("new")
+      .mockRejectedValue(new Error("down"));
+    await cache.read("k", old, load);
+    jest.advanceTimersByTime(5_000);
+    expect((await cache.read("k", old, load)).value).toBe("new");
+    jest.advanceTimersByTime(5_000);
+    expect(await cache.read("k", old, load)).toEqual({
+      state: "READY",
+      value: "new",
+    });
+  });
+
+  it("answers LOADING without reading when no read may start", async () => {
+    const load = jest.fn().mockResolvedValue("v");
+    const full = { ...options, canStart: () => false };
+    expect((await cache.read("k", full, load)).state).toBe("LOADING");
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it("answers UNAVAILABLE on failure and pauses before asking again", async () => {
     const load = jest.fn().mockRejectedValue(new Error("down"));
     const unavailable = { state: "UNAVAILABLE", value: null };

@@ -58,7 +58,9 @@ describe("WdsfEventsQueryService", () => {
         get: () => Promise.resolve(null),
         set: () => Promise.resolve(),
       } as unknown as RedisService),
-      { get: () => hidden } as unknown as ConfigService,
+      {
+        get: (key: string) => (key === "WDSF_HIDDEN_MINS" ? hidden : "token"),
+      } as unknown as ConfigService,
     );
   });
   afterEach(() => jest.useRealTimers());
@@ -138,6 +140,23 @@ describe("WdsfEventsQueryService", () => {
     expect((await service.getResults(1)).ranking[0].name).toBe("Nom masqué");
   });
 
+  it("reads three rankings at a time, the next one is asked again", async () => {
+    pages = [[1, 2, 3, 4].map((id) => competition(id, "Oslo", "2026-12-05"))];
+    await service.getEvents("past");
+    const release: (() => void)[] = [];
+    get.mockImplementation(
+      () => new Promise((resolve) => release.push(() => resolve([]))),
+    );
+    const running = [1, 2, 3].map((id) => service.getResults(id));
+    await jest.advanceTimersByTimeAsync(1);
+    expect((await service.getResults(4)).state).toBe("LOADING");
+    expect(release).toHaveLength(3);
+    release.forEach((done) => done());
+    await Promise.all(running);
+    get.mockResolvedValue([]);
+    expect((await service.getResults(4)).state).toBe("READY");
+  });
+
   it("never asks WDSF for a competition without results or unknown", async () => {
     await expect(service.getResults(4)).rejects.toThrow(NotFoundException);
     await expect(service.getResults(999)).rejects.toThrow(NotFoundException);
@@ -149,7 +168,7 @@ describe("WdsfEventsQueryService", () => {
     );
   });
 
-  it("fails the ranking, not the request, on an oversized field or an outage", async () => {
+  it("fails the ranking, not the request, on an oversized field", async () => {
     participants = Array.from({ length: 701 }, (_, i) => ({ id: i + 1 }));
     expect(await service.getResults(1)).toMatchObject({
       state: "UNAVAILABLE",

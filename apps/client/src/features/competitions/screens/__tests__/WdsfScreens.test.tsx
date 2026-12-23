@@ -135,6 +135,27 @@ describe("WDSF screens", () => {
     expect(await screen.findByText("Paris, France")).toBeTruthy();
   }, 10_000);
 
+  it("stops waiting when a request fails after LOADING", async () => {
+    api.getEvents
+      .mockResolvedValueOnce({ state: "LOADING", events: [] })
+      .mockRejectedValue(new Error("down"));
+    const screen = await renderWithClient(list());
+    expect(await screen.findByTestId("wdsf-loading")).toBeTruthy();
+    await act(() => client.refetchQueries());
+    expect(await screen.findByText("WDSF indisponible")).toBeTruthy();
+  });
+
+  it("keeps the list shown when WDSF becomes unavailable", async () => {
+    api.getEvents
+      .mockResolvedValueOnce({ state: "READY", events: [paris] })
+      .mockResolvedValue({ state: "UNAVAILABLE", events: [] });
+    const screen = await renderWithClient(list());
+    expect(await screen.findByText("Paris, France")).toBeTruthy();
+    await act(() => client.refetchQueries());
+    expect(api.getEvents).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Paris, France")).toBeTruthy();
+  });
+
   it("shows an event day by day; only a ranked competition opens", async () => {
     api.getEvent.mockResolvedValue({
       state: "READY",
