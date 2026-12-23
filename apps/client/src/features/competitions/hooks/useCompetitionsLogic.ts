@@ -1,9 +1,13 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../../../services/api";
+import { queryKeys } from "../../../services/queryKeys";
 import { createLogger } from "../../../utils/logger";
-import { getEffectiveCompetitionStatus } from "../utils/competitionCard";
+import {
+  getEffectiveCompetitionStatus,
+  isRegistrationOpen,
+} from "../utils/competitionCard";
 
 const logger = createLogger("useCompetitionsLogic");
 import { useTheme } from "../../../context/ThemeContext";
@@ -37,7 +41,7 @@ export async function pollSyncCompletion(
 }
 
 export type CompetitionScope = "ALL" | "FOR_ME";
-export type CompetitionStatusFilter = "UPCOMING" | "LIVE" | "PAST" | "ALL";
+export type CompetitionStatusFilter = "UPCOMING" | "LIVE" | "PAST";
 /** Fenêtre de dates (toujours vers l'avant à partir d'aujourd'hui). */
 export type CompetitionDatePeriod =
   | "ALL"
@@ -112,7 +116,7 @@ export function isValidCompetitionScope(
 export function isValidCompetitionStatusFilter(
   value: string,
 ): value is CompetitionStatusFilter {
-  return ["UPCOMING", "LIVE", "PAST", "ALL"].includes(value);
+  return ["UPCOMING", "LIVE", "PAST"].includes(value);
 }
 
 /**
@@ -248,6 +252,15 @@ export const useCompetitionsLogic = () => {
   // Regroupés pour éviter les re-renders en cascade (au lieu de 4 setState séparés)
   const [user, setUser] = useState<UserState>(DEFAULT_USER_STATE);
 
+  // « Pour moi » + « Passées » : la compétition où le licencié était inscrit
+  // peut être loin dans l'historique, donc c'est le serveur qui filtre.
+  const registeredOnly =
+    scope === "FOR_ME" &&
+    statusFilter === "PAST" &&
+    !user.isGuest &&
+    user.role !== "CLUB";
+  const queryClient = useQueryClient();
+
   // React Query: Infinite Query for Competitions
   const {
     data: queryData,
@@ -258,9 +271,12 @@ export const useCompetitionsLogic = () => {
     fetchNextPage,
     refetch,
   } = useInfiniteQuery({
-    queryKey: ["competitions"],
+    queryKey: queryKeys.competitions.list(statusFilter, registeredOnly),
     queryFn: async ({ pageParam = 0 }) => {
-      return getCompetitions(pageParam, COMPETITIONS_PAGE_SIZE);
+      return getCompetitions(pageParam, COMPETITIONS_PAGE_SIZE, {
+        period: statusFilter,
+        registered: registeredOnly,
+      });
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) => {
@@ -297,7 +313,10 @@ export const useCompetitionsLogic = () => {
       }
 
       if (config.defaultCompetitionStatus) {
-        setStatusFilter(config.defaultCompetitionStatus);
+        // Un ancien réglage « Tout » (onglet retiré, #1205) donne « À venir ».
+        setStatusFilter(
+          toCompetitionStatusFilter(config.defaultCompetitionStatus),
+        );
       }
     }
   }, [auth]);
@@ -334,25 +353,34 @@ export const useCompetitionsLogic = () => {
         if (user.role === "CLUB") {
           if (!comp.isOrganizedByMyClub) return false;
         } else {
-          // Licencié : « Pour moi » = compétitions où je suis éligible ou déjà
-          // inscrit, d'après le backend (source de vérité, même flag que le
-          // badge Éligible/Inscrit de la carte). L'ancien match approximatif
-          // côté client (cat./niveau/âge) traitait chaque champ vide comme un
-          // joker → toutes les compétitions passaient, d'où des inéligibles.
-          if (!comp.isEligible && !comp.isRegistered) return false;
+          // Licencié, d'après les flags du backend (source de vérité, mêmes
+          // flags que le badge Éligible/Inscrit de la carte) :
+          //  - passées → celles où j'étais inscrit ;
+          //  - à venir → celles où je peux m'inscrire (éligible, inscriptions
+          //    ouvertes), plus celles où je suis déjà inscrit ;
+          //  - en cours → éligible ou inscrit.
+          const canStillRegister =
+            comp.isEligible &&
+            (statusFilter !== "UPCOMING" ||
+              isRegistrationOpen(comp.registrationDeadline));
+          if (
+            !comp.isRegistered &&
+            (statusFilter === "PAST" || !canStillRegister)
+          ) {
+            return false;
+          }
         }
       }
 
       // 2. Filter by Status — sur le statut EFFECTIF (dérivé de la date), pas le
       // `status` stocké qui peut être périmé. Sans ça, une compétition passée
       // laissée en `UPCOMING` par le backend disparaissait de « À venir » (par la
-      // correction date) ET de « Passées » (par l'égalité de statut stockée),
-      // n'apparaissant que dans « Tout » — badgée « À VENIR ». Même source de
-      // vérité que le badge de la carte (getEffectiveCompetitionStatus).
+      // correction date) ET de « Passées » (par l'égalité de statut stockée).
+      // Même source de vérité que le badge de la carte
+      // (getEffectiveCompetitionStatus) et que le filtre `period` du serveur.
       if (
-        statusFilter !== "ALL" &&
         getEffectiveCompetitionStatus(comp.status, comp.date, startOfToday) !==
-          statusFilter
+        statusFilter
       ) {
         return false;
       }
@@ -463,10 +491,10 @@ export const useCompetitionsLogic = () => {
     userLocation,
   ]);
 
-  // Filters are applied CLIENT-SIDE on top of a date-ascending pagination, so
-  // the first pages are mostly past competitions: with the default "UPCOMING"
-  // filter the visible list could be empty (or a couple of rows). An empty
-  // list never triggers `onEndReached`, so pagination stalled until the user
+  // The server only filters on the status tab (and my past registrations). The
+  // other filters are applied CLIENT-SIDE on the received pages, so the
+  // visible list can be empty (or a couple of rows). An empty list never
+  // triggers `onEndReached`, so pagination stalled until the user
   // touched a filter. Keep fetching pages until the filtered list can fill
   // the screen, or until there is nothing left to fetch.
   const filteredCount = filteredCompetitions.length;
@@ -538,6 +566,11 @@ export const useCompetitionsLogic = () => {
       if (syncResult?.jobId) {
         await pollSyncCompletion(syncResult.jobId);
       }
+      // The other tabs hold their own copy: reload them when they are opened.
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.competitions.all,
+        refetchType: "none",
+      });
       await refetch();
     } catch {
       await refetch();

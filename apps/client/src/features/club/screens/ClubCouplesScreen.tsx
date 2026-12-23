@@ -25,7 +25,7 @@ import { useClubPartnerRequests } from "../hooks/useClubPartnerRequests";
 import { styles } from "../components/couples/club-couples.styles";
 import { ClubService, type Partnership } from "../services/ClubService";
 import { formatSuggestedCoupleLevels } from "../../../utils/competitionLevel";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { announce } from "../../../utils/announce";
 import { useRestoreFocusOnClose } from "../../../utils/a11yFocus";
 

@@ -35,8 +35,8 @@ import { RolesGuard } from "../auth/guards/roles.guard";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { RequestWithUser } from "../auth/interfaces/jwt-payload.interface";
 import { ApiCommonErrorResponses } from "../common/decorators/api-error-responses.decorator";
-import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
 import { BlobStorageService } from "../storage/blob-storage.service";
+import { TrackListQueryDto } from "./dto/track-list-query.dto";
 import { TrackResponseDto } from "./dto/track-response.dto";
 import {
   buildContentDisposition,
@@ -65,7 +65,7 @@ export class TracksController {
       "Retourne la liste de toutes les musiques disponibles dans la bibliothèque (status READY uniquement, Ambiance exclue).",
   })
   @ApiResponse({ status: 200, description: "Liste des musiques" })
-  async findAll(@Query() pagination: PaginationParamsDto) {
+  async findAll(@Query() pagination: TrackListQueryDto) {
     return this.tracksService.findAll(pagination);
   }
 

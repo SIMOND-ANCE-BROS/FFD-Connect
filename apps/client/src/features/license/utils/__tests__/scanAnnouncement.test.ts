@@ -6,10 +6,6 @@ import {
   registrationA11yLabel,
 } from "../scanAnnouncement";
 
-jest.mock("../../../../utils/discipline", () => ({
-  formatDiscipline: (event: string) => event,
-}));
-
 const user = { firstName: "Jean", lastName: "Dupont" };
 
 describe("scanAnnouncement (#22)", () => {

@@ -141,13 +141,15 @@ L’app utilise un moteur JS configuré (JSC sur iOS dans `app.config.js`) qui n
 - **Couverture** : `pnpm test:cov`. Les seuils sont définis dans la config Jest du client.
 - **E2E (Maestro)** : `pnpm test:e2e` depuis `apps/client`. Les scénarios sont dans `.maestro/*.yaml` (login, compétitions, scan, bibliothèque, paramètres, etc.). Prérequis : app installée sur un simulateur ou un appareil (ex. `pnpm ios` puis lancer l’app), et [Maestro](https://maestro.mobile.dev/) installé. L’app ID par défaut est dans chaque fichier YAML (`appId: fr.simond-gabin.ffdconnect.mobile`) — à adapter si votre build a un autre identifiant. Ces tests ne sont pas exécutés en CI par défaut.
 
-## Builds de production (EAS)
+## Builds EAS
 
-- `pnpm build:dev` : profil development
+- `pnpm build:dev:ios` : dev build pour un iPhone (profil `development-ios-device`)
+- `pnpm build:dev:ios:simulator` : dev build pour le simulateur iOS (profil `development-ios-simulator`)
+- `pnpm build:dev:android` : dev build Android (profil `development-android`)
 - `pnpm build:beta` : profil preview
 - `pnpm build:prod` : profil production
 
-Les profils sont définis dans la configuration EAS du projet.
+Les profils sont définis dans [`eas.json`](eas.json).
 
 ## Documentation associée
 

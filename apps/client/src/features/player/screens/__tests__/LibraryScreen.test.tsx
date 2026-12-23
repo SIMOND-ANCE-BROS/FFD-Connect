@@ -751,4 +751,65 @@ describe("LibraryScreen", () => {
       expect.objectContaining({ title: "Latin" }),
     );
   });
+
+  // Beta feedback (#967): the dances must be there before their titles.
+  describe("dances before their titles", () => {
+    const track = {
+      id: "t1",
+      title: "Track 1",
+      artist: "Artist 1",
+      baseBpm: 30,
+      style: "Samba",
+    };
+    const show = (state: object) => {
+      (useLibraryLogic as jest.Mock).mockReturnValue({
+        state: { ...defaultState, activeTab: "style", ...state },
+        actions: { ...defaultActions, loadMore: jest.fn() },
+      });
+      return render(<LibraryScreen {...createTestProps()} />);
+    };
+    beforeEach(() => seedDances());
+
+    it("shows every dance during the first load", async () => {
+      const { getByLabelText, queryByTestId } = await show({
+        isInitialLoading: true,
+        hasMore: true,
+      });
+      expect(getByLabelText("PASO DOBLE, Chargement…")).toBeTruthy();
+      expect(getByLabelText("SAMBA, Chargement…")).toBeTruthy();
+      expect(queryByTestId("library-loading")).toBeNull();
+    });
+
+    it("counts the titles that arrived and keeps the other dances", async () => {
+      const { getByLabelText, getAllByTestId } = await show({
+        sections: [{ title: "SAMBA", data: [track] }],
+        isLoadingMore: true,
+        hasMore: true,
+      });
+      expect(getByLabelText("SAMBA, 1 titres")).toBeTruthy();
+      expect(getByLabelText("PASO DOBLE, Chargement…")).toBeTruthy();
+      expect(getAllByTestId("library-section-SAMBA")).toHaveLength(1);
+    });
+
+    it("drops the dances without any title once everything is loaded", async () => {
+      const { queryByTestId } = await show({
+        sections: [{ title: "SAMBA", data: [track] }],
+        isLoadingMore: false,
+        hasMore: false,
+      });
+      expect(queryByTestId("library-section-SAMBA")).toBeTruthy();
+      expect(queryByTestId("library-section-PASO DOBLE")).toBeNull();
+    });
+
+    it("shows a loader in a dance opened before its titles arrived", async () => {
+      const { getByTestId, queryByText, queryByTestId } = await show({
+        selectedSection: { title: "PASO DOBLE", data: [] },
+        isLoadingMore: true,
+        hasMore: true,
+      });
+      expect(getByTestId("library-loading")).toBeTruthy();
+      expect(queryByTestId("library-loading-more")).toBeNull();
+      expect(queryByText("Votre bibliothèque est vide.")).toBeNull();
+    });
+  });
 });

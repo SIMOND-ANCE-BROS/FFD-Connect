@@ -59,6 +59,13 @@ export const API_RETRY_MAX_RETRIES = 2;
 /** Délai initial en ms entre deux tentatives de retry */
 export const API_RETRY_INITIAL_DELAY_MS = 1000;
 
+/**
+ * Tracks per request when the whole library is loaded (backend cap of
+ * GET /tracks). About 10 000 tracks: 100 at a time hit the API rate limit of
+ * 100 requests a minute before the end of the catalogue (#967).
+ */
+export const LIBRARY_CHUNK_SIZE = 1000;
+
 /** Wait before the one extra try of a failed background library page (#967). */
 export const LIBRARY_PAGE_RETRY_DELAY_MS = 3000;
 

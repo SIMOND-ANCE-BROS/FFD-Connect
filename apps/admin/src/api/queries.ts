@@ -1,5 +1,7 @@
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import {
+  adminAnnouncementsControllerCountAudience,
+  adminAnnouncementsControllerList,
   adminClubDisciplinesControllerGetClubDisciplines,
   adminControllerAuditLog,
   adminControllerClubOptions,
@@ -8,6 +10,9 @@ import {
   adminControllerListClubs,
   adminControllerListUsers,
   adminControllerReferenceData,
+  adminCommitteesControllerClubs,
+  adminCommitteesControllerCompetitionCommittee,
+  adminCommitteesControllerList,
   adminDisciplinesControllerGetCatalog,
   adminLicenseRenewalsControllerDetail,
   adminLicenseRenewalsControllerList,
@@ -28,6 +33,7 @@ import {
   trackCorrectionsControllerPendingCount,
 } from './generated/sdk.gen';
 import type {
+  AdminAnnouncementsControllerCountAudienceData,
   AdminControllerAuditLogData,
   AdminControllerListClubsData,
   AdminControllerListUsersData,
@@ -41,6 +47,9 @@ import { toCompetitionSummary } from '../lib/competitions';
 import type { StatsPeriod } from '../lib/stats';
 import type { UsagePeriod, UsageSpace } from '../lib/usage';
 
+export type AnnouncementAudience = NonNullable<
+  AdminAnnouncementsControllerCountAudienceData['query']
+>;
 export type UsersFilter = NonNullable<AdminControllerListUsersData['query']>;
 export type ClubsFilter = NonNullable<AdminControllerListClubsData['query']>;
 export type AuditFilter = NonNullable<AdminControllerAuditLogData['query']>;
@@ -71,6 +80,22 @@ export const userQuery = (id: string) =>
     queryFn: () => unwrap(adminControllerGetUser({ path: { id } })),
   });
 
+/** History of the announcements (#648), newest first. */
+export const announcementsQuery = (q: { skip: number; take: number }) =>
+  queryOptions({
+    queryKey: ['admin', 'announcements', 'list', q],
+    queryFn: () => unwrap(adminAnnouncementsControllerList({ query: q })),
+    refetchOnWindowFocus: false,
+  });
+
+/** How many accounts an announcement would reach (#648). */
+export const announcementAudienceQuery = (audience: AnnouncementAudience) =>
+  queryOptions({
+    queryKey: ['admin', 'announcements', 'audience', audience],
+    queryFn: () => unwrap(adminAnnouncementsControllerCountAudience({ query: audience })),
+    refetchOnWindowFocus: false,
+  });
+
 /** Active clubs for selects, plus `includeId` (the current value) even if disabled. */
 export const clubOptionsQuery = (includeId?: string | null) =>
   queryOptions({
@@ -96,6 +121,26 @@ export const disciplineCatalogQuery = queryOptions({
   queryKey: ['admin', 'disciplines'],
   queryFn: () => unwrap(adminDisciplinesControllerGetCatalog()),
 });
+
+/** Regional and departmental committees (#649). */
+export const committeesQuery = queryOptions({
+  queryKey: ['admin', 'committees'],
+  queryFn: () => unwrap(adminCommitteesControllerList()),
+});
+
+/** Every club with its committee, to attach clubs (#649). */
+export const committeeClubsQuery = queryOptions({
+  queryKey: ['admin', 'committee-clubs'],
+  queryFn: () => unwrap(adminCommitteesControllerClubs()),
+});
+
+/** Committee that organises a competition (#649). */
+export const competitionCommitteeQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['admin', 'competitions', 'committee', id],
+    queryFn: () =>
+      unwrap(adminCommitteesControllerCompetitionCommittee({ path: { competitionId: id } })),
+  });
 
 /** Dances of the catalog with their tempo rules (#1028), in display order. */
 export const dancesQuery = queryOptions({

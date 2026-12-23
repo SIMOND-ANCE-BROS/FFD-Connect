@@ -5,14 +5,14 @@ import {
   COUPLE_AGE_GROUPS,
   SOLO_AGE_GROUPS,
 } from "../common/age-group";
-import { USER_CATEGORIES } from "../common/user-categories";
+import { DISCIPLINES } from "../common/competition-level";
 import { AdminReferenceDataDto } from "./dto/admin-reference.dto";
 
 @Injectable()
 export class AdminReferenceService {
   referenceData(): AdminReferenceDataDto {
     return {
-      categories: [...USER_CATEGORIES],
+      categories: [...DISCIPLINES],
       ageGroups: [...COUPLE_AGE_GROUPS, ...SOLO_AGE_GROUPS],
       competitionLevels: [...COMPETITION_LEVELS],
       passportLevels: Object.values(PassportLevel),

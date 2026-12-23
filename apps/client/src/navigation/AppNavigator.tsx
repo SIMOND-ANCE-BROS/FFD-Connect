@@ -27,6 +27,8 @@ import { ClubCouplesScreen } from "../features/club/screens/ClubCouplesScreen";
 import { ClubDashboardScreen } from "../features/club/screens/ClubDashboardScreen";
 import { ClubMemberEditorScreen } from "../features/club/screens/ClubMemberEditorScreen";
 import { ClubMembersScreen } from "../features/club/screens/ClubMembersScreen";
+import { ClubAnnouncementsScreen } from "../features/club/screens/ClubAnnouncementsScreen";
+import { ClubMembershipsScreen } from "../features/club/screens/ClubMembershipsScreen";
 import { ClubRefundsDueScreen } from "../features/club/screens/ClubRefundsDueScreen";
 import { ClubResultsImportScreen } from "../features/club/screens/ClubResultsImportScreen";
 import { ClubRegistrationsScreen } from "../features/club/screens/ClubRegistrationsScreen";
@@ -283,6 +285,14 @@ export const AppNavigator = () => {
               <Stack.Screen
                 name="ClubRefundsDue"
                 component={ClubRefundsDueScreen}
+              />
+              <Stack.Screen
+                name="ClubMemberships"
+                component={ClubMembershipsScreen}
+              />
+              <Stack.Screen
+                name="ClubAnnouncements"
+                component={ClubAnnouncementsScreen}
               />
               <Stack.Screen
                 name="ClubResultsImport"

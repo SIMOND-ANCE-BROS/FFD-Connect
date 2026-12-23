@@ -17,7 +17,12 @@ import { joinA11yLabel } from "../../../utils/a11y";
 import { getPodiumStyle } from "../../../utils/podium";
 import { WdsfStatusView } from "../components/WdsfStatusView";
 import { useWdsfResults } from "../hooks/useWdsf";
-import { countryLabel, formatWdsfDay, matchesSearch } from "../utils/wdsf";
+import {
+  competitionTitle,
+  countryLabel,
+  formatWdsfDay,
+  matchesSearch,
+} from "../utils/wdsf";
 import { spokenRank } from "./LiveResultsScreen";
 
 type Props = NativeStackScreenProps<RootStackParamList, "WdsfResults">;
@@ -106,7 +111,7 @@ export const WdsfResultsScreen = ({ route, navigation }: Props) => {
           competition ? (
             <View style={styles.intro}>
               <AppText variant="h3" color={theme.text}>
-                {competition.name}
+                {competitionTitle(competition.name)}
               </AppText>
               <AppText variant="body" color={theme.textSecondary}>
                 {formatWdsfDay(competition.date)}

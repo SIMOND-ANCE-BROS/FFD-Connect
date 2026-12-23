@@ -14,7 +14,7 @@ import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
 import { Event } from "../../competitions/context/CompetitionContext";
 import { ClubMember } from "../services/ClubService";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../utils/a11y";
 
 interface Props {

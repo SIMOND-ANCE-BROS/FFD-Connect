@@ -11,7 +11,7 @@ import type {
 import { joinA11yLabel } from "../../../../utils/a11y";
 import { announce } from "../../../../utils/announce";
 import { formatSuggestedCoupleLevels } from "../../../../utils/competitionLevel";
-import { formatDiscipline } from "../../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 
 const fullName = (p: { firstName: string; lastName: string }) =>
   `${p.firstName} ${p.lastName}`.trim();

@@ -49,6 +49,13 @@ enum NotificationType {
   /// renouvellement de licence. Pour tous les rôles.
   LICENSE_RENEWAL_DECISION
 
+  /// Une annonce composée par un administrateur au back-office, pour tous ou
+  /// pour une cible (discipline, club). Pour tous les rôles (#648).
+  FEDERATION_ANNOUNCEMENT
+
+  /// Une annonce de MON club à ses membres (#646).
+  CLUB_ANNOUNCEMENT
+
   /// Notification de diagnostic déclenchée par l'utilisateur lui-même
   /// (POST /notifications/test). NON RÉGLABLE : la couper rendrait le
   /// diagnostic menteur — il renverrait `sent: 0`, le symptôme exact qu'il sert
@@ -144,4 +151,42 @@ model DeviceToken {
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Annonce envoyée depuis le back-office (#648) : historique des envois.
+///
+/// La cible est recopiée en clair (code et libellé), sans clé étrangère :
+/// l'historique dit à qui l'annonce est partie ce jour-là, même si le club ou
+/// la discipline a été renommé ou supprimé depuis. Aucun destinataire n'est
+/// conservé ici, seulement leur nombre.
+model Announcement {
+  /// Fourni par le back-office : un double envoi du même formulaire est refusé.
+  id               String   @id
+  title            String
+  body             String
+  /// Cible. Tous les champs vides = tous les comptes ; plusieurs = combinés (ET).
+  disciplineCode   String?
+  disciplineLabel  String?
+  clubId           String?
+  clubName         String?
+  /// Comptes des clubs de ce comité ; régional : ceux de ses départements aussi.
+  committeeId      String?
+  committeeName    String?
+  /// Compétition ouverte au toucher de la notification.
+  competitionId    String?
+  competitionTitle String?
+  recipientCount   Int
+  /// Appareils atteints ; vide tant que l'envoi des push n'est pas terminé (ou
+  /// s'il a été interrompu). Le centre de notifications, lui, est déjà servi.
+  pushCount        Int?
+  sentById         String?
+  sentBy           User?    @relation("AnnouncementSender", fields: [sentById], references: [id], onDelete: SetNull)
+  /// Club qui l'a envoyée à ses membres (#646) ; vide = envoyée depuis le back-office.
+  sentByClubId     String?
+  sentByClub       Club?    @relation(fields: [sentByClubId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([sentById])
+  @@index([sentByClubId, createdAt])
 }

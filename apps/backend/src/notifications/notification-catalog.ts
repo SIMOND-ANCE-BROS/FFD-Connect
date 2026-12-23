@@ -200,6 +200,31 @@ export const NOTIFICATION_CATALOG: Readonly<
       "Quand un administrateur approuve ou refuse votre demande de renouvellement de licence.",
   },
 
+  // ── Announcements (#648, #646) ──────────────────────────────────────────
+  //
+  // FEDERATION_ANNOUNCEMENT: AdminAnnouncementsService (#648), audience chosen
+  // by an administrator. On by default: a rare message about the season, the
+  // discipline or the club, not advertising; anyone can switch it off.
+  //
+  // CLUB_ANNOUNCEMENT: ClubAnnouncementsService (#646), withActiveRole(LICENSEE)
+  // of the club. On by default (training, competition, registration deadline); a
+  // member who switches it off still finds the message in the feed.
+  [NotificationType.FEDERATION_ANNOUNCEMENT]: {
+    defaultEnabled: true,
+    configurable: true,
+    roles: ALL_ROLES,
+    label: "Annonces de FFD Connect",
+    description:
+      "Quand une information générale, ou qui concerne votre discipline ou votre club, est publiée.",
+  },
+  [NotificationType.CLUB_ANNOUNCEMENT]: {
+    defaultEnabled: true,
+    configurable: true,
+    roles: [UserRole.LICENSEE],
+    label: "Annonces de mon club",
+    description: "Quand votre club envoie une annonce à ses membres.",
+  },
+
   // ── Déclenchée par l'utilisateur lui-même → non réglable ───────────────────
   [NotificationType.DIAGNOSTIC_TEST]: {
     defaultEnabled: true,

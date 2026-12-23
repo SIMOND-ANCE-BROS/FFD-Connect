@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { RegistrationStatus, UserRole } from "@prisma/client";
 import { AppModule } from "./../src/app.module";
 import { SessionCleanupService } from "./../src/auth/session-cleanup.service";
+import { CompetitionListPeriod } from "./../src/competitions/dto/competition-list-query.dto";
 import { CompetitionQueryService } from "./../src/competitions/services/competition-query.service";
 import { NotificationsService } from "./../src/notifications/notifications.service";
 import { PrismaService } from "./../src/prisma/prisma.service";
@@ -327,6 +328,44 @@ describe("CompetitionQueryService (integration with real DB)", () => {
       const comp = result.data.find((c: { id: string }) => c.id === comp2Id);
       expect(comp).toBeDefined();
       expect((comp as { isRegistered: boolean }).isRegistered).toBe(false);
+    });
+
+    it("period splits the calendar: upcoming ascending, past descending (#1205)", async () => {
+      const [all, upcoming, past, live] = await Promise.all(
+        [
+          undefined,
+          CompetitionListPeriod.UPCOMING,
+          CompetitionListPeriod.PAST,
+          CompetitionListPeriod.LIVE,
+        ].map(async (period) => {
+          const result = await queryService.findAll(undefined, {
+            skip: 0,
+            take: 100,
+            period,
+          });
+          return {
+            total: result.meta.total as number,
+            dates: (result.data as { date: Date }[]).map((c) =>
+              new Date(c.date).getTime(),
+            ),
+          };
+        }),
+      );
+      expect(upcoming.total + past.total + live.total).toBe(all.total);
+      expect(upcoming.dates).toEqual([...upcoming.dates].sort((a, b) => a - b));
+      expect(past.dates).toEqual([...past.dates].sort((a, b) => b - a));
+    });
+
+    it("registered → only the competitions the user is registered to (#1205)", async () => {
+      const result = await queryService.findAll(licenseeUserId, {
+        skip: 0,
+        take: 100,
+        registered: true,
+      });
+      const ids = (result.data as { id: string }[]).map((c) => c.id);
+      expect(ids).toContain(comp1Id);
+      expect(ids).not.toContain(comp2Id);
+      expect(result.meta.total).toBe(ids.length);
     });
 
     it("User with PENDING registration → still shows isRegistered=true", async () => {

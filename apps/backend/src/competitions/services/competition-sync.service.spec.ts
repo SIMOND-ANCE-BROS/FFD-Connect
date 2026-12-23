@@ -76,6 +76,11 @@ describe("CompetitionSyncService", () => {
 
   beforeEach(async () => {
     prisma = mockDeep<PrismaClient>();
+    prisma.discipline.findMany.mockResolvedValue([
+      { id: "discipline-latin", code: "LATIN" },
+      { id: "discipline-standard", code: "STANDARD" },
+      { id: "discipline-ten-dance", code: "TEN_DANCE" },
+    ] as never);
     // Default: competitions look pre-existing and have no results, so
     // notification dispatch stays quiet unless a test opts in.
     prisma.competition.findUnique.mockResolvedValue(mockCompetition as any);
@@ -515,7 +520,15 @@ describe("CompetitionSyncService", () => {
       expect(prisma.event.createMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.arrayContaining([
-            expect.objectContaining({ competitionId: mockCompetition.id }),
+            expect.objectContaining({
+              competitionId: mockCompetition.id,
+              category: "Standard",
+              disciplineId: "discipline-standard",
+            }),
+            expect.objectContaining({
+              category: "Latin",
+              disciplineId: "discipline-latin",
+            }),
           ]),
         }),
       );

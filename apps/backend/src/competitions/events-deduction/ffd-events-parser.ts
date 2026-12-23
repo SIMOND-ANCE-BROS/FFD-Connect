@@ -17,6 +17,7 @@
  * Pure module — no I/O.
  */
 import { getAllowedLevelsForAgeGroup } from "../../common/age-group";
+import type { Discipline } from "../../common/competition-level";
 
 /**
  * Bump when the parsing rules change: it is part of the stored fingerprint, so
@@ -28,7 +29,7 @@ export const FFD_EVENTS_PARSER_VERSION = 4;
 
 export type DeducedEventKind = "CLASSIFICATRICE" | "OPEN" | "MAJEURE";
 export type DeducedEventType = "COUPLE" | "SOLO";
-export type DeducedCategory = "Latin" | "Standard" | "Ten Dance";
+export type DeducedCategory = Discipline;
 export type DeducedLevel =
   | "Débutant"
   | "Intermédiaire"

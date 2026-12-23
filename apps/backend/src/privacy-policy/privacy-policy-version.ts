@@ -26,9 +26,11 @@
  * used to refuse a new registration without support verification (#897).
  * 2026-12-18: couple requests by licence number (recipients, retention,
  * export of the requests sent and received, #875). 2026-12-23: rankings of
- * the WDSF, minors included, read from its API (#1186).
+ * the WDSF, minors included, read from its API (#1186). 2026-12-24: season
+ * memberships of a club, shown to its managers, minors included (#647), and announcements of
+ * a club to its members (#646).
  */
-export const PRIVACY_POLICY_VERSION = "2026-12-23";
+export const PRIVACY_POLICY_VERSION = "2026-12-24";
 
 /** Shape accepted for a version in an acknowledgement. */
 export const PRIVACY_POLICY_VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

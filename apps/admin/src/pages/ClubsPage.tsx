@@ -93,6 +93,13 @@ export function ClubsPage() {
       filter: ops.filter('status'),
     },
     {
+      key: 'committee',
+      minWidth: 140,
+      priority: 7,
+      label: 'Comité',
+      cell: (c) => c.committee?.name ?? '—',
+    },
+    {
       key: 'memberCount',
       minWidth: 100,
       weight: 0.6,
@@ -191,6 +198,7 @@ export function ClubsPage() {
             <RecordLine label="Membres">
               {c.memberCount} (comptes Club : {c.clubAccountCount})
             </RecordLine>
+            {c.committee && <RecordLine label="Comité">{c.committee.name}</RecordLine>}
             <RecordLine label="Inscriptions">
               {REGISTRATION_MODE_LABELS[c.registrationMode]}
             </RecordLine>

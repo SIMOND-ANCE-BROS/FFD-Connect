@@ -33,6 +33,8 @@ describe("catalogue des notifications", () => {
       [NotificationType.LICENSE_RENEWAL_TO_REVIEW]: true,
       [NotificationType.TRACK_CORRECTION_DECISION]: true,
       [NotificationType.LICENSE_RENEWAL_DECISION]: true,
+      [NotificationType.FEDERATION_ANNOUNCEMENT]: true,
+      [NotificationType.CLUB_ANNOUNCEMENT]: true,
       [NotificationType.DIAGNOSTIC_TEST]: true,
     };
 
@@ -121,6 +123,8 @@ describe("catalogue des notifications", () => {
         NotificationType.LICENSE_RENEWAL_TO_REVIEW,
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
+        NotificationType.FEDERATION_ANNOUNCEMENT,
+        NotificationType.CLUB_ANNOUNCEMENT,
       ]);
     });
   });
@@ -171,6 +175,15 @@ describe("catalogue des notifications", () => {
         UserRole.STAFF,
         UserRole.ADMIN,
       ],
+      // Audience chosen by the sender, whatever the role (#648).
+      [NotificationType.FEDERATION_ANNOUNCEMENT]: [
+        UserRole.LICENSEE,
+        UserRole.CLUB,
+        UserRole.STAFF,
+        UserRole.ADMIN,
+      ],
+      // ClubAnnouncementsService: withActiveRole(LICENSEE) of the club (#646).
+      [NotificationType.CLUB_ANNOUNCEMENT]: [UserRole.LICENSEE],
       // Chacun déclenche son propre diagnostic (type non réglable de toute façon).
       [NotificationType.DIAGNOSTIC_TEST]: [
         UserRole.LICENSEE,
@@ -215,6 +228,8 @@ describe("catalogue des notifications", () => {
         NotificationType.CLUB_PARTNERSHIP,
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
+        NotificationType.FEDERATION_ANNOUNCEMENT,
+        NotificationType.CLUB_ANNOUNCEMENT,
       ]);
       // Sous-suite de l'ordre global, jamais une réorganisation.
       expect(forLicensee).toEqual(

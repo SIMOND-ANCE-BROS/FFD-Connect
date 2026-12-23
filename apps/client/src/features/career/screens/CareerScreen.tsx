@@ -43,7 +43,9 @@ import { getPodiumStyle } from "../../../utils/podium";
 import { useCareerLogic } from "../hooks/useCareerLogic";
 import { usePartnerRequests } from "../hooks/usePartnerRequests";
 import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
-import { formatDiscipline } from "../../../utils/discipline";
+import { ClubMembershipSection } from "../components/ClubMembershipSection";
+import { useMyClubMemberships } from "../hooks/useMyClubMemberships";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { useHasCapability } from "../../../stores/capability.store";
 
@@ -82,6 +84,8 @@ export const CareerScreen = ({ navigation }: Props) => {
   // Couple requests (#875): the dancer asks, the partner confirms, the club
   // validates.
   const partnerRequests = usePartnerRequests();
+  // Season membership of the club (#647), shown when the club offers one.
+  const clubMemberships = useMyClubMemberships();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<CareerSearchMember[]>([]);
@@ -166,6 +170,7 @@ export const CareerScreen = ({ navigation }: Props) => {
             onRefresh={() => {
               refresh().catch(() => {});
               partnerRequests.refetch().catch(() => {});
+              clubMemberships.refetch().catch(() => {});
             }}
             tintColor={currentTheme.primary}
           />
@@ -176,6 +181,11 @@ export const CareerScreen = ({ navigation }: Props) => {
             <ScreenLoader testID="career-loading" />
           ) : (
             <>
+              <ClubMembershipSection
+                theme={currentTheme}
+                campaigns={clubMemberships.campaigns}
+                onChoose={clubMemberships.choose}
+              />
               {/* Partenariats: hidden without couples in the disciplines
                   (#1026), unless there is something to show. */}
               {showPartnerships && (

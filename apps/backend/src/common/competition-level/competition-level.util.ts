@@ -23,11 +23,12 @@
  *
  * Pure module — no I/O.
  */
+import {
+  formatDiscipline,
+  normalizeDiscipline,
+  type Discipline,
+} from "@ffd-connect/shared";
 import { COMPETITION_LEVELS, type CompetitionLevel } from "../age-group";
-
-/** Canonical discipline values stored on Event.category / User.category. */
-export const DISCIPLINES = ["Latin", "Standard", "Ten Dance"] as const;
-export type Discipline = (typeof DISCIPLINES)[number];
 
 /** Levels from the lowest to the highest. */
 export const COMPETITION_LEVEL_ORDER: readonly CompetitionLevel[] = [
@@ -47,41 +48,13 @@ export interface CompetitionLevelProfile {
   category?: string | null;
 }
 
-const DISCIPLINE_ALIASES: Record<string, Discipline> = {
-  latin: "Latin",
-  latine: "Latin",
-  latines: "Latin",
-  standard: "Standard",
-  standards: "Standard",
-  "ten dance": "Ten Dance",
-  "ten dances": "Ten Dance",
-  "10 danses": "Ten Dance",
-  "dix danses": "Ten Dance",
-};
-
-/** Maps any spelling of a discipline to its canonical value (null if unknown). */
-export function normalizeDiscipline(
-  category: string | null | undefined,
-): Discipline | null {
-  if (!category) return null;
-  const key = category.trim().toLowerCase().replace(/\s+/g, " ");
-  return DISCIPLINE_ALIASES[key] ?? null;
-}
-
-const DISCIPLINE_LABELS: Record<Discipline, string> = {
-  Latin: "Latines",
-  Standard: "Standards",
-  "Ten Dance": "10 danses",
-};
-
 /**
  * French label of a discipline for user-facing text ("Latines", "Standards",
  * "10 danses"). Stored values are unchanged; an unknown value is returned
  * trimmed as is.
  */
 export function disciplineLabel(category: string | null | undefined): string {
-  const discipline = normalizeDiscipline(category);
-  return discipline ? DISCIPLINE_LABELS[discipline] : (category ?? "").trim();
+  return formatDiscipline(category).trim();
 }
 
 /** Returns the value as a known competition level, or null. */

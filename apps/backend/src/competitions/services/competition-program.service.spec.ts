@@ -107,6 +107,10 @@ describe("CompetitionProgramService (#442)", () => {
     prisma = mockDeep<PrismaClient>();
     prisma.$transaction.mockImplementation(((fn: (tx: unknown) => unknown) =>
       fn(prisma)) as never);
+    prisma.discipline.findMany.mockResolvedValue([
+      { id: "discipline-latin", code: "LATIN" },
+      { id: "discipline-standard", code: "STANDARD" },
+    ] as never);
     cache = { invalidateCompetition: jest.fn().mockResolvedValue(undefined) };
     query = { getProgram: jest.fn().mockResolvedValue(program) };
     service = new CompetitionProgramService(
@@ -143,6 +147,7 @@ describe("CompetitionProgramService (#442)", () => {
         ageGroups: [],
         level: "Débutant",
         openLevels: [],
+        disciplineId: "discipline-standard",
         competitionId: COMPETITION_ID,
         position: 0,
       },
@@ -152,6 +157,7 @@ describe("CompetitionProgramService (#442)", () => {
       data: expect.objectContaining({
         eventKind: "OPEN",
         category: "Latin",
+        disciplineId: "discipline-latin",
         ageGroup: "Youth",
         ageGroups: ["Youth", "Adulte"],
         position: 1,

@@ -20,7 +20,7 @@ import {
 } from "../../hooks/useClubCompetitionEditorLogic";
 import { EditorNotice } from "./EditorNotice";
 import { styles } from "./competition-editor.styles";
-import { formatDiscipline } from "../../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../../utils/a11y";
 import { useRestoreFocusOnClose } from "../../../../utils/a11yFocus";
 

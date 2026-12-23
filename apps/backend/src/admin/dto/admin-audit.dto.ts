@@ -58,6 +58,14 @@ export const AUDIT_ACTIONS = [
   "DISCIPLINE_CREATE",
   "DISCIPLINE_UPDATE",
   "DISCIPLINE_DELETE",
+  // Announcement sent to an audience (#648): title, target and count only.
+  "ANNOUNCEMENT_SEND",
+  // Federal committees and the clubs attached to them (#649).
+  "COMMITTEE_CREATE",
+  "COMMITTEE_UPDATE",
+  "COMMITTEE_DELETE",
+  "COMMITTEE_CLUBS_UPDATE",
+  "COMPETITION_COMMITTEE_UPDATE",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_TARGET_TYPES = [
@@ -69,6 +77,8 @@ export const AUDIT_TARGET_TYPES = [
   "COMPETITION",
   "DANCE_DOMAIN",
   "DISCIPLINE",
+  "ANNOUNCEMENT",
+  "COMMITTEE",
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

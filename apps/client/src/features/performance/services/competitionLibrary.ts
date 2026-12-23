@@ -10,13 +10,11 @@ import { TrackApi } from "../../../services/api/track-api";
 import { createLogger } from "../../../utils/logger";
 import type { TrackData } from "../../player/context/PlayerContext";
 import type { TrackRepository } from "../../player/services/TrackRepository";
+import { fetchTrackPages } from "../../player/services/trackCatalogue";
 import { toTrackData } from "../../player/services/trackMapping";
 import { isAmbianceTrack } from "../utils/competitionProgram";
 
 const logger = createLogger("competitionLibrary");
-
-const PAGE_SIZE = 100; // backend max (PaginationParamsDto @Max(100))
-const MAX_PAGES = 20;
 
 type Repo = Pick<
   TrackRepository,
@@ -35,14 +33,13 @@ const mergeById = (preferred: TrackData[], extra: TrackData[]) => {
 
 async function fetchCatalogue(repo: Repo): Promise<TrackData[]> {
   const all: TrackData[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const { tracks, hasMore } = await repo.getTracksPage(
-      page * PAGE_SIZE,
-      PAGE_SIZE,
-    );
-    all.push(...tracks.map((t) => toTrackData(t, repo)));
-    if (!hasMore || tracks.length === 0) break;
-  }
+  await fetchTrackPages(repo, {
+    skip: 0,
+    onPage: (tracks) => {
+      all.push(...tracks.map((t) => toTrackData(t, repo)));
+      return true;
+    },
+  });
   return all;
 }
 

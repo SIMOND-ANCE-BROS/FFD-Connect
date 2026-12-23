@@ -23,6 +23,8 @@ import { LoggerModule } from "./common/logger/logger.module";
 import { MetricsInterceptor } from "./common/metrics/metrics.interceptor";
 import { MetricsModule } from "./common/metrics/metrics.module";
 import { IpBlacklistMiddleware } from "./common/middleware/ip-blacklist.middleware";
+import { ClubAnnouncementsModule } from "./announcements/club-announcements.module";
+import { ClubMembershipsModule } from "./club-memberships/club-memberships.module";
 import { ClubsModule } from "./clubs/clubs.module";
 import { CompetitionsModule } from "./competitions/competitions.module";
 import { DisciplinesModule } from "./disciplines/disciplines.module";
@@ -82,6 +84,9 @@ import { WdsfModule } from "./wdsf/wdsf.module";
     // UploadsFallbackController (flat media names only, #293).
     CareerModule,
     ClubsModule,
+    // Season membership campaigns of a club (#647).
+    ClubMembershipsModule,
+    ClubAnnouncementsModule,
     CompetitionsModule,
     // Public catalog of dance domains and disciplines (#1022, ADR-0026).
     DisciplinesModule,

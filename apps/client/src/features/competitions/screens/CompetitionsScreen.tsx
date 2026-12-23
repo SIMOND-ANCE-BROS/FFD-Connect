@@ -60,7 +60,7 @@ import {
   shouldShowParisLabel,
 } from "../utils/competitionCard";
 import { styles } from "./CompetitionsScreen.styles";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel, toSpokenCase } from "../../../utils/a11y";
 
 /**
@@ -99,9 +99,21 @@ function formatDistance(km: number): string {
 /** French federation competitions, or the WDSF international calendar. */
 type CompetitionSource = "FRANCE" | "WDSF";
 
-const SOURCE_OPTIONS: { label: string; value: CompetitionSource }[] = [
-  { label: "France", value: "FRANCE" },
-  { label: "International", value: "WDSF" },
+const SOURCE_OPTIONS: {
+  label: string;
+  value: CompetitionSource;
+  accessibilityLabel: string;
+}[] = [
+  {
+    label: "FFD",
+    value: "FRANCE",
+    accessibilityLabel: "FFD, compétitions en France",
+  },
+  {
+    label: "WDSF",
+    value: "WDSF",
+    accessibilityLabel: "WDSF, compétitions internationales",
+  },
 ];
 
 const WDSF_PERIOD_OPTIONS: { label: string; value: WdsfPeriod }[] = [
@@ -235,7 +247,6 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
       { label: "À venir", value: "UPCOMING" },
       { label: "En cours", value: "LIVE" },
       { label: "Passées", value: "PAST" },
-      { label: "Tout", value: "ALL" },
     ];
 
     return (
@@ -519,14 +530,14 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
       };
     }
     if (scope === "FOR_ME") {
-      // « Pour moi » = compétitions où vous êtes éligible ou déjà inscrit
-      // (pas seulement vos inscriptions) → formulation orientée éligibilité.
+      // « Pour moi » : à venir = inscription possible ou déjà faite, passées =
+      // vos inscriptions seulement.
       switch (statusFilter) {
         case "UPCOMING":
           return {
             title: "Rien pour vous",
             subtitle:
-              "Aucune compétition à venir ne correspond à votre profil.",
+              "Aucune compétition à venir ne vous est ouverte à l'inscription.",
           };
         case "LIVE":
           return {
@@ -537,12 +548,8 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         case "PAST":
           return {
             title: "Historique vide",
-            subtitle: "Aucune compétition passée ne correspond à votre profil.",
-          };
-        default:
-          return {
-            title: "Rien pour vous",
-            subtitle: "Aucune compétition ne correspond à votre profil.",
+            subtitle:
+              "Les compétitions où vous étiez inscrit s'afficheront ici.",
           };
       }
     } else {
@@ -561,11 +568,6 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           return {
             title: "Historique vide",
             subtitle: "Aucune compétition passée trouvée.",
-          };
-        default:
-          return {
-            title: "Aucun résultat",
-            subtitle: "Aucune compétition ne correspond à vos critères.",
           };
       }
     }
