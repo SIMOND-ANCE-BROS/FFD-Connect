@@ -55,6 +55,7 @@ export type RootStackParamList = {
   ForgotPassword: undefined;
   ResetPassword: { token?: string } | undefined;
   ViewCareer: { userId: string; userName?: string };
+  Regulations: undefined;
   // Param optionnel : deep link nu → CGU par défaut (voir LegalScreen)
   Legal: { doc: "cgu" | "privacy" | "mentions" } | undefined;
   // Propositions de correction des musiques : file admin (centrée sur une

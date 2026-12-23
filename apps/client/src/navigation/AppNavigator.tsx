@@ -56,6 +56,7 @@ import { PerformanceSetupScreen } from "../features/performance/screens/Performa
 
 // --- Other screens ---
 import { ViewCareerScreen } from "../features/career/screens/ViewCareerScreen";
+import { RegulationsScreen } from "../features/regulations/screens/RegulationsScreen";
 import { TopBannersLayout } from "../components/TopBannersLayout";
 import { CguAcceptanceModal } from "../features/legal/CguAcceptanceModal";
 import { PrivacyPolicyNotice } from "../features/legal/PrivacyPolicyNotice";
@@ -343,6 +344,7 @@ export const AppNavigator = () => {
                 component={ParentalConsentScreen}
               />
               <Stack.Screen name="ViewCareer" component={ViewCareerScreen} />
+              <Stack.Screen name="Regulations" component={RegulationsScreen} />
               <Stack.Screen
                 name="TrackCorrectionsReview"
                 component={TrackCorrectionsReviewScreen}
