@@ -32,11 +32,15 @@ function useWdsfQuery<T extends { state: string }>(
         : false,
   });
   const state = query.data?.state;
+  // Offline, the request is paused: neither loading nor an empty list.
   return {
     data: query.data,
-    isLoading: query.isLoading || (state === "LOADING" && !query.isError),
+    isLoading:
+      query.isLoading ||
+      (state === "LOADING" && !query.isError && !query.isPaused),
     isUnavailable:
-      state === "UNAVAILABLE" || (query.isError && state !== "READY"),
+      state === "UNAVAILABLE" ||
+      (state !== "READY" && (query.isError || query.isPaused)),
     refetch: query.refetch,
   };
 }

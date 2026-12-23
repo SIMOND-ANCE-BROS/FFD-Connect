@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { act, fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 import { settleFlashListAfterEach } from "../../../../__tests__/mocks/settleFlashList";
@@ -143,6 +147,17 @@ describe("WDSF screens", () => {
     expect(await screen.findByTestId("wdsf-loading")).toBeTruthy();
     await act(() => client.refetchQueries());
     expect(await screen.findByText("WDSF indisponible")).toBeTruthy();
+  });
+
+  it("does not show an empty list when offline", async () => {
+    onlineManager.setOnline(false);
+    try {
+      const screen = await renderWithClient(list());
+      expect(await screen.findByTestId("wdsf-unavailable")).toBeTruthy();
+      expect(api.getEvents).not.toHaveBeenCalled();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("keeps the list shown when WDSF becomes unavailable", async () => {
