@@ -1,3 +1,6 @@
+// Gives FlashList a measured window: since 2.3 it ignores the end of a list
+// whose window measures 0, as in Jest.
+import "@shopify/flash-list/jestSetup";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React, { PropsWithChildren } from "react";
