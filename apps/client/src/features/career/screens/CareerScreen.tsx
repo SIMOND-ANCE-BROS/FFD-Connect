@@ -6,7 +6,9 @@ import {
 } from "@react-navigation/native-stack";
 import {
   Award,
+  BookOpen,
   Calendar,
+  ChevronRight,
   MapPin,
   Trophy,
   User,
@@ -472,6 +474,42 @@ export const CareerScreen = ({ navigation }: Props) => {
                   })
                 )}
               </View>
+
+              {/* Rulebook (#7): bundled with the app, readable offline. */}
+              <TouchableOpacity
+                testID="career-regulations"
+                accessibilityRole="button"
+                accessibilityLabel="Règlements de la fédération"
+                accessibilityHint="Ouvre la recherche dans les règlements"
+                activeOpacity={0.7}
+                style={[
+                  styles.card,
+                  styles.regulations,
+                  {
+                    backgroundColor: currentTheme.surface,
+                    borderColor: currentTheme.border,
+                  },
+                ]}
+                onPress={() =>
+                  navigation
+                    .getParent<NativeStackNavigationProp<RootStackParamList>>()
+                    .navigate("Regulations")
+                }
+              >
+                <BookOpen size={22} color={currentTheme.primary} />
+                <View style={styles.flex1}>
+                  <AppText variant="h3" style={{ color: currentTheme.text }}>
+                    Règlements
+                  </AppText>
+                  <AppText
+                    variant="caption"
+                    style={{ color: currentTheme.textSecondary }}
+                  >
+                    Classes d’âge, épreuves, sélection : cherchez par mot
+                  </AppText>
+                </View>
+                <ChevronRight size={20} color={currentTheme.textSecondary} />
+              </TouchableOpacity>
             </>
           )}
         </View>
@@ -653,7 +691,8 @@ const styles = StyleSheet.create({
   },
   searchResultText: { flex: 1, marginLeft: 10 },
   scroll: { flex: 1 },
-  scrollContent: { paddingBottom: 40 },
+  // Clears the floating tab bar: the last card stays readable.
+  scrollContent: { paddingBottom: 140 },
   sectionsWrapper: { paddingHorizontal: 20, paddingTop: 8 },
   section: { marginBottom: 28 },
   sectionHeader: {
@@ -667,6 +706,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 10,
   },
+  regulations: { flexDirection: "row", alignItems: "center", gap: 12 },
   cardTitleRow: {
     flexDirection: "row",
     alignItems: "center",
