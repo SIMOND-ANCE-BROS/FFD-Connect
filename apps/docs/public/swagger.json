@@ -40612,6 +40612,8 @@
               "LICENSE_RENEWAL_TO_REVIEW",
               "TRACK_CORRECTION_DECISION",
               "LICENSE_RENEWAL_DECISION",
+              "FEDERATION_ANNOUNCEMENT",
+              "CLUB_ANNOUNCEMENT",
               "DIAGNOSTIC_TEST"
             ],
             "description": "Type d'événement",
@@ -40651,6 +40653,8 @@
               "LICENSE_RENEWAL_TO_REVIEW",
               "TRACK_CORRECTION_DECISION",
               "LICENSE_RENEWAL_DECISION",
+              "FEDERATION_ANNOUNCEMENT",
+              "CLUB_ANNOUNCEMENT",
               "DIAGNOSTIC_TEST"
             ],
             "description": "Type d'événement à régler, tel que renvoyé par GET /notifications/preferences",
