@@ -20,13 +20,13 @@ pnpm --filter backend seed:e2e            # one account per role (idempotent)
 
 `seed:e2e` creates the QA profiles, all with password **`TestE2e123!`**:
 
-| Role     | Login                           | Bottom-tab set                                              |
-| -------- | ------------------------------- | ----------------------------------------------------------- |
-| Guest    | _"Continuer en tant qu'invité"_ | Compétitions · Réglages                                     |
-| LICENSEE | `test.e2e@ffd.com`              | Carrière · License · Bibliothèque · Compétitions · Réglages |
-| CLUB     | `club.e2e@ffd.com`              | Espace club · Compétitions · Scanner · Réglages             |
-| STAFF    | `staff.e2e@ffd.com`             | Compétitions · Scanner · Réglages                           |
-| ADMIN    | `admin.e2e@ffd.com`             | Bibliothèque · Compétitions · Scanner · Réglages            |
+| Role     | Login                           | Bottom-tab set                                        |
+| -------- | ------------------------------- | ----------------------------------------------------- |
+| Guest    | _"Continuer en tant qu'invité"_ | Événements · Réglages                                 |
+| LICENSEE | `test.e2e@ffd.com`              | Carrière · License · Musiques · Événements · Réglages |
+| CLUB     | `club.e2e@ffd.com`              | Espace club · Événements · Scanner · Réglages         |
+| STAFF    | `staff.e2e@ffd.com`             | Événements · Scanner · Réglages                       |
+| ADMIN    | `admin.e2e@ffd.com`             | Musiques · Événements · Scanner · Réglages            |
 
 ## 2. Standalone build (the reliable vehicle — NOT the dev-client)
 

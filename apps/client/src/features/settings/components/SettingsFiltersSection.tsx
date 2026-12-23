@@ -47,7 +47,7 @@ export const SettingsFiltersSection: React.FC<SettingsFiltersSectionProps> = ({
             variant="body"
             style={[styles.rowLabel, { color: theme.text }]}
           >
-            Bibliothèque
+            Musiques
           </AppText>
         </View>
       </View>
