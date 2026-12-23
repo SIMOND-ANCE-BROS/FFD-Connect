@@ -13,6 +13,8 @@ export const BETA_LICENSE_PLACEHOLDER_CATEGORY = "Non renseignée";
  * value as the beta placeholder: not a discipline, so `normalizeDiscipline`
  * maps it to null and the licence card / Wallet pass fall back to the
  * holder's profile, or show it as "Non renseignée".
+ *
+ * @alias of BETA_LICENSE_PLACEHOLDER_CATEGORY
  */
 export const LICENSE_CATEGORY_UNKNOWN = BETA_LICENSE_PLACEHOLDER_CATEGORY;
 

@@ -51,6 +51,3 @@ export function setupService() {
     TrackPlayer.seekTo(event.position).catch(() => {});
   });
 }
-
-// Export par défaut pour react-native-track-player
-export default setupService;

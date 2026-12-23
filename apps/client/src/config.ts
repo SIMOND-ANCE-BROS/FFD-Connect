@@ -97,7 +97,6 @@ const getBackendUrl = (): string => {
 
 // Export sync version (works for iOS automatically, Android defaults to emulator en dev)
 export const BACKEND_URL: string = getBackendUrl();
-export const API_URL: string = BACKEND_URL;
 
 /**
  * Base URL pour les fichiers statiques (uploads/, artwork…). Les routes
