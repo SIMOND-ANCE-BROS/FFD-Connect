@@ -48,7 +48,7 @@ import {
 } from "../../track-corrections/components/TrackCorrectionModal";
 import { DancesUnavailable } from "../../../components/DancesUnavailable";
 import { useDanceGroups } from "../../../stores/danceCatalog.store";
-import { tempoUnitOf } from "../../../utils/danceCatalog";
+import { dancesOf, tempoUnitOf } from "../../../utils/danceCatalog";
 import {
   LibraryEmptyState,
   LibraryGridItem,
@@ -60,6 +60,7 @@ import { libraryStyles as styles } from "../components/library/library.styles";
 import { TrackData } from "../context/PlayerContext";
 import { useBlacklistTrack } from "../hooks/useBlacklistTrack";
 import { useLibraryLogic } from "../hooks/useLibraryLogic";
+import { withPendingDances, type DanceSection } from "../utils/librarySections";
 import { queueFeedbackMessage, type QueueAddKind } from "../utils/queueOps";
 
 type LibraryScreenProps = NativeStackScreenProps<RootStackParamList, "Library">;
@@ -162,11 +163,25 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     [displayData, matchesFilter, activeFilterCount],
   );
   const filteredSections = useMemo(() => {
-    if (activeFilterCount === 0) return sections;
+    if (activeFilterCount === 0) {
+      // Every dance has its tile from the start; the ones without any title
+      // go once the whole library is there (#967).
+      return isInitialLoading || isLoadingMore || hasMore
+        ? withPendingDances(sections, dancesOf(danceGroups))
+        : sections;
+    }
     return sections
       .map((s) => ({ ...s, data: s.data.filter(matchesFilter) }))
       .filter((s) => s.data.length > 0);
-  }, [sections, matchesFilter, activeFilterCount]);
+  }, [
+    sections,
+    matchesFilter,
+    activeFilterCount,
+    isInitialLoading,
+    isLoadingMore,
+    hasMore,
+    danceGroups,
+  ]);
 
   // Long-press opens the track sheet: queue actions for everyone, plus an
   // extra action that depends on the role:
@@ -437,15 +452,16 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   );
 
   const renderGridItem = useCallback(
-    ({ item }: { item: { title: string; data: TrackData[] } }) => (
+    ({ item }: { item: DanceSection }) => (
       <LibraryGridItem
         item={item}
+        isLoading={isInitialLoading || isLoadingMore}
         currentTheme={currentTheme}
         isDark={isDark}
         onPress={handleSectionPress}
       />
     ),
-    [currentTheme, isDark, handleSectionPress],
+    [currentTheme, isDark, handleSectionPress, isInitialLoading, isLoadingMore],
   );
 
   const isGridView = activeTab === "style" && !searchQuery && !selectedSection;
@@ -460,6 +476,8 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   // load: that one has the single ScreenLoader below).
   const renderListFooter = () => {
     if (isInitialLoading || !isLoadingMore) return null;
+    // An empty list already shows the centered loader.
+    if (!isGridView && filteredDisplayData.length === 0) return null;
     return (
       <View style={styles.loadingMore} testID="library-loading-more">
         <ActivityIndicator color={currentTheme.primary} />
@@ -469,8 +487,10 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
 
   // First load: one centered loader (same as Career / Competitions) instead
   // of a premature "Votre bibliothèque est vide".
+  // Same while the rest loads: a dance opened before its titles arrived, or a
+  // search, may still get results.
   const renderEmptyComponent = () =>
-    isInitialLoading ? (
+    isInitialLoading || isLoadingMore ? (
       <ScreenLoader testID="library-loading" />
     ) : (
       <LibraryEmptyState

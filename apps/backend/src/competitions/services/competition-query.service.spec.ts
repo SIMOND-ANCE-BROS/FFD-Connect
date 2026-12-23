@@ -3,6 +3,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RedisService } from "../../redis/redis.service";
 import { createMockPrismaService } from "../__mocks__/types";
+import { CompetitionListPeriod } from "../dto/competition-list-query.dto";
 import { clubPendingRegistrationSelect } from "../../utils/prisma-selects";
 import {
   CLUB_COMPETITIONS_LIMIT,
@@ -351,6 +352,104 @@ describe("CompetitionQueryService", () => {
         expect.any(String),
         300,
       );
+    });
+
+    describe("period and registered filters (#1205)", () => {
+      // 23:30 UTC is already the 24th in Paris.
+      const NOW = new Date("2026-12-23T23:30:00.000Z");
+      const PARIS_TODAY = new Date("2026-12-23T23:00:00.000Z");
+
+      beforeEach(() => {
+        jest.useFakeTimers({ now: NOW });
+        mockPrismaService.competition.count.mockResolvedValue(0);
+        mockPrismaService.competition.findMany.mockResolvedValue([]);
+      });
+      afterEach(() => jest.useRealTimers());
+
+      it.each([
+        [
+          CompetitionListPeriod.UPCOMING,
+          { status: { not: "LIVE" }, date: { gte: PARIS_TODAY } },
+          "asc",
+        ],
+        [CompetitionListPeriod.LIVE, { status: "LIVE" }, "asc"],
+        [
+          CompetitionListPeriod.PAST,
+          { status: { not: "LIVE" }, date: { lt: PARIS_TODAY } },
+          "desc",
+        ],
+      ])("%s: filters, counts and sorts", async (period, where, order) => {
+        await service.findAll(undefined, { skip: 0, take: 10, period });
+
+        expect(mockPrismaService.competition.count).toHaveBeenCalledWith({
+          where,
+        });
+        expect(mockPrismaService.competition.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where,
+            orderBy: [{ date: order }, { id: "asc" }],
+          }),
+        );
+        expect(mockRedisService.set).toHaveBeenCalledWith(
+          `competitions:all:public:0:10:${period}`,
+          expect.any(String),
+          300,
+        );
+      });
+
+      it("without filter keeps the whole calendar, oldest first", async () => {
+        await service.findAll();
+
+        expect(mockPrismaService.competition.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {},
+            orderBy: [{ date: "asc" }, { id: "asc" }],
+          }),
+        );
+      });
+
+      it("registered: only the user's active registrations, cached apart", async () => {
+        mockPrismaService.user.findUnique.mockResolvedValue(null);
+
+        await service.findAll("user-1", {
+          skip: 0,
+          take: 10,
+          period: CompetitionListPeriod.PAST,
+          registered: true,
+        });
+
+        expect(mockPrismaService.competition.count).toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            events: {
+              some: {
+                registrations: {
+                  some: {
+                    userId: "user-1",
+                    status: { in: ["PENDING", "CONFIRMED"] },
+                  },
+                },
+              },
+            },
+          }),
+        });
+        expect(mockRedisService.set).toHaveBeenCalledWith(
+          "competitions:all:user-1:0:10:PAST:registered",
+          expect.any(String),
+          300,
+        );
+      });
+
+      it("registered is ignored without an account", async () => {
+        await service.findAll(undefined, {
+          skip: 0,
+          take: 10,
+          registered: true,
+        });
+
+        expect(mockPrismaService.competition.count).toHaveBeenCalledWith({
+          where: {},
+        });
+      });
     });
   });
 

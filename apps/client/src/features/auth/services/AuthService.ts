@@ -107,6 +107,7 @@ export interface AuthConfig {
 
   // Competitions
   defaultCompetitionScope?: "all" | "registrant";
+  /** "ALL": saved by a version that still had the « Tout » tab (#1205). */
   defaultCompetitionStatus?: "UPCOMING" | "LIVE" | "PAST" | "ALL";
 
   // Dancer Profile
@@ -997,7 +998,7 @@ export const AuthService = {
    * Set the default competition status.
    */
   setDefaultCompetitionStatus: async (
-    status: "UPCOMING" | "LIVE" | "PAST" | "ALL",
+    status: "UPCOMING" | "LIVE" | "PAST",
   ): Promise<void> => {
     const currentConfig = await AuthService.getAuthConfig();
     const newConfig: AuthConfig = {

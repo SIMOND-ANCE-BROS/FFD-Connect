@@ -12368,7 +12368,7 @@
             "description": "Number of items to take",
             "schema": {
               "minimum": 1,
-              "maximum": 100,
+              "maximum": 1000,
               "default": 10,
               "type": "number"
             }
@@ -23158,7 +23158,7 @@
     },
     "/competitions": {
       "get": {
-        "description": "Retourne la liste des compétitions. Public (sans auth) : données de base. Authentifié : inclut les inscriptions de l'utilisateur.",
+        "description": "Retourne la liste des compétitions. Public (sans auth) : données de base. Authentifié : inclut les inscriptions de l'utilisateur. Triée par date croissante, sauf `period=PAST` : de la plus récente à la plus ancienne.",
         "operationId": "CompetitionsController_findAll",
         "parameters": [
           {
@@ -23182,6 +23182,25 @@
               "maximum": 100,
               "default": 10,
               "type": "number"
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "À venir (date croissante), en cours, ou passées (date décroissante). Absent = tout le calendrier, date croissante.",
+            "schema": {
+              "type": "string",
+              "enum": ["UPCOMING", "LIVE", "PAST"]
+            }
+          },
+          {
+            "name": "registered",
+            "required": false,
+            "in": "query",
+            "description": "`true` = seulement les compétitions où l'utilisateur a une inscription en attente ou confirmée. Ignoré sans authentification.",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],

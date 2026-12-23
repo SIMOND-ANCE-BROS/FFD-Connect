@@ -5,6 +5,7 @@ import {
   downloadAsync,
   getInfoAsync,
   moveAsync,
+  readDirectoryAsync,
 } from "expo-file-system/legacy";
 import { createLogger } from "../../../utils/logger";
 
@@ -49,18 +50,16 @@ async function saveRegistry(files: string[]): Promise<void> {
 export async function getDownloadedSet(
   filenames: string[],
 ): Promise<Set<string>> {
-  const found = new Set<string>();
-  await Promise.all(
-    filenames.map(async (filename) => {
-      try {
-        const info = await getInfoAsync(localTrackUri(filename));
-        if (info.exists) found.add(filename);
-      } catch {
-        /* illisible = absent */
-      }
-    }),
-  );
-  return found;
+  if (!documentDirectory) return new Set();
+  try {
+    // One directory listing instead of one native call per track: the
+    // library holds about 10 000 of them (#967).
+    const onDisk = new Set(await readDirectoryAsync(documentDirectory));
+    return new Set(filenames.filter((filename) => onDisk.has(filename)));
+  } catch {
+    /* illisible = absent */
+    return new Set();
+  }
 }
 
 /**

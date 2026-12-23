@@ -89,7 +89,7 @@ Pour voir la **console JavaScript** de l’app sur ton iPhone :
 
 Pour avoir les logs en direct comme en dev :
 
-1. Installe un **build development** sur l’iPhone (`pnpm run build:dev`, puis installe via le lien fourni par EAS).
+1. Installe un **build development** sur l’iPhone (`pnpm run build:dev:ios`, puis installe via le lien fourni par EAS).
 2. Lance Metro sur ton Mac : `cd apps/client && pnpm start`.
 3. Ouvre l’app sur l’iPhone ; elle se connecte à Metro et les logs s’affichent dans le terminal.
 
