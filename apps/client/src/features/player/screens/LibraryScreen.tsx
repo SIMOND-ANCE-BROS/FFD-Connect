@@ -553,7 +553,7 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       <PinnedHeader
         theme={currentTheme}
         isDark={isDark}
-        title={selectedSection ? selectedSection.title : "Bibliothèque"}
+        title={selectedSection ? selectedSection.title : "Musiques"}
         onHeightChange={setHeaderH}
         left={
           selectedSection ? <BackButton onPress={handleBackPress} /> : undefined

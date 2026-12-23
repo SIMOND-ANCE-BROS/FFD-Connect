@@ -141,7 +141,7 @@ describe("CompetitionsScreen", () => {
       <CompetitionsScreen {...createTestProps()} />,
     );
 
-    expect(getByText("Compétitions")).toBeTruthy();
+    expect(getByText("Événements")).toBeTruthy();
     expect(getByText("Toutes (Active)")).toBeTruthy(); // Scope Tab
     expect(getByText("À venir (Active)")).toBeTruthy(); // Status Tab
   });
