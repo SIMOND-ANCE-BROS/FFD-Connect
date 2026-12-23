@@ -208,7 +208,7 @@ describe("Club memberships (#647, integration, real DB)", () => {
     ).rejects.toThrow(ConflictException);
     await expect(
       service.chooseMine(member, season, cash(youth.id)),
-    ).rejects.toThrow("plus proposée");
+    ).rejects.toThrow("plus proposé");
   });
 
   it("two parallel choices make one membership", async () => {
