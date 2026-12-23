@@ -27,6 +27,7 @@ import {
   ApiCommonErrorResponses,
   CONFLICT_ERROR_SCHEMA,
 } from "../common/decorators/api-error-responses.decorator";
+import { DISCIPLINES } from "../common/competition-level";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { NoImpersonationGuard } from "../auth/no-impersonation.guard";
 import { ThrottlerUserGuard } from "../common/guards/throttler-user.guard";
@@ -104,7 +105,7 @@ export class LicensesController {
         discipline: {
           type: "string",
           nullable: true,
-          enum: ["Latin", "Standard", "Ten Dance", null],
+          enum: [...DISCIPLINES, null],
           example: "Latin",
           description:
             "Discipline(s) réellement pratiquée(s), déduite(s) du profil du titulaire (discipline déclarée, niveaux par discipline) puis de la licence : « Ten Dance » seulement si Latines ET Standards. Même valeur que le pass Apple Wallet. Null si inconnue.",

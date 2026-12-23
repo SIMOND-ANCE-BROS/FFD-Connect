@@ -10,9 +10,7 @@
  * Ten Dance (10 danses) events have no level: they are open to dancers who
  * practise both disciplines.
  */
-import { DISCIPLINE_LABELS, formatDiscipline } from "./discipline";
-
-export type Discipline = "Latin" | "Standard" | "Ten Dance";
+import { DISCIPLINE_LABELS, normalizeDiscipline } from "@ffd-connect/shared";
 
 /** Levels from the lowest to the highest. */
 export const COMPETITION_LEVEL_ORDER = [
@@ -30,22 +28,6 @@ export interface CompetitionLevelProfile {
   competitionLevelStandard?: string | null;
   /** Declared discipline (User.category): Latin, Standard or Ten Dance. */
   category?: string | null;
-}
-
-/** Maps any spelling of a discipline to its canonical value (null if unknown). */
-export function normalizeDiscipline(
-  value: string | null | undefined,
-): Discipline | null {
-  switch (formatDiscipline(value)) {
-    case DISCIPLINE_LABELS.latin:
-      return "Latin";
-    case DISCIPLINE_LABELS.standard:
-      return "Standard";
-    case DISCIPLINE_LABELS.tenDance:
-      return "Ten Dance";
-    default:
-      return null;
-  }
 }
 
 /** Returns the value as a known competition level, or null. */
@@ -148,8 +130,8 @@ export function formatCompetitionLevels(
   const parts: string[] = [];
   const latin = profile.competitionLevelLatin?.trim();
   const standard = profile.competitionLevelStandard?.trim();
-  if (latin) parts.push(`${DISCIPLINE_LABELS.latin} : ${latin}`);
-  if (standard) parts.push(`${DISCIPLINE_LABELS.standard} : ${standard}`);
+  if (latin) parts.push(`${DISCIPLINE_LABELS.Latin} : ${latin}`);
+  if (standard) parts.push(`${DISCIPLINE_LABELS.Standard} : ${standard}`);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 

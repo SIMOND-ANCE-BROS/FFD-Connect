@@ -19,7 +19,7 @@ import {
   COUPLE_AGE_GROUPS,
   SOLO_AGE_GROUPS,
 } from "../../common/age-group";
-import { USER_CATEGORIES } from "../../common/user-categories";
+import { DISCIPLINES } from "../../common/competition-level";
 
 const AGE_GROUPS = [...COUPLE_AGE_GROUPS, ...SOLO_AGE_GROUPS];
 /** `null` clears the field; an absent key leaves it unchanged. */
@@ -46,10 +46,10 @@ export class UpdateAdminUserDto {
   @IsUUID()
   clubId?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, enum: [...USER_CATEGORIES, null] })
+  @ApiPropertyOptional({ nullable: true, enum: [...DISCIPLINES, null] })
   @ValidateIf(notNull)
   @IsOptional()
-  @IsIn(USER_CATEGORIES)
+  @IsIn(DISCIPLINES)
   category?: string | null;
 
   @ApiPropertyOptional({ nullable: true, enum: [...AGE_GROUPS, null] })

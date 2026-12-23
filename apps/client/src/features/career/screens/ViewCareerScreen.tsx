@@ -24,7 +24,7 @@ import type { CareerPartnership } from "../../../services/BackendService";
 import { theme as themeTokens } from "../../../theme";
 import { getPodiumStyle } from "../../../utils/podium";
 import { useCareerUserLogic } from "../hooks/useCareerUserLogic";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ViewCareer">;
 

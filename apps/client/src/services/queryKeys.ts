@@ -14,6 +14,9 @@
 export const queryKeys = {
   competitions: {
     all: ["competitions"] as const,
+    /** One paginated list per status tab: the server sorts each its own way. */
+    list: (period: string, registered: boolean) =>
+      ["competitions", "list", period, registered] as const,
     detail: (id: string, role?: string) =>
       role
         ? (["competition", id, role] as const)

@@ -12,7 +12,7 @@ import { Prisma, UserRole } from "@prisma/client";
 import { User } from "@prisma/client";
 import * as bcrypt from "bcrypt";
 import { extractBirthDateFromLicenseNumber } from "../common/birth-date/license-birth-date.util";
-import { normalizeDiscipline } from "../common/competition-level/competition-level.util";
+import { normalizeDiscipline } from "../common/competition-level";
 import { syncUserDisciplines } from "../disciplines/user-disciplines.sync";
 import {
   BETA_AUTO_LICENSE_CLUB_NAME,

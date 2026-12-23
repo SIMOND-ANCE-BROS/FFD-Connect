@@ -1439,6 +1439,7 @@ export const inactiveAccountWarningSelect = {
 export const adminClubListSelect = {
   id: true,
   name: true,
+  committee: { select: { id: true, name: true } },
   registrationMode: true,
   paymentProvider: true,
   disabledAt: true,
@@ -1515,6 +1516,26 @@ export const adminClubMemberSelect = {
   role: true,
   extraRoles: true,
   disabledAt: true,
+} as const;
+
+/** Federal committee as managed from the back-office (#649). */
+export const adminCommitteeSelect = {
+  id: true,
+  name: true,
+  parentId: true,
+  _count: { select: { clubs: true, organizedCompetitions: true } },
+} as const;
+
+/** Organising committee of a competition (#649). */
+export const competitionCommitteeSelect = {
+  organizerCommittee: { select: { id: true, name: true } },
+} as const;
+
+/** Club with the committee it belongs to (#649). */
+export const committeeClubSelect = {
+  id: true,
+  name: true,
+  committeeId: true,
 } as const;
 
 /** Back-office club edit: the editable fields, for the audit diff. */
@@ -1878,7 +1899,7 @@ export const adminDisciplineSelect = {
   position: true,
   active: true,
   aliases: true,
-  _count: { select: { clubs: true, users: true } },
+  _count: { select: { clubs: true, users: true, events: true } },
 } as const;
 
 /** A dance domain of the back-office catalog: inactive disciplines included. */

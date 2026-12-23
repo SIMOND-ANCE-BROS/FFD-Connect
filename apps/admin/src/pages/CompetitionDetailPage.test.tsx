@@ -73,6 +73,12 @@ function renderPage() {
       schedule: [],
     }) as never,
   );
+  vi.spyOn(sdk, 'adminCommitteesControllerList').mockResolvedValue(
+    ok({ committees: [], unattachedClubCount: 0 }) as never,
+  );
+  vi.spyOn(sdk, 'adminCommitteesControllerCompetitionCommittee').mockResolvedValue(
+    ok({ committeeId: null }) as never,
+  );
   const queryClient = createTestQueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   renderWithProviders(

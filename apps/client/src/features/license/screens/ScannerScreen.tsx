@@ -17,7 +17,7 @@ import { RootStackParamList } from "../../../navigation/types";
 import { useScannerLogic } from "../hooks/useScannerLogic";
 import { OfflineCheckinOverlay } from "../components/OfflineCheckinOverlay";
 import { CheckinResponse } from "../services/CheckinService";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { announce } from "../../../utils/announce";
 import {
   CHECKIN_TITLES,

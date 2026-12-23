@@ -1,5 +1,10 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { Prisma, RegistrationStatus, UserRole } from "@prisma/client";
+import {
+  CompetitionStatus,
+  Prisma,
+  RegistrationStatus,
+  UserRole,
+} from "@prisma/client";
 import { hasRole } from "../../auth/roles";
 import {
   clubPendingRegistrationSelect,
@@ -7,10 +12,14 @@ import {
   userRolesClubNameSelect,
   userRolesClubSelect,
 } from "../../utils/prisma-selects";
-import { PaginationParamsDto } from "../../common/dto/pagination-params.dto";
+import { parisMidnightInDays } from "../../admin/stats/stats-period";
 import { createPaginatedResponse } from "../../common/utils/pagination.util";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RedisService } from "../../redis/redis.service";
+import {
+  CompetitionListPeriod,
+  CompetitionListQueryDto,
+} from "../dto/competition-list-query.dto";
 import {
   clubMembersScopeOf,
   organizedByClubWhere,
@@ -91,6 +100,33 @@ export const ACTIVE_COMPETITION_SELECT = {
   events: { select: EVENT_BASE_SELECT },
 } satisfies Prisma.CompetitionSelect;
 
+/** Registrations that count as "I am registered" (a cancelled one does not). */
+const ACTIVE_REGISTRATION_STATUSES = [
+  RegistrationStatus.PENDING,
+  RegistrationStatus.CONFIRMED,
+];
+
+/**
+ * Period of `GET /competitions`, with the same rule as the app
+ * (`getEffectiveCompetitionStatus`): only LIVE is read from the stored status,
+ * the rest comes from the date, because the stored status can be stale.
+ */
+function periodWhere(
+  period: CompetitionListPeriod | undefined,
+  now: Date,
+): Prisma.CompetitionWhereInput {
+  if (!period) return {};
+  if (period === CompetitionListPeriod.LIVE) {
+    return { status: CompetitionStatus.LIVE };
+  }
+  const today = parisMidnightInDays(now, 0);
+  return {
+    status: { not: CompetitionStatus.LIVE },
+    date:
+      period === CompetitionListPeriod.PAST ? { lt: today } : { gte: today },
+  };
+}
+
 const CACHE_TTL = 300; // 5 minutes
 const CACHE_PREFIX = "competitions:";
 
@@ -105,10 +141,13 @@ export class CompetitionQueryService {
 
   async findAll(
     userId?: string,
-    pagination: PaginationParamsDto = new PaginationParamsDto(),
+    query: CompetitionListQueryDto = new CompetitionListQueryDto(),
   ) {
-    const { skip, take } = pagination;
-    const cacheKey = `${CACHE_PREFIX}all:${userId ?? "public"}:${skip}:${take}`;
+    const { skip, take, period } = query;
+    // Without an account there is no registration to filter on.
+    const registeredUserId = query.registered ? userId : undefined;
+    const filterKey = `${period ? `:${period}` : ""}${registeredUserId ? ":registered" : ""}`;
+    const cacheKey = `${CACHE_PREFIX}all:${userId ?? "public"}:${skip}:${take}${filterKey}`;
 
     const cached = await this.redisService.get(cacheKey);
     if (cached) {
@@ -124,10 +163,32 @@ export class CompetitionQueryService {
       }
     }
 
+    const where: Prisma.CompetitionWhereInput = {
+      ...periodWhere(period, new Date()),
+      ...(registeredUserId && {
+        events: {
+          some: {
+            registrations: {
+              some: {
+                userId: registeredUserId,
+                status: { in: ACTIVE_REGISTRATION_STATUSES },
+              },
+            },
+          },
+        },
+      }),
+    };
+
     const [total, competitions] = await Promise.all([
-      this.prisma.competition.count(),
+      this.prisma.competition.count({ where }),
       this.prisma.competition.findMany({
-        orderBy: { date: "asc" },
+        where,
+        // `id` breaks ties: competitions of the same day keep one order from
+        // one page to the next.
+        orderBy: [
+          { date: period === CompetitionListPeriod.PAST ? "desc" : "asc" },
+          { id: "asc" },
+        ],
         skip,
         take,
         select: {
@@ -139,12 +200,7 @@ export class CompetitionQueryService {
                 ? {
                     where: {
                       userId,
-                      status: {
-                        in: [
-                          RegistrationStatus.PENDING,
-                          RegistrationStatus.CONFIRMED,
-                        ],
-                      },
+                      status: { in: ACTIVE_REGISTRATION_STATUSES },
                     },
                     select: {
                       id: true,

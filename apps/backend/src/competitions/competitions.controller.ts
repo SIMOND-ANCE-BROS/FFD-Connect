@@ -36,7 +36,6 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { NoImpersonationGuard } from "../auth/no-impersonation.guard";
 import { OptionalJwtAuthGuard } from "../auth/optional-jwt-auth.guard";
 import { ApiCommonErrorResponses } from "../common/decorators/api-error-responses.decorator";
-import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
 import { ThrottlerUserGuard } from "../common/guards/throttler-user.guard";
 import { CompetitionAccessService } from "./services/competition-access.service";
 import { CompetitionManagementService } from "./services/competition-management.service";
@@ -45,6 +44,7 @@ import { CompetitionProgramService } from "./services/competition-program.servic
 import { CompetitionQueryService } from "./services/competition-query.service";
 import { CompetitionRegistrationService } from "./services/competition-registration.service";
 import { CompetitionResultsService } from "./services/competition-results.service";
+import { CompetitionListQueryDto } from "./dto/competition-list-query.dto";
 import { CheckInDto, CheckInResponseDto } from "./dto/checkin.dto";
 import { CompetitionResultDto } from "./dto/competition-result.dto";
 import {
@@ -121,7 +121,7 @@ export class CompetitionsController {
   @ApiOperation({
     summary: "Récupère toutes les compétitions",
     description:
-      "Retourne la liste des compétitions. Public (sans auth) : données de base. Authentifié : inclut les inscriptions de l'utilisateur.",
+      "Retourne la liste des compétitions. Public (sans auth) : données de base. Authentifié : inclut les inscriptions de l'utilisateur. Triée par date croissante, sauf `period=PAST` : de la plus récente à la plus ancienne.",
   })
   @ApiResponse({
     status: 200,
@@ -130,9 +130,9 @@ export class CompetitionsController {
   })
   findAll(
     @Request() req: { user?: { userId: string } },
-    @Query() pagination: PaginationParamsDto,
+    @Query() query: CompetitionListQueryDto,
   ) {
-    return this.queryService.findAll(req.user?.userId, pagination);
+    return this.queryService.findAll(req.user?.userId, query);
   }
 
   @Get("active")

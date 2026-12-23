@@ -30,6 +30,8 @@ jest.mock("../../../../context/ThemeContext", () => {
   };
 });
 
+const LIST_FILTERS = { period: "UPCOMING", registered: false };
+
 describe("useCompetitionsLogic - pure functions", () => {
   describe("isValidCompetitionScope", () => {
     it("returns true for ALL", () => {
@@ -50,7 +52,7 @@ describe("useCompetitionsLogic - pure functions", () => {
       expect(isValidCompetitionStatusFilter("UPCOMING")).toBe(true);
       expect(isValidCompetitionStatusFilter("LIVE")).toBe(true);
       expect(isValidCompetitionStatusFilter("PAST")).toBe(true);
-      expect(isValidCompetitionStatusFilter("ALL")).toBe(true);
+      expect(isValidCompetitionStatusFilter("ALL")).toBe(false);
     });
     it("returns false for invalid values", () => {
       expect(isValidCompetitionStatusFilter("INVALID")).toBe(false);
@@ -74,7 +76,8 @@ describe("useCompetitionsLogic - pure functions", () => {
       expect(toCompetitionStatusFilter("UPCOMING")).toBe("UPCOMING");
       expect(toCompetitionStatusFilter("LIVE")).toBe("LIVE");
       expect(toCompetitionStatusFilter("PAST")).toBe("PAST");
-      expect(toCompetitionStatusFilter("ALL")).toBe("ALL");
+      // « Tout » tab, removed by #1205: an old saved default falls back.
+      expect(toCompetitionStatusFilter("ALL")).toBe("UPCOMING");
     });
     it("returns UPCOMING when invalid", () => {
       expect(toCompetitionStatusFilter("foo")).toBe("UPCOMING");
@@ -176,13 +179,176 @@ describe("useCompetitionsLogic", () => {
     await act(() => {
       result.current.actions.setStatusFilter("PAST");
     });
-    expect(result.current.state.competitions).toHaveLength(1);
-    expect(result.current.state.competitions[0].id).toBe("c2");
+    await waitFor(() =>
+      expect(result.current.state.competitions.map((c) => c.id)).toEqual([
+        "c2",
+      ]),
+    );
+  });
+
+  it("asks the server for the open tab and keeps its order (#1205)", async () => {
+    const getCompetitions = jest.fn(
+      (_skip: number, _take: number, filters: { period: string }) =>
+        Promise.resolve({
+          data:
+            filters.period === "PAST"
+              ? [
+                  { ...mockCompetitions[1], id: "recent", date: "2020-06-01" },
+                  { ...mockCompetitions[1], id: "old", date: "2019-06-01" },
+                ]
+              : [mockCompetitions[0]],
+          meta: { hasMore: false },
+        }),
+    );
+    (useCompetitionRepository as jest.Mock).mockReturnValue({
+      ...mockActions,
+      getCompetitions,
+    });
+    const { result } = await renderHook(() => useCompetitionsLogic(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() =>
+      expect(result.current.state.competitions.map((c) => c.id)).toEqual([
+        "c1",
+      ]),
+    );
+    expect(getCompetitions).toHaveBeenLastCalledWith(0, 10, LIST_FILTERS);
 
     await act(() => {
-      result.current.actions.setStatusFilter("ALL");
+      result.current.actions.setStatusFilter("PAST");
     });
-    expect(result.current.state.competitions).toHaveLength(2);
+    await waitFor(() =>
+      expect(result.current.state.competitions.map((c) => c.id)).toEqual([
+        "recent",
+        "old",
+      ]),
+    );
+    expect(getCompetitions).toHaveBeenLastCalledWith(0, 10, {
+      period: "PAST",
+      registered: false,
+    });
+  });
+
+  describe("« Pour moi » (#1205)", () => {
+    const comp = (id: string, overrides: Record<string, unknown>) => ({
+      id,
+      title: id,
+      status: "UPCOMING",
+      events: [],
+      isEligible: false,
+      isRegistered: false,
+      ...overrides,
+    });
+
+    const renderForMe = async (
+      data: unknown[],
+      status: "UPCOMING" | "LIVE" | "PAST",
+      role = "LICENSEE",
+    ) => {
+      const getCompetitions = jest
+        .fn()
+        .mockResolvedValue({ data, meta: { hasMore: false } });
+      (useCompetitionRepository as jest.Mock).mockReturnValue({
+        ...mockActions,
+        getCompetitions,
+      });
+      mockAuth.getAuthConfig.mockResolvedValue({
+        isGuest: false,
+        role,
+        defaultCompetitionScope: "registrant",
+      });
+      const { result } = await renderHook(() => useCompetitionsLogic(), {
+        wrapper: createWrapper(),
+      });
+      await waitFor(() => expect(result.current.state.scope).toBe("FOR_ME"));
+      await act(() => {
+        result.current.actions.setStatusFilter(status);
+      });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+      return {
+        ids: result.current.state.competitions.map((c) => c.id),
+        getCompetitions,
+      };
+    };
+
+    it("upcoming: where I can still register, or already did", async () => {
+      const { ids } = await renderForMe(
+        [
+          comp("open", {
+            isEligible: true,
+            registrationDeadline: "2099-01-01T00:00:00.000Z",
+          }),
+          comp("no-deadline", { isEligible: true }),
+          comp("closed", {
+            isEligible: true,
+            registrationDeadline: "2020-01-01T00:00:00.000Z",
+          }),
+          comp("registered", {
+            isEligible: true,
+            isRegistered: true,
+            registrationDeadline: "2020-01-01T00:00:00.000Z",
+          }),
+          comp("not-eligible", {}),
+        ],
+        "UPCOMING",
+      );
+      expect(ids).toEqual(["open", "no-deadline", "registered"]);
+    });
+
+    it("past: only where I was registered, filtered by the server", async () => {
+      const { ids, getCompetitions } = await renderForMe(
+        [
+          comp("registered", { status: "PAST", isRegistered: true }),
+          comp("eligible", { status: "PAST", isEligible: true }),
+        ],
+        "PAST",
+      );
+      expect(ids).toEqual(["registered"]);
+      expect(getCompetitions).toHaveBeenLastCalledWith(0, 10, {
+        period: "PAST",
+        registered: true,
+      });
+    });
+
+    it("live: eligible or registered", async () => {
+      const { ids } = await renderForMe(
+        [
+          comp("eligible", { status: "LIVE", isEligible: true }),
+          comp("other", { status: "LIVE" }),
+        ],
+        "LIVE",
+      );
+      expect(ids).toEqual(["eligible"]);
+    });
+
+    it("club: past competitions it organises, not registrations", async () => {
+      const { ids, getCompetitions } = await renderForMe(
+        [
+          comp("ours", { status: "PAST", isOrganizedByMyClub: true }),
+          comp("other", { status: "PAST" }),
+        ],
+        "PAST",
+        "CLUB",
+      );
+      expect(ids).toEqual(["ours"]);
+      expect(getCompetitions).toHaveBeenLastCalledWith(0, 10, {
+        period: "PAST",
+        registered: false,
+      });
+    });
+  });
+
+  it("opens « À venir » for a saved default « Tout »", async () => {
+    mockAuth.getAuthConfig.mockResolvedValue({
+      isGuest: false,
+      role: "CLUB",
+      defaultCompetitionStatus: "ALL",
+    });
+    const { result } = await renderHook(() => useCompetitionsLogic(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.state.role).toBe("CLUB"));
+    expect(result.current.state.statusFilter).toBe("UPCOMING");
   });
 
   it("filters competitions by scope (FOR_ME) using backend eligibility", async () => {
@@ -196,8 +362,6 @@ describe("useCompetitionsLogic", () => {
 
     await act(() => {
       result.current.actions.setScope("FOR_ME");
-      // Need to set status filter to ALL to see both potentially
-      result.current.actions.setStatusFilter("ALL");
     });
 
     // c1 est éligible (isEligible:true), c2 non → seul c1 reste sous « Pour moi »
@@ -305,8 +469,8 @@ describe("useCompetitionsLogic", () => {
   });
 
   describe("pagination when the default filter hides the first pages", () => {
-    // Backend pages are ordered by date ascending → the first pages are PAST
-    // competitions, all hidden by the default "UPCOMING" filter.
+    // Pages of the open tab whose rows are all hidden by a client-side filter
+    // (here the effective status, checked again in the app).
     const pastPage = Array.from({ length: 10 }, (_, i) => ({
       id: `past-${i}`,
       title: `Past ${i}`,
@@ -344,8 +508,8 @@ describe("useCompetitionsLogic", () => {
           "upcoming-1",
         ]);
       });
-      expect(getCompetitions).toHaveBeenCalledWith(0, 10);
-      expect(getCompetitions).toHaveBeenCalledWith(10, 10);
+      expect(getCompetitions).toHaveBeenCalledWith(0, 10, LIST_FILTERS);
+      expect(getCompetitions).toHaveBeenCalledWith(10, 10, LIST_FILTERS);
       expect(result.current.state.isLoading).toBe(false);
       expect(result.current.state.hasMore).toBe(false);
     });
@@ -367,7 +531,7 @@ describe("useCompetitionsLogic", () => {
       });
 
       await waitFor(() => {
-        expect(getCompetitions).toHaveBeenCalledWith(10, 10);
+        expect(getCompetitions).toHaveBeenCalledWith(10, 10, LIST_FILTERS);
       });
       expect(result.current.state.competitions).toHaveLength(0);
       expect(result.current.state.isLoading).toBe(true);

@@ -66,6 +66,13 @@ module.exports = {
       lines: 85,
       statements: 85,
     },
+    // Skating System (#650): an uncovered branch is a wrong official ranking.
+    [srcDir("competitions", "skating")]: {
+      statements: 100,
+      branches: 100,
+      functions: 100,
+      lines: 100,
+    },
     // Pure, safety-critical helpers behind the minor/adult decision (#60):
     // an uncovered branch here is a wrong answer about someone's age.
     [srcDir("common", "birth-date")]: {

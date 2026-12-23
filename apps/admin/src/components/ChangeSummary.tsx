@@ -1,7 +1,7 @@
 import { Table } from '@mantine/core';
 import { PAYMENT_PROVIDER_LABELS, REGISTRATION_MODE_LABELS, ROLE_LABELS } from '../lib/labels';
 import { CAPABILITY_LABELS } from '../lib/danceCapabilities';
-import { formatDiscipline } from '../lib/discipline';
+import { formatDiscipline } from '@ffd-connect/shared';
 import { formatTimecode } from '../lib/moderation';
 
 const LABELS: Record<string, string> = {
@@ -26,6 +26,10 @@ const LABELS: Record<string, string> = {
   registrationMode: "Mode d'inscription",
   paymentProvider: 'Paiement en ligne',
   disciplines: 'Disciplines',
+  committeeName: 'Comité',
+  parentCommittee: 'Comité régional',
+  clubsAdded: 'Clubs ajoutés',
+  clubsRemoved: 'Clubs retirés',
   label: 'Libellé',
   code: 'Code',
   domain: 'Domaine',

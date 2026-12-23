@@ -338,19 +338,37 @@ describe("CompetitionsScreen", () => {
   });
 
   it("message vide « Pour moi » (licencié) et « Les nôtres » (club)", async () => {
-    // Licencié « Pour moi » vide → parle du profil, pas d'inscription.
+    // Licencié « Pour moi » à venir vide → rien d'ouvert à l'inscription.
     (useCompetitionsLogic as jest.Mock).mockReturnValue({
       state: { ...mockState, scope: "FOR_ME", competitions: [] },
       actions: mockActions,
     });
-    const { getByText, queryByTestId, rerender } = await render(
+    const { getByText, queryByText, queryByTestId, rerender } = await render(
       <CompetitionsScreen {...createTestProps()} />,
     );
     expect(
-      getByText("Aucune compétition à venir ne correspond à votre profil."),
+      getByText(
+        "Aucune compétition à venir ne vous est ouverte à l'inscription.",
+      ),
     ).toBeTruthy();
     // Bêta : rappelle que les inscriptions FFD ne remontent pas dans l'app.
     expect(getByText(BETA_NOTICES.competitionsEmptyHint)).toBeTruthy();
+
+    // « Passées » → ses inscriptions ; et plus d'onglet « Tout » (#1205).
+    (useCompetitionsLogic as jest.Mock).mockReturnValue({
+      state: {
+        ...mockState,
+        scope: "FOR_ME",
+        statusFilter: "PAST",
+        competitions: [],
+      },
+      actions: mockActions,
+    });
+    await rerender(<CompetitionsScreen {...createTestProps()} />);
+    expect(
+      getByText("Les compétitions où vous étiez inscrit s'afficheront ici."),
+    ).toBeTruthy();
+    expect(queryByText("Tout")).toBeNull();
 
     // Club « Les nôtres » vide → message dédié club.
     (useCompetitionsLogic as jest.Mock).mockReturnValue({

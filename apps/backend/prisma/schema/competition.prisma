@@ -70,6 +70,8 @@ model Competition {
   organizer       String?           // Libellé d'affichage du club organisateur (nom FFD)
   organizerClubId String?           // Club organisateur (#408) : clé des résolutions (paiement, droits) ; null = pas encore relié
   organizerClub   Club?             @relation("CompetitionOrganizerClub", fields: [organizerClubId], references: [id], onDelete: SetNull)
+  organizerCommitteeId String?      // Comité fédéral organisateur (#649), choisi par un admin ; jamais écrit par la synchro FFD, ne donne aucun droit
+  organizerCommittee   Committee?   @relation(fields: [organizerCommitteeId], references: [id], onDelete: Restrict)
   registrationUrl String?
   endDate         DateTime?         // FFD endAt (fin de la compétition)
   eventsDescription String?         // FFD danceEventDescription : programme des épreuves (texte libre)
@@ -112,12 +114,18 @@ model Competition {
   @@index([competitionType])
   @@index([status, date])
   @@index([organizerClubId])
+  @@index([organizerCommitteeId])
 }
 
 model Event {
   id            String         @id @default(uuid())
   competitionId String
   category      String         // Spécialité : Latin, Standard, Ten Dance
+  /// Discipline du référentiel (#1024), déduite de `category` ; vide pour une
+  /// spécialité inconnue (« Solo Team »…) ou une ligne écrite par une ancienne
+  /// version du serveur : `category` reste la référence jusqu'à #1029.
+  disciplineId  String?
+  discipline    Discipline?    @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
   ageGroup      String         // Classe d'âge de l'épreuve
   eventType     EventType      @default(COUPLE) // SOLO | COUPLE
   level         String?        // Niveau épreuve classificatrice : International, Avancé, Intermédiaire, Débutant
@@ -137,6 +145,7 @@ model Event {
   @@index([ageGroup])
   @@index([eventType])
   @@index([eventKind])
+  @@index([disciplineId])
   @@index([competitionId, eventType]) // épreuves SOLO/COUPLE d'une compétition
 }
 

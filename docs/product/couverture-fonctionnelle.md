@@ -81,7 +81,7 @@
 
 **b) Système de notation (Skating)**
 
-- `apps/backend/src/competitions/skating.util.ts` = « Simple **Rule 5 & 6** » + tie-breaks Rule 6/7 (**pas** « Rule 11 »). `calculatePlaces()` **jamais appelé hors tests**.
+- `apps/backend/src/competitions/skating/` : règles 1 à 11 (#650), vérifiées sur les exemples du texte officiel. `computeFinal()` **jamais appelé hors tests** : pas d'usage réel avant un double calcul sans écart avec l'outil de scrutation en place.
 
 **c) Push FCM**
 
@@ -228,18 +228,18 @@ Pôle bloquant = **légal & sécurité** :
 
 Éléments présents mais **non câblés en production** :
 
-| Élément                         | Fichier                                                      | Statut                          |
-| ------------------------------- | ------------------------------------------------------------ | ------------------------------- |
-| `broadcastHeat/Delay/Result`    | `apps/backend/src/competitions/live.gateway.ts`              | Déclarés, jamais appelés (prod) |
-| `SkatingSystem.calculatePlaces` | `apps/backend/src/competitions/skating.util.ts`              | Rule 5&6, jamais appelé (prod)  |
-| `delayMinutes`                  | payload live timing (aucun modèle `Heat`)                    | Jamais écrit (=0)               |
-| `qrCodeSignature`               | `apps/backend/prisma/schema/license.prisma`                  | Jamais peuplée (`null`)         |
-| Stockage token push             | schéma `User` (`apps/backend/prisma/schema/user.prisma`)     | Champ absent → push impossible  |
-| `sendToDevice` / `sendToTopic`  | `apps/backend/src/notifications/notifications.service.ts`    | Déclarés, jamais appelés (prod) |
-| OCR mode MOCK                   | `apps/backend/src/utils/ocr.service.ts`                      | Fallback si Azure non configuré |
-| `BigBarcode` (WDSF)             | `apps/client/src/features/license/components/BigBarcode.tsx` | Décoratif (barres en dur)       |
-| `simulateScan`                  | scanner QR check-in (`useScannerLogic`)                      | Mock de démo                    |
-| Cartes STAFF/CLUB               | `apps/client/src/features/license` (getListItems)            | Données en dur                  |
+| Élément                         | Fichier                                                      | Statut                              |
+| ------------------------------- | ------------------------------------------------------------ | ----------------------------------- |
+| `broadcastHeat/Delay/Result`    | `apps/backend/src/competitions/live.gateway.ts`              | Déclarés, jamais appelés (prod)     |
+| `computeFinal` (Skating System) | `apps/backend/src/competitions/skating/`                     | Règles 1 à 11, jamais appelé (prod) |
+| `delayMinutes`                  | payload live timing (aucun modèle `Heat`)                    | Jamais écrit (=0)                   |
+| `qrCodeSignature`               | `apps/backend/prisma/schema/license.prisma`                  | Jamais peuplée (`null`)             |
+| Stockage token push             | schéma `User` (`apps/backend/prisma/schema/user.prisma`)     | Champ absent → push impossible      |
+| `sendToDevice` / `sendToTopic`  | `apps/backend/src/notifications/notifications.service.ts`    | Déclarés, jamais appelés (prod)     |
+| OCR mode MOCK                   | `apps/backend/src/utils/ocr.service.ts`                      | Fallback si Azure non configuré     |
+| `BigBarcode` (WDSF)             | `apps/client/src/features/license/components/BigBarcode.tsx` | Décoratif (barres en dur)           |
+| `simulateScan`                  | scanner QR check-in (`useScannerLogic`)                      | Mock de démo                        |
+| Cartes STAFF/CLUB               | `apps/client/src/features/license` (getListItems)            | Données en dur                      |
 
 ---
 
@@ -254,7 +254,7 @@ git log --oneline <sha-précédent>..HEAD -- apps/backend/src/competitions apps/
 
 # Le "décor" est-il enfin câblé ?
 grep -rn "broadcastHeatUpdate" apps/backend/src   # un appelant hors gateway/test = live timing branché
-grep -rn "calculatePlaces"     apps/backend/src   # un appelant hors test = skating branché
+grep -rn "computeFinal"        apps/backend/src   # un appelant hors test = skating branché
 grep -rn "qrCodeSignature"     apps/backend/src   # une écriture = QR signé
 grep -rn "fcmToken\|expoPushToken" apps/backend/prisma/schema   # un champ = push possible
 ```

@@ -1,7 +1,7 @@
+import { normalizeDiscipline } from "@ffd-connect/shared";
 import { isAgeGroupAllowedForEvent } from "../../../utils/ageGroup";
 import {
   type CompetitionLevelProfile,
-  normalizeDiscipline,
   practisesDiscipline,
 } from "../../../utils/competitionLevel";
 
