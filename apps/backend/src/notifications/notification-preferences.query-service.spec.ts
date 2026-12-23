@@ -123,6 +123,7 @@ describe("NotificationPreferencesQueryService", () => {
         NotificationType.CLUB_PARTNERSHIP,
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
+        NotificationType.FEDERATION_ANNOUNCEMENT,
       ]);
     });
 

@@ -834,7 +834,27 @@ export class NotificationsService implements OnModuleInit {
 
     // Le feed d'abord, et son échec remonte : c'est la partie qui compte.
     await this.createManyForUsers([...userIds], type, title, body, data);
+    return this.pushToUsers(userIds, type, title, body, data);
+  }
 
+  /**
+   * La partie push de {@link sendToUsers}, sans écrire le feed in-app : pour un
+   * producteur qui l'a déjà écrit dans sa propre transaction (#648). Mêmes
+   * garanties : préférences respectées, envoi par paquets, ne rejette jamais.
+   */
+  async pushToUsers(
+    userIds: readonly string[],
+    type: NotificationType,
+    title: string,
+    body: string,
+    data?: Record<string, string>,
+  ): Promise<{
+    recipients: number;
+    sent: number;
+    failed: number;
+    pruned: number;
+  }> {
+    const nothing = { recipients: 0, sent: 0, failed: 0, pruned: 0 };
     try {
       const allowed = await this.preferences.filterPushEnabled(userIds, type);
       if (allowed.length === 0) return nothing;

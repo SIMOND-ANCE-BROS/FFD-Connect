@@ -111,15 +111,11 @@ describe("catalogue des notifications", () => {
       );
     });
 
-    it.each([
-      NotificationType.FEDERATION_ANNOUNCEMENT,
-      NotificationType.CLUB_ANNOUNCEMENT,
-    ])(
-      "offers no switch for %s while nothing sends it (#648, #646)",
-      (type) => {
-        expect(CONFIGURABLE_NOTIFICATION_TYPES).not.toContain(type);
-      },
-    );
+    it("offers no switch for club announcements while nothing sends them (#646)", () => {
+      expect(CONFIGURABLE_NOTIFICATION_TYPES).not.toContain(
+        NotificationType.CLUB_ANNOUNCEMENT,
+      );
+    });
 
     it("expose tous les autres types, dans l'ordre de déclaration de l'enum", () => {
       // L'ordre est le contrat d'affichage de l'écran de réglages.
@@ -133,6 +129,7 @@ describe("catalogue des notifications", () => {
         NotificationType.LICENSE_RENEWAL_TO_REVIEW,
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
+        NotificationType.FEDERATION_ANNOUNCEMENT,
       ]);
     });
   });
@@ -240,6 +237,7 @@ describe("catalogue des notifications", () => {
         NotificationType.CLUB_PARTNERSHIP,
         NotificationType.TRACK_CORRECTION_DECISION,
         NotificationType.LICENSE_RENEWAL_DECISION,
+        NotificationType.FEDERATION_ANNOUNCEMENT,
       ]);
       // Sous-suite de l'ordre global, jamais une réorganisation.
       expect(forLicensee).toEqual(

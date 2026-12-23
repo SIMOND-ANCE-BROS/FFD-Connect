@@ -1226,6 +1226,20 @@ export const adminAuditLogSelect = {
   actor: { select: userNameSelect },
 } as const;
 
+/** An announcement of the back-office history (#648). */
+export const announcementSelect = {
+  id: true,
+  title: true,
+  body: true,
+  disciplineLabel: true,
+  clubName: true,
+  competitionTitle: true,
+  recipientCount: true,
+  pushCount: true,
+  createdAt: true,
+  sentBy: { select: userNameSelect },
+} as const;
+
 /**
  * Journal des accès aux données de santé (#63) : identifiants seulement, aucun
  * nom joint.
