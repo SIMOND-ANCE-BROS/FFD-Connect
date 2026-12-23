@@ -1,4 +1,4 @@
-import { parisDayIndex } from "../../../utils/parisDay";
+import { PARIS_TIME_ZONE, parisDayIndex } from "../../../utils/parisDay";
 
 /**
  * Calcul de l'état d'expiration d'une licence, à partir de la date ISO brute
@@ -69,6 +69,29 @@ export function computeLicenseExpiry(
   if (days <= URGENT_THRESHOLD_DAYS) return { status: "urgent", days };
   if (days <= WARNING_THRESHOLD_DAYS) return { status: "warning", days };
   return { status: "valid", days };
+}
+
+/**
+ * Summer renewal campaign (#1130): from July 1 to August 31 (Paris), a renewal
+ * covers the FOLLOWING season, so a licence ending this August 31 can already
+ * be renewed. Same rule as the backend, which stays the judge
+ * (`isLicenseCoveredForRenewal`, apps/backend/src/licenses/license-season.ts):
+ * a licence running past this August 31 is already covered.
+ * False without a date, and on a runtime that cannot format Paris dates.
+ */
+export function isSummerRenewalOpen(
+  validUntil: string | Date | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (validUntil == null || validUntil === "") return false;
+  // "YYYY-MM-DD" in Paris: day of the season end closing this summer.
+  const [year, month] = now
+    .toLocaleDateString("en-CA", { timeZone: PARIS_TIME_ZONE })
+    .split("-");
+  if (month !== "07" && month !== "08") return false;
+  const seasonEnd = new Date(`${year}-08-31T12:00:00Z`);
+  // An invalid date gives NaN, and every comparison with NaN is false.
+  return parisDayIndex(new Date(validUntil)) <= parisDayIndex(seasonEnd);
 }
 
 /**
