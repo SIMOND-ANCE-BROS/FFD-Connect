@@ -22,10 +22,10 @@ describe("privacy policy notice (#734)", () => {
       expect(PRIVACY_POLICY_VERSION).toMatch(PRIVACY_POLICY_VERSION_PATTERN);
     });
 
-    // The #875 update (couple requests: recipients, retention, export) must
-    // reach every existing account once.
-    it("announces the #875 update", () => {
-      expect(PRIVACY_POLICY_VERSION).toBe("2026-12-18");
+    // The #1186 update (WDSF rankings, a new source naming minors) must reach
+    // every existing account once.
+    it("announces the #1186 update", () => {
+      expect(PRIVACY_POLICY_VERSION).toBe("2026-12-23");
     });
   });
 

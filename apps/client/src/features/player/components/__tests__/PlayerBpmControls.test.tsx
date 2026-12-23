@@ -140,4 +140,19 @@ describe("PlayerBpmControls slider", () => {
 
     expect(changeBpm).not.toHaveBeenCalled();
   });
+
+  it("shows BPM outside sport dance and still applies MPM (#1028)", async () => {
+    const { getByText, getByTestId, changeBpm } = await renderControls({
+      unit: { label: "BPM", name: "battements par minute", factor: 4 },
+      bpmDiff: 2,
+    });
+    expect(getByText("120.0")).toBeTruthy();
+    expect(getByText("+8.0")).toBeTruthy();
+    expect(getByText("BPM")).toBeTruthy();
+    const slider = getByTestId("audio-player-bpm-slider");
+    expect(slider.props.accessibilityValue).toEqual({ text: "120.0 BPM" });
+
+    await fireEvent.press(getByTestId("audio-player-bpm-max-button"));
+    expect(changeBpm).toHaveBeenCalledWith(35);
+  });
 });

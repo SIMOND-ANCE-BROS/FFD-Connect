@@ -38,6 +38,8 @@ import { CompetitionDetailScreen } from "../features/competitions/screens/Compet
 import { EventRegistrantsScreen } from "../features/competitions/screens/EventRegistrantsScreen";
 import { SeatPickerScreen } from "../features/competitions/screens/SeatPickerScreen";
 import { LiveResultsScreen } from "../features/competitions/screens/LiveResultsScreen";
+import { WdsfEventScreen } from "../features/competitions/screens/WdsfEventScreen";
+import { WdsfResultsScreen } from "../features/competitions/screens/WdsfResultsScreen";
 import { VolunteerCheckinScreen } from "../features/competitions/screens/VolunteerCheckinScreen";
 
 // --- License screens ---
@@ -231,6 +233,8 @@ export const AppNavigator = () => {
                 component={CompetitionDetailScreen}
               />
               <Stack.Screen name="LiveResults" component={LiveResultsScreen} />
+              <Stack.Screen name="WdsfEvent" component={WdsfEventScreen} />
+              <Stack.Screen name="WdsfResults" component={WdsfResultsScreen} />
               <Stack.Screen
                 name="VolunteerCheckin"
                 component={VolunteerCheckinScreen}

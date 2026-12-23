@@ -8,7 +8,7 @@ export type { ID, ApiErrorResponse } from './types';
 export { DANCE_CAPABILITIES, isDanceCapability } from './discipline';
 export type { DanceCapability } from './discipline';
 export { findDance, mpmForPatch, mpmFromRawBpm, mpmFromTypedTempo } from './dance-tempo';
-export type { DanceTempo } from './dance-tempo';
+export type { DanceNames, DanceTempo } from './dance-tempo';
 export type {
   ApiCompetition,
   ApiEvent,

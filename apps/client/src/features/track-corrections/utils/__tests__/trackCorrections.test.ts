@@ -1,3 +1,4 @@
+import { seedDances } from "../../../../__tests__/mocks/danceCatalog";
 import type { TrackCorrectionAdminDto } from "../../../../services/api/track-correction-api";
 import { trackCorrectionTargetOf } from "../notificationTarget";
 import {
@@ -88,6 +89,8 @@ describe("édition des clashs sans perte des dixièmes", () => {
 });
 
 describe("danses", () => {
+  beforeEach(() => seedDances());
+
   it("compare sans tenir compte de la casse ni des espaces", () => {
     expect(sameDance("rumba ", "Rumba")).toBe(true);
     expect(sameDance("Rumba", null)).toBe(false);

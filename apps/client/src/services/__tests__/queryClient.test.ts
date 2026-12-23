@@ -42,6 +42,10 @@ describe("queryClient — persistance et déconnexion", () => {
     expect(shouldPersistQuery(await seed(["notifications"]))).toBe(true);
   });
 
+  it("never writes WDSF rankings to disk (#1186)", async () => {
+    expect(shouldPersistQuery(await seed(["wdsf", "results", 1]))).toBe(false);
+  });
+
   it("vide le cache mémoire et la copie persistée", async () => {
     await seed(["notifications"]);
     await clearQueryCache();

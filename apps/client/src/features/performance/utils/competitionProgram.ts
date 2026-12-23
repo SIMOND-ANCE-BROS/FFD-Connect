@@ -24,11 +24,16 @@ import {
 import { fnv1aHash } from "../../../utils/stableHash";
 import { formatDiscipline } from "../../../utils/discipline";
 import { isTempoCompliant, tempoRange } from "./competitionTempo";
-import { normalizeDance, type DanceKey } from "../../player/utils/danceTempo";
+import { findDance, type DanceNames } from "@ffd-connect/shared";
 
 // --- Dances -----------------------------------------------------------------
 
-interface DanceInfo {
+/**
+ * The ten dances of a competition round are fixed by the regulations, so this
+ * mode keeps its own names (it must also run offline). The recognition words
+ * equal the catalog's for these dances (checked by competitionProgram tests).
+ */
+interface DanceInfo extends DanceNames {
   /** French display name (also spoken, unless `spoken` overrides it). */
   label: string;
   /**
@@ -39,38 +44,60 @@ interface DanceInfo {
   spoken?: string;
   /** Grammatical gender of the dance name in French ("la Samba", "le Tango"). */
   feminine: boolean;
-  /** Canonical dance a library track `style` must normalise to. */
-  key: DanceKey;
 }
 
 const DANCE_INFO: Partial<Record<string, DanceInfo>> = {
   "Valse Lente": {
     label: "Valse lente",
     feminine: true,
-    key: "valse lente",
+    keywords: ["valselente", "valseanglaise", "slowwaltz"],
+    aliases: ["waltz", "valse"],
   },
-  Tango: { label: "Tango", feminine: false, key: "tango" },
+  Tango: { label: "Tango", feminine: false, keywords: ["tango"], aliases: [] },
   "Valse Viennoise": {
     label: "Valse viennoise",
     feminine: true,
-    key: "viennoise",
+    keywords: ["vienn", "valserapide"],
+    aliases: [],
   },
   "Slow Fox": {
     label: "Slow fox",
     feminine: false,
-    key: "slow fox",
+    keywords: ["slowfox", "foxtrot"],
+    aliases: ["fox"],
   },
-  Quickstep: { label: "Quickstep", feminine: false, key: "quickstep" },
-  Samba: { label: "Samba", feminine: true, key: "samba" },
+  Quickstep: {
+    label: "Quickstep",
+    feminine: false,
+    keywords: ["quickstep"],
+    aliases: [],
+  },
+  Samba: { label: "Samba", feminine: true, keywords: ["samba"], aliases: [] },
   "Cha-Cha-Cha": {
     label: "Cha-cha-cha",
     feminine: false,
-    key: "cha-cha",
+    keywords: ["chacha"],
+    aliases: [],
   },
-  Rumba: { label: "Rumba", feminine: true, key: "rumba" },
-  "Paso Doble": { label: "Paso doble", feminine: false, key: "paso doble" },
-  Jive: { label: "Jive", spoken: "Jaïve", feminine: false, key: "jive" },
+  Rumba: { label: "Rumba", feminine: true, keywords: ["rumba"], aliases: [] },
+  "Paso Doble": {
+    label: "Paso doble",
+    feminine: false,
+    keywords: ["paso"],
+    aliases: [],
+  },
+  Jive: {
+    label: "Jive",
+    spoken: "Jaïve",
+    feminine: false,
+    keywords: ["jive"],
+    aliases: [],
+  },
 };
+
+const RECOGNISED_DANCES: readonly DanceInfo[] = Object.values(
+  DANCE_INFO,
+).filter((info) => info !== undefined);
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   Standard: formatDiscipline("Standard"),
@@ -96,8 +123,8 @@ export const trackMatchesDance = (
   const info = DANCE_INFO[dance];
   // The library stores "Valse Viennoise", "Cha-cha", "Slowfox"… so a plain
   // substring match on the UI label is not enough: the style goes through
-  // the app's single dance recognition (danceTempo, mirror of the backend).
-  if (info) return normalizeDance(style) === info.key;
+  // the dance recognition shared with the server (findDance).
+  if (info) return findDance(style, RECOGNISED_DANCES) === info;
   const clean = (v: string) => v.toLowerCase().replace(/[^a-z]/g, "");
   return clean(style) === clean(dance);
 };
