@@ -1881,6 +1881,21 @@ export const clubDisciplineSelect = {
   domain: { select: { code: true, label: true, capabilities: true } },
 } as const;
 
+/**
+ * What decides the capabilities of a user (#1026): their club, and the
+ * domains of the disciplines they practise.
+ */
+export const userCapabilitySourceSelect = {
+  clubId: true,
+  clubName: true,
+  disciplines: {
+    select: {
+      discipline: { select: { domain: { select: { capabilities: true } } } },
+    },
+    take: DISCIPLINE_CATALOG_MAX_PER_DOMAIN,
+  },
+} as const;
+
 /** First and last name only (no id, no e-mail): a name shown to someone else. */
 export const personNameSelect = {
   firstName: true,

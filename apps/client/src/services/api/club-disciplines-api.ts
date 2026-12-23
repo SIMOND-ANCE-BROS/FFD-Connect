@@ -1,9 +1,11 @@
 // Side-effect: configures the generated OpenAPI client (baseUrl + auth + refresh).
 import "../../api/client";
+import { isDanceCapability, type DanceCapability } from "@ffd-connect/shared";
 import {
   clubDisciplinesControllerGetMyClubDisciplines,
   clubDisciplinesControllerSetMyClubDisciplines,
   disciplinesControllerGetCatalog,
+  myCapabilitiesControllerGetMyCapabilities,
   type ClubDisciplinesDto,
   type DanceDomainCatalogItemDto,
 } from "../../api/generated";
@@ -56,6 +58,20 @@ export const ClubDisciplinesApi = {
       throw new ClubDisciplinesApiError(ERROR_MESSAGES.LOADING_FAILED);
     }
     return Array.isArray(data?.domains) ? data.domains : [];
+  },
+
+  /**
+   * What the app shows to the connected account (#1026), or null when the
+   * server cannot tell (older backend, store-review account reading `{}`).
+   */
+  async getMyCapabilities(): Promise<DanceCapability[] | null> {
+    const { data, error, response } =
+      await myCapabilitiesControllerGetMyCapabilities();
+    if (error !== undefined && response?.status !== 404) {
+      throw new ClubDisciplinesApiError(ERROR_MESSAGES.LOADING_FAILED);
+    }
+    const values: unknown = data?.capabilities;
+    return Array.isArray(values) ? values.filter(isDanceCapability) : null;
   },
 
   /** Replaces the club's list and returns the stored one. */

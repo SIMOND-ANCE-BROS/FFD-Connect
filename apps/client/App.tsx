@@ -32,6 +32,7 @@ import {
   initClubLogo,
   watchClubLogo,
 } from "./src/stores/club.store";
+import { watchCapabilities } from "./src/stores/capability.store";
 import { LibraryProvider } from "./src/features/player/context/LibraryContext";
 import { TrackProvider } from "./src/features/player/context/TrackContext";
 import { TrackService } from "./src/features/player/services/TrackService";
@@ -86,12 +87,17 @@ function App(): React.JSX.Element {
     void initClubLogo();
     // Reloads it at every identity switch (#879).
     const stopWatchingClubLogo = watchClubLogo();
+    // Screens of the account's disciplines (#1026), same switches.
+    const stopWatchingCapabilities = watchCapabilities();
     // Moves a plaintext impersonation backup left by an older version into
     // SecureStore (#591). Never throws.
     void AuthService.migrateImpersonationBackup();
     // A GDPR export left behind by a killed share sheet (#912). Never throws.
     void deleteExportFile();
-    return stopWatchingClubLogo;
+    return () => {
+      stopWatchingClubLogo();
+      stopWatchingCapabilities();
+    };
   }, []);
 
   // Lot 5: on background, close the screen view and send usage if the
