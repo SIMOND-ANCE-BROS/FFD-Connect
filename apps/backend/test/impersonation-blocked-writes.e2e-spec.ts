@@ -45,7 +45,11 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
     setRegistrationMode: jest.fn(),
   };
   const registrations = { unregister: jest.fn(), unregisterMember: jest.fn() };
-  const partnerships = { endPartnership: jest.fn() };
+  const partnerships = {
+    createPartnership: jest.fn(),
+    endPartnership: jest.fn(),
+    validatePartnership: jest.fn(),
+  };
   const users = { updateWdsf: jest.fn() };
   const actionLog = { create: jest.fn() };
   const paymentProvider = { setMyClubPaymentProvider: jest.fn() };
@@ -157,7 +161,9 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
     });
     registrations.unregister.mockResolvedValue({ id: "reg-1" });
     registrations.unregisterMember.mockResolvedValue({ success: true });
+    partnerships.createPartnership.mockResolvedValue({ id: "p-1" });
     partnerships.endPartnership.mockResolvedValue({ id: "p-1" });
+    partnerships.validatePartnership.mockResolvedValue({ id: "p-1" });
     users.updateWdsf.mockResolvedValue({ id: CLUB_ID });
     actionLog.create.mockResolvedValue({ id: "action-1" });
   });
@@ -303,6 +309,27 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
           .set("Authorization", `Bearer ${token}`)
           .send({ endDate: "2026-10-17" }),
       service: () => partnerships.endPartnership,
+      ok: 200,
+    },
+    // #1137: same rule as the couple requests of licensees.
+    {
+      name: "POST /clubs/me/partnerships",
+      send: (token: string) =>
+        request(app.getHttpServer() as Parameters<typeof request>[0])
+          .post("/api/v1/clubs/me/partnerships")
+          .set("Authorization", `Bearer ${token}`)
+          .send({ user1Id: MEMBER_ID, user2Id: EVENT_ID }),
+      service: () => partnerships.createPartnership,
+      ok: 201,
+    },
+    {
+      name: "PATCH /clubs/me/partnerships/:id/validate",
+      send: (token: string) =>
+        request(app.getHttpServer() as Parameters<typeof request>[0])
+          .patch("/api/v1/clubs/me/partnerships/p-1/validate")
+          .set("Authorization", `Bearer ${token}`)
+          .send({ accepted: true }),
+      service: () => partnerships.validatePartnership,
       ok: 200,
     },
     {

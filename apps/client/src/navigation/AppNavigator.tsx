@@ -59,6 +59,8 @@ import { LegalScreen } from "../features/legal/LegalScreen";
 
 // --- Profile screen ---
 import { NotificationsScreen } from "../features/settings/screens/NotificationsScreen";
+import { resolveCareerTarget } from "../features/settings/services/openCareerTarget";
+import { queryClient } from "../services/queryClient";
 import { MyTrackCorrectionsScreen } from "../features/track-corrections/screens/MyTrackCorrectionsScreen";
 import { TrackCorrectionsReviewScreen } from "../features/track-corrections/screens/TrackCorrectionsReviewScreen";
 
@@ -80,6 +82,7 @@ export const AppNavigator = () => {
     pendingDeepLink,
     setPendingDeepLink,
     impersonating,
+    role,
   } = useAuthStore();
   const authReturnTarget = useAuthReturnStore((s) => s.target);
   const clearAuthReturn = useAuthReturnStore((s) => s.clear);
@@ -106,19 +109,20 @@ export const AppNavigator = () => {
         // l'écran est une union de clés, et le typage de React Navigation ne
         // sait pas corréler la clé avec ses paramètres dans ce cas. L'action
         // explicite évite un double `as never` qui ne compile pas.
+        const link = resolveCareerTarget(pendingDeepLink, role, queryClient);
         navigationRef.current.dispatch(
           CommonActions.navigate({
-            name: pendingDeepLink.screen,
-            params: pendingDeepLink.params,
+            name: link.screen,
+            params: link.params,
             // A tab (e.g. Career, #875) opens in the existing tabs instead of
             // pushing a second copy of them.
-            pop: pendingDeepLink.screen === "Main",
+            pop: link.screen === "Main",
           }),
         );
         setPendingDeepLink(null);
       }
     }
-  }, [isLoggedIn, pendingDeepLink, setPendingDeepLink]);
+  }, [isLoggedIn, pendingDeepLink, setPendingDeepLink, role]);
 
   // Guest who left for Login from a protected action (#20): once signed in,
   // reopen the screen they started from instead of leaving them on the home

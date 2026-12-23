@@ -1,4 +1,5 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, Inbox, Trash2 } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -25,6 +26,8 @@ import {
   useNotificationsLogic,
 } from "../hooks/useNotificationsLogic";
 import { notificationTargetOf } from "../services/notificationTarget";
+import { resolveCareerTarget } from "../services/openCareerTarget";
+import { useAuthStore } from "../../../stores/auth.store";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { announce } from "../../../utils/announce";
 
@@ -33,6 +36,8 @@ type Props = NativeStackScreenProps<RootStackParamList, "Notifications">;
 export const NotificationsScreen = ({ navigation }: Props) => {
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const role = useAuthStore((s) => s.role);
 
   /**
    * La charge utile est lue par `notificationTargetOf`, PARTAGÉ avec le tap sur
@@ -44,7 +49,9 @@ export const NotificationsScreen = ({ navigation }: Props) => {
    */
   const openTarget = useCallback(
     (item: Notification) => {
-      const target = notificationTargetOf(item.data);
+      const payloadTarget = notificationTargetOf(item.data);
+      const target =
+        payloadTarget && resolveCareerTarget(payloadTarget, role, queryClient);
       if (target?.screen === "CompetitionDetail") {
         navigation.navigate("CompetitionDetail", target.params);
       } else if (target?.screen === "LicenseRenewal") {
@@ -58,7 +65,7 @@ export const NotificationsScreen = ({ navigation }: Props) => {
         navigation.popTo("Main", target.params);
       }
     },
-    [navigation],
+    [navigation, role, queryClient],
   );
   const [headerH, setHeaderH] = useState(insets.top + 56);
   const { state, actions } = useNotificationsLogic();
