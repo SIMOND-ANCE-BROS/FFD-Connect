@@ -34,7 +34,12 @@ import { apiErrorMessage } from '../lib/apiError';
 
 const NAME_MAX = 120;
 
-const clubCount = (n: number) => (n === 0 ? 'Aucun club' : `${n} club${n > 1 ? 's' : ''}`);
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+const usage = (c: AdminCommitteeDto) =>
+  [
+    c.clubCount === 0 ? 'Aucun club' : plural(c.clubCount, 'club'),
+    ...(c.competitionCount > 0 ? [plural(c.competitionCount, 'compétition')] : []),
+  ].join(' · ');
 
 /** What the open dialog is about; `null` committee = creation. */
 type Dialog =
@@ -285,7 +290,7 @@ export function CommitteesPage() {
       >
         Modifier
       </Button>
-      {c.clubCount === 0 && childrenOf(c.id).length === 0 && (
+      {c.clubCount + c.competitionCount === 0 && childrenOf(c.id).length === 0 && (
         <Button
           size="xs"
           color="red"
@@ -344,7 +349,7 @@ export function CommitteesPage() {
                     {region.name}
                   </Title>
                   <Text size="xs" c="dimmed">
-                    Comité régional · {clubCount(region.clubCount)}
+                    Comité régional · {usage(region)}
                   </Text>
                 </Stack>
                 {actions(region)}
@@ -355,7 +360,7 @@ export function CommitteesPage() {
                   <Stack gap={2} miw={0} style={{ flex: '1 1 14rem' }}>
                     <Text fw={500}>{c.name}</Text>
                     <Text size="xs" c="dimmed">
-                      {clubCount(c.clubCount)}
+                      {usage(c)}
                     </Text>
                   </Stack>
                   {actions(c)}

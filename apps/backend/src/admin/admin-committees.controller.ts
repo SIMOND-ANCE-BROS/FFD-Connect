@@ -29,6 +29,7 @@ import { AdminCommitteesService } from "./admin-committees.service";
 import {
   AdminCommitteeClubDto,
   AdminCommitteesDto,
+  CompetitionCommitteeDto,
   CreateCommitteeDto,
   SetCommitteeClubsDto,
   UpdateCommitteeDto,
@@ -59,6 +60,34 @@ export class AdminCommitteesController {
   @ApiResponse({ status: 200, type: [AdminCommitteeClubDto] })
   clubs(): Promise<AdminCommitteeClubDto[]> {
     return this.service.clubs();
+  }
+
+  @Get("competitions/:competitionId")
+  @ApiOperation({ summary: "Comité organisateur d'une compétition" })
+  @ApiParam({ name: "competitionId", format: "uuid" })
+  @ApiResponse({ status: 200, type: CompetitionCommitteeDto })
+  competitionCommittee(
+    @Param("competitionId", ParseUUIDPipe) competitionId: string,
+  ): Promise<CompetitionCommitteeDto> {
+    return this.service.competitionCommittee(competitionId);
+  }
+
+  @Put("competitions/:competitionId")
+  @ApiOperation({
+    summary: "Choisir ou retirer le comité organisateur d'une compétition",
+  })
+  @ApiParam({ name: "competitionId", format: "uuid" })
+  @ApiResponse({ status: 200, type: CompetitionCommitteeDto })
+  setCompetitionCommittee(
+    @Param("competitionId", ParseUUIDPipe) competitionId: string,
+    @Body() dto: CompetitionCommitteeDto,
+    @Req() req: RequestWithUser,
+  ): Promise<CompetitionCommitteeDto> {
+    return this.service.setCompetitionCommittee(
+      req.user.userId,
+      competitionId,
+      dto.committeeId,
+    );
   }
 
   @Post()

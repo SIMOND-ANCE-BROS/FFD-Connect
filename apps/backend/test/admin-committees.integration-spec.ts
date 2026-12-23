@@ -137,6 +137,25 @@ describe("Admin committees (#649, integration, real DB)", () => {
     expect(await committee(regionId)).toBeUndefined();
   });
 
+  it("links a competition to its committee, which can no longer be deleted", async () => {
+    const { id } = await prisma.competition.create({
+      data: { title: tag, date: new Date(), location: "Rennes" },
+      select: { id: true },
+    });
+    try {
+      await admin.setCompetitionCommittee(actorId, id, regionId);
+      expect(await admin.competitionCommittee(id)).toEqual({
+        committeeId: regionId,
+      });
+      expect((await committee(regionId))?.competitionCount).toBe(1);
+      await expect(admin.delete(actorId, regionId)).rejects.toThrow(
+        ConflictException,
+      );
+    } finally {
+      await prisma.competition.delete({ where: { id } });
+    }
+  });
+
   it("keeps one level when two committees are nested into each other at once", async () => {
     const otherId = await add("Autre");
     const results = await Promise.allSettled([

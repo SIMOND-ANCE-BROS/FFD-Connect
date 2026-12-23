@@ -70,6 +70,8 @@ model Competition {
   organizer       String?           // Libellé d'affichage du club organisateur (nom FFD)
   organizerClubId String?           // Club organisateur (#408) : clé des résolutions (paiement, droits) ; null = pas encore relié
   organizerClub   Club?             @relation("CompetitionOrganizerClub", fields: [organizerClubId], references: [id], onDelete: SetNull)
+  organizerCommitteeId String?      // Comité fédéral organisateur (#649), choisi par un admin ; jamais écrit par la synchro FFD, ne donne aucun droit
+  organizerCommittee   Committee?   @relation(fields: [organizerCommitteeId], references: [id], onDelete: Restrict)
   registrationUrl String?
   endDate         DateTime?         // FFD endAt (fin de la compétition)
   eventsDescription String?         // FFD danceEventDescription : programme des épreuves (texte libre)
@@ -112,6 +114,7 @@ model Competition {
   @@index([competitionType])
   @@index([status, date])
   @@index([organizerClubId])
+  @@index([organizerCommitteeId])
 }
 
 model Event {

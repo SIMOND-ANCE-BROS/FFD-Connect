@@ -77,6 +77,14 @@ const ADMIN_ROUTES: Array<
     "put",
     "/api/v1/admin/committees/00000000-0000-4000-8000-000000000000/clubs",
   ],
+  [
+    "get",
+    "/api/v1/admin/committees/competitions/00000000-0000-4000-8000-000000000000",
+  ],
+  [
+    "put",
+    "/api/v1/admin/committees/competitions/00000000-0000-4000-8000-000000000000",
+  ],
   ["get", "/api/v1/admin/disciplines"],
   ["post", "/api/v1/admin/disciplines"],
   ["patch", "/api/v1/admin/disciplines/00000000-0000-4000-8000-000000000000"],
