@@ -283,6 +283,17 @@ describe("CompetitionContext", () => {
       });
 
       expect(api.get).toHaveBeenCalledWith("/competitions?skip=0&take=10");
+
+      await act(async () => {
+        await result.current.getCompetitions(10, 10, {
+          period: "PAST",
+          registered: true,
+        });
+      });
+
+      expect(api.get).toHaveBeenLastCalledWith(
+        "/competitions?skip=10&take=10&period=PAST&registered=true",
+      );
     });
   });
 

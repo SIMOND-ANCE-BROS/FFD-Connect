@@ -58,6 +58,14 @@ export interface ClubPendingRegistration {
   competition: { id: string; title: string; date: string } | null;
 }
 
+/** Server-side filters of the competitions list (`GET /competitions`). */
+export interface CompetitionListFilters {
+  /** PAST comes most recent first, the others by ascending date. */
+  period?: "UPCOMING" | "LIVE" | "PAST";
+  /** Only the competitions the signed-in user is registered to. */
+  registered?: boolean;
+}
+
 export interface CompetitionRepository {
   syncCompetitions: () => Promise<{ jobId: string } | null>;
   getCompetitionDetails: (
@@ -92,6 +100,7 @@ export interface CompetitionRepository {
   getCompetitions: (
     skip?: number,
     take?: number,
+    filters?: CompetitionListFilters,
   ) => Promise<{
     data: Competition[];
     meta: PaginationMeta | { hasMore: boolean };
@@ -107,10 +116,12 @@ export interface CompetitionRepository {
 }
 
 export const defaultCompetitionRepository: CompetitionRepository = {
-  getCompetitions: async (offset = 0, limit = 10) => {
+  getCompetitions: async (offset = 0, limit = 10, filters = {}) => {
+    const period = filters.period ? `&period=${filters.period}` : "";
+    const registered = filters.registered ? "&registered=true" : "";
     const res = await api.get<
       { data: Competition[]; meta: PaginationMeta } | Competition[]
-    >(`/competitions?skip=${offset}&take=${limit}`);
+    >(`/competitions?skip=${offset}&take=${limit}${period}${registered}`);
     const resData = res.data as
       | { data?: Competition[]; meta?: PaginationMeta }
       | Competition[];

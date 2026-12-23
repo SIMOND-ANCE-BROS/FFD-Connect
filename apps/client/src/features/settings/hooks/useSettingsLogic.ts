@@ -13,6 +13,10 @@ import { useAuthStore } from "../../../stores/auth.store";
 import { getAppIdentity } from "../../../utils/appIdentity";
 import { createLogger } from "../../../utils/logger";
 import { useAuthRepository } from "../../auth/context/AuthContext";
+import {
+  CompetitionStatusFilter,
+  toCompetitionStatusFilter,
+} from "../../competitions/hooks/useCompetitionsLogic";
 import { UserRole } from "../../auth/services/AuthService";
 import { computeLicenseExpiry } from "../../license/utils/licenseExpiry";
 import type {
@@ -74,9 +78,8 @@ export const useSettingsLogic = ({
   const [defaultCompetitionScope, setDefaultCompetitionScope] = useState<
     "all" | "registrant"
   >("all");
-  const [defaultCompetitionStatus, setDefaultCompetitionStatus] = useState<
-    "UPCOMING" | "LIVE" | "PAST" | "ALL"
-  >("UPCOMING");
+  const [defaultCompetitionStatus, setDefaultCompetitionStatus] =
+    useState<CompetitionStatusFilter>("UPCOMING");
   const [role, setRole] = useState<UserRole>("LICENSEE");
   const [registrationPolicy, setRegistrationPolicy] = useState<
     "CLUB_ONLY" | "MEMBER_VALIDATION" | "MEMBER_AUTO"
@@ -116,7 +119,7 @@ export const useSettingsLogic = ({
       setDefaultFilter(config.defaultLibraryFilter ?? "default");
       setDefaultCompetitionScope(config.defaultCompetitionScope ?? "all");
       setDefaultCompetitionStatus(
-        config.defaultCompetitionStatus ?? "UPCOMING",
+        toCompetitionStatusFilter(config.defaultCompetitionStatus ?? ""),
       );
       setRole(config.role);
       if (config.registrationPolicy) {
@@ -361,7 +364,7 @@ export const useSettingsLogic = ({
   };
 
   const handleSetCompetitionStatus = async (val: string) => {
-    const status = val as "UPCOMING" | "LIVE" | "PAST" | "ALL";
+    const status = toCompetitionStatusFilter(val);
     setDefaultCompetitionStatus(status);
     await auth.setDefaultCompetitionStatus(status);
   };

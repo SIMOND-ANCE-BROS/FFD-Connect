@@ -30,7 +30,7 @@ export interface AuthRepository {
   setDefaultLibraryFilter(filter: "default" | "style" | "likes"): Promise<void>;
   setDefaultCompetitionScope(scope: "all" | "registrant"): Promise<void>;
   setDefaultCompetitionStatus(
-    status: "UPCOMING" | "LIVE" | "PAST" | "ALL",
+    status: "UPCOMING" | "LIVE" | "PAST",
   ): Promise<void>;
   setAppTheme(theme: "light" | "dark" | "system"): Promise<void>;
   setAnimationsEnabled(enabled: boolean): Promise<void>;

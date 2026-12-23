@@ -70,7 +70,7 @@ Navigation ecrans relies:
 ## 6) Flux principal (licencie)
 
 1. L'utilisateur ouvre `Competitions`.
-2. Chargement liste via `GET /competitions`.
+2. Chargement liste via `GET /competitions?period=UPCOMING|LIVE|PAST` (un onglet = une liste ; `PAST` de la plus récente à la plus ancienne ; `registered=true` = seulement mes inscriptions).
 3. Navigation detail `GET /competitions/:id`.
 4. Action inscription via `POST /competitions/:id/register`.
 5. Suivi resultat via `GET /competitions/:id/results`.
