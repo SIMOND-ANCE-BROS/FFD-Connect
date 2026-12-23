@@ -8,6 +8,8 @@ import {
   adminControllerListClubs,
   adminControllerListUsers,
   adminControllerReferenceData,
+  adminCommitteesControllerClubs,
+  adminCommitteesControllerList,
   adminDisciplinesControllerGetCatalog,
   adminLicenseRenewalsControllerDetail,
   adminLicenseRenewalsControllerList,
@@ -95,6 +97,18 @@ export const clubDisciplinesQuery = (id: string) =>
 export const disciplineCatalogQuery = queryOptions({
   queryKey: ['admin', 'disciplines'],
   queryFn: () => unwrap(adminDisciplinesControllerGetCatalog()),
+});
+
+/** Regional and departmental committees (#649). */
+export const committeesQuery = queryOptions({
+  queryKey: ['admin', 'committees'],
+  queryFn: () => unwrap(adminCommitteesControllerList()),
+});
+
+/** Every club with its committee, to attach clubs (#649). */
+export const committeeClubsQuery = queryOptions({
+  queryKey: ['admin', 'committee-clubs'],
+  queryFn: () => unwrap(adminCommitteesControllerClubs()),
 });
 
 /** Dances of the catalog with their tempo rules (#1028), in display order. */

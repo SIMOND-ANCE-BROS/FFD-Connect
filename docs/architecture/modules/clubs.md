@@ -59,6 +59,8 @@ Ecrans relies:
 
 ## 5) Regles metier
 
+- Comité fédéral (#649) : `Club.committeeId` désigne un comité départemental ou régional (`Committee`, régional si `parentId` est nul) ; géré par `AdminCommitteesService`, voir `docs/exploitation/backoffice-admin.md`.
+
 - Le mode d'inscription club impacte directement les workflows competitions.
 - Le partenariat peut impliquer un club secondaire et une validation explicite.
 - Les filtres d'eligibilite membres (categorie, age, niveau) sont appliques cote client en pre-validation UX.
