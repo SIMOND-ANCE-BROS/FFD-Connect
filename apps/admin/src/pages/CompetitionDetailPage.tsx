@@ -31,6 +31,7 @@ import {
   unwrap,
 } from '../api/queries';
 import { BackToList } from '../components/BackToList';
+import { CompetitionCommitteeCard } from '../components/CompetitionCommitteeCard';
 import { ListSkeleton } from '../components/ListStates';
 import { PageHeader } from '../components/PageHeader';
 import { ImportError, ReportTable } from '../components/ResultsImportReport';
@@ -397,6 +398,7 @@ export function CompetitionDetailPage() {
       />
       <ResultsImport competitionId={c.id} />
       <EventsResults competitionId={c.id} />
+      <CompetitionCommitteeCard competitionId={c.id} />
     </Stack>
   );
 }

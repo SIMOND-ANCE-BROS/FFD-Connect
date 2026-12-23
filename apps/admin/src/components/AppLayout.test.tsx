@@ -195,6 +195,7 @@ describe('AppLayout', () => {
       '/license-renewals',
       '/refunds-due',
       '/announcements',
+      '/committees',
       '/disciplines',
       '/audit-log',
       '/health-data-access-log',

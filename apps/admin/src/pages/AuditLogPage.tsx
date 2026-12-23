@@ -31,6 +31,7 @@ const TARGET_LINKS: Record<AuditLogEntryDto['targetType'], { path: string; label
     DANCE_DOMAIN: null,
     DISCIPLINE: null,
     ANNOUNCEMENT: null,
+    COMMITTEE: null,
   };
 
 /**

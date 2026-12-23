@@ -47,6 +47,7 @@ describe("ListAuditLogQueryDto", () => {
       "DANCE_DOMAIN",
       "DISCIPLINE",
       "ANNOUNCEMENT",
+      "COMMITTEE",
     ]);
   });
 });

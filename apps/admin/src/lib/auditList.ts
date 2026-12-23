@@ -25,6 +25,7 @@ export const TARGET_TYPE_LABELS: Record<AuditTargetType, string> = {
   DANCE_DOMAIN: 'Domaine de danse',
   DISCIPLINE: 'Discipline',
   ANNOUNCEMENT: 'Annonce',
+  COMMITTEE: 'Comité',
 };
 
 export type AuditFilterField = AuditLogFilterDto['field'];

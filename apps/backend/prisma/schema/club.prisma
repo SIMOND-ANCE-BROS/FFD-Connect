@@ -24,6 +24,22 @@ enum PaymentProvider {
   HELLOASSO
 }
 
+/// Comité fédéral (#649). Sans `parentId` : comité régional ; sinon comité
+/// départemental rattaché à ce comité régional (un seul niveau, garanti par le service).
+model Committee {
+  id        String      @id @default(uuid())
+  name      String      @unique
+  parentId  String?
+  parent    Committee?  @relation("CommitteeParent", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Committee[] @relation("CommitteeParent")
+  clubs     Club[]
+  organizedCompetitions Competition[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([parentId])
+}
+
 /// Club = entité par nom de club. Permet à chaque club de connecter son compte HelloAsso et de gérer les inscriptions.
 model Club {
   id                    String   @id @default(uuid())
@@ -35,6 +51,8 @@ model Club {
   registrationMode      ClubRegistrationMode @default(MEMBERS_AUTO_CONFIRM)
   disabledAt            DateTime?            // Désactivé par un admin (null = actif) : ses comptes CLUB sont bloqués
   isStoreReview         Boolean  @default(false) // Club du compte de validation App Store / Google Play : ni supprimable ni désactivable
+  committeeId           String?                 // Comité de rattachement (#649) ; null = pas encore rattaché
+  committee             Committee? @relation(fields: [committeeId], references: [id], onDelete: Restrict)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
   members                    User[]
@@ -50,6 +68,7 @@ model Club {
   nameSearch String? @default(dbgenerated("ffd_search_fold(name)"))
 
   @@index([name])
+  @@index([committeeId])
   @@index([nameSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)
 }
 
