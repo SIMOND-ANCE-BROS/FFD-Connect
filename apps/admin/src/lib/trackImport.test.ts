@@ -1,4 +1,5 @@
 import { JPEG_BYTES, mp3Bytes, mp3File, pictureFrame, textFrame } from '../test/id3Fixture';
+import { SPORT_DANCES } from '../test/dances';
 import { readId3 } from './id3';
 import {
   buildRow,
@@ -90,14 +91,16 @@ describe('manifest.json', () => {
 
 describe('track-prep file names', () => {
   it('reads dance, artist, title and MPM, with the fullwidth separator', () => {
-    expect(parseTrackPrepName('01-JIVE ｜ Empress Orchestra - In the Mood (42 MPM).mp3')).toEqual({
+    expect(
+      parseTrackPrepName('01-JIVE ｜ Empress Orchestra - In the Mood (42 MPM).mp3', SPORT_DANCES),
+    ).toEqual({
       style: 'Jive',
       artist: 'Empress Orchestra',
       title: 'In the Mood',
       mpm: 42,
     });
     expect(
-      parseTrackPrepName('02-JIVE ｜ DJ Maksy - On Ira (Jive 43bpm) (43 MPM).mp3'),
+      parseTrackPrepName('02-JIVE ｜ DJ Maksy - On Ira (Jive 43bpm) (43 MPM).mp3', SPORT_DANCES),
     ).toMatchObject({
       title: 'On Ira (Jive 43bpm)',
       mpm: 43,
@@ -105,13 +108,13 @@ describe('track-prep file names', () => {
   });
 
   it('accepts the ASCII bar, a raw BPM, an unknown dance and no tempo', () => {
-    expect(parseTrackPrepName('07-AUTRE | Artiste - Titre (124 BPM).mp3')).toEqual({
+    expect(parseTrackPrepName('07-AUTRE | Artiste - Titre (124 BPM).mp3', SPORT_DANCES)).toEqual({
       style: null,
       artist: 'Artiste',
       title: 'Titre',
       rawBpm: 124,
     });
-    expect(parseTrackPrepName('03-VALSE LENTE ｜ A – B - C.mp3')).toEqual({
+    expect(parseTrackPrepName('03-VALSE LENTE ｜ A – B - C.mp3', SPORT_DANCES)).toEqual({
       style: 'Valse Lente',
       artist: 'A – B',
       title: 'C',
@@ -119,16 +122,16 @@ describe('track-prep file names', () => {
   });
 
   it('ignores any other name', () => {
-    expect(parseTrackPrepName('Ma chanson.mp3')).toBeNull();
-    expect(parseTrackPrepName('01-JIVE - Artiste - Titre.mp3')).toBeNull();
+    expect(parseTrackPrepName('Ma chanson.mp3', SPORT_DANCES)).toBeNull();
+    expect(parseTrackPrepName('01-JIVE - Artiste - Titre.mp3', SPORT_DANCES)).toBeNull();
   });
 
   it('maps a dance written any way to its canonical label', () => {
-    expect(canonicalStyle('VALSE VIENNOISE')).toBe('Valse Viennoise');
-    expect(canonicalStyle('cha cha cha')).toBe('Cha-cha');
-    expect(canonicalStyle(' ambiance ')).toBe('Ambiance');
-    expect(canonicalStyle('AUTRE')).toBeNull();
-    expect(canonicalStyle(undefined)).toBeNull();
+    expect(canonicalStyle('VALSE VIENNOISE', SPORT_DANCES)).toBe('Valse Viennoise');
+    expect(canonicalStyle('cha cha cha', SPORT_DANCES)).toBe('Cha-cha');
+    expect(canonicalStyle(' ambiance ', SPORT_DANCES)).toBe('Ambiance');
+    expect(canonicalStyle('AUTRE', SPORT_DANCES)).toBeNull();
+    expect(canonicalStyle(undefined, SPORT_DANCES)).toBeNull();
   });
 });
 
@@ -193,7 +196,7 @@ describe('building the rows', () => {
         ],
       }),
     ]);
-    expect(await buildRow(audio, picked, sources)).toMatchObject({
+    expect(await buildRow(audio, picked, sources, SPORT_DANCES)).toMatchObject({
       key: audio.name,
       title: 'In the Mood',
       artist: 'Empress Orchestra',
@@ -214,7 +217,7 @@ describe('building the rows', () => {
       pictureFrame('image/jpeg', JPEG_BYTES),
     ]);
     const audio = mp3File('05-SAMBA ｜ DJ Maksy - Banto (Samba 51) (51 MPM).mp3', bytes);
-    const built = await buildRow(audio, await sortFiles([audio]), sources);
+    const built = await buildRow(audio, await sortFiles([audio]), sources, SPORT_DANCES);
     expect(built).toMatchObject({ title: 'Banto', artist: 'DJ Maksy', style: 'Samba', mpm: 51 });
     expect(built.rawBpm).toBeUndefined();
     expect(built.sourceKey).toBeUndefined();
@@ -223,7 +226,7 @@ describe('building the rows', () => {
 
   it('accepts an embedded cover declared as image/jpg', async () => {
     const audio = mp3File('song.mp3', mp3Bytes([pictureFrame('image/jpg', JPEG_BYTES)]));
-    const built = await buildRow(audio, await sortFiles([audio]), sources);
+    const built = await buildRow(audio, await sortFiles([audio]), sources, SPORT_DANCES);
     expect(built.artwork).not.toBeNull();
     expect(built.artwork?.type).toBe('image/jpeg');
   });
@@ -231,18 +234,18 @@ describe('building the rows', () => {
   it('prefers a sibling image to the embedded cover, and ignores an artwork over 2 MB', async () => {
     const audio = mp3File('song.mp3', mp3Bytes([pictureFrame('image/jpeg', JPEG_BYTES)]));
     const sibling = new File(['x'], 'song.jpg');
-    expect((await buildRow(audio, await sortFiles([audio, sibling]), sources)).artwork).toBe(
-      sibling,
-    );
+    expect(
+      (await buildRow(audio, await sortFiles([audio, sibling]), sources, SPORT_DANCES)).artwork,
+    ).toBe(sibling);
     const huge = new File([new Uint8Array(MAX_ARTWORK_BYTES + 1)], 'song.png');
-    const built = await buildRow(audio, await sortFiles([audio, huge]), sources);
+    const built = await buildRow(audio, await sortFiles([audio, huge]), sources, SPORT_DANCES);
     expect(built.artwork).not.toBe(huge);
     expect(built.artwork?.type).toBe('image/jpeg');
   });
 
   it('uses the bare file name as title when nothing else matches', async () => {
     const audio = new File(['not an mp3 tag'], 'Ma chanson.mp3');
-    expect(await buildRow(audio, await sortFiles([audio]), sources)).toMatchObject({
+    expect(await buildRow(audio, await sortFiles([audio]), sources, SPORT_DANCES)).toMatchObject({
       title: 'Ma chanson',
       artist: '',
       style: '',
@@ -294,21 +297,27 @@ describe('row statuses', () => {
 
 describe('dance change in the table', () => {
   it('recomputes the MPM from the raw tempo, as the server would', () => {
-    expect(withStyle(row({ style: 'Samba', rawBpm: 100, mpm: 50 }), 'Rumba')).toMatchObject({
+    expect(
+      withStyle(row({ style: 'Samba', rawBpm: 100, mpm: 50 }), 'Rumba', SPORT_DANCES),
+    ).toMatchObject({
       style: 'Rumba',
       mpm: 25,
     });
     // No dance: no MPM, never the raw BPM (#338).
-    expect(withStyle(row({ style: 'Samba', rawBpm: 123.6, mpm: 62 }), '')).toMatchObject({
+    expect(
+      withStyle(row({ style: 'Samba', rawBpm: 123.6, mpm: 62 }), '', SPORT_DANCES),
+    ).toMatchObject({
       mpm: '',
     });
   });
 
   it('keeps a typed MPM, and drops a file-name MPM without raw tempo (the server analyses)', () => {
-    expect(withStyle(row({ rawBpm: 100, mpm: 30, mpmTouched: true }), 'Rumba')).toMatchObject({
+    expect(
+      withStyle(row({ rawBpm: 100, mpm: 30, mpmTouched: true }), 'Rumba', SPORT_DANCES),
+    ).toMatchObject({
       mpm: 30,
     });
-    expect(withStyle(row({ mpm: 51 }), 'Rumba')).toMatchObject({ mpm: '' });
+    expect(withStyle(row({ mpm: 51 }), 'Rumba', SPORT_DANCES)).toMatchObject({ mpm: '' });
   });
 });
 

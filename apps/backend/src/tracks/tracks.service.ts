@@ -1,8 +1,4 @@
-import {
-  type DanceTempo,
-  mpmFromRawBpm,
-  mpmFromTypedTempo,
-} from "@ffd-connect/shared";
+import { type DanceTempo, mpmForPatch } from "@ffd-connect/shared";
 import {
   BadRequestException,
   ConflictException,
@@ -279,13 +275,7 @@ export class TracksService {
     currentStyle: string | null | undefined,
     dances: readonly DanceTempo[],
   ): number | undefined {
-    if (patch.bpm !== undefined) {
-      return mpmFromTypedTempo(patch.bpm, patch.style ?? currentStyle, dances);
-    }
-    if (patch.style && rawBpm > 0) {
-      return mpmFromRawBpm(rawBpm, patch.style, dances);
-    }
-    return undefined;
+    return mpmForPatch(rawBpm, patch, currentStyle, dances);
   }
 
   /**

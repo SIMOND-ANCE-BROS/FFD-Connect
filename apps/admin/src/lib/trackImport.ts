@@ -1,9 +1,9 @@
+import { type DanceTempo, findDance, mpmFromRawBpm } from '@ffd-connect/shared';
 import type { AdminTracksControllerCreateData } from '../api/generated/types.gen';
 import { apiErrorMessage, isConflict } from './apiError';
 import { readText } from './files';
 import type { Id3Picture, Id3Tags } from './id3';
-import { calculateMpm, type DanceKey, normalizeDance } from './mpm';
-import { AMBIANCE, type StyleOption } from './tracks';
+import { AMBIANCE } from './tracks';
 
 /** Same limits as the API (POST /admin/tracks). */
 export const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
@@ -60,29 +60,18 @@ export function parseManifest(text: string): Map<string, ManifestTrack> | null {
   return byFile;
 }
 
-const STYLE_BY_DANCE: Record<DanceKey, StyleOption> = {
-  rumba: 'Rumba',
-  'cha-cha': 'Cha-cha',
-  samba: 'Samba',
-  'paso doble': 'Paso Doble',
-  jive: 'Jive',
-  'valse lente': 'Valse Lente',
-  tango: 'Tango',
-  viennoise: 'Valse Viennoise',
-  'slow fox': 'Slow Fox',
-  quickstep: 'Quickstep',
-};
-
 /** Canonical label of a dance written any way (manifest, ID3 genre, file-name token). */
-export function canonicalStyle(input: string | null | undefined): StyleOption | null {
+export function canonicalStyle(
+  input: string | null | undefined,
+  dances: readonly DanceTempo[],
+): string | null {
   if (!input) return null;
   if (input.trim().toLowerCase() === 'ambiance') return AMBIANCE;
-  const key = normalizeDance(input);
-  return key ? STYLE_BY_DANCE[key] : null;
+  return findDance(input, dances)?.label ?? null;
 }
 
 export interface NameInfo {
-  style: StyleOption | null;
+  style: string | null;
   artist: string;
   title: string;
   mpm?: number;
@@ -97,13 +86,16 @@ export interface NameInfo {
 const TRACK_PREP_NAME =
   /^\d+-(.+?) [｜|] (.+?) - (.+?)(?: \((\d+(?:[.,]\d+)?) (MPM|BPM)\))?\.mp3$/i;
 
-export function parseTrackPrepName(filename: string): NameInfo | null {
+export function parseTrackPrepName(
+  filename: string,
+  dances: readonly DanceTempo[],
+): NameInfo | null {
   const match = TRACK_PREP_NAME.exec(nfc(filename));
   if (!match) return null;
   const [, styleToken, artist, title, tempo, unit] = match;
   const value = tempo ? Number(tempo.replace(',', '.')) : 0;
   const info: NameInfo = {
-    style: canonicalStyle(styleToken),
+    style: canonicalStyle(styleToken, dances),
     artist: artist.trim(),
     title: title.trim(),
   };
@@ -164,7 +156,7 @@ export interface ImportRow {
   artwork: Blob | null;
   title: string;
   artist: string;
-  style: StyleOption | '';
+  style: string;
   /** '' while empty: the server then computes it. */
   mpm: number | '';
   mpmTouched: boolean;
@@ -215,6 +207,7 @@ export async function buildRow(
   file: File,
   picked: PickedFiles,
   sources: RowSources,
+  dances: readonly DanceTempo[],
 ): Promise<ImportRow> {
   const name = nfc(file.name);
   const row: ImportRow = {
@@ -238,7 +231,7 @@ export async function buildRow(
       ...row,
       title: entry.title,
       artist: entry.artist,
-      style: canonicalStyle(entry.style) ?? '',
+      style: canonicalStyle(entry.style, dances) ?? '',
       mpm: entry.mpm > 0 ? Math.round(entry.mpm) : '',
       ...(entry.rawBpm > 0 ? { rawBpm: entry.rawBpm } : {}),
       ...(entry.sourceKey ? { sourceKey: entry.sourceKey } : {}),
@@ -246,14 +239,14 @@ export async function buildRow(
     };
   }
   const tags = await sources.readTags(file);
-  const fromName = parseTrackPrepName(name);
+  const fromName = parseTrackPrepName(name, dances);
   const base = name.replace(/\.mp3$/i, '');
   const picture = embeddedCover(tags?.picture);
   return {
     ...row,
     title: tags?.title ?? fromName?.title ?? base,
     artist: tags?.artist ?? fromName?.artist ?? '',
-    style: canonicalStyle(tags?.genre) ?? fromName?.style ?? '',
+    style: canonicalStyle(tags?.genre, dances) ?? fromName?.style ?? '',
     mpm: fromName?.mpm ?? '',
     ...(fromName?.rawBpm !== undefined ? { rawBpm: fromName.rawBpm } : {}),
     artwork: usableArtwork(siblingImage(base, picked.images)) ?? usableArtwork(picture),
@@ -322,10 +315,10 @@ export function markBatchDuplicates(rows: readonly ImportRow[]): ImportRow[] {
  * dance as the server computes it from the raw tempo; without a raw tempo the
  * server analyses the file, so the MPM is left to it.
  */
-export function withStyle(row: ImportRow, style: StyleOption | ''): ImportRow {
+export function withStyle(row: ImportRow, style: string, dances: readonly DanceTempo[]): ImportRow {
   if (row.mpmTouched) return { ...row, style };
   // Unknown dance: no MPM (the server stores 0, never the raw BPM — #338).
-  const mpm = row.rawBpm ? calculateMpm(row.rawBpm, style) : 0;
+  const mpm = row.rawBpm ? mpmFromRawBpm(row.rawBpm, style, dances) : 0;
   return { ...row, style, mpm: mpm > 0 ? mpm : '' };
 }
 

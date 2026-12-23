@@ -14,7 +14,8 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import type { AdminTrackDto, TrackStatus } from '../api/generated/types.gen';
-import { tracksQuery } from '../api/queries';
+import { dancesQuery, tracksQuery } from '../api/queries';
+import { withLegacy } from '../lib/diff';
 import { operatorFilters } from '../components/ColumnFilterEditor';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { EmptyState } from '../components/ListStates';
@@ -25,7 +26,7 @@ import type { SortState } from '../lib/listSort';
 import { useListParams } from '../lib/useListParams';
 import { MIN_SEARCH_LENGTH } from '../lib/moderation';
 import {
-  DANCE_LABELS,
+  danceLabels,
   MAX_SEARCH_LENGTH,
   readTracksParams,
   TRACK_STATUS_BADGES,
@@ -76,6 +77,7 @@ function StatusBadge({ status }: { status: TrackStatus }) {
 
 export function TracksPage() {
   const [state, update] = useListParams(readTracksParams, writeTracksParams);
+  const dances = useQuery(dancesQuery).data ?? [];
   // Same debounce as the moderation queue.
   const [search, setSearch] = useUrlSearch(
     state.q,
@@ -153,7 +155,7 @@ export function TracksPage() {
               placeholder="Danse"
               clearable
               comboboxProps={{ withinPortal: false }}
-              data={DANCE_LABELS}
+              data={withLegacy(danceLabels(dances), state.style)}
               value={state.style || null}
               onChange={(v) => update({ style: v ?? '' })}
             />

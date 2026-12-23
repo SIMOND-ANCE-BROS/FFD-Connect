@@ -45,11 +45,11 @@ describe("ImportTrackDto (multipart fields)", () => {
     });
   });
 
-  it("accepts « Ambiance » and every canonical dance, nothing else", () => {
+  // TrackImportService then checks it against the dance catalog (#1028).
+  it("takes any short text as style", () => {
     expect(errors({ ...valid, style: "Ambiance" })).toEqual([]);
-    expect(errors({ ...valid, style: "Valse Viennoise" })).toEqual([]);
-    expect(errors({ ...valid, style: "Valse" })).toEqual(["style"]);
-    expect(errors({ ...valid, style: "rumba" })).toEqual(["style"]);
+    expect(errors({ ...valid, style: "Rock 4 temps" })).toEqual([]);
+    expect(errors({ ...valid, style: "x".repeat(201) })).toEqual(["style"]);
   });
 
   it.each([

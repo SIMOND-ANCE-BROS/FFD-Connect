@@ -3,6 +3,7 @@ import { type UserEvent } from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
+import { mockDances } from '../test/dances';
 import { renderWithProviders, setupUser, sleep } from '../test/render';
 import { UNAVAILABLE_MESSAGE } from '../lib/apiError';
 import { columnFilterButton, openColumnFilter, sortButton } from '../test/dataTable';
@@ -61,6 +62,7 @@ let user: UserEvent;
 describe('TracksPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockDances();
     user = setupUser();
   });
 

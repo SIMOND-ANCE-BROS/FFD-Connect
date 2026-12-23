@@ -1,7 +1,7 @@
+import { type DanceTempo, mpmForPatch } from '@ffd-connect/shared';
 import type {
   AdminTrackDto,
   AdminTracksFilterDto,
-  AdminTracksControllerCreateData,
   TrackStatus,
   UpdateTrackDto,
 } from '../api/generated/types.gen';
@@ -15,33 +15,17 @@ import {
   writeFilters,
 } from './listFilters';
 import { readSort, type SortState, sortQuery, writeSort } from './listSort';
-import { bpmForPatch } from './mpm';
 
-/** Import style options: the backend's TRACK_STYLE_OPTIONS, as the generated union. */
-export type StyleOption = NonNullable<AdminTracksControllerCreateData['body']['style']>;
+/** Style of the competition pause music: not a dance, offered next to them. */
+export const AMBIANCE = 'Ambiance';
 
-/**
- * Exactly the generated union: a dance added, renamed or removed on the
- * backend fails the typecheck here (missing or unknown key).
- */
-const STYLE_SET: Record<StyleOption, true> = {
-  'Valse Lente': true,
-  Tango: true,
-  'Valse Viennoise': true,
-  Quickstep: true,
-  'Slow Fox': true,
-  Samba: true,
-  'Cha-cha': true,
-  Rumba: true,
-  'Paso Doble': true,
-  Jive: true,
-  Ambiance: true,
-};
+export const danceLabels = (dances: readonly DanceTempo[]): string[] => dances.map((d) => d.label);
 
-export const AMBIANCE: StyleOption = 'Ambiance';
-/** The canonical dances then « Ambiance », in the backend order. */
-export const STYLE_OPTIONS = Object.keys(STYLE_SET) as StyleOption[];
-export const DANCE_LABELS: StyleOption[] = STYLE_OPTIONS.filter((s) => s !== AMBIANCE);
+/** What a track may have as style: the dances of the catalog, then « Ambiance ». */
+export const styleOptions = (dances: readonly DanceTempo[]): string[] => [
+  ...danceLabels(dances),
+  AMBIANCE,
+];
 
 export const TRACK_STATUS_BADGES: Record<TrackStatus, { label: string; color: string }> = {
   READY: { label: 'Prête', color: 'green' },
@@ -109,7 +93,7 @@ const isStatus = (value: string | null): value is TrackStatus =>
 export function readTracksParams(params: URLSearchParams): TracksUrlState {
   const status = params.get('status');
   const q = (params.get('q') ?? '').trim().slice(0, MAX_SEARCH_LENGTH);
-  const style = params.get('style') ?? '';
+  const style = (params.get('style') ?? '').trim().slice(0, MAX_SEARCH_LENGTH);
   const page = Number(params.get('page'));
   const sort = readSort(params, TRACKS_SORT_FIELDS);
   const filters = readFilters(params, TRACKS_FILTERS);
@@ -118,7 +102,7 @@ export function readTracksParams(params: URLSearchParams): TracksUrlState {
     status: isStatus(status) ? status : null,
     blacklisted: params.get('blacklisted') === 'true',
     ambiance: params.get('ambiance') === 'true',
-    style: DANCE_LABELS.some((dance) => dance === style) ? style : '',
+    style,
     page: Number.isInteger(page) && page > 1 ? page : 1,
     ...(filters.length > 0 && { filters }),
     ...(sort && { sort }),
@@ -215,14 +199,18 @@ export function trackPatch(
   return body;
 }
 
-/** MPM after this PATCH, computed as the server does (TracksService.bpmForPatch). */
-export const resultingBpm = (t: AdminTrackDto, patch: TrackPatch): number =>
-  bpmForPatch(t.rawBpm, patch, t.style) ?? t.bpm;
+/** MPM after this PATCH, computed as the server does. */
+export const resultingBpm = (
+  t: AdminTrackDto,
+  patch: TrackPatch,
+  dances: readonly DanceTempo[],
+): number => mpmForPatch(t.rawBpm, patch, t.style, dances) ?? t.bpm;
 
 /** Before → after of the confirmation, as the server will apply it (status included). */
 export function trackChangePreview(
   t: AdminTrackDto,
   patch: TrackPatch,
+  dances: readonly DanceTempo[],
 ): { before: Record<string, unknown>; after: Record<string, unknown> } {
   const before: Record<string, unknown> = {};
   const after: Record<string, unknown> = {};
@@ -235,7 +223,7 @@ export function trackChangePreview(
   if (patch.title !== undefined) set('title', t.title, patch.title);
   if (patch.artist !== undefined) set('artist', t.artist, patch.artist);
   if (patch.style !== undefined) set('style', t.style, patch.style || null);
-  const bpm = bpmForPatch(t.rawBpm, patch, t.style);
+  const bpm = mpmForPatch(t.rawBpm, patch, t.style, dances);
   if (bpm !== undefined) set('bpm', t.bpm, bpm);
   if (patch.clashTimecodes !== undefined) {
     set('clashTimecodes', t.clashTimecodes, patch.clashTimecodes);
