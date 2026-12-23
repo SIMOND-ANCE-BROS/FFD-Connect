@@ -18,6 +18,7 @@ import { adminAnnouncementsControllerSend } from '../api/generated/sdk.gen';
 import {
   announcementAudienceQuery,
   clubOptionsQuery,
+  committeesQuery,
   competitionsQuery,
   disciplineCatalogQuery,
   unwrap,
@@ -35,6 +36,7 @@ const EMPTY = {
   body: '',
   disciplineCode: null as string | null,
   clubId: null as string | null,
+  committeeId: null as string | null,
   competitionId: null as string | null,
 };
 
@@ -53,10 +55,12 @@ export function AnnouncementForm() {
   const audience = {
     ...(values.disciplineCode ? { disciplineCode: values.disciplineCode } : {}),
     ...(values.clubId ? { clubId: values.clubId } : {}),
+    ...(values.committeeId ? { committeeId: values.committeeId } : {}),
   };
   const count = useQuery(announcementAudienceQuery(audience));
   const catalog = useQuery(disciplineCatalogQuery);
   const clubs = useQuery(clubOptionsQuery());
+  const committees = useQuery(committeesQuery);
   const competitions = useQuery(competitionsQuery({ skip: 0, take: COMPETITIONS_TAKE }));
 
   const title = values.title.trim();
@@ -132,6 +136,15 @@ export function AnnouncementForm() {
             data={disciplines}
             value={values.disciplineCode}
             onChange={(disciplineCode) => set({ disciplineCode })}
+            searchable
+            clearable
+          />
+          <Select
+            label="Comité"
+            placeholder="Tous"
+            data={(committees.data?.committees ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            value={values.committeeId}
+            onChange={(committeeId) => set({ committeeId })}
             searchable
             clearable
           />

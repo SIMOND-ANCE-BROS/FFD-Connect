@@ -37,14 +37,24 @@ function toDto({ sentBy, ...row }: AnnouncementRow): AnnouncementDto {
 
 /**
  * Accounts an announcement reaches: those that may be notified, without the
- * App Store / Google Play review account, narrowed to a discipline and / or a
- * club.
+ * App Store / Google Play review account, narrowed to a discipline, a club
+ * and / or the clubs of a committee (a regional one includes its departments).
  */
 function audienceWhere(audience: AnnouncementAudienceDto) {
   return {
     ...notifiableAccountWhere,
     isStoreReview: false,
     ...(audience.clubId ? { clubId: audience.clubId } : {}),
+    ...(audience.committeeId
+      ? {
+          club: {
+            OR: [
+              { committeeId: audience.committeeId },
+              { committee: { parentId: audience.committeeId } },
+            ],
+          },
+        }
+      : {}),
     ...(audience.disciplineCode
       ? {
           disciplines: {
@@ -125,6 +135,7 @@ export class AdminAnnouncementsService {
         body: dto.body,
         disciplineCode: dto.disciplineCode ?? null,
         clubId: dto.clubId ?? null,
+        committeeId: dto.committeeId ?? null,
         competitionId: dto.competitionId ?? null,
         ...labels,
         sentById: actorId,
@@ -142,6 +153,7 @@ export class AdminAnnouncementsService {
             title: dto.title,
             discipline: labels.disciplineLabel,
             club: labels.clubName,
+            committee: labels.committeeName,
             recipientCount: userIds.length,
           },
         }),
@@ -153,11 +165,13 @@ export class AdminAnnouncementsService {
   private async describeAudience({
     disciplineCode,
     clubId,
+    committeeId,
   }: AnnouncementAudienceDto): Promise<{
     disciplineLabel: string | null;
     clubName: string | null;
+    committeeName: string | null;
   }> {
-    const [discipline, club] = await Promise.all([
+    const [discipline, club, committee] = await Promise.all([
       disciplineCode
         ? this.prisma.discipline.findUnique({
             where: { code: disciplineCode },
@@ -170,14 +184,24 @@ export class AdminAnnouncementsService {
             select: { name: true },
           })
         : null,
+      committeeId
+        ? this.prisma.committee.findUnique({
+            where: { id: committeeId },
+            select: { name: true },
+          })
+        : null,
     ]);
     if (disciplineCode && !discipline) {
       throw new NotFoundException("Discipline introuvable.");
     }
     if (clubId && !club) throw new NotFoundException("Club introuvable.");
+    if (committeeId && !committee) {
+      throw new NotFoundException("Comité introuvable.");
+    }
     return {
       disciplineLabel: discipline?.label ?? null,
       clubName: club?.name ?? null,
+      committeeName: committee?.name ?? null,
     };
   }
 

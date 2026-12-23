@@ -1,5 +1,7 @@
 import type { SimulationContext } from "./store-review.decorator";
 import {
+  simulatedClubAnnouncement,
+  simulatedClubAnnouncements,
   genericSimulatedResponse,
   simulatedCheckIn,
   simulatedClubMembership,
@@ -218,6 +220,22 @@ describe("store-review simulated responses", () => {
     expect(simulatedNoPartnerRequests(ctx())).toEqual({
       sent: [],
       received: [],
+    });
+  });
+
+  it("club announcements: an empty history, the message echoed once sent (#646)", () => {
+    expect(simulatedClubAnnouncements(ctx())).toMatchObject({
+      data: [],
+      memberCount: 0,
+    });
+    const body = { id: "a1", title: "Stage", body: "Dimanche" };
+    expect(simulatedClubAnnouncement(ctx({ body }))).toMatchObject({
+      ...body,
+      recipientCount: 0,
+    });
+    expect(simulatedClubAnnouncement(ctx())).toMatchObject({
+      title: "",
+      body: "",
     });
   });
 

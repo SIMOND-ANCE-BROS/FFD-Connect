@@ -6780,6 +6780,16 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "committeeId",
+            "required": false,
+            "in": "query",
+            "description": "Comptes des clubs de ce comité ; un comité régional comprend ses comités départementaux",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6869,7 +6879,7 @@
             }
           },
           "404": {
-            "description": "Discipline ou club introuvable"
+            "description": "Discipline, club ou comité introuvable"
           },
           "409": {
             "description": "Conflit - La ressource existe déjà",
@@ -38167,6 +38177,10 @@
             "type": "string",
             "nullable": true
           },
+          "committeeName": {
+            "type": "string",
+            "nullable": true
+          },
           "competitionTitle": {
             "type": "string",
             "nullable": true
@@ -38196,6 +38210,7 @@
           "body",
           "disciplineLabel",
           "clubName",
+          "committeeName",
           "competitionTitle",
           "recipientCount",
           "pushCount",
@@ -38258,6 +38273,11 @@
             "type": "string",
             "format": "uuid",
             "description": "Comptes de ce club"
+          },
+          "committeeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Comptes des clubs de ce comité ; un comité régional comprend ses comités départementaux"
           },
           "id": {
             "type": "string",
