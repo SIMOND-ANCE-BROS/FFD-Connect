@@ -46,6 +46,7 @@ describe("ListAuditLogQueryDto", () => {
       "COMPETITION",
       "DANCE_DOMAIN",
       "DISCIPLINE",
+      "ANNOUNCEMENT",
       "COMMITTEE",
     ]);
   });

@@ -1,6 +1,11 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, UserRole } from "@prisma/client";
+import { withActiveRole } from "../auth/roles";
 import { sameClubName } from "../utils/club-name-filter";
-import { clubIdNameSelect, idOnlySelect } from "../utils/prisma-selects";
+import {
+  clubIdNameSelect,
+  idOnlySelect,
+  userClubRefSelect,
+} from "../utils/prisma-selects";
 
 const normalize = (name: string | null | undefined): string =>
   name?.trim().toLowerCase() ?? "";
@@ -172,6 +177,21 @@ export async function clubMembersScopeOf(
       OR: [{ clubId }, { clubId: null, clubName: sameClubName(name) }],
     },
   };
+}
+
+/** Current licensees of the club a club account administers (#647, #646). */
+export async function clubLicenseesWhere(
+  db: ClubReader & Pick<Prisma.TransactionClient, "user">,
+  clubUserId: string,
+): Promise<Prisma.UserWhereInput> {
+  const account = await db.user.findUniqueOrThrow({
+    where: { id: clubUserId },
+    select: userClubRefSelect,
+  });
+  const scope = await clubMembersScopeOf(db, account);
+  // Same rule as the member lists (#749): no resolvable club, nobody.
+  if (!scope) return { id: { in: [] } };
+  return { AND: [withActiveRole(UserRole.LICENSEE), scope.members] };
 }
 
 function distinctNames(

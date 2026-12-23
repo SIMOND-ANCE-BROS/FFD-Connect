@@ -192,3 +192,72 @@ export const simulatedEmptyCareer: SimulatedResponseBuilder = () => ({
   registrations: [],
   results: [],
 });
+
+const asSeason = (ctx: SimulationContext): number =>
+  Number(ctx.params.season) || ctx.now.getUTCFullYear();
+
+/**
+ * Membership campaign of the club (#647): read, nothing saved; written, the
+ * plans echoed with an id each.
+ */
+export const simulatedMembershipCampaign: SimulatedResponseBuilder = (ctx) => {
+  const { isOpen, plans } = asRecord(ctx.body);
+  return {
+    season: asSeason(ctx),
+    isOpen: isOpen === true,
+    plans: (Array.isArray(plans) ? plans : []).map((plan) => ({
+      id: ctx.newId(),
+      description: null,
+      ...echoOf(plan),
+    })),
+    simulated: true,
+  };
+};
+
+/** GET /club-memberships/campaigns/:season/members (#647): nobody. */
+export const simulatedMembershipFollowUp: SimulatedResponseBuilder = () => ({
+  counts: { members: 0, paid: 0, pendingPayment: 0, notRenewed: 0 },
+  data: [],
+  meta: { total: 0, skip: 0, take: 0, hasMore: false },
+  simulated: true,
+});
+
+/** The club's announcements: none sent (#646). */
+export const simulatedClubAnnouncements: SimulatedResponseBuilder = () => ({
+  data: [],
+  meta: { total: 0, skip: 0, take: 0, hasMore: false },
+  memberCount: 0,
+  remainingToday: 0,
+  simulated: true,
+});
+
+/** An announcement a club just sent (#646). Nobody receives it. */
+export const simulatedClubAnnouncement: SimulatedResponseBuilder = (ctx) => {
+  const { id, title, body } = asRecord(ctx.body);
+  return {
+    id: typeof id === "string" ? id : ctx.newId(),
+    title: typeof title === "string" ? title : "",
+    body: typeof body === "string" ? body : "",
+    recipientCount: 0,
+    sentByName: null,
+    createdAt: iso(ctx.now),
+    simulated: true,
+  };
+};
+
+/** A membership just chosen or recorded (#647). */
+export const simulatedClubMembership: SimulatedResponseBuilder = (ctx) => {
+  const { planId, paymentMethod, status } = asRecord(ctx.body);
+  const isPaid = status === "PAID";
+  return {
+    id: ctx.newId(),
+    planId: typeof planId === "string" ? planId : null,
+    planLabel: "",
+    amountCents: 0,
+    status: isPaid ? "PAID" : "PENDING_PAYMENT",
+    paymentMethod: typeof paymentMethod === "string" ? paymentMethod : "CASH",
+    paidAt: isPaid ? iso(ctx.now) : null,
+    createdAt: iso(ctx.now),
+    simulated: true,
+  };
+};

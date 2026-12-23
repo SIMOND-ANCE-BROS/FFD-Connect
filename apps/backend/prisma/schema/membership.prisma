@@ -1,0 +1,68 @@
+/// Règlement d'une adhésion au club (#647).
+enum ClubMembershipStatus {
+  PENDING_PAYMENT // déclarée, en attente du règlement
+  PAID            // réglée
+}
+
+/// Moyen de règlement d'une adhésion (#647). ONLINE : paiement en ligne (aucun parcours ne l'écrit encore).
+enum ClubMembershipPaymentMethod {
+  CASH
+  CHECK
+  TRANSFER
+  ONLINE
+}
+
+/// Campagne d'adhésion d'un club pour une saison fédérale (#647). `season` = année de début (2027 : du 01/09/2027 au 31/08/2028).
+model ClubMembershipCampaign {
+  id          String               @id @default(uuid())
+  clubId      String
+  season      Int
+  isOpen      Boolean              @default(false) // les membres ne voient et ne choisissent une formule que si true
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  club        Club                 @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  plans       ClubMembershipPlan[]
+  memberships ClubMembership[]
+
+  @@unique([clubId, season])
+}
+
+/// Formule d'adhésion d'une campagne (#647). Retirée = archivée : les adhésions déjà prises la citent encore.
+model ClubMembershipPlan {
+  id          String                 @id @default(uuid())
+  campaignId  String
+  label       String
+  description String?
+  priceCents  Int
+  position    Int
+  archivedAt  DateTime?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  campaign    ClubMembershipCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  memberships ClubMembership[]
+
+  @@index([campaignId, position])
+}
+
+/// Adhésion d'un membre à son club pour une saison (#647). Libellé et montant figés au choix : modifier la formule ne change pas ce qui est dû.
+model ClubMembership {
+  id            String                      @id @default(uuid())
+  campaignId    String
+  userId        String
+  planId        String?
+  planLabel     String
+  amountCents   Int
+  status        ClubMembershipStatus        @default(PENDING_PAYMENT)
+  paymentMethod ClubMembershipPaymentMethod
+  paidAt        DateTime?
+  createdAt     DateTime                    @default(now())
+  updatedAt     DateTime                    @updatedAt
+  campaign      ClubMembershipCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user          User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan          ClubMembershipPlan?         @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, status])
+  @@index([userId])
+  @@index([planId])
+}

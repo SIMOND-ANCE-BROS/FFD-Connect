@@ -32,6 +32,7 @@ import {
   healthDataAccessLogExportSelect,
   parentalConsentExportSelect,
   licenseBaseSelect,
+  clubMembershipExportSelect,
   licenseRenewalRequestExportSelect,
   notificationPreferenceExportSelect,
   partnerRegistrationExportSelect,
@@ -185,6 +186,7 @@ const EXPORT_LIST_LIMITS = {
   trackCorrectionsProposed: 500,
   licenseRenewalRequests: 100,
   soloTeamMemberships: 100,
+  clubMemberships: 100,
   seatBookings: 500,
   submittedTracks: 500,
   // Worst case for ONE device: revoked refresh tokens are kept until they
@@ -595,6 +597,12 @@ export class UsersService {
           select: EXPORT_PARTNERSHIP_SELECT,
           take: EXPORT_LIST_LIMITS.partnershipsAsUser2,
         },
+        // Adhésions au club, une par saison (#647).
+        clubMemberships: {
+          select: clubMembershipExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.clubMemberships,
+        },
         // Demandes de couple (#875) : envoyées avec le numéro saisi par
         // l'utilisateur, reçues sans les données du demandeur (tiers).
         partnerRequestsSent: {
@@ -695,6 +703,7 @@ export class UsersService {
             trackCorrectionsProposed: true,
             licenseRenewalRequests: true,
             soloTeamMemberships: true,
+            clubMemberships: true,
             seatBookings: true,
             submittedTracks: true,
             refreshTokens: true,

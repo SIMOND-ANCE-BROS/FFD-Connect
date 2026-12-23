@@ -1,5 +1,7 @@
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import {
+  adminAnnouncementsControllerCountAudience,
+  adminAnnouncementsControllerList,
   adminClubDisciplinesControllerGetClubDisciplines,
   adminControllerAuditLog,
   adminControllerClubOptions,
@@ -31,6 +33,7 @@ import {
   trackCorrectionsControllerPendingCount,
 } from './generated/sdk.gen';
 import type {
+  AdminAnnouncementsControllerCountAudienceData,
   AdminControllerAuditLogData,
   AdminControllerListClubsData,
   AdminControllerListUsersData,
@@ -44,6 +47,9 @@ import { toCompetitionSummary } from '../lib/competitions';
 import type { StatsPeriod } from '../lib/stats';
 import type { UsagePeriod, UsageSpace } from '../lib/usage';
 
+export type AnnouncementAudience = NonNullable<
+  AdminAnnouncementsControllerCountAudienceData['query']
+>;
 export type UsersFilter = NonNullable<AdminControllerListUsersData['query']>;
 export type ClubsFilter = NonNullable<AdminControllerListClubsData['query']>;
 export type AuditFilter = NonNullable<AdminControllerAuditLogData['query']>;
@@ -72,6 +78,22 @@ export const userQuery = (id: string) =>
   queryOptions({
     queryKey: ['admin', 'user', id],
     queryFn: () => unwrap(adminControllerGetUser({ path: { id } })),
+  });
+
+/** History of the announcements (#648), newest first. */
+export const announcementsQuery = (q: { skip: number; take: number }) =>
+  queryOptions({
+    queryKey: ['admin', 'announcements', 'list', q],
+    queryFn: () => unwrap(adminAnnouncementsControllerList({ query: q })),
+    refetchOnWindowFocus: false,
+  });
+
+/** How many accounts an announcement would reach (#648). */
+export const announcementAudienceQuery = (audience: AnnouncementAudience) =>
+  queryOptions({
+    queryKey: ['admin', 'announcements', 'audience', audience],
+    queryFn: () => unwrap(adminAnnouncementsControllerCountAudience({ query: audience })),
+    refetchOnWindowFocus: false,
   });
 
 /** Active clubs for selects, plus `includeId` (the current value) even if disabled. */

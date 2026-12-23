@@ -1226,6 +1226,21 @@ export const adminAuditLogSelect = {
   actor: { select: userNameSelect },
 } as const;
 
+/** An announcement of the back-office history (#648). */
+export const announcementSelect = {
+  id: true,
+  title: true,
+  body: true,
+  disciplineLabel: true,
+  clubName: true,
+  committeeName: true,
+  competitionTitle: true,
+  recipientCount: true,
+  pushCount: true,
+  createdAt: true,
+  sentBy: { select: userNameSelect },
+} as const;
+
 /**
  * Journal des accès aux données de santé (#63) : identifiants seulement, aucun
  * nom joint.
@@ -2060,4 +2075,51 @@ export const partnerRequestReceivedExportSelect = {
   partnerRespondedAt: true,
   clubRespondedAt: true,
   createdAt: true,
+} as const;
+
+/** Membership plan offered by a club (#647). */
+export const clubMembershipPlanSelect = {
+  id: true,
+  label: true,
+  description: true,
+  priceCents: true,
+} as const;
+
+/** A member's membership for one campaign (#647): what was chosen and paid. */
+export const clubMembershipSelect = {
+  id: true,
+  planId: true,
+  planLabel: true,
+  amountCents: true,
+  status: true,
+  paymentMethod: true,
+  paidAt: true,
+  createdAt: true,
+} as const;
+
+/**
+ * Membership campaign with the plans still offered, in the club's order.
+ * A club defines at most MAX_MEMBERSHIP_PLANS of them.
+ */
+export const clubMembershipCampaignSelect = {
+  id: true,
+  season: true,
+  isOpen: true,
+  plans: {
+    where: { archivedAt: null },
+    select: clubMembershipPlanSelect,
+    orderBy: { position: "asc" },
+    take: 20,
+  },
+} as const;
+
+/** RGPD export: the user's club memberships (#647). */
+export const clubMembershipExportSelect = {
+  planLabel: true,
+  amountCents: true,
+  status: true,
+  paymentMethod: true,
+  paidAt: true,
+  createdAt: true,
+  campaign: { select: { season: true, club: { select: { name: true } } } },
 } as const;

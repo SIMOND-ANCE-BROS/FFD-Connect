@@ -1,6 +1,8 @@
 import {
   ChevronRight,
   ClipboardList,
+  IdCard,
+  Megaphone,
   LucideIcon,
   ReceiptEuro,
   Settings as SettingsIcon,
@@ -680,6 +682,28 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
           testID="club-dashboard-members-row"
           theme={theme}
           accessibilityHint="Ouvre la gestion des membres"
+        />
+
+        <MenuRow
+          icon={IdCard}
+          label="Adhésions"
+          subtitle="Adhésion annuelle au club et règlements"
+          color="#00897B"
+          onPress={() => navigateTo("ClubMemberships")}
+          testID="club-dashboard-memberships-row"
+          theme={theme}
+          accessibilityHint="Ouvre les adhésions de la saison"
+        />
+
+        <MenuRow
+          icon={Megaphone}
+          label="Annonces"
+          subtitle="Écrire à tous les membres du club"
+          color="#5E35B1"
+          onPress={() => navigateTo("ClubAnnouncements")}
+          testID="club-dashboard-announcements-row"
+          theme={theme}
+          accessibilityHint="Ouvre les annonces du club"
         />
 
         {hasCouples && (

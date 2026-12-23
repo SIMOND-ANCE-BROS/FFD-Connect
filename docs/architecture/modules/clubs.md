@@ -37,6 +37,25 @@ Routes:
 - `POST /clubs/me/solo-teams/:id/members`
 - `DELETE /clubs/me/solo-teams/:id/members/:userId`
 
+Adhésions de saison (#647) : `apps/backend/src/club-memberships/`. `:season` est
+l'année de début de la saison fédérale (2027 = du 01/09/2027 au 31/08/2028).
+
+- `GET /club-memberships/campaigns/:season` et `PUT` (compte club) : ouverture
+  de la campagne et formules ; saison en cours ou suivante seulement
+- `GET /club-memberships/campaigns/:season/members` (compte club) : suivi
+  « réglés, en attente, non renouvelés »
+- `PUT /club-memberships/campaigns/:season/members/:userId` et `DELETE`
+  (compte club) : enregistrer un règlement, corriger ou retirer une adhésion
+- `GET /club-memberships/me` et `PUT /club-memberships/me/:season` (licencié) :
+  voir la campagne de son club et choisir une formule
+
+Annonces du club (#646) : `apps/backend/src/announcements/`.
+
+- `GET /club-announcements` (compte club) : annonces envoyées, nombre de membres
+  joignables et envois restants
+- `POST /club-announcements` (compte club) : envoyer un message à tous les
+  membres
+
 ## 4) Integration client
 
 Points client principaux:
@@ -52,6 +71,7 @@ Ecrans relies:
 - `ClubCompetitionEditor`
 - `ClubMembers`
 - `ClubMemberEditor`
+- `ClubMemberships`
 - `ClubRegistrations`
 - `ClubCouples`
 - `ClubSoloTeams`
@@ -65,6 +85,31 @@ Ecrans relies:
 - Le partenariat peut impliquer un club secondaire et une validation explicite.
 - Les filtres d'eligibilite membres (categorie, age, niveau) sont appliques cote client en pre-validation UX.
 - Certaines operations club necessitent role `CLUB` (ou droits equvalents backend).
+- Adhésions (#647) :
+  - périmètre : l'adhésion annuelle au club de compétition seulement. Les cours,
+    le planning et la facturation d'une école de danse n'en font pas partie ;
+  - le libellé et le montant sont figés quand la formule est choisie : modifier
+    ou retirer une formule ne change pas ce qui est dû ;
+  - le membre peut changer d'avis tant que le club n'a pas enregistré le
+    règlement ; une adhésion réglée ne se modifie plus que par le club ;
+  - le suivi ne sert que le nom et l'adhésion des membres **actuels** du club :
+    ni e-mail, ni âge, ni licence (des membres sont mineurs) ;
+  - l'adhésion figure dans l'export des données du membre et disparaît avec son
+    compte ;
+  - écrans : `ClubMemberships` pour le club (depuis le tableau de bord), section
+    « Adhésion au club » de l'onglet Carrière pour le membre ;
+  - pas encore de paiement en ligne ni de relance.
+- Annonces (#646) :
+  - destinataires : tous les licenciés **actuels** du club qui ont un compte
+    actif. Le club ne choisit pas de destinataire et n'apprend que leur nombre,
+    jamais leurs noms (des membres sont mineurs) ;
+  - 3 annonces au plus par 24 heures et par club ; un envoi rejoué avec le même
+    `id` est refusé (409), il n'y a donc pas de doublon ;
+  - le membre peut couper ces notifications dans ses réglages ; il ne peut pas
+    répondre ;
+  - l'envoi est partagé avec les annonces du back-office
+    (`AnnouncementDeliveryService`), dont l'historique exclut celles des clubs ;
+  - écran : `ClubAnnouncements`, depuis le tableau de bord du club.
 
 ## 6) Flux principal (couple club)
 
