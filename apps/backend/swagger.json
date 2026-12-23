@@ -12146,20 +12146,9 @@
                   },
                   "style": {
                     "type": "string",
-                    "enum": [
-                      "Valse Lente",
-                      "Tango",
-                      "Valse Viennoise",
-                      "Quickstep",
-                      "Slow Fox",
-                      "Samba",
-                      "Cha-cha",
-                      "Rumba",
-                      "Paso Doble",
-                      "Jive",
-                      "Ambiance"
-                    ],
-                    "description": "Danse (libellé canonique) ou « Ambiance »"
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Danse (libellé du référentiel, GET /disciplines) ou « Ambiance »"
                   },
                   "mpm": {
                     "type": "integer",

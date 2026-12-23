@@ -16,11 +16,11 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { adminTracksControllerCheck, adminTracksControllerCreate } from '../api/generated/sdk.gen';
-import { unwrap } from '../api/queries';
+import { dancesQuery, unwrap } from '../api/queries';
 import { apiErrorMessage } from '../lib/apiError';
 import { droppedFiles, sha256Hex } from '../lib/files';
 import { readId3 } from '../lib/id3';
@@ -44,7 +44,7 @@ import {
   withStyle,
   withUniqueKeys,
 } from '../lib/trackImport';
-import { STYLE_OPTIONS, type StyleOption } from '../lib/tracks';
+import { styleOptions } from '../lib/tracks';
 
 type CheckState = 'idle' | 'running' | 'ok' | 'error';
 
@@ -114,6 +114,7 @@ function RowStatus({ row }: { row: ImportRow }) {
 
 export function TrackImportPage() {
   const qc = useQueryClient();
+  const dances = useQuery(dancesQuery).data ?? [];
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
@@ -161,6 +162,14 @@ export function TrackImportPage() {
     setFinished(false);
     setReadError(null);
     setCheck('idle');
+    let known;
+    try {
+      // The rows are pre-filled with a dance and its MPM: both need the catalog.
+      known = await qc.ensureQueryData(dancesQuery);
+    } catch (error) {
+      setReadError(apiErrorMessage(error, 'Liste des danses indisponible. Réessayez.'));
+      return;
+    }
     try {
       const picked = await sortFiles(files);
       setIgnored(picked.ignored);
@@ -169,7 +178,7 @@ export function TrackImportPage() {
       const built: ImportRow[] = [];
       // One file at a time: hashing reads the whole MP3 in memory.
       for (const file of picked.audio) {
-        built.push(await buildRow(file, picked, { readTags: readId3, hash: sha256Hex }));
+        built.push(await buildRow(file, picked, { readTags: readId3, hash: sha256Hex }, known));
         setReading({ done: built.length, total: picked.audio.length });
       }
       const list = markBatchDuplicates(withUniqueKeys(built));
@@ -342,14 +351,14 @@ export function TrackImportPage() {
                     <Table.Td>
                       <Select
                         aria-label={`Danse — ${row.key}`}
-                        data={STYLE_OPTIONS}
+                        data={styleOptions(dances)}
                         value={row.style || null}
                         clearable
                         disabled={locked}
                         onChange={(v) =>
                           setRows((current) =>
                             current.map((r) =>
-                              r.key === row.key ? withStyle(r, (v ?? '') as StyleOption | '') : r,
+                              r.key === row.key ? withStyle(r, v ?? '', dances) : r,
                             ),
                           )
                         }

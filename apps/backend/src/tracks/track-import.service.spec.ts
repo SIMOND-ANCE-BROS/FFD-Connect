@@ -328,6 +328,28 @@ describe("TrackImportService", () => {
       await expect(fsp.stat(path.dirname(analysed))).rejects.toThrow();
     });
 
+    it("accepts « Ambiance », which is not a dance", async () => {
+      await service.importTrack(
+        "admin-1",
+        dto({ style: "Ambiance", mpm: undefined }),
+        file(MP3),
+        undefined,
+      );
+      expect(createData()).toMatchObject({ style: "Ambiance", bpm: 0 });
+    });
+
+    it("refuses a style that is neither a dance of the catalog nor « Ambiance » (#1028)", async () => {
+      await expect(
+        service.importTrack(
+          "admin-1",
+          dto({ style: "Bachata" }),
+          file(MP3),
+          undefined,
+        ),
+      ).rejects.toThrow("Danse inconnue");
+      expect(prisma.track.create).not.toHaveBeenCalled();
+    });
+
     it("keeps the raw tempo but no MPM without a dance (#338)", async () => {
       await service.importTrack(
         "admin-1",

@@ -25,7 +25,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ListSkeleton } from '../components/ListStates';
 import { tracksControllerRemove, tracksControllerUpdate } from '../api/generated/sdk.gen';
 import type { UpdateTrackDto } from '../api/generated/types.gen';
-import { auditQuery, ensureOk, trackQuery } from '../api/queries';
+import { auditQuery, dancesQuery, ensureOk, trackQuery } from '../api/queries';
 import { ChangeSummary } from '../components/ChangeSummary';
 import { ClashEditor } from '../components/ClashEditor';
 import { apiErrorMessage, isConflict } from '../lib/apiError';
@@ -35,7 +35,7 @@ import { formatTimecode, isPasoDoble, trackAudioUrl } from '../lib/moderation';
 import {
   initialEditValues,
   resultingBpm,
-  STYLE_OPTIONS,
+  styleOptions,
   titleConfirms,
   trackArtworkUrl,
   trackChangePreview,
@@ -77,6 +77,7 @@ function TrackEditor({ id }: { id: string }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [position, setPosition] = useState(0);
   const track = useQuery(trackQuery(id));
+  const dances = useQuery(dancesQuery).data ?? [];
   const history = useQuery({
     ...auditQuery({ targetType: 'TRACK', targetId: id, skip: 0, take: 20 }),
     refetchOnWindowFocus: false,
@@ -145,8 +146,8 @@ function TrackEditor({ id }: { id: string }) {
   // the editor is hidden and the current clashes are left as they are.
   const paso = isPasoDoble(values.style);
   const patch = trackPatch(t, paso ? values : { ...values, clashes: t.clashTimecodes }, bpmTouched);
-  const preview = resultingBpm(t, patch);
-  const change = pending ? trackChangePreview(t, pending) : null;
+  const preview = resultingBpm(t, patch, dances);
+  const change = pending ? trackChangePreview(t, pending, dances) : null;
   const badge = TRACK_STATUS_BADGES[t.status];
   const toggleCopy = toggle === null ? null : BLACKLIST_COPY[toggle ? 'on' : 'off'];
   const blocked = t.pendingCorrections > 0;
@@ -260,7 +261,7 @@ function TrackEditor({ id }: { id: string }) {
             <Select
               label="Danse"
               clearable
-              data={withLegacy(STYLE_OPTIONS, t.style)}
+              data={withLegacy(styleOptions(dances), t.style)}
               value={values.style || null}
               onChange={(v) => setValues({ ...values, style: v ?? '' })}
             />
