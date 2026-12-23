@@ -2,21 +2,34 @@ import React from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { AppText } from "../../../../components/AppText";
 import { AppTheme } from "../../../../context/ThemeContext";
-import { TrackData } from "../../context/PlayerContext";
+import type { DanceSection } from "../../utils/librarySections";
 import { libraryStyles as styles } from "./library.styles";
 
 interface LibraryGridItemProps {
-  item: { title: string; data: TrackData[] };
+  item: DanceSection;
+  /** Titles are arriving: what a dance without any title yet says. */
+  isLoading: boolean;
   currentTheme: AppTheme;
   isDark: boolean;
-  onPress: (item: { title: string; data: TrackData[] }) => void;
+  onPress: (item: DanceSection) => void;
 }
 
+const countLabel = (item: DanceSection, isLoading: boolean): string => {
+  if (!item.isPending) return `${item.data.length} titres`;
+  return isLoading ? "Chargement…" : "Titres non chargés";
+};
+
 export const LibraryGridItem = React.memo(
-  ({ item, currentTheme, isDark, onPress }: LibraryGridItemProps) => (
+  ({
+    item,
+    isLoading,
+    currentTheme,
+    isDark,
+    onPress,
+  }: LibraryGridItemProps) => (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${item.data.length} titres`}
+      accessibilityLabel={`${item.title}, ${countLabel(item, isLoading)}`}
       accessibilityHint="Affiche les titres de cette catégorie"
       testID={`library-section-${item.title}`}
       style={[
@@ -46,7 +59,7 @@ export const LibraryGridItem = React.memo(
           {item.title}
         </AppText>
         <AppText variant="caption" color={currentTheme.textSecondary}>
-          {item.data.length} titres
+          {countLabel(item, isLoading)}
         </AppText>
       </View>
     </TouchableOpacity>
