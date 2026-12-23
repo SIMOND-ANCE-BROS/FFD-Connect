@@ -12,6 +12,7 @@ import { AdminUserAccountsService } from "../src/admin/admin-user-accounts.servi
 import { AdminUsersService } from "../src/admin/admin-users.service";
 import { AuthService } from "../src/auth/auth.service";
 import { syncUserDisciplines } from "../src/disciplines/user-disciplines.sync";
+import { linkClaimedLicence } from "../src/licenses/license-claim-link";
 import { PrismaService } from "../src/prisma/prisma.service";
 import { buildServiceModule } from "./integration-app.builder";
 
@@ -79,7 +80,7 @@ describe("UserDiscipline dual write (#1023, integration, real DB)", () => {
     );
   };
 
-  it("sign-up mirrors the discipline of the licence", async () => {
+  it("the discipline of a licence is mirrored once its holder is proven (#987)", async () => {
     const license = await prisma.license.create({
       data: {
         number: `IT-${randomUUID().slice(0, 12)}`,
@@ -87,7 +88,14 @@ describe("UserDiscipline dual write (#1023, integration, real DB)", () => {
         category: "10 danses",
         clubName: "Club",
       },
-      select: { id: true, number: true },
+      select: {
+        id: true,
+        number: true,
+        validUntil: true,
+        category: true,
+        clubName: true,
+        userId: true,
+      },
     });
     licenseIds.push(license.id);
 
@@ -102,6 +110,12 @@ describe("UserDiscipline dual write (#1023, integration, real DB)", () => {
       );
     userIds.push(res.user.id);
 
+    // A typed number proves nothing: sign-up copies nothing from the licence.
+    expect(await disciplinesOf(res.user.id)).toEqual({});
+
+    await prisma.$transaction((tx) =>
+      linkClaimedLicence(tx, license, res.user.id, { reviewed: true }),
+    );
     expect(await disciplinesOf(res.user.id)).toEqual({
       LATIN: [null, null, false],
       STANDARD: [null, null, false],
