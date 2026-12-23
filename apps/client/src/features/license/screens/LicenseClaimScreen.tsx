@@ -183,7 +183,7 @@ export const LicenseClaimScreen: React.FC<Props> = ({ navigation }) => {
         ) : null}
         <AppButton
           testID="license-claim-pick"
-          variant="secondary"
+          variant="outline"
           title={photoUri ? "Changer de photo" : "Choisir la photo"}
           onPress={() => {
             pickPhoto().catch(() =>
