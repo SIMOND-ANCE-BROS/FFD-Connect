@@ -33,6 +33,7 @@ model Committee {
   parent    Committee?  @relation("CommitteeParent", fields: [parentId], references: [id], onDelete: Restrict)
   children  Committee[] @relation("CommitteeParent")
   clubs     Club[]
+  organizedCompetitions Competition[]
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 

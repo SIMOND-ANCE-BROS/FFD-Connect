@@ -7,9 +7,9 @@ import { CommitteesPage } from './CommitteesPage';
 
 const LIST = {
   committees: [
-    { id: 'bzh', name: 'Bretagne', parentId: null, clubCount: 1 },
-    { id: 'corse', name: 'Corse', parentId: null, clubCount: 0 },
-    { id: '35', name: 'Ille-et-Vilaine', parentId: 'bzh', clubCount: 2 },
+    { id: 'bzh', name: 'Bretagne', parentId: null, clubCount: 1, competitionCount: 0 },
+    { id: 'corse', name: 'Corse', parentId: null, clubCount: 0, competitionCount: 0 },
+    { id: '35', name: 'Ille-et-Vilaine', parentId: 'bzh', clubCount: 2, competitionCount: 3 },
   ],
   unattachedClubCount: 3,
 };
@@ -49,7 +49,7 @@ describe('CommitteesPage (#649)', () => {
     await setup();
     const region = screen.getByRole('region', { name: 'Bretagne' });
     expect(within(region).getByText('Ille-et-Vilaine')).toBeInTheDocument();
-    expect(within(region).getByText('2 clubs')).toBeInTheDocument();
+    expect(within(region).getByText('2 clubs · 3 compétitions')).toBeInTheDocument();
     expect(screen.getByText('3 clubs ne sont rattachés à aucun comité.')).toBeInTheDocument();
   });
 

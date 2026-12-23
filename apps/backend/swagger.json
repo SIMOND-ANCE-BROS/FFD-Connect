@@ -4571,7 +4571,8 @@
                 "COMMITTEE_CREATE",
                 "COMMITTEE_UPDATE",
                 "COMMITTEE_DELETE",
-                "COMMITTEE_CLUBS_UPDATE"
+                "COMMITTEE_CLUBS_UPDATE",
+                "COMPETITION_COMMITTEE_UPDATE"
               ]
             }
           },
@@ -4599,7 +4600,7 @@
             "name": "filters",
             "required": false,
             "in": "query",
-            "description": "Filtres de colonne, tableau JSON de { field, op, value, join }. Un champ peut porter jusqu'à 5 conditions, reliées par join (and par défaut, or : identique pour toutes les conditions du champ) ; les champs différents sont combinés par ET (10 conditions au plus). Dates AAAA-MM-JJ (jours de Paris) ; between : [début, fin] inclus ; in / notIn : liste de valeurs ; isEmpty / isNotEmpty : sans value. Champs : createdAt (date : lt|gt|eq|between) ; actor (text : contains|notContains|equals|startsWith|isEmpty|isNotEmpty) ; action (enum [USER_UPDATE, CLUB_ACCOUNT_CREATE, INVITATION_RESEND, USER_CREATE, USER_DISABLE, USER_ENABLE, USER_DELETE, USER_IDENTIFIERS_UPDATE, CLUB_CREATE, CLUB_UPDATE, CLUB_DISABLE, CLUB_ENABLE, CLUB_DELETE, TRACK_CORRECTION_APPROVE, TRACK_CORRECTION_REJECT, TRACK_CREATE, TRACK_UPDATE, TRACK_DELETE, LICENSE_RENEWAL_VIEW, LICENSE_RENEWAL_DOCUMENT_VIEW, LICENSE_RENEWAL_APPROVE, LICENSE_RENEWAL_REJECT, COMPETITION_RESULTS_IMPORT, COMPETITION_RESULTS_DELETE, DANCE_DOMAIN_CREATE, DANCE_DOMAIN_UPDATE, DANCE_DOMAIN_DELETE, DISCIPLINE_CREATE, DISCIPLINE_UPDATE, DISCIPLINE_DELETE, COMMITTEE_CREATE, COMMITTEE_UPDATE, COMMITTEE_DELETE, COMMITTEE_CLUBS_UPDATE] : in|notIn) ; targetType (enum [USER, CLUB, TRACK_CORRECTION, TRACK, LICENSE_RENEWAL, COMPETITION, DANCE_DOMAIN, DISCIPLINE, COMMITTEE] : in|notIn)",
+            "description": "Filtres de colonne, tableau JSON de { field, op, value, join }. Un champ peut porter jusqu'à 5 conditions, reliées par join (and par défaut, or : identique pour toutes les conditions du champ) ; les champs différents sont combinés par ET (10 conditions au plus). Dates AAAA-MM-JJ (jours de Paris) ; between : [début, fin] inclus ; in / notIn : liste de valeurs ; isEmpty / isNotEmpty : sans value. Champs : createdAt (date : lt|gt|eq|between) ; actor (text : contains|notContains|equals|startsWith|isEmpty|isNotEmpty) ; action (enum [USER_UPDATE, CLUB_ACCOUNT_CREATE, INVITATION_RESEND, USER_CREATE, USER_DISABLE, USER_ENABLE, USER_DELETE, USER_IDENTIFIERS_UPDATE, CLUB_CREATE, CLUB_UPDATE, CLUB_DISABLE, CLUB_ENABLE, CLUB_DELETE, TRACK_CORRECTION_APPROVE, TRACK_CORRECTION_REJECT, TRACK_CREATE, TRACK_UPDATE, TRACK_DELETE, LICENSE_RENEWAL_VIEW, LICENSE_RENEWAL_DOCUMENT_VIEW, LICENSE_RENEWAL_APPROVE, LICENSE_RENEWAL_REJECT, COMPETITION_RESULTS_IMPORT, COMPETITION_RESULTS_DELETE, DANCE_DOMAIN_CREATE, DANCE_DOMAIN_UPDATE, DANCE_DOMAIN_DELETE, DISCIPLINE_CREATE, DISCIPLINE_UPDATE, DISCIPLINE_DELETE, COMMITTEE_CREATE, COMMITTEE_UPDATE, COMMITTEE_DELETE, COMMITTEE_CLUBS_UPDATE, COMPETITION_COMMITTEE_UPDATE] : in|notIn) ; targetType (enum [USER, CLUB, TRACK_CORRECTION, TRACK, LICENSE_RENEWAL, COMPETITION, DANCE_DOMAIN, DISCIPLINE, COMMITTEE] : in|notIn)",
             "schema": {
               "type": "string"
             }
@@ -7457,6 +7458,432 @@
           }
         ],
         "summary": "Tous les clubs et leur comité de rattachement",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/committees/competitions/{competitionId}": {
+      "get": {
+        "operationId": "AdminCommitteesController_competitionCommittee",
+        "parameters": [
+          {
+            "name": "competitionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionCommitteeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide - Erreur de validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": [
+                        "email must be an email",
+                        "password is required"
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Bad Request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit - Permissions insuffisantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Forbidden resource"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource non trouvée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 404
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource not found"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Not Found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit - La ressource existe déjà",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 409
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource already exists"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Conflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Comité organisateur d'une compétition",
+        "tags": ["admin"]
+      },
+      "put": {
+        "operationId": "AdminCommitteesController_setCompetitionCommittee",
+        "parameters": [
+          {
+            "name": "competitionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitionCommitteeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitionCommitteeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide - Erreur de validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 400
+                    },
+                    "message": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "example": [
+                        "email must be an email",
+                        "password is required"
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Bad Request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit - Permissions insuffisantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Forbidden resource"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource non trouvée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 404
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource not found"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Not Found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflit - La ressource existe déjà",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 409
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource already exists"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Conflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Choisir ou retirer le comité organisateur d'une compétition",
         "tags": ["admin"]
       }
     },
@@ -35151,7 +35578,8 @@
               "COMMITTEE_CREATE",
               "COMMITTEE_UPDATE",
               "COMMITTEE_DELETE",
-              "COMMITTEE_CLUBS_UPDATE"
+              "COMMITTEE_CLUBS_UPDATE",
+              "COMPETITION_COMMITTEE_UPDATE"
             ]
           },
           "targetType": {
@@ -35921,9 +36349,13 @@
           "clubCount": {
             "type": "number",
             "description": "Clubs rattachés directement à ce comité"
+          },
+          "competitionCount": {
+            "type": "number",
+            "description": "Compétitions que ce comité organise"
           }
         },
-        "required": ["id", "name", "parentId", "clubCount"]
+        "required": ["id", "name", "parentId", "clubCount", "competitionCount"]
       },
       "AdminCommitteesDto": {
         "type": "object",
@@ -35959,6 +36391,18 @@
           }
         },
         "required": ["id", "name", "committeeId"]
+      },
+      "CompetitionCommitteeDto": {
+        "type": "object",
+        "properties": {
+          "committeeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Comité organisateur ; null : aucun"
+          }
+        },
+        "required": ["committeeId"]
       },
       "CreateCommitteeDto": {
         "type": "object",

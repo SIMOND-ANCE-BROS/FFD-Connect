@@ -10,6 +10,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import {
   adminCommitteeSelect,
   committeeClubSelect,
+  competitionCommitteeSelect,
   idOnlySelect,
 } from "../utils/prisma-selects";
 import { AdminAuditService } from "./admin-audit.service";
@@ -18,6 +19,7 @@ import type { AuditAction } from "./dto/admin-audit.dto";
 import {
   type AdminCommitteeClubDto,
   type AdminCommitteesDto,
+  type CompetitionCommitteeDto,
   COMMITTEE_CLUBS_MAX,
   type CreateCommitteeDto,
   type UpdateCommitteeDto,
@@ -31,7 +33,7 @@ type Committee = Prisma.CommitteeGetPayload<{
 /** 18 regions and about a hundred departments: a safety bound. */
 const COMMITTEES_MAX = 300;
 const NOT_EMPTY =
-  "Des clubs ou des comités départementaux sont rattachés à ce comité : déplacez-les avant de le supprimer.";
+  "Des clubs, des compétitions ou des comités départementaux sont rattachés à ce comité : déplacez-les avant de le supprimer.";
 
 /**
  * Regional and departmental committees and the clubs attached to them (#649).
@@ -56,6 +58,7 @@ export class AdminCommitteesService {
       committees: committees.map(({ _count, ...c }) => ({
         ...c,
         clubCount: _count.clubs,
+        competitionCount: _count.organizedCompetitions,
       })),
       unattachedClubCount,
     };
@@ -68,6 +71,40 @@ export class AdminCommitteesService {
       orderBy: { name: "asc" },
       take: COMMITTEE_CLUBS_MAX,
     });
+  }
+
+  async competitionCommittee(
+    competitionId: string,
+  ): Promise<CompetitionCommitteeDto> {
+    const current = await this.organizerOf(this.prisma, competitionId);
+    return { committeeId: current?.id ?? null };
+  }
+
+  /** Label only: it gives no right on the competition to anyone. */
+  async setCompetitionCommittee(
+    actorId: string,
+    competitionId: string,
+    committeeId: string | null,
+  ): Promise<CompetitionCommitteeDto> {
+    await this.write(async (tx, committees) => {
+      const next = committeeId ? this.find(committees, committeeId) : null;
+      const current = await this.organizerOf(tx, competitionId);
+      if (current?.id === next?.id) return;
+      await tx.competition.update({
+        where: { id: competitionId },
+        data: { organizerCommitteeId: committeeId },
+        select: idOnlySelect,
+      });
+      await this.audit.record(tx, {
+        actorId,
+        action: "COMPETITION_COMMITTEE_UPDATE",
+        targetType: "COMPETITION",
+        targetId: competitionId,
+        before: { committeeName: current?.name ?? null },
+        after: { committeeName: next?.name ?? null },
+      });
+    });
+    return { committeeId };
   }
 
   create(actorId: string, dto: CreateCommitteeDto) {
@@ -135,7 +172,10 @@ export class AdminCommitteesService {
   delete(actorId: string, id: string) {
     return this.write(async (tx, committees) => {
       const { name, _count } = this.find(committees, id);
-      if (_count.clubs > 0 || committees.some((c) => c.parentId === id)) {
+      if (
+        _count.clubs + _count.organizedCompetitions > 0 ||
+        committees.some((c) => c.parentId === id)
+      ) {
         throw new ConflictException(NOT_EMPTY);
       }
       await tx.committee.delete({ where: { id }, select: idOnlySelect });
@@ -218,6 +258,15 @@ export class AdminCommitteesService {
       }
       throw error;
     }
+  }
+
+  private async organizerOf(db: Tx | PrismaService, competitionId: string) {
+    const competition = await db.competition.findUnique({
+      where: { id: competitionId },
+      select: competitionCommitteeSelect,
+    });
+    if (!competition) throw new NotFoundException("Compétition introuvable");
+    return competition.organizerCommittee;
   }
 
   private read(db: Tx | PrismaService): Promise<Committee[]> {

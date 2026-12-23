@@ -35,4 +35,5 @@ export const ACTION_LABELS: Record<AuditLogEntryDto['action'], string> = {
   COMMITTEE_UPDATE: 'Modification de comité',
   COMMITTEE_DELETE: 'Suppression de comité',
   COMMITTEE_CLUBS_UPDATE: "Clubs d'un comité",
+  COMPETITION_COMMITTEE_UPDATE: "Comité organisateur d'une compétition",
 };

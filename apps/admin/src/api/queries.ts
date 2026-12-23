@@ -9,6 +9,7 @@ import {
   adminControllerListUsers,
   adminControllerReferenceData,
   adminCommitteesControllerClubs,
+  adminCommitteesControllerCompetitionCommittee,
   adminCommitteesControllerList,
   adminDisciplinesControllerGetCatalog,
   adminLicenseRenewalsControllerDetail,
@@ -110,6 +111,14 @@ export const committeeClubsQuery = queryOptions({
   queryKey: ['admin', 'committee-clubs'],
   queryFn: () => unwrap(adminCommitteesControllerClubs()),
 });
+
+/** Committee that organises a competition (#649). */
+export const competitionCommitteeQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['admin', 'competitions', 'committee', id],
+    queryFn: () =>
+      unwrap(adminCommitteesControllerCompetitionCommittee({ path: { competitionId: id } })),
+  });
 
 /** Dances of the catalog with their tempo rules (#1028), in display order. */
 export const dancesQuery = queryOptions({
