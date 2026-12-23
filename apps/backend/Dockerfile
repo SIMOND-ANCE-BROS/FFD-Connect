@@ -72,6 +72,19 @@ WORKDIR /app/out
 RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" \
     pnpm exec prisma generate --schema=./prisma/schema
 
+# Drop files nothing reads at runtime: the image is pulled and unpacked at every
+# scale-from-zero wake, so its size is waiting time for the user.
+# - source maps, type declarations and Markdown docs of the dependencies;
+# - the glibc ffmpeg binary (unusable on Alpine, FFMPEG_PATH is set below);
+# - Prisma query compilers of the databases we do not use (the generated client
+#   carries its own PostgreSQL one).
+# package.json and licence files stay: docker-build-check reads the former.
+RUN find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' \
+      -o -name '*.d.cts' -o -name '*.md' \) ! -iname 'licen[cs]e*' ! -iname 'notice*' -delete && \
+    rm -f node_modules/@ffmpeg-installer/*/ffmpeg && \
+    find node_modules/@prisma/client/runtime -type f \( -name '*.sqlserver.*' \
+      -o -name '*.cockroachdb.*' -o -name '*.mysql.*' -o -name '*.sqlite.*' \) -delete
+
 # ================================================================
 # Stage 4 — production: minimal runtime image (backend deps only)
 # ================================================================
@@ -118,11 +131,21 @@ RUN addgroup -S appgroup && adduser -S appuser -G appgroup && \
 # generated client, and a pruned node_modules (backend + shared only).
 COPY --from=deploy --chown=appuser:appgroup /app/out ./
 
+# Compiled code of the app and its dependencies, baked into the image: Node reads
+# it back at boot instead of compiling thousands of files on 0.5 vCPU. Built in
+# this stage and AS THE RUNTIME USER: the cache is keyed by file path, Node
+# version and uid, so one written by root would be ignored. The variables only
+# satisfy env validation while the modules load; they are not kept in the image.
+USER appuser
+ENV NODE_COMPILE_CACHE=/app/compile-cache
+RUN mkdir "$NODE_COMPILE_CACHE" && \
+    DATABASE_URL="postgresql://build:build@localhost:5432/build" \
+    JWT_SECRET="build-time-placeholder-not-a-real-secret" \
+    node dist/scripts/warm-compile-cache.js
+
 # Entrypoint
 COPY --chown=appuser:appgroup --chmod=755 apps/backend/docker-entrypoint.sh /app/docker-entrypoint.sh
 
 EXPOSE 3000
-
-USER appuser
 
 CMD ["/app/docker-entrypoint.sh"]

@@ -163,41 +163,42 @@ async function bootstrap() {
     exclude: [...HEALTH_PREFIX_EXCLUDE, UPLOADS_FALLBACK_PREFIX_EXCLUDE],
   });
 
-  // Swagger/OpenAPI documentation
-  const config = new DocumentBuilder()
-    .setTitle("FFD Connect API")
-    .setDescription(
-      "API pour l'application FFD Connect - Gestion des compétitions de danse",
-    )
-    .setVersion("1.0")
-    .addBearerAuth(
-      {
-        type: "http",
-        scheme: "bearer",
-        bearerFormat: "JWT",
-        name: "JWT",
-        description: "Enter JWT token",
-        in: "header",
-      },
-      "JWT-auth", // This name here is important for matching up with @ApiBearerAuth() in your controller!
-    )
-    .addTag("auth", "Authentification et gestion des utilisateurs")
-    .addTag("competitions", "Gestion des compétitions")
-    .addTag(
-      "disciplines",
-      "Référentiel des domaines de danse et des disciplines",
-    )
-    .addTag("licenses", "Gestion des licences")
-    .addTag("tracks", "Gestion des musiques")
-    .addTag("users", "Gestion des utilisateurs")
-    .addTag("reports", "Rapports et signalements")
-    .addTag("notifications", "Notifications")
-    .addTag("wdsf", "Intégration WDSF")
-    .addTag("tts", "Text-to-Speech")
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
+  // Swagger/OpenAPI documentation: never exposed in production. Not built there
+  // either, it would only slow down every scale-from-zero wake.
   if (!isProduction) {
+    const config = new DocumentBuilder()
+      .setTitle("FFD Connect API")
+      .setDescription(
+        "API pour l'application FFD Connect - Gestion des compétitions de danse",
+      )
+      .setVersion("1.0")
+      .addBearerAuth(
+        {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+          name: "JWT",
+          description: "Enter JWT token",
+          in: "header",
+        },
+        "JWT-auth", // This name here is important for matching up with @ApiBearerAuth() in your controller!
+      )
+      .addTag("auth", "Authentification et gestion des utilisateurs")
+      .addTag("competitions", "Gestion des compétitions")
+      .addTag(
+        "disciplines",
+        "Référentiel des domaines de danse et des disciplines",
+      )
+      .addTag("licenses", "Gestion des licences")
+      .addTag("tracks", "Gestion des musiques")
+      .addTag("users", "Gestion des utilisateurs")
+      .addTag("reports", "Rapports et signalements")
+      .addTag("notifications", "Notifications")
+      .addTag("wdsf", "Intégration WDSF")
+      .addTag("tts", "Text-to-Speech")
+      .build();
+
+    const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup("api", app, document, {
       swaggerOptions: {
         persistAuthorization: true,
