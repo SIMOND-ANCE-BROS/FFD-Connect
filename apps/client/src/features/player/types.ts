@@ -33,20 +33,11 @@ export enum State {
 
 export enum Capability {
   Play = "CAPABILITY_PLAY",
-  PlayFromId = "CAPABILITY_PLAY_FROM_ID",
-  PlayFromSearch = "CAPABILITY_PLAY_FROM_SEARCH",
   Pause = "CAPABILITY_PAUSE",
   Stop = "CAPABILITY_STOP",
   SeekTo = "CAPABILITY_SEEK_TO",
-  Skip = "CAPABILITY_SKIP",
   SkipToNext = "CAPABILITY_SKIP_TO_NEXT",
   SkipToPrevious = "CAPABILITY_SKIP_TO_PREVIOUS",
-  JumpForward = "CAPABILITY_JUMP_FORWARD",
-  JumpBackward = "CAPABILITY_JUMP_BACKWARD",
-  SetRating = "CAPABILITY_SET_RATING",
-  Like = "CAPABILITY_LIKE",
-  Dislike = "CAPABILITY_DISLIKE",
-  Bookmark = "CAPABILITY_BOOKMARK",
 }
 
 export enum Event {
@@ -81,18 +72,7 @@ export enum RepeatMode {
 }
 
 export enum PitchAlgorithm {
-  Linear = "PITCH_ALGORITHM_LINEAR",
   Music = "PITCH_ALGORITHM_MUSIC",
-  Voice = "PITCH_ALGORITHM_VOICE",
-}
-
-export enum RatingType {
-  Heart = "RATING_HEART",
-  ThumbsUpDown = "RATING_THUMBS_UP_DOWN",
-  ThreeStars = "RATING_3_STARS",
-  FourStars = "RATING_4_STARS",
-  FiveStars = "RATING_5_STARS",
-  Percentage = "RATING_PERCENTAGE",
 }
 
 export interface TrackMetadata {
@@ -180,10 +160,4 @@ export interface PlaybackErrorEvent {
 
 export interface RemoteSeekEvent {
   position: number;
-}
-
-export enum AppKilledPlaybackBehavior {
-  ContinuePlayback = "continue-playback",
-  PausePlayback = "pause-playback",
-  StopPlaybackAndRemoveNotification = "stop-playback-and-remove-notification",
 }

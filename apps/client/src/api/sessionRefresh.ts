@@ -15,7 +15,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
 
-import { API_TIMEOUT_MS, API_URL } from "../config";
+import { API_TIMEOUT_MS, BACKEND_URL } from "../config";
 import {
   devicePreferencesOf,
   loggedOutConfigOf,
@@ -156,7 +156,7 @@ async function performRefresh(): Promise<string | null> {
   try {
     // axios nu (aucun interceptor) → pas de récursion sur le 401 de /auth/refresh.
     const res = await axios.post<RefreshResponse>(
-      `${API_URL}/auth/refresh`,
+      `${BACKEND_URL}/auth/refresh`,
       { refresh_token: refreshToken },
       {
         timeout: API_TIMEOUT_MS,

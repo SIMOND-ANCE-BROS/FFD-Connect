@@ -16,7 +16,7 @@ import { enqueueMutation } from "../offlineQueueStorage";
 import { sessionConfig } from "../../utils/sessionGeneration";
 
 jest.mock("../../config", () => ({
-  API_URL: "http://test.local",
+  BACKEND_URL: "http://test.local",
   API_TIMEOUT_MS: 30000,
   API_RETRY_MAX_RETRIES: 2,
   API_RETRY_INITIAL_DELAY_MS: 1,
