@@ -167,6 +167,15 @@ describe("CareerScreen (MSW)", () => {
   });
 
   describe("without couples in the disciplines (#1026)", () => {
+    const REQUEST = {
+      id: "q1",
+      status: "PENDING_PARTNER",
+      createdAt: "2026-12-01T10:00:00.000Z",
+      partnerLicenseNumber: "FFD-2",
+      partner: null,
+      requester: { firstName: "Léa", lastName: "Martin" },
+      requesterClubName: "Danse Club",
+    };
     beforeEach(() => useCapabilityStore.setState({ capabilities: [] }));
     afterEach(() => useCapabilityStore.setState({ capabilities: null }));
 
@@ -175,6 +184,16 @@ describe("CareerScreen (MSW)", () => {
       const screen = await render(<CareerScreen {...props} />);
       expect(screen.getByText("Carrière")).toBeTruthy();
       expect(screen.queryByText("Partenariats")).toBeNull();
+    });
+
+    it.each(["sent", "received"])("shows a request %s", async (side) => {
+      const requests = { sent: [], received: [], [side]: [REQUEST] };
+      usePartnerRequests.mockReturnValue(
+        makePartnerRequestsState({ requests }),
+      );
+      useCareerLogic.mockReturnValue(makeCareerState({ partnerships: [] }));
+      const screen = await render(<CareerScreen {...props} />);
+      expect(screen.getByText("Partenariats")).toBeTruthy();
     });
 
     it("keeps existing partnerships visible", async () => {
@@ -527,6 +546,17 @@ describe("CareerScreen (MSW)", () => {
     expect(
       getByText("Léa Martin (Danse Club) souhaite former un couple avec vous"),
     ).toBeTruthy();
+  });
+
+  it("recharge les demandes de couple après un échec", async () => {
+    useCareerLogic.mockReturnValue(makeCareerState());
+    const refetch = jest.fn().mockRejectedValue(new Error("offline"));
+    usePartnerRequests.mockReturnValue(
+      makePartnerRequestsState({ isError: true, refetch }),
+    );
+    const { getByTestId } = await render(<CareerScreen {...props} />);
+    await fireEvent.press(getByTestId("partner-requests-retry"));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it("recharge aussi les demandes de couple au pull-to-refresh", async () => {
