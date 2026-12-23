@@ -114,6 +114,30 @@ describe("SettingsClubDisciplinesSection (#1025)", () => {
     ).toBe(false);
   });
 
+  it("shows a generic message for an unexpected failure", async () => {
+    setMine.mockRejectedValue(new Error("boom"));
+    const screen = await renderSection();
+    await fireEvent.press(
+      await screen.findByTestId("settings-club-discipline-STANDARD"),
+    );
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(
+        "Erreur",
+        "Impossible d'enregistrer les disciplines du club.",
+      ),
+    );
+  });
+
+  it("removes a discipline when another one stays", async () => {
+    getMine.mockResolvedValue(mine(LATIN, STANDARD));
+    setMine.mockResolvedValue(mine(STANDARD));
+    const screen = await renderSection();
+    await fireEvent.press(
+      await screen.findByTestId("settings-club-discipline-LATIN"),
+    );
+    await waitFor(() => expect(setMine).toHaveBeenCalledWith(["STANDARD"]));
+  });
+
   it("stays hidden when the server does not know the disciplines", async () => {
     getMine.mockResolvedValue(null);
     const screen = await renderSection();
