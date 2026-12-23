@@ -133,7 +133,7 @@ export const WdsfEventScreen = ({ route, navigation }: Props) => {
                 </TouchableOpacity>
               ) : null}
             </View>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           <WdsfStatusView
