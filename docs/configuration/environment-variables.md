@@ -284,12 +284,15 @@ Stockage sans état des pistes audio et des certificats de licence.
 ### `BETA_AUTO_LICENSE` (staging uniquement)
 
 Seule la valeur exacte `"true"` l'active ; absente ou toute autre valeur = comportement normal
-(numéro inconnu → 404). Une fois activé, `POST /auth/register` crée à la volée, dans la même
+(numéro inconnu → 404, licence rattachée sur preuve). Une fois activé, `POST /auth/register` crée à la volée, dans la même
 transaction que le compte, une licence pour un numéro inconnu (catégorie « Non renseignée », club
 fictif « Club bêta-test (licence auto-créée) », validité 1 an), afin que les bêta-testeurs puissent
-s'inscrire sans que leur numéro ait été pré-seedé (`scripts/seed-beta-testers.ts`). Les licences
-existantes gardent leurs contrôles (déjà rattachée → 409, expirée → 400) ; deux inscriptions
-concurrentes sur le même numéro → 409.
+s'inscrire sans que leur numéro ait été pré-seedé (`scripts/seed-beta-testers.ts`). Une
+licence existante que personne n'a jamais eue est rattachée de la même façon. **C'est une exception
+à la preuve de licence** (ADR-0027) : sans cette variable, l'inscription ne rattache jamais de
+licence, elle demande l'attestation. Une licence déjà rattachée ou libérée par la suppression d'un
+compte n'est jamais donnée à l'inscription, même avec la variable : il faut l'attestation et la
+décision d'un administrateur. Licence expirée → 400.
 
 La discipline d'un bêta-testeur est inconnue : licences pré-seedées et auto-créées portent la
 catégorie « Non renseignée », qui n'est pas une discipline, et l'inscription laisse alors la

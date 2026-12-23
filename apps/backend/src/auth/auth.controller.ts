@@ -72,7 +72,7 @@ export class AuthController {
   @ApiOperation({
     summary: "Inscription avec vérification de licence FFD",
     description:
-      "Crée un compte utilisateur en vérifiant que le numéro de licence FFD existe, est valide, n'est pas déjà associé à un compte et n'a pas été libérée par la suppression d'un compte (#897).",
+      "Crée un compte utilisateur en vérifiant que le numéro de licence FFD existe et est valide. La licence n'est rattachée qu'une fois prouvée (POST /licenses/claim, #987) : `user.licenseNumber` est absent d'ici là.",
   })
   @ApiBody({ type: RegisterDto })
   @ApiResponse({
@@ -90,7 +90,7 @@ export class AuthController {
   @ApiResponse({
     status: 409,
     description:
-      "Email déjà utilisé, ou licence non rattachable (déjà associée à un compte, ou libérée par la suppression d'un compte, #897 : même réponse dans les deux cas)",
+      "Email déjà utilisé, ou, sans `canProveLicence`, licence non rattachable (déjà associée à un compte, ou libérée par la suppression d'un compte, #897 : même réponse dans les deux cas)",
   })
   async register(
     @Body() body: RegisterDto,
@@ -101,6 +101,7 @@ export class AuthController {
       body.licenseNumber,
       body.lastName,
       body.firstName,
+      { canProveLicence: body.canProveLicence === true },
     );
     // Minor (#61): the parent's address of the sign-up form gets the consent
     // link. Best effort, and ignored for an adult account.

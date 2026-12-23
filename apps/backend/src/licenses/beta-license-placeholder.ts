@@ -30,3 +30,16 @@ export const LEGACY_BETA_LICENSE_CATEGORY = "Ten Dance";
 /** Club name of the licences auto-created under BETA_AUTO_LICENSE. */
 export const BETA_AUTO_LICENSE_CLUB_NAME =
   "Club bêta-test (licence auto-créée)";
+
+/** Validity of a licence auto-created under BETA_AUTO_LICENSE. */
+const BETA_AUTO_LICENSE_VALIDITY_MS = 365 * 24 * 60 * 60 * 1000;
+
+/** Licence created for an unknown number under BETA_AUTO_LICENSE (staging). */
+export function betaAutoLicence(number: string, now: Date = new Date()) {
+  return {
+    number,
+    validUntil: new Date(now.getTime() + BETA_AUTO_LICENSE_VALIDITY_MS),
+    category: BETA_LICENSE_PLACEHOLDER_CATEGORY,
+    clubName: BETA_AUTO_LICENSE_CLUB_NAME,
+  };
+}

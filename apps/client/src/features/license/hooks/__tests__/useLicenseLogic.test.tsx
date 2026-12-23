@@ -1030,6 +1030,27 @@ describe("useLicenseLogic", () => {
       );
     });
 
+    it("shows no card to a licensee whose licence is not linked yet (#987)", async () => {
+      mockAuthRepository.getAuthConfig.mockResolvedValue({
+        role: "LICENSEE",
+        roles: ["LICENSEE"],
+        isLoggedIn: true,
+        username: "eva@test.com",
+        hasWdsfLicense: false,
+      });
+      mockAuthRepository.getProfile.mockResolvedValue({
+        firstName: "Eva",
+        lastName: "Martin",
+        role: "LICENSEE",
+        license: null,
+      });
+      const { result } = await renderHook(() => useLicenseLogic());
+      await waitFor(() =>
+        expect(result.current.state.awaitsLicence).toBe(true),
+      );
+      expect(result.current.state.listItems).toEqual([]);
+    });
+
     it("a STAFF-only account keeps the account card alone", async () => {
       mockAuthRepository.getAuthConfig.mockResolvedValue({
         role: "STAFF",

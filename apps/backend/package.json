@@ -20,7 +20,7 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand --forceExit",
-    "test:integration": "jest --config ./test/jest-integration.json --runInBand --forceExit",
+    "test:integration": "jest --config ./test/jest-integration.json --forceExit",
     "test:db:prepare": "tsx scripts/prepare-test-db.ts",
     "migrate": "prisma migrate dev",
     "seed:e2e": "tsx prisma/seed-e2e.ts",

@@ -10,6 +10,12 @@ import axios from "axios";
 import * as fs from "fs";
 
 import { CircuitBreakerService } from "../common/circuit-breaker/circuit-breaker.service";
+import {
+  type LicenseProofExpectation,
+  type LicenseProofMatch,
+  matchLicenseProofText,
+  NO_LICENSE_PROOF_MATCH,
+} from "./license-proof-match.util";
 import { withTimeout } from "./timeout.utils";
 
 /** Décrit la source de l'image pour les logs (mode mock) sans exposer le contenu. */
@@ -119,6 +125,39 @@ export class OcrService implements OnModuleInit {
         error instanceof Error ? error.stack : "Unknown error";
       this.logger.error("OCR failed", errorMessage);
       return {};
+    }
+  }
+
+  /**
+   * Does a licence attestation carry this number and this name (#987)? Only
+   * the two answers leave this method, never the text read.
+   *
+   * Never throws: an attestation that cannot be read (service down, circuit
+   * open, no OCR configured) matches nothing, and a person decides instead.
+   */
+  async matchLicenseProof(
+    image: Buffer,
+    expected: LicenseProofExpectation,
+  ): Promise<LicenseProofMatch> {
+    if (!this.endpoint) {
+      this.logger.log(`[MOCK] OCR licence proof (${describe(image)})`);
+      return NO_LICENSE_PROOF_MATCH;
+    }
+    try {
+      const text = await this.circuitBreakerService.fire("azure-vision", () =>
+        withTimeout(this.detectText(image), 15_000, "Vision.read (proof)"),
+      );
+      const match = matchLicenseProofText(text, expected);
+      this.logger.log(
+        `OCR licence proof: number=${match.numberMatches}, name=${match.nameMatches}`,
+      );
+      return match;
+    } catch (error) {
+      this.logger.error(
+        "OCR licence proof failed",
+        error instanceof Error ? error.stack : "Unknown error",
+      );
+      return NO_LICENSE_PROOF_MATCH;
     }
   }
 

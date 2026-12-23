@@ -32,6 +32,12 @@ describe("queryClient — persistance et déconnexion", () => {
     );
   });
 
+  it("ne persiste jamais l'état de la preuve de licence (#987)", async () => {
+    expect(shouldPersistQuery(await seed(["license-claim", "self"]))).toBe(
+      false,
+    );
+  });
+
   it("ne persiste jamais l'état de l'accord parental (#61)", async () => {
     expect(shouldPersistQuery(await seed(["parental-consent", "self"]))).toBe(
       false,

@@ -14,25 +14,18 @@ import * as bcrypt from "bcrypt";
 import { extractBirthDateFromLicenseNumber } from "../common/birth-date/license-birth-date.util";
 import { normalizeDiscipline } from "../common/competition-level";
 import { syncUserDisciplines } from "../disciplines/user-disciplines.sync";
-import {
-  BETA_AUTO_LICENSE_CLUB_NAME,
-  BETA_LICENSE_PLACEHOLDER_CATEGORY,
-} from "../licenses/beta-license-placeholder";
+import { assessLegalAge } from "../common/birth-date/legal-age.util";
+import { betaAutoLicence } from "../licenses/beta-license-placeholder";
 import { isLicenseExpired } from "../licenses/license-expiry";
-import { normalizeLicenseNumber } from "../licenses/license-number.util";
+import { isReleasedLicence } from "../licenses/license-release";
 import { linkUnclaimedLicence } from "../licenses/license-relink";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   accountStatusSelect,
-  erasedResultIdentitySelect,
   idOnlySelect,
   licenseClaimSelect,
   licenseIdSelect,
 } from "../utils/prisma-selects";
-import {
-  erasedLicenceFingerprint,
-  resultsPseudonymisationKey,
-} from "../utils/results-pseudonym";
 import {
   ACCOUNT_DISABLED_MESSAGE,
   AccountStatusFields,
@@ -55,18 +48,11 @@ import { PRIVACY_POLICY_VERSION } from "../privacy-policy/privacy-policy-version
 const BCRYPT_ROUNDS = 12;
 
 /**
- * Licenses auto-created under BETA_AUTO_LICENSE (staging only) carry the same
- * placeholders as scripts/seed-beta-testers.ts (see beta-license-placeholder):
- * an unknown discipline — never "Ten Dance" (#555) — and a visible fake club.
- */
-const BETA_AUTO_LICENSE_VALIDITY_MS = 365 * 24 * 60 * 60 * 1000;
-
-/**
  * Registration refused because the licence cannot be claimed (409): linked to
  * an account, or released by an account since deleted (#897). ONE answer for
  * both, so a registration attempt never reveals that a licensee deleted their
- * account; the reason is only logged, by licence id. Step 2 (#987) adds a
- * verified recourse for a released licence; until then, support.
+ * account; the reason is only logged, by licence id. Only answered to an app
+ * that cannot ask for a proof (#987): the others get an account to prove it.
  */
 export const LICENCE_NOT_CLAIMABLE_MESSAGE =
   "Cette licence ne peut pas être rattachée à un nouveau compte. Contactez le support.";
@@ -102,28 +88,6 @@ export class AuthService {
     private authTokenService: AuthTokenService,
     private configService: ConfigService,
   ) {}
-
-  /**
-   * A licence was held by an account since deleted (#897): marked at the
-   * deletion (`releasedAt`, since #897), or — for deletions before it — its
-   * number's keyed fingerprint is in `ErasedResultIdentity` (#652, written
-   * only when the pseudonymisation key is configured). Never true for a
-   * licence no account ever held (federation import, staging seeds).
-   */
-  private async isReleasedLicence(licence: {
-    number: string;
-    releasedAt: Date | null;
-  }): Promise<boolean> {
-    if (licence.releasedAt) return true;
-    const key = resultsPseudonymisationKey(this.configService);
-    const number = normalizeLicenseNumber(licence.number);
-    if (!key || !number) return false;
-    const erased = await this.prisma.erasedResultIdentity.findUnique({
-      where: { fingerprint: erasedLicenceFingerprint(key, number) },
-      select: erasedResultIdentitySelect,
-    });
-    return erased !== null;
-  }
 
   /**
    * 409 with the single "not claimable" answer (#897). The reason (linked /
@@ -280,6 +244,7 @@ export class AuthService {
     licenseNumber: string,
     lastName: string,
     firstName = "",
+    { canProveLicence = false }: { canProveLicence?: boolean } = {},
   ): Promise<LoginResponse> {
     // 1. Validate password policy
     const passwordCheck = PasswordValidator.validate(password);
@@ -324,23 +289,28 @@ export class AuthService {
     // id === null marks a license to auto-create (only reachable with the flag on).
     const license = existingLicense ?? {
       id: null,
-      number: trimmedLicenseNumber,
-      validUntil: new Date(Date.now() + BETA_AUTO_LICENSE_VALIDITY_MS),
-      category: BETA_LICENSE_PLACEHOLDER_CATEGORY,
-      clubName: BETA_AUTO_LICENSE_CLUB_NAME,
+      ...betaAutoLicence(trimmedLicenseNumber),
       userId: null,
       releasedAt: null,
     };
 
-    // 5. Check license not already linked to an account, nor released by an
-    // account since deleted (#897): its number alone no longer links it. A
-    // licence to auto-create (id === null) was never held: unchanged.
-    if (license.userId) {
-      this.refuseUnclaimableLicence(license.id, "linked");
+    // 5. A licence linked to an account, or released by one since deleted
+    // (#897), is never linked here. The app that can ask for a proof (#987)
+    // opens the account and lets its holder prove the licence; an older one
+    // gets the refusal it knows.
+    const refusal = license.userId
+      ? "linked"
+      : license.id !== null &&
+          (await isReleasedLicence(this.prisma, this.configService, license))
+        ? "released"
+        : null;
+    if (refusal && !canProveLicence) {
+      this.refuseUnclaimableLicence(license.id, refusal);
     }
-    if (license.id !== null && (await this.isReleasedLicence(license))) {
-      this.refuseUnclaimableLicence(license.id, "released");
-    }
+    // Knowing a number proves nothing (#987, ADR-0027): the licence is linked
+    // once proven. Only staging (BETA_AUTO_LICENSE) still links at once a
+    // licence no account ever held, its testers having no real one.
+    const linkNow = !refusal && this.isBetaAutoLicenseEnabled();
 
     // 6. Check license validity (valid through its whole Paris day, #384)
     if (isLicenseExpired(license.validUntil)) {
@@ -356,7 +326,13 @@ export class AuthService {
     // number is the authoritative source — it comes from the FFD, not from the
     // registrant. When it does not encode a usable date the column stays null,
     // which means "unknown" and must never be read as "of age" (see #61 / #23).
-    const birthDate = extractBirthDateFromLicenseNumber(license.number);
+    // Before the proof (#987) only a minor's date is kept: it protects the
+    // account, while an adult's would grant rights nobody checked.
+    const numberBirthDate = extractBirthDateFromLicenseNumber(license.number);
+    const birthDate =
+      linkNow || assessLegalAge(numberBirthDate).status === "MINOR"
+        ? numberBirthDate
+        : null;
 
     // 8. Create user + link license in a transaction
     const user = await this.prisma.$transaction(async (tx) => {
@@ -368,11 +344,11 @@ export class AuthService {
             firstName: firstName.trim(),
             lastName: lastName.trim(),
             role: "LICENSEE",
-            clubName: license.clubName,
+            clubName: linkNow ? license.clubName : null,
             // Declared discipline only when the licence carries a real one:
             // a placeholder (beta licences) or unknown value leaves the profile
             // empty (= unknown) rather than declaring "Ten Dance" (#555).
-            category: normalizeDiscipline(license.category),
+            category: linkNow ? normalizeDiscipline(license.category) : null,
             birthDate,
             // Signs up under the current policy (linked from the sign-up
             // form): no "policy updated" notice right after (#734).
@@ -407,6 +383,14 @@ export class AuthService {
 
       // Dual write of the declared discipline (#1023, ADR-0026 step 2).
       if (newUser.category) await syncUserDisciplines(tx, newUser.id);
+
+      if (!linkNow) {
+        await tx.licenseClaim.create({
+          data: { userId: newUser.id, licenseNumber: license.number },
+          select: idOnlySelect,
+        });
+        return { ...newUser, license: null };
+      }
 
       if (license.id === null) {
         try {
@@ -443,7 +427,7 @@ export class AuthService {
       return { ...newUser, license: { number: license.number } };
     });
 
-    if (license.id === null) {
+    if (linkNow && license.id === null) {
       // The account id, never the licence number: it identifies a person
       // and the FFD publishes it next to their name (RGPD, #529).
       this.logger.log(
@@ -459,13 +443,14 @@ export class AuthService {
       {
         userId: user.id,
         birthDateResolved: birthDate !== null,
+        licenceLinked: linkNow,
       },
-      "New user registered via license verification",
+      "New user registered",
     );
 
     // 9. Generate tokens and return
     return this.login(
-      user as Omit<User, "password"> & { license: { number: string } },
+      user as Omit<User, "password"> & { license: { number: string } | null },
     );
   }
 

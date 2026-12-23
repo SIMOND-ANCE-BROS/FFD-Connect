@@ -172,9 +172,10 @@ export const NOTIFICATION_CATALOG: Readonly<
     // LicenseRenewalNotificationService.notifyToReview queries
     // `withActiveRole(ADMIN)`.
     roles: [UserRole.ADMIN],
-    label: "Renouvellements de licence à vérifier",
+    // Also the licence proofs to review (LicenseClaimNotificationService, #987).
+    label: "Demandes de licence à vérifier",
     description:
-      "Quand un licencié soumet une demande de renouvellement de licence qui attend votre vérification (réservé aux administrateurs).",
+      "Quand un renouvellement ou une preuve de licence attend votre vérification (réservé aux administrateurs).",
   },
 
   // ── Concerne directement l'utilisateur → activé par défaut (opt-out) ───────
@@ -195,9 +196,10 @@ export const NOTIFICATION_CATALOG: Readonly<
     // Recipient = `request.userId`, no role filter: any account may renew
     // its licence.
     roles: ALL_ROLES,
-    label: "Mon renouvellement de licence",
+    // Also the decision on a licence proof (#987).
+    label: "Mes demandes de licence",
     description:
-      "Quand un administrateur approuve ou refuse votre demande de renouvellement de licence.",
+      "Quand un administrateur approuve ou refuse votre renouvellement ou votre preuve de licence.",
   },
 
   // ── Announcements (#648, #646) ──────────────────────────────────────────

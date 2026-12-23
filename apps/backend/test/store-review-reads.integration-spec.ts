@@ -39,6 +39,8 @@ const EXPECTED_ALLOWLIST = [
   // Public catalog of dance domains and disciplines, no personal data (#1022).
   "GET disciplines",
   "GET disciplines/me/capabilities",
+  // The reviewer's own licence request (#987).
+  "GET licenses/claim",
   "GET licenses/my",
   "GET licenses/my/entry-qr",
   "GET licenses/renewal/my",
@@ -242,6 +244,7 @@ describe("Store-review read allowlist (integration, real DB)", () => {
     "/competitions/user/registrations",
     "/disciplines",
     "/disciplines/me/capabilities",
+    "/licenses/claim",
     "/licenses/my",
     "/licenses/my/entry-qr",
     "/licenses/renewal/my",

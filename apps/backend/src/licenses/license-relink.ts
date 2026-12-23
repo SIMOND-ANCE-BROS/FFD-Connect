@@ -38,14 +38,48 @@ export async function linkUnclaimedLicence(
   licenceId: string,
   userId: string,
 ): Promise<string | null> {
+  return relink(
+    tx,
+    { id: licenceId, userId: null, releasedAt: null },
+    { userId },
+  );
+}
+
+/**
+ * Links a licence after a staff decision on a proof of holding (#987): also a
+ * licence released by a deleted account (#897), or taken over from the account
+ * that holds it. `expectedHolderId` is the holder the staff member saw: when it
+ * changed meanwhile, nothing is written and null is returned (409).
+ *
+ * Same new licence id as {@link linkUnclaimedLicence}: every QR code and Wallet
+ * pass of the previous holder stops designating a valid licence.
+ */
+export async function linkProvenLicence(
+  tx: LicenceLinkWriter,
+  licenceId: string,
+  expectedHolderId: string | null,
+  userId: string,
+): Promise<string | null> {
+  return relink(
+    tx,
+    { id: licenceId, userId: expectedHolderId },
+    { userId, releasedAt: null },
+  );
+}
+
+async function relink(
+  tx: LicenceLinkWriter,
+  where: { id: string; userId: string | null; releasedAt?: null },
+  data: { userId: string; releasedAt?: null },
+): Promise<string | null> {
   const newId = randomUUID();
   const { count } = await tx.license.updateMany({
-    where: { id: licenceId, userId: null, releasedAt: null },
-    data: { id: newId, userId },
+    where,
+    data: { id: newId, ...data },
   });
   if (count === 0) return null;
   await tx.retiredLicenseNumber.updateMany({
-    where: { licenseId: licenceId },
+    where: { licenseId: where.id },
     data: { licenseId: newId },
   });
   return newId;

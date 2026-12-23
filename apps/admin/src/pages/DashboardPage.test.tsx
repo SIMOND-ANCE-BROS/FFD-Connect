@@ -68,11 +68,13 @@ const entry = (over: Partial<AuditLogEntryDto>): AuditLogEntryDto => ({
 
 function mockApi({
   pending = 0,
+  claims = 0,
   renewals = 0,
   audit = [entry({})],
   statsError = false,
 }: {
   pending?: number;
+  claims?: number;
   renewals?: number;
   audit?: AuditLogEntryDto[];
   statsError?: boolean;
@@ -83,6 +85,10 @@ function mockApi({
   } as never);
   vi.spyOn(sdk, 'adminLicenseRenewalsControllerList').mockResolvedValue({
     data: { data: [], meta: { total: renewals, skip: 0, take: 1, hasMore: false } },
+    error: undefined,
+  } as never);
+  vi.spyOn(sdk, 'adminLicenseClaimsControllerList').mockResolvedValue({
+    data: { data: [], meta: { total: claims, skip: 0, take: 1, hasMore: false } },
     error: undefined,
   } as never);
   const statsSpy = vi
@@ -132,12 +138,15 @@ describe('DashboardPage', () => {
   });
 
   it('links each queue to its page, with what waits for a decision', async () => {
-    mockApi({ pending: 3, renewals: 0 });
+    mockApi({ pending: 3, claims: 2, renewals: 0 });
     renderPage();
     const corrections = screen.getByRole('link', { name: /^Propositions de correction/ });
     expect(corrections).toHaveAttribute('href', '/moderation');
     expect(await within(corrections).findByText('3')).toBeInTheDocument();
     expect(within(corrections).getByText('En attente de décision')).toBeInTheDocument();
+    const claims = screen.getByRole('link', { name: /^Preuves de licence/ });
+    expect(claims).toHaveAttribute('href', '/license-claims');
+    expect(await within(claims).findByText('2')).toBeInTheDocument();
     const renewals = screen.getByRole('link', { name: /^Renouvellements de licence/ });
     expect(renewals).toHaveAttribute('href', '/license-renewals');
     expect(await within(renewals).findByText('Rien à traiter')).toBeInTheDocument();

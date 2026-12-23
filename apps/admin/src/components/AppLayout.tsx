@@ -20,6 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { NavLink as RouterLink, Outlet, useLocation, useNavigate } from 'react-router';
 import {
+  pendingClaimsCountQuery,
   pendingCountQuery,
   pendingRenewalsCountQuery,
   topTurnierStatusQuery,
@@ -28,7 +29,7 @@ import { useSession } from '../session/sessionStore';
 import { signOut } from '../session/sessionSync';
 
 /** Queues whose pending count is shown as a badge in the menu. */
-type Queue = 'moderation' | 'renewals';
+type Queue = 'moderation' | 'claims' | 'renewals';
 
 /** Optional pages, shown only when the API says they are available. */
 type Feature = 'topturnier';
@@ -62,6 +63,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { to: '/moderation', label: 'Modération', queue: 'moderation' },
     ],
   },
+  { to: '/license-claims', label: 'Preuves de licence', queue: 'claims' },
   { to: '/license-renewals', label: 'Renouvellements', queue: 'renewals' },
   { to: '/refunds-due', label: 'Remboursements dus' },
   { to: '/announcements', label: 'Annonces' },
@@ -137,6 +139,8 @@ export function AppLayout() {
   const { refetch } = pending;
   const renewals = useQuery(pendingRenewalsCountQuery);
   const { refetch: refetchRenewals } = renewals;
+  const claims = useQuery(pendingClaimsCountQuery);
+  const { refetch: refetchClaims } = claims;
   // Refreshed on navigation (and invalidated after a decision), never polled:
   // every request wakes the scale-to-zero backend.
   const lastPath = useRef(pathname);
@@ -145,7 +149,8 @@ export function AppLayout() {
     lastPath.current = pathname;
     void refetch();
     void refetchRenewals();
-  }, [pathname, refetch, refetchRenewals]);
+    void refetchClaims();
+  }, [pathname, refetch, refetchRenewals, refetchClaims]);
   // On a phone the menu covers the page: any navigation (link, back button) closes it.
   useEffect(() => {
     closeNav();
@@ -159,6 +164,7 @@ export function AppLayout() {
 
   const counts: Record<Queue, number> = {
     moderation: pending.data?.count ?? 0,
+    claims: claims.data?.count ?? 0,
     renewals: renewals.data?.count ?? 0,
   };
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');

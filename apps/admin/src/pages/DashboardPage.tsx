@@ -18,6 +18,7 @@ import type { AdminStatsDto } from '../api/generated/types.gen';
 import {
   auditQuery,
   pendingCountQuery,
+  pendingClaimsCountQuery,
   pendingRenewalsCountQuery,
   statsQuery,
 } from '../api/queries';
@@ -181,6 +182,7 @@ export function DashboardPage() {
   const firstName = useSession((s) => s.user?.firstName);
   // Same cache entries as the menu badges: no extra request.
   const moderation = useQuery(pendingCountQuery);
+  const claims = useQuery(pendingClaimsCountQuery);
   const renewals = useQuery(pendingRenewalsCountQuery);
   return (
     <Stack gap="xl">
@@ -189,11 +191,16 @@ export function DashboardPage() {
         description={firstName ? `Bonjour ${firstName}` : undefined}
       />
       <Section title="À traiter">
-        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        <SimpleGrid cols={{ base: 1, sm: 3 }}>
           <QueueCard
             to="/moderation"
             label="Propositions de correction"
             count={moderation.isError ? null : moderation.data?.count}
+          />
+          <QueueCard
+            to="/license-claims"
+            label="Preuves de licence"
+            count={claims.isError ? null : claims.data?.count}
           />
           <QueueCard
             to="/license-renewals"

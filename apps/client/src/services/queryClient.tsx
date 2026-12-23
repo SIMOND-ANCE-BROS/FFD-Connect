@@ -125,6 +125,8 @@ const NON_PERSISTED_QUERY_ROOTS: readonly string[] = [
   "track-corrections",
   // Renewal state (#268): tied to a medical certificate, kept in memory only.
   "license-renewal",
+  // Proof of holding (#987): a licence number and why it was refused.
+  "license-claim",
   // Parental consent (#61): carries a parent's (masked) address.
   "parental-consent",
   // WDSF rankings (#1186): names of other people, minors included; a copy on

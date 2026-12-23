@@ -135,6 +135,15 @@ export const RegisterScreen = ({ navigation }: RegisterScreenProps) => {
                     blurOnSubmit={false}
                   />
                 </Pressable>
+                {/* #987: typing a number is no proof of holding it. */}
+                <AppText
+                  variant="caption"
+                  color={currentTheme.textSecondary}
+                  testID="register-license-hint"
+                >
+                  Une photo de votre attestation de licence pourra vous être
+                  demandée ensuite.
+                </AppText>
               </View>
 
               {/* Parent's e-mail — minors only (#61) */}

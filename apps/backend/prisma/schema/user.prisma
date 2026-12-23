@@ -69,6 +69,8 @@ model User {
   license              License?
   licenseRenewalRequests LicenseRenewalRequest[] @relation("LicenseRenewalRequester")
   licenseRenewalsReviewed LicenseRenewalRequest[] @relation("LicenseRenewalsReviewed")
+  licenseClaim           LicenseClaim?  @relation("LicenseClaimant")
+  licenseClaimsReviewed  LicenseClaim[] @relation("LicenseClaimsReviewed")
   walletPassDownloadTokens WalletPassDownloadToken[]
   notifications        Notification[]
   notificationPrefs    NotificationPreference[]

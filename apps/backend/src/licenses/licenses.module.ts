@@ -8,6 +8,13 @@ import { AppleWalletModule } from "./wallet/apple-wallet.module";
 import { OcrService } from "../utils/ocr.service";
 import { HealthDataRetentionService } from "./health-data-retention.service";
 import { AdminLicenseRenewalsController } from "./admin-license-renewals.controller";
+import { AdminLicenseClaimsController } from "./admin-license-claims.controller";
+import { LicenseClaimController } from "./license-claim.controller";
+import { LicenseClaimModerationQueryService } from "./license-claim-moderation.query-service";
+import { LicenseClaimModerationService } from "./license-claim-moderation.service";
+import { LicenseClaimNotificationService } from "./license-claim-notification.service";
+import { LicenseClaimRetentionService } from "./license-claim-retention.service";
+import { LicenseClaimService } from "./license-claim.service";
 import { LicenseRenewalModerationQueryService } from "./license-renewal-moderation.query-service";
 import { LicenseRenewalModerationService } from "./license-renewal-moderation.service";
 import { LicenseRenewalNotificationService } from "./license-renewal-notification.service";
@@ -28,7 +35,9 @@ import { LicensesService } from "./licenses.service";
   ],
   controllers: [
     LicensesController,
+    LicenseClaimController,
     AdminLicenseRenewalsController,
+    AdminLicenseClaimsController,
     EntryQrController,
   ],
   providers: [
@@ -38,6 +47,11 @@ import { LicensesService } from "./licenses.service";
     LicenseRenewalModerationService,
     LicenseRenewalModerationQueryService,
     LicenseRenewalNotificationService,
+    LicenseClaimService,
+    LicenseClaimModerationService,
+    LicenseClaimModerationQueryService,
+    LicenseClaimNotificationService,
+    LicenseClaimRetentionService,
     OcrService,
     HealthDataRetentionService,
   ],

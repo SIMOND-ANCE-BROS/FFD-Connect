@@ -209,6 +209,56 @@ export const licenseClaimSelect = {
   releasedAt: true,
 } as const;
 
+/** Compte qui prouve sa licence (#987) : son nom, et s'il en a déjà une. */
+export const licenseClaimantSelect = {
+  firstName: true,
+  lastName: true,
+  category: true,
+  clubName: true,
+  license: { select: licenseIdSelect },
+} as const;
+
+/** « Ma demande » de rattachement (#987), telle que l'app l'affiche. */
+export const licenseClaimMineSelect = {
+  status: true,
+  licenseNumber: true,
+  submittedAt: true,
+  reviewedAt: true,
+  rejectionReason: true,
+} as const;
+
+/** Export RGPD (#987) : la demande, sans le fichier ni l'identité du staff. */
+export const licenseClaimExportSelect = {
+  ...licenseClaimMineSelect,
+  numberMatches: true,
+  nameMatches: true,
+  decidedAutomatically: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+/** Fichier d'attestation rattaché à une demande (#987), pour l'effacer. */
+export const licenseClaimDocumentSelect = {
+  id: true,
+  documentPath: true,
+} as const;
+
+/** Demande au moment de trancher (#987). */
+export const licenseClaimDecisionSelect = {
+  id: true,
+  userId: true,
+  status: true,
+  licenseNumber: true,
+  documentPath: true,
+  submittedAt: true,
+} as const;
+
+/** Titulaire actuel d'une licence disputée (#987), vu par le staff. */
+export const licenseClaimTargetSelect = {
+  ...licenseClaimSelect,
+  user: { select: { id: true, firstName: true, lastName: true } },
+} as const;
+
 /**
  * Licence et compte rattaché : réparation des licences bêta « placeholder »
  * (#555), qui remet aussi à null la discipline recopiée dans le profil.
@@ -970,6 +1020,27 @@ export const licenseRenewalAdminDetailSelect = {
     select: { id: true, type: true, createdAt: true, ocrData: true },
     orderBy: { type: "asc" },
   },
+} as const;
+
+/** File des preuves de licence (#987) : jamais le nom du fichier. */
+export const licenseClaimAdminListSelect = {
+  id: true,
+  status: true,
+  licenseNumber: true,
+  numberMatches: true,
+  nameMatches: true,
+  submittedAt: true,
+  reviewedAt: true,
+  decidedAutomatically: true,
+  rejectionReason: true,
+  user: { select: userNameSelect },
+  reviewedBy: { select: userNameSelect },
+} as const;
+
+/** Détail d'une preuve : la ligne de la file et la présence du fichier. */
+export const licenseClaimAdminDetailSelect = {
+  ...licenseClaimAdminListSelect,
+  documentPath: true,
 } as const;
 
 /** Historique des demandes d'un utilisateur : statuts et dates uniquement. */
