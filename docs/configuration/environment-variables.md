@@ -131,18 +131,28 @@ managed identity). `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` /
 
 ## WDSF (World DanceSport Federation)
 
-Vérification des licences athlètes. L'API v2 est utilisée en priorité dès que
+Vérification des licences athlètes, calendrier international et classements
+(v2 uniquement pour ces deux derniers : sans `WDSF_API_KEY`, l'onglet
+« International » est indiqué indisponible). L'API v2 est utilisée en priorité dès que
 `WDSF_API_KEY` est défini ; l'API v1 (Basic Auth) ne sert qu'en repli quand la v2
 renvoie 404, ou seule si aucun token v2 n'est configuré. La WDSF retire la v1 deux
 ans après la sortie de la v2 (annonce de décembre 2026). Voir `.env.example`.
 
-| Variable          | Défaut                                       | Rôle                                                     |
-| ----------------- | -------------------------------------------- | -------------------------------------------------------- |
-| `WDSF_API_KEY`    | —                                            | Token API v2 (header `X-WDSF-API-KEY`), voie principale. |
-| `WDSF_USERNAME`   | —                                            | Identifiant Basic Auth (API v1, fallback).               |
-| `WDSF_PASSWORD`   | —                                            | Mot de passe Basic Auth (API v1).                        |
-| `WDSF_API_V1_URL` | `https://services.worlddancesport.org/api/1` | URL de l'API v1 (vide = défaut).                         |
-| `WDSF_API_V2_URL` | `https://api.wdsf.org/api/2`                 | URL de l'API v2 (vide = défaut).                         |
+| Variable           | Défaut                                       | Rôle                                                                                                                |
+| ------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `WDSF_API_KEY`     | —                                            | Token API v2 (header `X-WDSF-API-KEY`), voie principale.                                                            |
+| `WDSF_USERNAME`    | —                                            | Identifiant Basic Auth (API v1, fallback).                                                                          |
+| `WDSF_PASSWORD`    | —                                            | Mot de passe Basic Auth (API v1).                                                                                   |
+| `WDSF_API_V1_URL`  | `https://services.worlddancesport.org/api/1` | URL de l'API v1 (vide = défaut).                                                                                    |
+| `WDSF_API_V2_URL`  | `https://api.wdsf.org/api/2`                 | URL de l'API v2 (vide = défaut).                                                                                    |
+| `WDSF_HIDDEN_MINS` | —                                            | Numéros MIN (séparés par des virgules) des danseurs à ne pas nommer dans les classements WDSF (droit d'opposition). |
+
+`WDSF_HIDDEN_MINS` désigne des personnes : c'est une donnée personnelle, à
+stocker comme un secret (Key Vault), jamais en clair dans la configuration ni
+dans une issue. Pour traiter une opposition : retrouver le numéro MIN de la
+personne sur son profil WDSF, l'ajouter à la liste, redémarrer la révision, puis
+vérifier qu'un de ses classements affiche « Nom masqué ». Une liste mal formée
+empêche le démarrage.
 
 ## GitHub (rapports de bugs)
 

@@ -123,6 +123,18 @@ jest.mock("../../features/competitions/screens/LiveResultsScreen", () => ({
     return <Text testID="screen-LiveResults">LiveResults</Text>;
   },
 }));
+jest.mock("../../features/competitions/screens/WdsfEventScreen", () => ({
+  WdsfEventScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-WdsfEvent">WdsfEvent</Text>;
+  },
+}));
+jest.mock("../../features/competitions/screens/WdsfResultsScreen", () => ({
+  WdsfResultsScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-WdsfResults">WdsfResults</Text>;
+  },
+}));
 jest.mock("../../features/competitions/screens/EventRegistrantsScreen", () => ({
   EventRegistrantsScreen: () => {
     const { Text } = require("react-native");

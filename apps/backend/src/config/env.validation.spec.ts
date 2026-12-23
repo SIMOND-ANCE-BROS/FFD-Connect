@@ -348,4 +348,21 @@ describe("validate (env.validation)", () => {
       ).toThrow("must be a base64-encoded 32-byte key");
     });
   });
+
+  describe("WDSF_HIDDEN_MINS", () => {
+    it.each(["", "10012345", "10012345, 10012346,"])("accepts %p", (value) => {
+      expect(() =>
+        validate({ ...VALID_BASE, WDSF_HIDDEN_MINS: value }),
+      ).not.toThrow();
+    });
+
+    it.each(["10 012 345", "10012345;10012346", "Dupont"])(
+      "refuses %p",
+      (value) => {
+        expect(() =>
+          validate({ ...VALID_BASE, WDSF_HIDDEN_MINS: value }),
+        ).toThrow("WDSF_HIDDEN_MINS");
+      },
+    );
+  });
 });
