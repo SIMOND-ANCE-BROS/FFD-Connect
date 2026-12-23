@@ -49,6 +49,7 @@ model Discipline {
   users     UserDiscipline[]
   clubs     ClubDiscipline[]
   dances    Dance[]
+  events    Event[]
 
   @@index([domainId])
 }

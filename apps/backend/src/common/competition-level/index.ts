@@ -1,4 +1,5 @@
 export {
+  type Discipline,
   COMPETITION_LEVEL_ORDER,
   competitionLevelRank,
   deriveLegacyCompetitionLevel,

@@ -18,7 +18,7 @@ const discipline = (code: string, position: number, over = {}) => ({
   position,
   active: true,
   aliases: [code.toLowerCase()],
-  _count: { clubs: 0, users: 0 },
+  _count: { clubs: 0, users: 0, events: 0 },
   ...over,
 });
 
@@ -41,7 +41,7 @@ const CATALOG = [
     position: 2,
     capabilities: [],
     disciplines: [
-      discipline("BOOGIE", 1, { _count: { clubs: 1, users: 0 } }),
+      discipline("BOOGIE", 1, { _count: { clubs: 1, users: 0, events: 0 } }),
       discipline("LINDY", 2),
     ],
   },
@@ -284,6 +284,23 @@ describe("Admin discipline catalog (#1027)", () => {
       expect(prisma.discipline.delete).not.toHaveBeenCalled();
       await controller.deleteDiscipline("lindy", req);
       expect(prisma.discipline.delete).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses to delete a discipline used by an event (#1024)", async () => {
+      prisma.danceDomain.findMany.mockResolvedValue([
+        {
+          ...CATALOG[1],
+          disciplines: [
+            discipline("LINDY", 1, {
+              _count: { clubs: 0, users: 0, events: 1 },
+            }),
+          ],
+        },
+      ] as never);
+      await expect(controller.deleteDiscipline("lindy", req)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(prisma.discipline.delete).not.toHaveBeenCalled();
     });
 
     it("answers 409 when it gets used during the delete", async () => {
