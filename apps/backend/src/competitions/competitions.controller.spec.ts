@@ -285,7 +285,7 @@ describe("CompetitionsController", () => {
       );
 
       await expect(
-        controller.register("comp1", req("u1"), { eventId: "e1" } as any),
+        controller.register("comp1", req("u1"), { eventId: "e1" }),
       ).rejects.toThrow(BadRequestException);
     });
   });

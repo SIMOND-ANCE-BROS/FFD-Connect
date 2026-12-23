@@ -239,7 +239,7 @@ describe("CompetitionEventsDeductionService", () => {
       });
       givenCandidates(candidate);
 
-      expect(service.isReplaceable(candidate as never)).toBe(false);
+      expect(service.isReplaceable(candidate)).toBe(false);
       await service.deduceForCompetitions(["comp-1"], download);
 
       expect(download).not.toHaveBeenCalled();
