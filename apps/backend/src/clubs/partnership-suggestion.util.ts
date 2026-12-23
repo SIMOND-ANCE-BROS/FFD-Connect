@@ -8,6 +8,7 @@ import {
   getCompetitionLevelForCategory,
   practisesDiscipline,
   type CompetitionLevelProfile,
+  type Discipline,
 } from "../common/competition-level";
 import { getAllowedLevelsForCouple } from "../common/level-accession/level-accession.util";
 
@@ -70,7 +71,7 @@ function suggestLevelForDiscipline(
 function coupleDances(
   u1: PartnershipUserInput,
   u2: PartnershipUserInput,
-  discipline: "Latin" | "Standard" | "Ten Dance",
+  discipline: Discipline,
 ): boolean {
   return (
     practisesDiscipline(u1, discipline) !== false &&
@@ -118,7 +119,7 @@ export function computePartnershipSuggestion(
       ? perDiscipline.reduce((a, b) => (levelOrder(a) <= levelOrder(b) ? a : b))
       : null;
 
-  const categories: ("Latin" | "Standard" | "Ten Dance")[] = [];
+  const categories: Discipline[] = [];
   if (dancesLatin) categories.push("Latin");
   if (dancesStandard) categories.push("Standard");
   // 10 danses only when both partners are known to practise both disciplines.

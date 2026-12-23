@@ -3,7 +3,7 @@ import type {
   CompetitionResultsStatusDto,
   ProgramEventDto,
 } from '../api/generated/types.gen';
-import { formatDiscipline } from './discipline';
+import { formatDiscipline } from '@ffd-connect/shared';
 import { formatParisDay } from './parisDate';
 
 /** A competition as the back-office lists it. */

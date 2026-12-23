@@ -1,5 +1,9 @@
 export {
+  DISCIPLINES,
+  normalizeDiscipline,
   type Discipline,
+} from "@ffd-connect/shared";
+export {
   COMPETITION_LEVEL_ORDER,
   competitionLevelRank,
   deriveLegacyCompetitionLevel,
@@ -9,7 +13,6 @@ export {
   hasDisciplineLevel,
   legacyCompetitionLevelMirror,
   mirrorLegacyCompetitionLevel,
-  normalizeDiscipline,
   practisedDiscipline,
   practisesDiscipline,
   toCompetitionLevel,

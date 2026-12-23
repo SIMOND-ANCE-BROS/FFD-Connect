@@ -1,8 +1,8 @@
+import { normalizeDiscipline } from "@ffd-connect/shared";
 import api from "../../../services/api";
 import { isAgeGroupAllowedForEvent } from "../../../utils/ageGroup";
 import {
   getCompetitionLevelForCategory,
-  normalizeDiscipline,
   practisesDiscipline,
 } from "../../../utils/competitionLevel";
 

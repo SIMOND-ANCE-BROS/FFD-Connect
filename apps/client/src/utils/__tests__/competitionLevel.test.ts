@@ -4,30 +4,10 @@ import {
   formatSuggestedCoupleLevels,
   getCompetitionLevelForCategory,
   getHighestCompetitionLevel,
-  normalizeDiscipline,
   practisesDiscipline,
   toCompetitionLevel,
   type CompetitionLevelProfile,
 } from "../competitionLevel";
-
-describe("normalizeDiscipline", () => {
-  it.each([
-    ["Latin", "Latin"],
-    ["latines", "Latin"],
-    ["STANDARD", "Standard"],
-    ["Standards", "Standard"],
-    ["Ten Dance", "Ten Dance"],
-    ["10 danses", "Ten Dance"],
-  ])("%s → %s", (raw, expected) => {
-    expect(normalizeDiscipline(raw)).toBe(expected);
-  });
-
-  it("returns null for unknown or empty values", () => {
-    expect(normalizeDiscipline("Rock")).toBeNull();
-    expect(normalizeDiscipline(null)).toBeNull();
-    expect(normalizeDiscipline(undefined)).toBeNull();
-  });
-});
 
 describe("toCompetitionLevel / competitionLevelRank", () => {
   it("accepts only the four FFD levels", () => {

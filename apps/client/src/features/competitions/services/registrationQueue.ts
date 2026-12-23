@@ -16,7 +16,7 @@ import {
   type SessionCheck,
 } from "../../../services/offlineQueueStorage";
 import { queryKeys } from "../../../services/queryKeys";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { createLogger } from "../../../utils/logger";
 import {
   currentSessionGeneration,

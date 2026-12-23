@@ -43,7 +43,7 @@ import { getPodiumStyle } from "../../../utils/podium";
 import { useCareerLogic } from "../hooks/useCareerLogic";
 import { usePartnerRequests } from "../hooks/usePartnerRequests";
 import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { useHasCapability } from "../../../stores/capability.store";
 

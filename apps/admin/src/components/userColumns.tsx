@@ -1,7 +1,7 @@
 import { Anchor, Badge, Group, Text } from '@mantine/core';
 import { Link } from 'react-router';
 import type { AdminUserListItemDto } from '../api/generated/types.gen';
-import { formatDiscipline } from '../lib/discipline';
+import { formatDiscipline } from '@ffd-connect/shared';
 import { extraRoleLabels, ROLE_LABELS } from '../lib/labels';
 import type { UsersFilterField } from '../lib/userList';
 import type { ColumnFilter, DataTableColumn } from './DataTable';

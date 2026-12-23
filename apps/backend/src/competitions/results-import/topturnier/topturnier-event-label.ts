@@ -3,7 +3,7 @@ import {
   normalizeDiscipline,
   toCompetitionLevel,
   type Discipline,
-} from "../../../common/competition-level/competition-level.util";
+} from "../../../common/competition-level";
 import type { CompetitionLevel } from "../../../common/age-group";
 
 /**

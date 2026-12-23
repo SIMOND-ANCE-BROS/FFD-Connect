@@ -46,7 +46,7 @@ import {
   deadlineStorageKey,
   scheduleDeadlineNotification,
 } from "../../../utils/scheduleDeadlineNotification";
-import { formatDiscipline } from "../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 
 type Tab = "EVENTS" | "TIMING";
 

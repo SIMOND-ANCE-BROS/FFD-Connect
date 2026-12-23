@@ -4,7 +4,7 @@ import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import { styles } from "./competition-detail.styles";
-import { formatDiscipline } from "../../../../utils/discipline";
+import { formatDiscipline } from "@ffd-connect/shared";
 
 interface PendingRegistration {
   id: string;
