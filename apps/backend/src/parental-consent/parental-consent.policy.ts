@@ -31,13 +31,17 @@ export const PARENTAL_CONSENT_CONFIRMATION_TTL_DAYS = 7;
  */
 export const PARENTAL_CONSENT_CGU_VERSION = CGU_VERSION;
 
-/** Stored statuses of a `ParentalConsent` row. */
-export const PARENTAL_CONSENT_STATUSES = [
-  "PENDING",
-  "GRANTED",
-  "REVOKED",
-  "SUPERSEDED",
-] as const;
+/**
+ * Stored statuses of a `ParentalConsent` row. The column is plain text, so
+ * Prisma accepts any string: always read and write it through this object, a
+ * status outside the list then fails the typecheck (#1140).
+ */
+export const PARENTAL_CONSENT_STATUSES = {
+  PENDING: "PENDING",
+  GRANTED: "GRANTED",
+  REVOKED: "REVOKED",
+  SUPERSEDED: "SUPERSEDED",
+} as const;
 
 /**
  * Whether an account needs a parent's consent, from its birth date alone.
@@ -109,13 +113,13 @@ export function effectiveParentalConsentState(
   }
   if (!latest) return { state: "REQUIRED", lastOutcome: null };
   switch (latest.status) {
-    case "GRANTED":
+    case PARENTAL_CONSENT_STATUSES.GRANTED:
       return { state: "GRANTED", lastOutcome: null };
-    case "PENDING":
+    case PARENTAL_CONSENT_STATUSES.PENDING:
       return latest.expiresAt.getTime() > now.getTime()
         ? { state: "PENDING", lastOutcome: null }
         : { state: "REQUIRED", lastOutcome: "EXPIRED" };
-    case "REVOKED":
+    case PARENTAL_CONSENT_STATUSES.REVOKED:
       return { state: "REQUIRED", lastOutcome: "REVOKED" };
     default:
       // SUPERSEDED rows are filtered out by the query; anything else is a
