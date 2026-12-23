@@ -1282,10 +1282,6 @@ describe("TrackCorrectionsService", () => {
     beforeEach(() => {
       const realTracks = new TracksService(
         prisma as unknown as PrismaService,
-        {
-          calculateMpm: jest.fn().mockReturnValue(0),
-          toMpm: jest.fn((tempo: number) => tempo),
-        } as never,
         {} as never,
         audit as unknown as AdminAuditService,
       );
@@ -1296,6 +1292,7 @@ describe("TrackCorrectionsService", () => {
         queryService as unknown as TrackCorrectionsQueryService,
         audit as unknown as AdminAuditService,
       );
+      tx.dance.findMany.mockResolvedValue([]);
       tx.trackCorrection.updateMany.mockResolvedValue({ count: 1 });
       tx.track.findUnique.mockResolvedValue({
         submittedById: "u2",

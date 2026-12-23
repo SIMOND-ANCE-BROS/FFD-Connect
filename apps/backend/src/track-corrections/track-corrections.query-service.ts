@@ -1,8 +1,10 @@
+import type { DanceTempo } from "@ffd-connect/shared";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, TrackCorrectionStatus } from "@prisma/client";
 import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
 import { type SortOrder } from "../common/dto/sort-params";
 import { createPaginatedResponse } from "../common/utils/pagination.util";
+import { readDances } from "../disciplines/dances";
 import { PrismaService } from "../prisma/prisma.service";
 import { TracksService } from "../tracks/tracks.service";
 import {
@@ -64,7 +66,10 @@ export class TrackCorrectionsQueryService {
    * quelle — même règle que TracksService.updateTrack, pour que l'admin voie
    * le recalcul silencieux d'un changement de danse seul.
    */
-  private toAdmin(row: TrackCorrectionAdminRow): TrackCorrectionAdminDto {
+  private toAdmin(
+    row: TrackCorrectionAdminRow,
+    dances: readonly DanceTempo[],
+  ): TrackCorrectionAdminDto {
     const bpm = this.tracksService.bpmForPatch(
       row.track.rawBpm,
       {
@@ -72,6 +77,7 @@ export class TrackCorrectionsQueryService {
         style: row.proposedStyle ?? undefined,
       },
       row.track.style,
+      dances,
     );
     return toAdminDto(row, bpm ?? row.track.bpm);
   }
@@ -105,7 +111,7 @@ export class TrackCorrectionsQueryService {
             query.status === TrackCorrectionStatus.PENDING ? "asc" : "desc",
         };
 
-    const [total, rows] = await Promise.all([
+    const [total, rows, dances] = await Promise.all([
       this.prisma.trackCorrection.count({ where }),
       this.prisma.trackCorrection.findMany({
         where,
@@ -114,10 +120,11 @@ export class TrackCorrectionsQueryService {
         take,
         select: trackCorrectionAdminSelect,
       }),
+      readDances(this.prisma),
     ]);
 
     return createPaginatedResponse(
-      rows.map((row) => this.toAdmin(row)),
+      rows.map((row) => this.toAdmin(row, dances)),
       total,
       skip,
       take,
@@ -133,7 +140,7 @@ export class TrackCorrectionsQueryService {
     if (!row) {
       throw new NotFoundException(`Track correction ${id} not found`);
     }
-    return this.toAdmin(row);
+    return this.toAdmin(row, await readDances(this.prisma));
   }
 
   /** Les propositions de l'appelant, de la plus récente à la plus ancienne. */

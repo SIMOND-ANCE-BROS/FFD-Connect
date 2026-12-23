@@ -1,6 +1,45 @@
 import { DANCE_CAPABILITIES, type DanceCapability } from "@ffd-connect/shared";
 import { ApiProperty } from "@nestjs/swagger";
 
+/** A dance of the music player and its tempo rules (#1028). */
+export class DanceCatalogItemDto {
+  @ApiProperty({ example: "VALSE_LENTE", description: "Code stable" })
+  code!: string;
+
+  @ApiProperty({
+    example: "Valse Lente",
+    description: "Libellé français, aussi enregistré comme style d'un morceau",
+  })
+  label!: string;
+
+  @ApiProperty({ example: 78, description: "BPM minimum attendu" })
+  bpmMin!: number;
+
+  @ApiProperty({ example: 98, description: "BPM maximum attendu" })
+  bpmMax!: number;
+
+  @ApiProperty({
+    example: 3,
+    description: "Temps par mesure : MPM = BPM / temps par mesure",
+  })
+  beatsPerMeasure!: number;
+
+  @ApiProperty({
+    type: [String],
+    example: ["valselente", "slowwaltz"],
+    description:
+      "Mots reconnus n'importe où dans le style d'un morceau, normalisés",
+  })
+  keywords!: string[];
+
+  @ApiProperty({
+    type: [String],
+    example: ["valse", "waltz"],
+    description: "Styles reconnus seulement en entier, normalisés",
+  })
+  aliases!: string[];
+}
+
 /** A discipline (style) of a dance domain (#1022, ADR-0026). */
 export class DisciplineCatalogItemDto {
   @ApiProperty({
@@ -23,6 +62,12 @@ export class DisciplineCatalogItemDto {
       "Saisies libres et imports reconnus pour cette discipline, normalisés : minuscules, sans accents ni caractère non alphanumérique (« 10 danses » → « 10danses »)",
   })
   aliases!: string[];
+
+  @ApiProperty({
+    type: [DanceCatalogItemDto],
+    description: "Danses du lecteur de musique, dans l'ordre d'affichage",
+  })
+  dances!: DanceCatalogItemDto[];
 }
 
 /** A dance domain (= a federation family of dances) and its disciplines. */
