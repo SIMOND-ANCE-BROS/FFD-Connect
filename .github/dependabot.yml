@@ -31,36 +31,12 @@ updates:
     # reformat repo-wide in one PR.
     ignore:
       - dependency-name: 'prettier'
-      # NestJS majors are held until the ecosystem catches up (issue #753).
-      # The `nestjs` group below matches '@nestjs/*' with no update-types
-      # filter, so a whole-framework major arrives as one 16-package PR — the
-      # exact case the group's own comment says should stay individually
-      # reviewable. Measured on #746 against Nest 12:
-      #  - '@nestjs/throttler' (latest 6.5.0) and '@sentry/nestjs'
-      #    (latest 10.73.0) have NO release accepting ^12. Both are
-      #    load-bearing (auth rate limiting; prod error monitoring that
-      #    patches Nest internals).
-      #  - Nest 12 core is '"type": "module"' with no require condition, and
-      #    apps/backend is CommonJS with ts-jest in CJS -> 72 of 88 suites
-      #    fail to load.
-      #  - '@nestjs/cli@12' carries typescript ~6.0.2 directly and
-      #    '@nestjs/schematics@12' peers typescript >=6, i.e. a TS 7 migration
-      #    monorepo-wide (TS 6.0.0 never shipped stable; latest is 7.x).
-      # Minor/patch keeps flowing through the group. LIFT THIS once throttler
-      # and @sentry/nestjs accept ^12 — see #753 for the sequencing.
-      #
-      # On security updates: audit-nightly.yml's header says `ignore` also
-      # suppresses security PRs, while the root '/' entry note (2026-08-29,
-      # measured from the job definitions) says security jobs run with
-      # `ignore-conditions: []`. The two disagree and it is not settled here.
-      # It does not matter for this rule, because it is scoped to MAJORS: a
-      # security fix for the 11.x line is a patch/minor and still flows. Only
-      # a CVE whose sole fix is Nest 12 would be hidden — and that is already
-      # unreachable while throttler and @sentry/nestjs cap at 11, so it would
-      # be a manual job either way. The nightly osv-scanner gate keeps
-      # detecting it within 24h regardless, and the remedy is a
-      # pnpm.overrides floor, per that workflow's own instructions.
-      - dependency-name: '@nestjs/*'
+      # The Nest CLI and schematics stay on 11 (#35): 12 needs TypeScript 6, and
+      # the monorepo is on TypeScript 5 until ts-jest and typescript-eslint
+      # accept 7. They only build and scaffold; the framework itself is on 12.
+      - dependency-name: '@nestjs/cli'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@nestjs/schematics'
         update-types: ['version-update:semver-major']
       # Stryker majors are held: @stryker-mutator/instrumenter@10 is built on
       # Babel 8 (@babel/core/parser/generator/traverse at ~8.0.x), and this
@@ -306,7 +282,7 @@ updates:
       prefix: 'chore(landing)'
       include: 'scope'
     # TypeScript 7 (native compiler) is a deliberate monorepo-wide migration,
-    # not a per-package bump — see the NestJS 12 note in the backend block.
+    # not a per-package bump — see the Nest CLI note in the backend block (#35).
     ignore:
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']

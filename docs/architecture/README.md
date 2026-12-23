@@ -11,7 +11,7 @@ Monorepo pnpm workspaces :
 ```
 FFD-Connect/
 ├── apps/
-│   ├── backend/   # API NestJS 11 (TypeScript strict)
+│   ├── backend/   # API NestJS 12 (TypeScript strict)
 │   ├── client/    # App React Native 0.88 / Expo SDK 58
 │   ├── landing/   # Page d'accueil (Vite/React)
 │   └── docs/      # Site de documentation utilisateur (Astro/Starlight)
@@ -26,7 +26,7 @@ FFD-Connect/
 
 | Couche          | Choix                                                                | ADR                                                   |
 | --------------- | -------------------------------------------------------------------- | ----------------------------------------------------- |
-| Backend         | NestJS 11, architecture modulaire                                    | [0002](../adr/0002-nestjs-backend-framework.md)       |
+| Backend         | NestJS 12, architecture modulaire                                    | [0002](../adr/0002-nestjs-backend-framework.md)       |
 | Base de données | PostgreSQL 15 + Prisma 7 (`@prisma/adapter-pg`)                      | [0003](../adr/0003-prisma-postgresql.md)              |
 | Cache / files   | Redis + BullMQ                                                       | [0010](../adr/0010-redis-bullmq-job-queue.md)         |
 | Auth            | JWT + refresh tokens avec rotation                                   | [0006](../adr/0006-jwt-refresh-token-rotation.md)     |

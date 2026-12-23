@@ -7,7 +7,7 @@ import {
   RequestMethod,
   Res,
 } from "@nestjs/common";
-import type { RouteInfo } from "@nestjs/common/interfaces";
+import type { RouteInfo } from "@nestjs/common/internal";
 import { ApiExcludeController } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import type { Request, Response } from "express";

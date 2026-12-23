@@ -34183,7 +34183,12 @@
             "in": "query",
             "description": "Statut des demandes listées (par défaut : en attente)",
             "schema": {
-              "$ref": "#/components/schemas/LicenseRenewalStatus"
+              "default": "PENDING",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LicenseRenewalStatus"
+                }
+              ]
             }
           },
           {
@@ -35120,7 +35125,12 @@
             "required": false,
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/LicenseClaimStatus"
+              "default": "PENDING",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LicenseClaimStatus"
+                }
+              ]
             }
           },
           {

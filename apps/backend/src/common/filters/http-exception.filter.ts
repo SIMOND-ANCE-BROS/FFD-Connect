@@ -95,7 +95,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
     // One-shot tokens in the path (Wallet pass link) never reach logs.
-    const safeUrl = redactUrl(request.url);
+    // `originalUrl`: on an unmatched route, NestJS 12 runs the filter inside its
+    // prefixed router, where `url` has lost the `/api/v1` prefix.
+    const safeUrl = redactUrl(request.originalUrl);
 
     const status =
       exception instanceof HttpException

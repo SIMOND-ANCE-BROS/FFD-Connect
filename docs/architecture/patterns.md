@@ -9,7 +9,7 @@ Le projet est un monorepo pnpm workspaces :
 ```
 FFD-Connect/
 ├── apps/
-│   ├── backend/          # API NestJS 11
+│   ├── backend/          # API NestJS 12
 │   ├── client/           # Application React Native (Expo ~57)
 │   ├── landing/          # Page d'accueil (Vite/React)
 │   └── docs/             # Documentation (Astro/Starlight)
