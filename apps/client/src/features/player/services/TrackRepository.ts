@@ -18,7 +18,15 @@ export interface TracksPageResponse {
 
 export interface TrackRepository {
   getAllTracks(): Promise<Track[]>;
-  getTracksPage(skip: number, take: number): Promise<TracksPageResponse>;
+  /**
+   * `background`: the user already sees a library, so a sleeping backend is
+   * woken without the full-screen overlay.
+   */
+  getTracksPage(
+    skip: number,
+    take: number,
+    options?: { background?: boolean },
+  ): Promise<TracksPageResponse>;
   getTrackUrl(filename?: string | null): string;
   getArtworkUrl(artworkFilename?: string | null): string | undefined;
   addTrack(track: Partial<Track>): Promise<void>;

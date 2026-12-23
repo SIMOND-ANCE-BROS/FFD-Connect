@@ -31,7 +31,7 @@ jest.mock("../../../../services/api", () => ({
   get: jest.fn(),
 }));
 jest.mock("../../../../config", () => ({
-  API_URL: "http://test/api/v1",
+  BACKEND_URL: "http://test/api/v1",
   API_TIMEOUT_MS: 1000,
 }));
 jest.mock("../../../../stores/auth.store", () => ({

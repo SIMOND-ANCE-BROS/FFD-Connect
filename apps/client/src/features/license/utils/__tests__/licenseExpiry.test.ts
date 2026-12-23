@@ -1,6 +1,7 @@
 import {
   computeLicenseExpiry,
   formatLicenseExpiryCountdown,
+  isSummerRenewalOpen,
 } from "../licenseExpiry";
 
 describe("formatLicenseExpiryCountdown", () => {
@@ -236,5 +237,26 @@ describe("computeLicenseExpiry", () => {
         ),
       ).toEqual({ status: "expired", days: -1 });
     });
+  });
+});
+
+describe("isSummerRenewalOpen (#1130)", () => {
+  const seasonEnd = "2027-08-31T21:59:59.999Z";
+
+  it.each([
+    ["June 30 in Paris", seasonEnd, "2027-06-30T21:59:59Z", false],
+    ["July 1 in Paris", seasonEnd, "2027-06-30T22:00:00Z", true],
+    ["August 31 in Paris", seasonEnd, "2027-08-31T21:59:59Z", true],
+    ["September 1 in Paris", seasonEnd, "2027-08-31T22:00:00Z", false],
+    [
+      "already renewed for the next season",
+      "2028-08-31T21:59:59.999Z",
+      "2027-07-15T10:00:00Z",
+      false,
+    ],
+    ["no date", null, "2027-07-15T10:00:00Z", false],
+    ["unreadable date", "n/a", "2027-07-15T10:00:00Z", false],
+  ])("%s", (_label, validUntil, now, expected) => {
+    expect(isSummerRenewalOpen(validUntil, new Date(now))).toBe(expected);
   });
 });

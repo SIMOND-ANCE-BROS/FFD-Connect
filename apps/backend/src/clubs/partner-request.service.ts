@@ -37,6 +37,7 @@ import {
   becameAdultToMinorRequest,
   isAdultToMinorRequest,
 } from "./partner-request-age.util";
+import { partnerRequestPairWhere } from "./partner-request-pair.util";
 import { PartnershipService } from "./partnership.service";
 
 /**
@@ -50,9 +51,17 @@ export const MAX_OPEN_PARTNER_REQUESTS = 5;
  * requester cannot notify the same partner again for this long: a new request
  * is answered as usual but nobody is notified (no harassment, and the
  * requester cannot tell). A cancel by the requester does not count: re-asking
- * after a mistaken cancel notifies the partner again. Owner's decision (#875).
+ * after a mistaken cancel reaches the partner again, within the daily bound
+ * below. Owner's decision (#875).
  */
 export const PARTNER_REQUEST_COOLDOWN_DAYS = 30;
+
+/**
+ * A partner gets at most one notification of a request from the same requester
+ * over this period, however many times they cancel and ask again (#1137). The
+ * new request still reaches the partner's Career tab.
+ */
+const PARTNER_NOTIFICATION_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 /** Statuses that start the cooldown above. */
 const COOLDOWN_STATUSES = [
@@ -189,14 +198,25 @@ export class PartnerRequestService {
         },
       },
     });
-    const notifiedPartnerId = recentRefusals > 0 ? null : partnerId;
+    const linkedPartnerId = recentRefusals > 0 ? null : partnerId;
+    // Cancelled and asked again within the day: linked, but not notified
+    // twice. Neutral id for an unknown number, for the same reason as above.
+    const recentRequests = await this.prisma.partnerRequest.count({
+      where: {
+        requesterId,
+        partnerId: partnerId ?? NO_PARTNER_ID,
+        createdAt: {
+          gte: new Date(Date.now() - PARTNER_NOTIFICATION_INTERVAL_MS),
+        },
+      },
+    });
 
     let created: PartnerRequestCreatedDto;
     try {
       created = await this.prisma.partnerRequest.create({
         data: {
           requesterId,
-          partnerId: notifiedPartnerId,
+          partnerId: linkedPartnerId,
           partnerLicenseNumber: number,
           clubId: requester.clubId,
         },
@@ -218,11 +238,11 @@ export class PartnerRequestService {
       return winner;
     }
 
-    if (notifiedPartnerId) {
+    if (linkedPartnerId && recentRequests === 0) {
       // Not awaited: the push (preferences, devices) would make an existing
       // number answer slower than an unknown one (timing oracle). The
       // requester consents to showing their name by sending the request.
-      void this.notifyDancer(notifiedPartnerId, requesterId, requester, {
+      void this.notifyDancer(linkedPartnerId, requesterId, requester, {
         type: "partner_request_received",
         title: "Demande de couple",
         body: "nouvelle demande pour former un couple. Répondez-y depuis l'onglet Carrière.",
@@ -394,7 +414,20 @@ export class PartnerRequestService {
         data: { status, clubRespondedAt: new Date() },
       });
       if (count === 0) throw new ConflictException(ALREADY_HANDLED_MESSAGE);
-      if (!accepted) return null;
+      if (!accepted) {
+        // The club refuses the couple, not one direction of it: a crossed
+        // request it also had to decide on must not take its place in the
+        // list (#1134). When accepted, the couple creation closes it.
+        await tx.partnerRequest.updateMany({
+          where: {
+            ...partnerRequestPairWhere(request.requesterId, partnerId),
+            clubId,
+            status: PartnerRequestStatus.PENDING_CLUB,
+          },
+          data: { status, clubRespondedAt: new Date() },
+        });
+        return null;
+      }
       return this.partnershipService.createPartnershipInTransaction(
         tx,
         clubId,

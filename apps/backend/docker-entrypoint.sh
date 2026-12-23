@@ -10,7 +10,12 @@ echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Running Prisma migrations..."
 # Explicit --schema for Prisma 7 multi-file schema. prisma.config.ts is not
 # auto-loaded by all CLI versions, so we point at the schema folder directly.
 PRISMA="./node_modules/.bin/prisma"
-if ! "$PRISMA" migrate deploy --schema=./prisma/schema; then
+# Fast path: one SELECT tells whether there is anything to apply. Starting the
+# Prisma CLI only to find out costs seconds at every wake. Pending or failed
+# migration, or any doubt: the CLI runs as before.
+if node dist/scripts/check-boot-migrations.js; then
+  echo "Schema already up to date, prisma migrate deploy skipped."
+elif ! "$PRISMA" migrate deploy --schema=./prisma/schema; then
   echo "ERROR: Prisma migration failed. Container will not start."
   echo "Check your DATABASE_URL and migration files."
   echo "To debug: docker exec -it <container> ./node_modules/.bin/prisma migrate status --schema=./prisma/schema"
@@ -26,8 +31,23 @@ echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Migrations applied successfully."
 # préservé à l'intérieur du bloc (purge avant le compte de validation,
 # career/direct après lui). Non-fatal : un échec de seed ne bloque JAMAIS le
 # démarrage (log + on continue).
+#
+# Ils attendent que l'app réponde, puis SEED_DELAY_SECONDS de plus : lancés en
+# même temps que le boot, ils se partageaient le même 0,5 vCPU et retardaient
+# la première réponse de plusieurs secondes. `renice` : ils passent après les
+# requêtes des utilisateurs.
 if [ "$SEED_TEST_TRACKS" = "true" ]; then
   (
+    renice -n 19 -p "$(exec sh -c 'echo "$PPID"')" >/dev/null 2>&1 || true
+    waited=0
+    until wget -q -T 2 -O /dev/null "http://127.0.0.1:${PORT:-3000}/health/live" 2>/dev/null; do
+      waited=$((waited + 1))
+      # App never up: seed anyway, as before.
+      [ "$waited" -ge 120 ] && break
+      sleep 1
+    done
+    sleep "${SEED_DELAY_SECONDS:-20}"
+
     # Purge des anciennes pistes métronome "FFD Test" (la bibliothèque est
     # désormais alimentée par track-prep). No-op une fois la purge faite.
     echo "[seed] Purging metronome test tracks..."

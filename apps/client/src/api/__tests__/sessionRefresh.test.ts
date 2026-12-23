@@ -24,7 +24,7 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: jest.fn(), setItem: jest.fn(), removeItem: jest.fn() },
 }));
 jest.mock("../../config", () => ({
-  API_URL: "http://test/api/v1",
+  BACKEND_URL: "http://test/api/v1",
   API_TIMEOUT_MS: 1000,
 }));
 jest.mock("../../stores/auth.store", () => ({

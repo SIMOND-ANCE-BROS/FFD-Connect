@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import {
   NotificationType,
+  PartnerRequestStatus,
   PartnershipManagementMode,
   PartnershipStatus,
   Prisma,
@@ -23,6 +24,7 @@ import { partnershipCandidateSelect } from "../utils/prisma-selects";
 import { ClubsService } from "./clubs.service";
 import type { CreatePartnershipDto } from "./dto/create-partnership.dto";
 import type { EndPartnershipDto } from "./dto/end-partnership.dto";
+import { partnerRequestPairWhere } from "./partner-request-pair.util";
 import { computePartnershipSuggestion } from "./partnership-suggestion.util";
 
 @Injectable()
@@ -44,10 +46,8 @@ export class PartnershipService {
    * checks as a club organiser's creation.
    */
   async createPartnershipForClub(clubId: string, dto: CreatePartnershipDto) {
-    const { result, notify } = await this.writePartnership(
-      this.prisma,
-      clubId,
-      dto,
+    const { result, notify } = await this.prisma.$transaction((tx) =>
+      this.writePartnership(tx, clubId, dto),
     );
     await notify();
     return result;
@@ -188,6 +188,43 @@ export class PartnershipService {
         user2: { select: { id: true, firstName: true, lastName: true } },
         secondaryClub: { select: { id: true, name: true } },
       },
+    });
+
+    // The couple exists: any other open request between these two dancers
+    // (crossed requests, or a couple the club declared itself) is over,
+    // whichever club it was waiting for (#1134). One the partner had accepted
+    // is answered by the couple; one they had not is only closed, because
+    // ACCEPTED would show their name on an answer they never gave.
+    const pair = partnerRequestPairWhere(user1Id, user2Id);
+    await db.partnerRequest.updateMany({
+      where: { ...pair, status: PartnerRequestStatus.PENDING_CLUB },
+      data: {
+        status: PartnerRequestStatus.ACCEPTED,
+        clubRespondedAt: new Date(),
+        partnershipId: partnership.id,
+      },
+    });
+    // Including a request recorded without a link to the partner (an adult's to
+    // a minor, a recent refusal: #875), found by the number typed. Left open,
+    // it would differ from a linked one and tell its requester why.
+    const numbers = await db.license.findMany({
+      where: { userId: { in: [user1Id, user2Id] } },
+      select: { userId: true, number: true },
+      take: 2,
+    });
+    await db.partnerRequest.updateMany({
+      where: {
+        status: PartnerRequestStatus.PENDING_PARTNER,
+        OR: [
+          pair,
+          ...numbers.map(({ userId, number }) => ({
+            requesterId: userId === user1Id ? user2Id : user1Id,
+            partnerId: null,
+            partnerLicenseNumber: number,
+          })),
+        ],
+      },
+      data: { status: PartnerRequestStatus.CANCELLED },
     });
 
     const {

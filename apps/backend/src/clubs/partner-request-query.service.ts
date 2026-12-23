@@ -12,6 +12,7 @@ import type {
   MyPartnerRequestsDto,
 } from "./dto/partner-request.dto";
 import { becameAdultToMinorRequest } from "./partner-request-age.util";
+import { partnerRequestPairKey } from "./partner-request-pair.util";
 import { computePartnershipSuggestion } from "./partnership-suggestion.util";
 
 /** Bound of each list of couple requests. */
@@ -93,10 +94,16 @@ export class PartnerRequestQueryService {
       take: PARTNER_REQUEST_LIST_LIMIT,
     });
     const now = new Date();
+    // Two dancers who asked each other are one couple to decide on: only the
+    // request accepted first is listed, its decision closes both (#1134).
+    const listedPairs = new Set<string>();
     return requests.flatMap(({ requester, partner, ...request }) => {
       // A PENDING_CLUB request always has a partner; a row whose partner
       // account is gone cascades away with it.
       if (!partner) return [];
+      const pair = partnerRequestPairKey(requester.id, partner.id);
+      if (listedPairs.has(pair)) return [];
+      listedPairs.add(pair);
       const suggestion = computePartnershipSuggestion(requester, partner, now);
       const dancer = (u: typeof requester) => ({
         id: u.id,

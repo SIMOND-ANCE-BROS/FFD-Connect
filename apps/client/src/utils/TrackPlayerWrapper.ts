@@ -37,7 +37,6 @@ import LockscreenTransport from "../../modules/lockscreen-transport";
 import { createLogger } from "./logger";
 
 import {
-  AppKilledPlaybackBehavior,
   Capability,
   Event,
   PitchAlgorithm,
@@ -46,7 +45,6 @@ import {
   PlaybackState,
   PlaybackTrackChangedEvent,
   PlayerOptions,
-  RatingType,
   RemoteSeekEvent,
   RepeatMode,
   State,
@@ -54,21 +52,12 @@ import {
 } from "../features/player/types";
 
 // Re-export types/enums for consumers (unchanged surface).
-export {
-  AppKilledPlaybackBehavior,
-  Capability,
-  Event,
-  PitchAlgorithm,
-  RatingType,
-  RepeatMode,
-  State,
-};
+export { Capability, Event, PitchAlgorithm, RepeatMode, State };
 export type {
   PlaybackErrorEvent,
   PlaybackProgress,
   PlaybackState,
   PlaybackTrackChangedEvent,
-  PlayerOptions,
   RemoteSeekEvent,
   Track,
 };

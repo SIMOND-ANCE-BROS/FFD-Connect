@@ -207,6 +207,31 @@ describe("PartnerRequestQueryService", () => {
       expect(request.requester).not.toHaveProperty("birthDate");
     });
 
+    it("crossed requests of the same two dancers are listed once, the first accepted (#1134)", async () => {
+      const alice = dancer("alice", "club-1", "Club A");
+      const bob = dancer("bob", "club-1", "Club A");
+      const row = (
+        id: string,
+        requester: typeof alice,
+        partner: typeof bob,
+      ) => ({
+        id,
+        createdAt: NOW,
+        partnerRespondedAt: NOW,
+        requester,
+        partner,
+      });
+      prisma.partnerRequest.findMany.mockResolvedValue([
+        row("req-1", alice, bob),
+        row("req-2", bob, alice),
+        row("req-3", alice, dancer("carl", "club-1", "Club A")),
+      ] as never);
+
+      const requests = await service.getForClub("org");
+
+      expect(requests.map((r) => r.id)).toEqual(["req-1", "req-3"]);
+    });
+
     it("same club: not inter-club", async () => {
       prisma.partnerRequest.findMany.mockResolvedValue([
         {

@@ -253,10 +253,7 @@ export const MainTabs = ({ route }: MainTabsProps) => {
             component={LibraryScreenWithTransition}
             options={{
               tabBarIcon: getTabIcon(ListMusic, currentTheme),
-              tabBarLabel: "Biblio",
-              // Short visible label so it fits a 5-tab bar at a readable size;
-              // screen readers keep the full name.
-              tabBarAccessibilityLabel: "Bibliothèque",
+              tabBarLabel: "Musiques",
               // @ts-expect-error: tabBarTestID is a custom property read by FloatingGlassTabBar
               tabBarTestID: "tab-library",
             }}
@@ -268,10 +265,8 @@ export const MainTabs = ({ route }: MainTabsProps) => {
           component={CompetitionsScreenWithTransition}
           options={{
             tabBarIcon: getTabIcon(Trophy, currentTheme),
-            tabBarLabel: "Compét",
-            // Short visible label so it fits a 5-tab bar at a readable size;
-            // screen readers keep the full name.
-            tabBarAccessibilityLabel: "Compétitions",
+            // Competitions and the clubs' non-competitive events.
+            tabBarLabel: "Événements",
             // @ts-expect-error: tabBarTestID is a custom property read by FloatingGlassTabBar
             tabBarTestID: "tab-competitions",
           }}

@@ -200,7 +200,7 @@ describe("LibraryScreen", () => {
     const { getByText } = await render(
       <LibraryScreen {...createTestProps()} />,
     );
-    expect(getByText("Bibliothèque")).toBeTruthy();
+    expect(getByText("Musiques")).toBeTruthy();
   });
 
   it("renders track list", async () => {
