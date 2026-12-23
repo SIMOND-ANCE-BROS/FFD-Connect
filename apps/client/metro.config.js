@@ -107,6 +107,11 @@ const MOCKS = {
   ),
   "expo-device": path.resolve(projectRoot, "src/mocks/ExpoDevice.web.ts"),
   "expo-sharing": path.resolve(projectRoot, "src/mocks/ExpoSharing.web.ts"),
+  // Web only, like the entries above: a native build must keep the Keychain.
+  "expo-secure-store": path.resolve(
+    projectRoot,
+    "src/mocks/SecureStore.web.ts",
+  ),
   "merge-options": path.resolve(projectRoot, "src/mocks/merge-options.js"),
   "@react-native-community/blur": path.resolve(
     projectRoot,
