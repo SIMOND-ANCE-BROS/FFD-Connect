@@ -347,6 +347,8 @@ describe("ClubDashboardScreen", () => {
     expect(mockNavigation.navigate).toHaveBeenCalledWith("ClubMembers");
     await fireEvent.press(getByText("Adhésions"));
     expect(mockNavigation.navigate).toHaveBeenCalledWith("ClubMemberships");
+    await fireEvent.press(getByText("Annonces"));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith("ClubAnnouncements");
   });
 
   it("shows registrations widgets only when registration mode is CLUB_AND_MEMBERS_PENDING", async () => {

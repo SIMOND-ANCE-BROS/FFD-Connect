@@ -228,6 +228,12 @@ jest.mock("../../features/club/screens/ClubMembershipsScreen", () => ({
     return <Text testID="screen-ClubMembers">ClubMembers</Text>;
   },
 }));
+jest.mock("../../features/club/screens/ClubAnnouncementsScreen", () => ({
+  ClubAnnouncementsScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-ClubMembers">ClubMembers</Text>;
+  },
+}));
 jest.mock("../../features/club/screens/ClubMemberEditorScreen", () => ({
   ClubMemberEditorScreen: () => {
     const { Text } = require("react-native");
