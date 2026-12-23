@@ -8,6 +8,7 @@ import {
   downloadAsync,
   getInfoAsync,
   moveAsync,
+  readDirectoryAsync,
 } from "expo-file-system/legacy";
 import {
   deleteFavoriteDownloads,
@@ -20,6 +21,7 @@ import {
 jest.mock("expo-file-system/legacy", () => ({
   documentDirectory: "file:///docs/",
   getInfoAsync: jest.fn(),
+  readDirectoryAsync: jest.fn(),
   downloadAsync: jest.fn(),
   deleteAsync: jest.fn().mockResolvedValue(undefined),
   moveAsync: jest.fn().mockResolvedValue(undefined),
@@ -38,6 +40,7 @@ function diskHas(...files: string[]) {
   getInfo.mockImplementation((uri: string) =>
     Promise.resolve({ exists: files.some((f) => uri.endsWith(f)) }),
   );
+  (readDirectoryAsync as jest.Mock).mockResolvedValue(files);
 }
 
 beforeEach(async () => {

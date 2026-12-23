@@ -261,11 +261,11 @@ describe("useCompetitionsLogic", () => {
   it("filtre par plage de dates perso (from/to)", async () => {
     const inRange = makeCompetition({
       id: "in",
-      date: "2026-08-15T09:00:00.000Z",
+      date: "2099-08-15T09:00:00.000Z",
     });
     const outRange = makeCompetition({
       id: "out",
-      date: "2026-12-15T09:00:00.000Z",
+      date: "2099-12-15T09:00:00.000Z",
     });
     mockGetCompetitions.mockResolvedValue({
       data: [inRange, outRange],
@@ -277,9 +277,8 @@ describe("useCompetitionsLogic", () => {
     await waitFor(() => expect(result.current.state.isLoading).toBe(false));
 
     await act(() => {
-      result.current.actions.setStatusFilter("ALL");
-      result.current.actions.setDateFrom(new Date("2026-08-01T00:00:00.000Z"));
-      result.current.actions.setDateTo(new Date("2026-08-31T00:00:00.000Z"));
+      result.current.actions.setDateFrom(new Date("2099-08-01T00:00:00.000Z"));
+      result.current.actions.setDateTo(new Date("2099-08-31T00:00:00.000Z"));
     });
     await waitFor(() => {
       expect(result.current.state.competitions.map((c) => c.id)).toEqual([

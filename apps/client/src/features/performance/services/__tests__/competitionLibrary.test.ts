@@ -47,8 +47,12 @@ describe("loadCompetitionLibrary", () => {
 
     const lib = await loadCompetitionLibrary(repo, []);
 
-    expect(repo.getTracksPage).toHaveBeenNthCalledWith(1, 0, 100);
-    expect(repo.getTracksPage).toHaveBeenNthCalledWith(2, 100, 100);
+    expect(repo.getTracksPage).toHaveBeenNthCalledWith(1, 0, 1000, {
+      background: true,
+    });
+    expect(repo.getTracksPage).toHaveBeenNthCalledWith(2, 1000, 1000, {
+      background: true,
+    });
     expect(lib.tracks.map((t) => t.id)).toEqual(["1", "2"]);
     expect(lib.ambiance).toEqual([
       expect.objectContaining({

@@ -36,7 +36,17 @@ describe("privacy policy in the app", () => {
       "accès officiel aux données de résultats de la FFD",
     );
     expect(section?.body).toContain("sinon par votre dossard");
-    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("23 décembre 2026");
+    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("24 décembre 2026");
+  });
+
+  it("says who sees a club membership, minors included (#647)", () => {
+    const section = LEGAL_DOCUMENTS.privacy.sections.find(
+      (s) => s.heading === "Adhésions au club",
+    );
+    expect(section?.body).toContain(
+      "Seuls les gestionnaires de votre club actuel",
+    );
+    expect(section?.body).toContain("y compris mineurs");
   });
 
   it("states what the Face ID / Touch ID lock keeps on the phone (#943)", () => {

@@ -23,6 +23,8 @@ import { useLibraryLogic } from "../useLibraryLogic";
 jest.mock("../../../../config", () => ({
   ...jest.requireActual<object>("../../../../config"),
   LIBRARY_PAGE_RETRY_DELAY_MS: 0,
+  // Small chunks: several pages without thousands of fake tracks.
+  LIBRARY_CHUNK_SIZE: 100,
 }));
 
 jest.mock("@sentry/react-native", () => ({
