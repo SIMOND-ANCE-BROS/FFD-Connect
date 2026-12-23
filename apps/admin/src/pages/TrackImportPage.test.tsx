@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
 import { UNAVAILABLE_MESSAGE } from '../lib/apiError';
 import { JPEG_BYTES, mp3Bytes, mp3File, textFrame } from '../test/id3Fixture';
+import { mockDances } from '../test/dances';
 import { renderWithProviders, setupUser } from '../test/render';
 import { TrackImportPage } from './TrackImportPage';
 
@@ -47,7 +48,23 @@ const createImpl = (impl: (options: CreateOptions) => unknown) =>
 describe('TrackImportPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockDances();
     user = setupUser();
+  });
+
+  it('reads no file while the dances cannot be loaded, and works on a new try', async () => {
+    vi.spyOn(sdk, 'disciplinesControllerGetCatalog').mockResolvedValue(
+      failure({ statusCode: 500 }) as never,
+    );
+    checkAnswers({ exists: false });
+    renderPage();
+    const file = tagged('a.mp3', 'Titre', 'Artiste', 'Rumba');
+    pick([file]);
+    expect(await screen.findByText(/Liste des danses indisponible/)).toBeInTheDocument();
+
+    mockDances();
+    pick([file]);
+    expect(await screen.findByText('✅ Prête')).toBeInTheDocument();
   });
 
   it('pre-fills from a track-prep manifest, checks duplicates and imports the ready rows', async () => {

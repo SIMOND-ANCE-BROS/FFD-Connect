@@ -35,7 +35,6 @@ import { ApiCommonErrorResponses } from "../common/decorators/api-error-response
 import { ThrottlerUserGuard } from "../common/guards/throttler-user.guard";
 import { createMemoryUploadStorage } from "../utils/upload-storage.util";
 import { AdminTracksQueryService } from "./admin-tracks.query-service";
-import { TRACK_STYLE_OPTIONS } from "./dance-labels";
 import {
   AdminTrackDto,
   AdminTracksPageDto,
@@ -145,8 +144,10 @@ export class AdminTracksController {
         },
         style: {
           type: "string",
-          enum: [...TRACK_STYLE_OPTIONS],
-          description: "Danse (libellé canonique) ou « Ambiance »",
+          minLength: 1,
+          maxLength: TRACK_IMPORT_TEXT_MAX_LENGTH,
+          description:
+            "Danse (libellé du référentiel, GET /disciplines) ou « Ambiance »",
         },
         mpm: {
           type: "integer",

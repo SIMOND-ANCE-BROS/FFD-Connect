@@ -47,7 +47,9 @@ import {
   TrackCorrectionModal,
   type CorrectableTrack,
 } from "../../track-corrections/components/TrackCorrectionModal";
-import { DANCE_GROUPS } from "../utils/danceTempo";
+import { DancesUnavailable } from "../../../components/DancesUnavailable";
+import { useDanceGroups } from "../../../stores/danceCatalog.store";
+import { tempoUnitOf } from "../../../utils/danceCatalog";
 import {
   LibraryEmptyState,
   LibraryGridItem,
@@ -60,7 +62,6 @@ import { TrackData } from "../context/PlayerContext";
 import { useBlacklistTrack } from "../hooks/useBlacklistTrack";
 import { useLibraryLogic } from "../hooks/useLibraryLogic";
 import { queueFeedbackMessage, type QueueAddKind } from "../utils/queueOps";
-import { formatDiscipline } from "../../../utils/discipline";
 
 type LibraryScreenProps = NativeStackScreenProps<RootStackParamList, "Library">;
 
@@ -111,6 +112,7 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   } = actions;
 
   // --- Filtres avancés (style de danse + plage MPM) ---
+  const danceGroups = useDanceGroups();
   const [filterVisible, setFilterVisible] = useState(false);
   // Screen-reader focus goes back to the filter button when the sheet closes.
   const filterButtonRef = useRef<ViewInstance>(null);
@@ -144,14 +146,15 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
         !(track.style && styleFilter.has(track.style))
       )
         return false;
-      const bpm = track.baseBpm;
+      // Compared as shown on the row (MPM, or BPM outside sport dance).
+      const bpm = track.baseBpm * tempoUnitOf(track.style, danceGroups).factor;
       const min = parseInt(mpmMin, 10);
       if (mpmMin && Number.isFinite(min) && bpm < min) return false;
       const max = parseInt(mpmMax, 10);
       if (mpmMax && Number.isFinite(max) && bpm > max) return false;
       return true;
     },
-    [styleFilter, mpmMin, mpmMax],
+    [styleFilter, mpmMin, mpmMax, danceGroups],
   );
 
   const filteredDisplayData = useMemo(
@@ -705,20 +708,21 @@ export const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
         >
           Style de danse
         </AppText>
-        {/* Séparé en 2 catégories (Latine / Standard) comme en compétition. */}
-        {DANCE_GROUPS.map((group) => (
-          <View key={group.label}>
+        {/* Par discipline du référentiel (latines / standards). */}
+        {danceGroups.length === 0 && <DancesUnavailable />}
+        {danceGroups.map((group) => (
+          <View key={group.code}>
             <AppText
               variant="caption"
               color={currentTheme.textSecondary}
               style={styles.filterGroupLabel}
             >
-              {formatDiscipline(group.label)}
+              {group.label}
             </AppText>
             <View style={styles.filterChips}>
-              {group.dances.map((dance) => (
+              {group.dances.map(({ code, label: dance }) => (
                 <FilterChip
-                  key={dance}
+                  key={code}
                   label={dance}
                   selected={styleFilter.has(dance)}
                   onPress={() => toggleStyle(dance)}

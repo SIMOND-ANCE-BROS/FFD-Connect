@@ -1,4 +1,4 @@
-import { DANCE_GROUPS } from "../../player/utils/danceTempo";
+import { knownDances } from "../../../stores/danceCatalog.store";
 import { PASO_MAX_CLASHES } from "../../player/utils/pasoClashes";
 import type {
   TrackCorrectionAdminDto,
@@ -122,15 +122,12 @@ export function sameDance(
   return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 }
 
-/** Libellé canonique de la liste des danses (« rumba » → « Rumba »). */
+/** Libellé canonique du référentiel des danses (« rumba » → « Rumba »). */
 export function canonicalDance(
   style: string | null | undefined,
 ): string | null {
   if (!style) return null;
-  const match = DANCE_GROUPS.flatMap((g) => g.dances).find((d) =>
-    sameDance(d, style),
-  );
-  return match ?? style;
+  return knownDances().find((d) => sameDance(d.label, style))?.label ?? style;
 }
 
 /** [12, 83.5] → « 0:12, 1:23 » ; liste vide → « aucun ». */

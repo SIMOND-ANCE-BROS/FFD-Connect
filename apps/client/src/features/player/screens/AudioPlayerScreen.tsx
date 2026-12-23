@@ -32,6 +32,7 @@ import { useRestoreFocusOnClose } from "../../../utils/a11yFocus";
 import { PlayerTrackInfo } from "../components/PlayerTrackInfo";
 import { useAudioPlayerLogic } from "../hooks/useAudioPlayerLogic";
 import { isPasoDoble } from "../utils/pasoClashes";
+import { useTempoUnit } from "../../../stores/danceCatalog.store";
 import { usePlayerStore } from "../../../stores/player.store";
 import { useAuthStore } from "../../../stores/auth.store";
 import {
@@ -66,6 +67,7 @@ export const AudioPlayerScreen = ({ navigation }: AudioPlayerScreenProps) => {
   const canProposeClashes = canPropose && !isAdmin && isPaso;
 
   const { id, title, artist, style, baseBpm } = state.currentTrack;
+  const tempoUnit = useTempoUnit(style);
   const correctionTrack = useMemo<CorrectableTrack>(
     () => ({ id, title, artist, style, bpm: baseBpm }),
     [id, title, artist, style, baseBpm],
@@ -222,6 +224,7 @@ export const AudioPlayerScreen = ({ navigation }: AudioPlayerScreenProps) => {
             resetBpm={actions.resetBpm}
             locked={state.isTempoLocked}
             onToggleLock={actions.toggleTempoLock}
+            unit={tempoUnit}
           />
         )}
 

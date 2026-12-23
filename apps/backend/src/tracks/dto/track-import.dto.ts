@@ -4,7 +4,6 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -15,7 +14,6 @@ import {
   Min,
   ValidateNested,
 } from "class-validator";
-import { TRACK_STYLE_OPTIONS, type TrackStyleOption } from "../dance-labels";
 
 /** At most this many files per duplicate check (the SPA sends batches). */
 export const TRACK_CHECK_MAX_ITEMS = 200;
@@ -118,8 +116,10 @@ export class ImportTrackDto {
 
   @IsOptional()
   @Transform(optionalText)
-  @IsIn(TRACK_STYLE_OPTIONS)
-  style?: TrackStyleOption;
+  // Checked against the dance catalog by TrackImportService.
+  @IsString()
+  @Length(1, TRACK_IMPORT_TEXT_MAX_LENGTH)
+  style?: string;
 
   @IsOptional()
   @Transform(optionalNumber)

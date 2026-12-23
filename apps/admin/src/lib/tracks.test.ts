@@ -1,11 +1,12 @@
 import type { AdminTrackDto } from '../api/generated/types.gen';
 import { API_ORIGIN } from '../config';
+import { SPORT_DANCES } from '../test/dances';
 import {
-  DANCE_LABELS,
+  danceLabels,
   initialEditValues,
   readTracksParams,
   resultingBpm,
-  STYLE_OPTIONS,
+  styleOptions,
   titleConfirms,
   trackArtworkUrl,
   trackChangePreview,
@@ -32,8 +33,8 @@ const track: AdminTrackDto = {
 };
 
 describe('style options', () => {
-  it('lists the canonical dances then « Ambiance », in the backend order', () => {
-    expect(STYLE_OPTIONS).toEqual([
+  it('lists the dances of the catalog, then « Ambiance »', () => {
+    expect(styleOptions(SPORT_DANCES)).toEqual([
       'Valse Lente',
       'Tango',
       'Valse Viennoise',
@@ -46,8 +47,8 @@ describe('style options', () => {
       'Jive',
       'Ambiance',
     ]);
-    expect(DANCE_LABELS).toHaveLength(10);
-    expect(DANCE_LABELS).not.toContain('Ambiance');
+    expect(danceLabels(SPORT_DANCES)).toHaveLength(10);
+    expect(danceLabels(SPORT_DANCES)).not.toContain('Ambiance');
   });
 });
 
@@ -80,7 +81,7 @@ describe('catalogue URL state', () => {
       page: 2,
     });
     expect(
-      readTracksParams(new URLSearchParams('q=p&status=DONE&blacklisted=1&style=Valse&page=-3')),
+      readTracksParams(new URLSearchParams('q=p&status=DONE&blacklisted=1&style=%20&page=-3')),
     ).toEqual(readTracksParams(new URLSearchParams()));
   });
 
@@ -142,8 +143,8 @@ describe('PATCH body and preview', () => {
   it('leaves the MPM to the server on a dance change, and previews it', () => {
     const patch = trackPatch(track, { ...initial, style: 'Rumba' }, false);
     expect(patch).toEqual({ style: 'Rumba' });
-    expect(resultingBpm(track, patch)).toBe(25);
-    expect(trackChangePreview(track, patch)).toEqual({
+    expect(resultingBpm(track, patch, SPORT_DANCES)).toBe(25);
+    expect(trackChangePreview(track, patch, SPORT_DANCES)).toEqual({
       before: { style: 'Samba', bpm: 50 },
       after: { style: 'Rumba', bpm: 25 },
     });
@@ -172,7 +173,7 @@ describe('PATCH body and preview', () => {
   it('clears the dance with an empty style, keeping the MPM', () => {
     const patch = trackPatch(track, { ...initial, style: '' }, false);
     expect(patch).toEqual({ style: '' });
-    expect(trackChangePreview(track, patch)).toEqual({
+    expect(trackChangePreview(track, patch, SPORT_DANCES)).toEqual({
       before: { style: 'Samba' },
       after: { style: null },
     });
@@ -181,7 +182,7 @@ describe('PATCH body and preview', () => {
   it('shows that an MPM publishes a track left in error', () => {
     const failed = { ...track, status: 'ERROR' as const, bpm: 0, rawBpm: 0 };
     const patch = trackPatch(failed, { ...initialEditValues(failed), bpm: 52 }, true);
-    expect(trackChangePreview(failed, patch)).toEqual({
+    expect(trackChangePreview(failed, patch, SPORT_DANCES)).toEqual({
       before: { bpm: 0, status: 'ERROR' },
       after: { bpm: 52, status: 'READY' },
     });

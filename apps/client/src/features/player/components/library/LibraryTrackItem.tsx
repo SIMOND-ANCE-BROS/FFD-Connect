@@ -15,6 +15,7 @@ import { useIsOnline } from "../../../../hooks/useIsOnline";
 import { joinA11yLabel } from "../../../../utils/a11y";
 import { logger } from "../../../../utils/logger";
 import { TrackData } from "../../context/PlayerContext";
+import { useTempoUnit } from "../../../../stores/danceCatalog.store";
 import { storedPasoClashCount } from "../../utils/pasoClashes";
 import { EQ_BAR_MAX_HEIGHT, libraryStyles as styles } from "./library.styles";
 
@@ -85,6 +86,10 @@ export const LibraryTrackItem = React.memo(
     const playingAccent = isDark
       ? currentTheme.primary
       : currentTheme.secondary;
+    const tempoUnit = useTempoUnit(item.style);
+    const tempo = item.baseBpm
+      ? Math.round(item.baseBpm * tempoUnit.factor)
+      : null;
     const clashLabel = pasoClashLabel(item.style, item.clashTimecodes);
     // One sentence instead of every badge read separately ("A", "MPM"…).
     const a11yLabel = joinA11yLabel([
@@ -92,7 +97,7 @@ export const LibraryTrackItem = React.memo(
       item.artist,
       item.style,
       clashLabel,
-      item.baseBpm ? `${Math.round(item.baseBpm)} MPM` : null,
+      tempo ? `${tempo} ${tempoUnit.label}` : null,
       item.isDownloaded ? "disponible hors ligne" : null,
       isCurrent ? (isPlaying ? "en cours de lecture" : "en pause") : null,
       unavailableOffline ? "indisponible hors ligne" : null,
@@ -293,14 +298,14 @@ export const LibraryTrackItem = React.memo(
             ]}
           >
             <AppText variant="body" weight="bold" color={currentTheme.text}>
-              {item.baseBpm ? Math.round(item.baseBpm) : "-"}
+              {tempo ?? "-"}
             </AppText>
             <AppText
               variant="caption"
               color={currentTheme.textSecondary}
               style={styles.bpmLabel}
             >
-              MPM
+              {tempoUnit.label}
             </AppText>
           </View>
         </View>

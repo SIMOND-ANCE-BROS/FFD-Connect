@@ -4,6 +4,7 @@ import { AccessibilityInfo, Alert } from "react-native";
 import { useTheme } from "../../../../context/ThemeContext";
 import { createMockScreenProps } from "../../../../utils/testUtils";
 import { useLibraryLogic } from "../../hooks/useLibraryLogic";
+import { seedDances } from "../../../../__tests__/mocks/danceCatalog";
 import { LibraryScreen } from "../LibraryScreen";
 
 // Mock the Logic Hook
@@ -314,6 +315,71 @@ describe("LibraryScreen", () => {
 
     expect(getByText("Hors ligne")).toBeTruthy();
     expect(queryByText("Votre bibliothèque est vide.")).toBeNull();
+  });
+
+  describe("filters built from the dance catalog (#1028)", () => {
+    beforeEach(() =>
+      (useLibraryLogic as jest.Mock).mockReturnValue({
+        state: {
+          ...defaultState,
+          displayData: [
+            {
+              id: "t1",
+              title: "Une rumba",
+              artist: "A",
+              baseBpm: 25,
+              style: "Rumba",
+            },
+            {
+              id: "t2",
+              title: "Un rock",
+              artist: "B",
+              baseBpm: 40,
+              style: "Rock 4 temps",
+            },
+          ],
+        },
+        actions: defaultActions,
+      }),
+    );
+
+    it("offers the dances of every discipline and filters on them", async () => {
+      seedDances();
+      const { getByTestId, getByText, queryByTestId } = await render(
+        <LibraryScreen {...createTestProps()} />,
+      );
+      await fireEvent.press(getByTestId("library-filter-button"));
+      expect(getByText("Danses latines")).toBeTruthy();
+      await fireEvent.press(getByTestId("library-filter-style-Rock 4 temps"));
+      expect(queryByTestId("library-track-t1")).toBeNull();
+      expect(
+        getByTestId("library-track-t2", { includeHiddenElements: true }),
+      ).toBeTruthy();
+    });
+
+    it("compares the tempo as shown on the rows", async () => {
+      seedDances();
+      const { getByTestId, queryByTestId } = await render(
+        <LibraryScreen {...createTestProps()} />,
+      );
+      await fireEvent.press(getByTestId("library-filter-button"));
+      await fireEvent.changeText(getByTestId("library-filter-mpm-min"), "100");
+      expect(
+        queryByTestId("library-track-t1", { includeHiddenElements: true }),
+      ).toBeNull();
+      expect(
+        getByTestId("library-track-t2", { includeHiddenElements: true }),
+      ).toBeTruthy();
+    });
+
+    it("says why no dance is offered before the first load", async () => {
+      seedDances([]);
+      const { getByTestId, getByText } = await render(
+        <LibraryScreen {...createTestProps()} />,
+      );
+      await fireEvent.press(getByTestId("library-filter-button"));
+      expect(getByText(/Les danses s'afficheront/)).toBeTruthy();
+    });
   });
 
   describe("long-press track sheet", () => {
