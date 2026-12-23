@@ -1,6 +1,7 @@
 import {
   ChevronRight,
   ClipboardList,
+  IdCard,
   LucideIcon,
   ReceiptEuro,
   Settings as SettingsIcon,
@@ -680,6 +681,17 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
           testID="club-dashboard-members-row"
           theme={theme}
           accessibilityHint="Ouvre la gestion des membres"
+        />
+
+        <MenuRow
+          icon={IdCard}
+          label="Adhésions"
+          subtitle="Formules, règlements et rentrée"
+          color="#00897B"
+          onPress={() => navigateTo("ClubMemberships")}
+          testID="club-dashboard-memberships-row"
+          theme={theme}
+          accessibilityHint="Ouvre les adhésions de la saison"
         />
 
         {hasCouples && (

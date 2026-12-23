@@ -64,6 +64,7 @@ Ecrans relies:
 - `ClubCompetitionEditor`
 - `ClubMembers`
 - `ClubMemberEditor`
+- `ClubMemberships`
 - `ClubRegistrations`
 - `ClubCouples`
 - `ClubSoloTeams`
@@ -86,8 +87,9 @@ Ecrans relies:
     ni e-mail, ni âge, ni licence (des membres sont mineurs) ;
   - l'adhésion figure dans l'export des données du membre et disparaît avec son
     compte ;
-  - pas encore d'écran, de paiement en ligne ni de relance. La politique de
-    confidentialité est à compléter avec l'arrivée des écrans.
+  - écrans : `ClubMemberships` pour le club (depuis le tableau de bord), section
+    « Adhésion au club » de l'onglet Carrière pour le membre ;
+  - pas encore de paiement en ligne ni de relance.
 
 ## 6) Flux principal (couple club)
 

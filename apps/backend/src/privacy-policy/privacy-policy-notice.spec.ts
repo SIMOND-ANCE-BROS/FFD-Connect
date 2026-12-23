@@ -25,7 +25,7 @@ describe("privacy policy notice (#734)", () => {
     // The #1186 update (WDSF rankings, a new source naming minors) must reach
     // every existing account once.
     it("announces the #1186 update", () => {
-      expect(PRIVACY_POLICY_VERSION).toBe("2026-12-23");
+      expect(PRIVACY_POLICY_VERSION).toBe("2026-12-24");
     });
   });
 
