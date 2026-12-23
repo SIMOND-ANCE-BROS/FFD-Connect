@@ -8464,6 +8464,109 @@
         "tags": ["wdsf"]
       }
     },
+    "/wdsf/events": {
+      "get": {
+        "description": "Endpoint public. Événements des 90 derniers jours (`past`, du plus récent au plus ancien) ou des 270 prochains (`upcoming`). Lu auprès de la WDSF à la demande, gardé en cache 3 h.",
+        "operationId": "WdsfEventsController_getEvents",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "upcoming",
+              "type": "string",
+              "enum": ["upcoming", "past"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WdsfEventsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Période inconnue"
+          }
+        },
+        "summary": "Calendrier international de la WDSF",
+        "tags": ["wdsf"]
+      }
+    },
+    "/wdsf/events/{id}": {
+      "get": {
+        "description": "Endpoint public. Aucune donnée personnelle.",
+        "operationId": "WdsfEventsController_getEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "8805",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WdsfEventResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Événement introuvable"
+          }
+        },
+        "summary": "Un événement de la WDSF et ses épreuves",
+        "tags": ["wdsf"]
+      }
+    },
+    "/wdsf/competitions/{id}/results": {
+      "get": {
+        "description": "Endpoint public. Rang, nom et pays, tels que la WDSF les publie ; ni numéro MIN, ni année de naissance.",
+        "operationId": "WdsfEventsController_getResults",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": 67873,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WdsfResultsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Classement introuvable"
+          }
+        },
+        "summary": "Classement d'une épreuve de la WDSF",
+        "tags": ["wdsf"]
+      }
+    },
     "/admin/health-data-access-log": {
       "get": {
         "description": "Qui a consulté, téléchargé, exporté ou supprimé un certificat médical ou une demande de renouvellement, en quelle qualité, quand et par quelle route (RGPD art. 32). Identifiants seulement, jamais le contenu. Plus récents d'abord, paginé (take ≤ 100). Conservé 1 an.",
@@ -33128,6 +33231,240 @@
           }
         },
         "required": ["url", "path", "expiresAt"]
+      },
+      "WdsfState": {
+        "type": "string",
+        "enum": ["READY", "LOADING", "UNAVAILABLE"],
+        "description": "READY : données présentes ; LOADING : lecture en cours auprès de la WDSF, redemander dans quelques secondes ; UNAVAILABLE : WDSF injoignable."
+      },
+      "WdsfEventSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string",
+            "example": "Paris"
+          },
+          "country": {
+            "type": "string",
+            "example": "France"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "competitionCount": {
+            "type": "number",
+            "description": "Nombre d'épreuves"
+          },
+          "resultCount": {
+            "type": "number",
+            "description": "Nombre d'épreuves dont le classement existe"
+          }
+        },
+        "required": [
+          "id",
+          "city",
+          "country",
+          "startDate",
+          "endDate",
+          "competitionCount",
+          "resultCount"
+        ]
+      },
+      "WdsfEventsResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "READY : données présentes ; LOADING : lecture en cours auprès de la WDSF, redemander dans quelques secondes ; UNAVAILABLE : WDSF injoignable.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WdsfState"
+              }
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WdsfEventSummaryDto"
+            }
+          }
+        },
+        "required": ["state", "events"]
+      },
+      "WdsfCompetitionStatus": {
+        "type": "string",
+        "enum": ["SCHEDULED", "LIVE", "PROVISIONAL_RESULTS", "RESULTS", "CANCELLED", "POSTPONED"]
+      },
+      "WdsfCompetitionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nom complet, en anglais (source WDSF)"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-05"
+          },
+          "discipline": {
+            "type": "string",
+            "example": "Latin"
+          },
+          "ageGroup": {
+            "type": "string",
+            "example": "Adult"
+          },
+          "type": {
+            "type": "string",
+            "example": "World Open"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WdsfCompetitionStatus"
+              }
+            ]
+          }
+        },
+        "required": ["id", "name", "date", "discipline", "ageGroup", "type", "status"]
+      },
+      "WdsfEventDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string",
+            "example": "Paris"
+          },
+          "country": {
+            "type": "string",
+            "example": "France"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "competitionCount": {
+            "type": "number",
+            "description": "Nombre d'épreuves"
+          },
+          "resultCount": {
+            "type": "number",
+            "description": "Nombre d'épreuves dont le classement existe"
+          },
+          "officialUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Page officielle de l'événement sur le site de la WDSF"
+          },
+          "competitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WdsfCompetitionDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "city",
+          "country",
+          "startDate",
+          "endDate",
+          "competitionCount",
+          "resultCount",
+          "officialUrl",
+          "competitions"
+        ]
+      },
+      "WdsfEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "READY : données présentes ; LOADING : lecture en cours auprès de la WDSF, redemander dans quelques secondes ; UNAVAILABLE : WDSF injoignable.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WdsfState"
+              }
+            ]
+          },
+          "event": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WdsfEventDetailDto"
+              }
+            ]
+          }
+        },
+        "required": ["state", "event"]
+      },
+      "WdsfRankingRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "rank": {
+            "type": "number",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "Couple, danseur ou équipe"
+          },
+          "country": {
+            "type": "string",
+            "example": "France"
+          }
+        },
+        "required": ["id", "rank", "name", "country"]
+      },
+      "WdsfResultsResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "READY : données présentes ; LOADING : lecture en cours auprès de la WDSF, redemander dans quelques secondes ; UNAVAILABLE : WDSF injoignable.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WdsfState"
+              }
+            ]
+          },
+          "competition": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WdsfCompetitionDto"
+              }
+            ]
+          },
+          "ranking": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WdsfRankingRowDto"
+            }
+          }
+        },
+        "required": ["state", "competition", "ranking"]
       },
       "HealthDataAccessLogEntryDto": {
         "type": "object",

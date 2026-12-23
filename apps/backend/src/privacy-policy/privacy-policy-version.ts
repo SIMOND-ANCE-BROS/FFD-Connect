@@ -25,9 +25,10 @@
  * (date kept with the licence) and, with the licence-number fingerprint,
  * used to refuse a new registration without support verification (#897).
  * 2026-12-18: couple requests by licence number (recipients, retention,
- * export of the requests sent and received, #875).
+ * export of the requests sent and received, #875). 2026-12-23: rankings of
+ * the WDSF, minors included, read from its API (#1186).
  */
-export const PRIVACY_POLICY_VERSION = "2026-12-18";
+export const PRIVACY_POLICY_VERSION = "2026-12-23";
 
 /** Shape accepted for a version in an acknowledgement. */
 export const PRIVACY_POLICY_VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

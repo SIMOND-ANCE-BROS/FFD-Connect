@@ -36,7 +36,7 @@ describe("privacy policy in the app", () => {
       "accès officiel aux données de résultats de la FFD",
     );
     expect(section?.body).toContain("sinon par votre dossard");
-    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("18 décembre 2026");
+    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("23 décembre 2026");
   });
 
   it("states what the Face ID / Touch ID lock keeps on the phone (#943)", () => {
