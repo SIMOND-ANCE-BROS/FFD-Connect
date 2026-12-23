@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react-native";
+import { AlertTriangle, CalendarCheck } from "lucide-react-native";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -7,6 +7,7 @@ import { useTheme } from "../../../context/ThemeContext";
 import {
   computeLicenseExpiry,
   formatLicenseExpiryCountdown,
+  isSummerRenewalOpen,
 } from "../utils/licenseExpiry";
 
 interface LicenseExpiryBannerProps {
@@ -21,8 +22,11 @@ interface LicenseExpiryBannerProps {
 
 /**
  * Bannière d'alerte affichée quand la licence expire bientôt ou est expirée
- * (MVP-5). Ne rend rien tant que la licence est valide (> 30 jours).
- * Couleurs sémantiques : orange ≤30j, rouge ≤7j, gris expirée.
+ * (MVP-5), ou dès le 1er juillet pour ouvrir le renouvellement de la saison
+ * suivante (#1130). Ne rend rien sinon tant que la licence est valide
+ * (> 30 jours).
+ * Couleurs sémantiques : orange ≤30j, rouge ≤7j, gris expirée,
+ * couleur principale pour la campagne d'été (information, pas une alerte).
  */
 export const LicenseExpiryBanner: React.FC<LicenseExpiryBannerProps> = ({
   validUntil,
@@ -33,19 +37,26 @@ export const LicenseExpiryBanner: React.FC<LicenseExpiryBannerProps> = ({
   const { theme } = useTheme();
   const { status, days } = computeLicenseExpiry(validUntil, now);
 
-  if (status === "valid") return null;
+  const campaign = status === "valid" && isSummerRenewalOpen(validUntil, now);
+  if (status === "valid" && !campaign) return null;
 
   // Expirée ou urgente (≤ 7 j) → rouge ; sinon (≤ 30 j) → orange.
   const isUrgent = status === "urgent" || status === "expired";
   // Fill tone for the tint/border, darker "text" tone for the icon and message
   // so they stay AA on the tinted background (#22).
-  const color = isUrgent ? theme.danger : theme.warning;
-  const inkColor = isUrgent ? theme.dangerText : theme.warningText;
+  const alertColor = isUrgent ? theme.danger : theme.warning;
+  const alertInkColor = isUrgent ? theme.dangerText : theme.warningText;
+  const color = campaign ? theme.primary : alertColor;
+  const inkColor = campaign ? theme.primary : alertInkColor;
+  const Icon = campaign ? CalendarCheck : AlertTriangle;
 
-  const message =
+  const expiryMessage =
     status === "expired"
       ? "Votre licence a expiré"
       : formatLicenseExpiryCountdown(days ?? 0);
+  const message = campaign
+    ? "Le renouvellement pour la saison prochaine est ouvert"
+    : expiryMessage;
 
   return (
     <Pressable
@@ -60,7 +71,7 @@ export const LicenseExpiryBanner: React.FC<LicenseExpiryBannerProps> = ({
         { backgroundColor: `${color}1A`, borderColor: color },
       ]}
     >
-      <AlertTriangle size={20} color={inkColor} />
+      <Icon size={20} color={inkColor} />
       <View style={styles.textWrap}>
         <AppText variant="body" weight="600" color={inkColor}>
           {message}
