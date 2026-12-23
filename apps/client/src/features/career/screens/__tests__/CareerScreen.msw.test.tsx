@@ -15,6 +15,7 @@ import { mockCareer } from "../../../../mocks/msw/handlers";
 import { createMockScreenProps } from "../../../../utils/testUtils";
 import { CareerScreen } from "../CareerScreen";
 import { useWakeStore } from "../../../../stores/wake.store";
+import { useCapabilityStore } from "../../../../stores/capability.store";
 
 // ─── Mock hooks & contexts ────────────────────────────────────────────────────
 
@@ -162,6 +163,24 @@ describe("CareerScreen (MSW)", () => {
 
     await waitFor(() => {
       expect(getByText("Partenariats")).toBeTruthy();
+    });
+  });
+
+  describe("without couples in the disciplines (#1026)", () => {
+    beforeEach(() => useCapabilityStore.setState({ capabilities: [] }));
+    afterEach(() => useCapabilityStore.setState({ capabilities: null }));
+
+    it("hides the partnerships of a dancer who has none", async () => {
+      useCareerLogic.mockReturnValue(makeCareerState({ partnerships: [] }));
+      const screen = await render(<CareerScreen {...props} />);
+      expect(screen.getByText("Carrière")).toBeTruthy();
+      expect(screen.queryByText("Partenariats")).toBeNull();
+    });
+
+    it("keeps existing partnerships visible", async () => {
+      useCareerLogic.mockReturnValue(makeCareerState());
+      const screen = await render(<CareerScreen {...props} />);
+      expect(screen.getByText("Partenariats")).toBeTruthy();
     });
   });
 

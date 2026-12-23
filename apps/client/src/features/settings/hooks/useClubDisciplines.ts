@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClubDisciplinesApi } from "../../../services/api/club-disciplines-api";
+import { useCapabilityStore } from "../../../stores/capability.store";
 import { useAuthStore } from "../../../stores/auth.store";
 
 /** The catalog is reference data, cached one hour by the server too. */
@@ -34,7 +35,11 @@ export function useClubDisciplines() {
   });
   const save = useMutation({
     mutationFn: (codes: string[]) => ClubDisciplinesApi.setMine(codes),
-    onSuccess: (updated) => queryClient.setQueryData(queryKey, updated),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(queryKey, updated);
+      // The club account's own screens follow at once (#1026).
+      void useCapabilityStore.getState().load();
+    },
   });
 
   return {

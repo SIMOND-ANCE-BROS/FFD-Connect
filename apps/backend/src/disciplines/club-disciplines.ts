@@ -30,6 +30,24 @@ const CATALOG_ORDER: Prisma.DisciplineOrderByWithRelationInput[] = [
   { code: "asc" },
 ];
 
+/** Active disciplines of the default domain. */
+function findDefaultDisciplines(db: Prisma.TransactionClient) {
+  return db.discipline.findMany({
+    where: { active: true, domain: { code: DEFAULT_CLUB_DOMAIN_CODE } },
+    select: clubDisciplineSelect,
+    orderBy: CATALOG_ORDER,
+    take: CLUB_DISCIPLINES_MAX,
+  });
+}
+
+/** Capabilities of an account that declared nothing (#1026). */
+export async function readDefaultCapabilities(
+  db: Prisma.TransactionClient,
+): Promise<DanceCapability[]> {
+  const rows = await findDefaultDisciplines(db);
+  return knownCapabilities(rows.flatMap((row) => row.domain.capabilities));
+}
+
 /**
  * Disciplines of a club and the union of their domains' capabilities. A club
  * without rows gets the active disciplines of the default domain.
@@ -45,14 +63,7 @@ export async function readClubDisciplines(
     take: CLUB_DISCIPLINES_MAX,
   });
   const declared = own.length > 0;
-  const rows = declared
-    ? own
-    : await db.discipline.findMany({
-        where: { active: true, domain: { code: DEFAULT_CLUB_DOMAIN_CODE } },
-        select: clubDisciplineSelect,
-        orderBy: CATALOG_ORDER,
-        take: CLUB_DISCIPLINES_MAX,
-      });
+  const rows = declared ? own : await findDefaultDisciplines(db);
   return {
     disciplines: rows.map((row) => ({
       code: row.code,
