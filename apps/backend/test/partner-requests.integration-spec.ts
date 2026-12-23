@@ -6,6 +6,7 @@ import {
   PartnershipStatus,
   UserRole,
 } from "@prisma/client";
+import { PartnerRequestRetentionService } from "../src/clubs/partner-request-retention.service";
 import { PartnerRequestQueryService } from "../src/clubs/partner-request-query.service";
 import { PartnerRequestService } from "../src/clubs/partner-request.service";
 import { PartnershipService } from "../src/clubs/partnership.service";
@@ -349,5 +350,46 @@ describe("Couple requests (integration, real DB)", () => {
         toMinor,
       );
     });
+  });
+
+  it("purges closed requests after 30 days and unanswered ones after 90 (#1135)", async () => {
+    const { club: c, requester, partner } = await setup();
+    const now = new Date();
+    const requestAged = async (status: PartnerRequestStatus, days: number) => {
+      const { id } = await prisma.partnerRequest.create({
+        data: {
+          requesterId: requester.id,
+          partnerId: partner.id,
+          partnerLicenseNumber: `T-${randomUUID().slice(0, 8)}`,
+          clubId: c.id,
+          status,
+          updatedAt: new Date(now.getTime() - days * 24 * 60 * 60 * 1000),
+        },
+      });
+      return id;
+    };
+    for (const closed of [
+      PartnerRequestStatus.ACCEPTED,
+      PartnerRequestStatus.CANCELLED,
+      PartnerRequestStatus.DECLINED_BY_PARTNER,
+      PartnerRequestStatus.REJECTED_BY_CLUB,
+    ]) {
+      await requestAged(closed, 31);
+    }
+    await requestAged(PartnerRequestStatus.PENDING_PARTNER, 91);
+    await requestAged(PartnerRequestStatus.PENDING_CLUB, 91);
+    const kept = [
+      await requestAged(PartnerRequestStatus.CANCELLED, 29),
+      await requestAged(PartnerRequestStatus.PENDING_PARTNER, 89),
+      await requestAged(PartnerRequestStatus.PENDING_CLUB, 89),
+    ];
+
+    await moduleRef.get(PartnerRequestRetentionService).purge(now);
+
+    const left = await prisma.partnerRequest.findMany({
+      where: { requesterId: requester.id },
+      select: { id: true },
+    });
+    expect(left.map((r) => r.id).sort()).toEqual([...kept].sort());
   });
 });
