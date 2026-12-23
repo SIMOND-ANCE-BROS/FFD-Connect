@@ -200,6 +200,28 @@ export const NOTIFICATION_CATALOG: Readonly<
       "Quand un administrateur approuve ou refuse votre demande de renouvellement de licence.",
   },
 
+  // ── Announcements (#648, #646) ──────────────────────────────────────────
+  //
+  // Enum values shipped before their producers (docs/exploitation/
+  // deploiement-azure.md, « valeurs d'enum ajoutées »). `configurable: false`
+  // until then: a switch must not be offered for something nothing sends. The
+  // PR that adds each producer turns it on.
+  [NotificationType.FEDERATION_ANNOUNCEMENT]: {
+    defaultEnabled: true,
+    configurable: false,
+    roles: ALL_ROLES,
+    label: "Annonces de FFD Connect",
+    description:
+      "Quand une information générale, ou qui concerne votre discipline ou votre club, est publiée.",
+  },
+  [NotificationType.CLUB_ANNOUNCEMENT]: {
+    defaultEnabled: true,
+    configurable: false,
+    roles: ALL_ROLES,
+    label: "Annonces de mon club",
+    description: "Quand votre club envoie une annonce à ses membres.",
+  },
+
   // ── Déclenchée par l'utilisateur lui-même → non réglable ───────────────────
   [NotificationType.DIAGNOSTIC_TEST]: {
     defaultEnabled: true,
