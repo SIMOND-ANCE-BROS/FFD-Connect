@@ -97,3 +97,20 @@ export function mpmFromTypedTempo(
   if (!dance || tempo < dance.bpmMin || tempo > dance.bpmMax) return tempo;
   return Math.round(tempo / dance.beatsPerMeasure);
 }
+
+/**
+ * MPM écrit par une modification de morceau, ou undefined si elle n'y touche
+ * pas : le tempo saisi l'emporte, sinon un changement de danse le recalcule
+ * depuis le BPM brut. Même règle pour le serveur et l'aperçu du back-office.
+ */
+export function mpmForPatch(
+  rawBpm: number,
+  patch: { bpm?: number; style?: string },
+  currentStyle: string | null | undefined,
+  dances: readonly DanceTempo[],
+): number | undefined {
+  if (patch.bpm !== undefined) {
+    return mpmFromTypedTempo(patch.bpm, patch.style ?? currentStyle, dances);
+  }
+  return patch.style && rawBpm > 0 ? mpmFromRawBpm(rawBpm, patch.style, dances) : undefined;
+}

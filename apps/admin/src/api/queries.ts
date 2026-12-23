@@ -22,6 +22,7 @@ import {
   competitionsControllerFindAll,
   competitionsControllerFindOne,
   competitionsControllerGetProgram,
+  disciplinesControllerGetCatalog,
   trackCorrectionsControllerFindOne,
   trackCorrectionsControllerList,
   trackCorrectionsControllerPendingCount,
@@ -94,6 +95,16 @@ export const clubDisciplinesQuery = (id: string) =>
 export const disciplineCatalogQuery = queryOptions({
   queryKey: ['admin', 'disciplines'],
   queryFn: () => unwrap(adminDisciplinesControllerGetCatalog()),
+});
+
+/** Dances of the catalog with their tempo rules (#1028), in display order. */
+export const dancesQuery = queryOptions({
+  queryKey: ['admin', 'dances'],
+  queryFn: async () => {
+    const { domains } = await unwrap(disciplinesControllerGetCatalog());
+    return domains.flatMap((domain) => domain.disciplines.flatMap(({ dances }) => dances));
+  },
+  staleTime: Infinity,
 });
 
 export const referenceQuery = queryOptions({
