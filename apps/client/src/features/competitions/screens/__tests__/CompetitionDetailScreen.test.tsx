@@ -559,21 +559,22 @@ describe("CompetitionDetailScreen", () => {
       <CompetitionDetailScreen {...createTestProps()} />,
     );
 
-    // The map tile is the only <Image>, identified by its static-maps source.
+    // The map tile is the only <Image>, identified by its source.
     const mapTiles = () =>
       container.queryAll((node) => {
         const source = node.props.source as { uri?: string } | undefined;
         return (
           typeof source?.uri === "string" &&
-          source.uri.includes("maps.googleapis.com")
+          source.uri.includes("data.geopf.fr")
         );
       });
 
-    // The static Google map tile renders first; no fallback yet.
+    // The map renders first, with its credit; no fallback yet.
     expect(mapTiles()).toHaveLength(1);
+    expect(getByText("© IGN")).toBeTruthy();
     expect(queryByText("Carte indisponible")).toBeNull();
 
-    // Trigger the <Image> onError (absent/badly-scoped key, network failure…).
+    // Trigger the <Image> onError (network failure…).
     await fireEvent(mapTiles()[0], "error");
 
     // The broken tile is replaced by the themed fallback (title + venue) and
@@ -581,6 +582,23 @@ describe("CompetitionDetailScreen", () => {
     expect(getByText("Carte indisponible")).toBeTruthy();
     expect(getByText("Palais des Sports")).toBeTruthy();
     expect(mapTiles()).toHaveLength(0);
+  });
+
+  it("shows the fallback for a venue outside the map's coverage", async () => {
+    mockUseLogic.mockReturnValue({
+      state: {
+        ...baseState,
+        details: { ...mockCompetition, latitude: 52.52, longitude: 13.4 },
+      },
+      actions: baseActions,
+    });
+
+    const { getByText } = await render(
+      <CompetitionDetailScreen {...createTestProps()} />,
+    );
+
+    expect(getByText("Carte indisponible")).toBeTruthy();
+    expect(getByText("S'y rendre")).toBeTruthy();
   });
 
   describe("seat booking (#453)", () => {
