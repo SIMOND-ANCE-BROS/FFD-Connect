@@ -735,8 +735,9 @@ jobs:
 
       # Same path as the beta promotion (promote-beta, builder=github): Firebase
       # config from this job's GitHub environment secrets, credentials frozen,
-      # no Sentry source map upload. The binary never leaves the runner except
-      # to EAS (next step): no GitHub artifact, the repository is public.
+      # Sentry upload only when SENTRY_AUTH_TOKEN is set (#353). The binary never
+      # leaves the runner except to EAS (next step): no GitHub artifact, the
+      # repository is public.
       - name: Build preview (GitHub runner)
         id: build
         if: matrix.platform != 'eas'
@@ -754,6 +755,7 @@ jobs:
           firebase-secret-name: >-
             ${{ matrix.platform == 'ios' && 'FIREBASE_IOS_PLIST_PREVIEW_B64'
             || 'FIREBASE_ANDROID_JSON_PREVIEW_B64' }}
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # `eas upload` registers the local binary on expo.dev: install link /
       # download from the project's build page, and an EAS record carrying its
@@ -1459,8 +1461,9 @@ jobs:
       #   dans $RUNNER_TEMP/eas-environment-secrets/ — nom de dossier imposé :
       #   fingerprint.config.js l'ignore, sinon l'empreinte calculée avant le
       #   build diffère de celle du build (« Runtime version … not equal ») ;
-      # - SENTRY_AUTH_TOKEN (secret EAS) : pas d'envoi des source maps
-      #   (SENTRY_DISABLE_AUTO_UPLOAD) ; les crashs remontent quand même.
+      # - SENTRY_AUTH_TOKEN (secret EAS) : lu ici depuis le même environnement
+      #   GitHub (#353). Absent, rien n'est envoyé (SENTRY_DISABLE_AUTO_UPLOAD)
+      #   et les crashs remontent quand même, avec des piles illisibles.
       # Les variables EAS « sensitive » (clés Maps, WAKE_KEY…) sont, elles,
       # chargées par eas-cli en local.
       - name: Build beta (GitHub runner)
@@ -1475,7 +1478,10 @@ jobs:
             ${{ matrix.platform == 'ios' && secrets.FIREBASE_IOS_PLIST_BETA_B64
             || matrix.platform == 'android' && secrets.FIREBASE_ANDROID_JSON_BETA_B64 || '' }}
           EXPO_PUBLIC_APP_ENV: beta
-          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DISABLE_AUTO_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' && 'true' || 'false' }}
+          # Une panne de Sentry ne doit pas faire perdre un build.
+          SENTRY_ALLOW_FAILURE: 'true'
           EAS_BUILD_DISABLE_EXPO_DOCTOR_STEP: '1'
           # Android : bundletool lit le versionCode DANS le .aab (#480 ; absent
           # de l'image ubuntu-24.04). Jar officiel google/bundletool, vérifié
@@ -2913,8 +2919,9 @@ jobs:
 
       # Same path as the beta promotion (promote-beta, builder=github): Firebase
       # config from this job's GitHub environment secrets, credentials frozen,
-      # no Sentry source map upload. The binary never leaves the runner except
-      # to EAS (next step): no GitHub artifact, the repository is public.
+      # Sentry upload only when SENTRY_AUTH_TOKEN is set (#353). The binary never
+      # leaves the runner except to EAS (next step): no GitHub artifact, the
+      # repository is public.
       - name: Build production (GitHub runner)
         id: build
         if: matrix.platform != 'eas'
@@ -2929,6 +2936,7 @@ jobs:
           firebase-secret-name: >-
             ${{ matrix.platform == 'ios' && 'FIREBASE_IOS_PLIST_PRODUCTION_B64'
             || 'FIREBASE_ANDROID_JSON_PRODUCTION_B64' }}
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # `eas upload` registers the local binary on expo.dev: install link /
       # download from the project's build page, and an EAS record carrying its

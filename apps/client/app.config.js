@@ -383,6 +383,19 @@ module.exports = {
           url: process.env.SENTRY_URL || "https://de.sentry.io/",
           organization: process.env.SENTRY_ORG || "gabin-simond",
           project: process.env.SENTRY_PROJECT || "ffd-client",
+          // Android: give each release build a ProGuard UUID and send its R8
+          // mapping to Sentry, so native Java/Kotlin stack traces stay
+          // readable (#353). Uploads only when SENTRY_DISABLE_AUTO_UPLOAD is
+          // not "true": a build without the token still works. No C/C++
+          // symbols nor sources: large uploads, not needed for this.
+          experimental_android: {
+            enableAndroidGradlePlugin: true,
+            includeProguardMapping: true,
+            autoUploadProguardMapping: true,
+            uploadNativeSymbols: false,
+            autoUploadNativeSymbols: false,
+            includeNativeSources: false,
+          },
         },
       ],
       // --- Modules réservés au mobile (voir MODULES_MOBILE_ONLY.md) ---

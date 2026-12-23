@@ -4,7 +4,8 @@ description: >-
   this runner with `eas build --local`, outside the EAS build quota. Same path
   as the beta promotion (promote-beta, builder=github): Xcode pinned on
   xcode-27, Firebase config decoded from a GitHub environment secret into
-  eas-environment-secrets/, credentials frozen, no Sentry source map upload.
+  eas-environment-secrets/, credentials frozen, Sentry upload (source maps, R8
+  mapping, dSYM) only when a token is passed.
   The binary stays in $RUNNER_TEMP: NEVER upload it as a GitHub artifact (public
   repository; it embeds the EAS "sensitive" variables).
   Expects checkout, ./.github/actions/setup-pnpm and expo/expo-github-action
@@ -25,6 +26,12 @@ inputs:
   firebase-secret-name:
     description: Name of the GitHub secret passed above (error messages only).
     required: true
+  sentry-auth-token:
+    description: >-
+      Sentry token limited to uploading build artifacts (#353). Pass the GitHub
+      secret; never printed. Empty = no upload, the build works all the same.
+    required: false
+    default: ''
   native-cache:
     description: >-
       true to restore/save the ccache + CocoaPods caches (iOS). Preview only:
@@ -115,7 +122,10 @@ runs:
         PROFILE: ${{ inputs.profile }}
         FIREBASE_B64: ${{ inputs.firebase-b64 }}
         SECRET: ${{ inputs.firebase-secret-name }}
-        SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+        SENTRY_AUTH_TOKEN: ${{ inputs.sentry-auth-token }}
+        SENTRY_DISABLE_AUTO_UPLOAD: ${{ inputs.sentry-auth-token == '' && 'true' || 'false' }}
+        # A Sentry outage must not lose a build (and its remote build number).
+        SENTRY_ALLOW_FAILURE: 'true'
         # Timed out at 30 s inside the build: run by the « Expo doctor » step.
         EAS_BUILD_DISABLE_EXPO_DOCTOR_STEP: '1'
         # Android .aab: bundletool reads the versionCode IN the bundle (#480).
