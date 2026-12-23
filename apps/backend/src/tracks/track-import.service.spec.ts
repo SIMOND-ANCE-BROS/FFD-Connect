@@ -18,6 +18,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { idOnlySelect, trackDuplicateSelect } from "../utils/prisma-selects";
 import * as timeoutUtils from "../utils/timeout.utils";
 import { AdminTracksQueryService } from "./admin-tracks.query-service";
+import { SPORT_DANCES } from "../../test/fixtures/sport-dances";
 import { BpmService } from "./bpm.service";
 import { ImportTrackDto } from "./dto/track-import.dto";
 import { TrackFilesService } from "./track-files.service";
@@ -64,6 +65,7 @@ describe("TrackImportService", () => {
     prisma = createMockPrismaService();
     prisma.$transaction.mockImplementation(((fn: (tx: unknown) => unknown) =>
       fn(prisma)) as never);
+    prisma.dance.findMany.mockResolvedValue(SPORT_DANCES as never);
     prisma.track.findFirst.mockResolvedValue(null);
     prisma.track.create.mockResolvedValue({ id: "t-new" } as never);
     files = {
@@ -72,7 +74,7 @@ describe("TrackImportService", () => {
     };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
     query = { detail: jest.fn().mockResolvedValue({ id: "t-new" }) };
-    // Real tempo rules (calculateMpm, bpmForPatch); only the ffmpeg analysis is faked.
+    // Real tempo rules (bpmForPatch); only the ffmpeg analysis is faked.
     // Never the real ffmpeg (#988): a test that sets no result gets a failed
     // analysis, which importTrack turns into a raw BPM of 0.
     const bpm = new BpmService();
@@ -81,7 +83,6 @@ describe("TrackImportService", () => {
       .mockRejectedValue(new Error("tempo analysis not faked by this test"));
     const tracks = new TracksService(
       prisma as unknown as PrismaService,
-      bpm,
       files as unknown as TrackFilesService,
       audit as unknown as AdminAuditService,
     );
@@ -325,6 +326,28 @@ describe("TrackImportService", () => {
       const analysed = analyze.mock.calls[0][0] as string;
       expect(path.basename(analysed)).toBe("audio.mp3");
       await expect(fsp.stat(path.dirname(analysed))).rejects.toThrow();
+    });
+
+    it("accepts « Ambiance », which is not a dance", async () => {
+      await service.importTrack(
+        "admin-1",
+        dto({ style: "Ambiance", mpm: undefined }),
+        file(MP3),
+        undefined,
+      );
+      expect(createData()).toMatchObject({ style: "Ambiance", bpm: 0 });
+    });
+
+    it("refuses a style that is neither a dance of the catalog nor « Ambiance » (#1028)", async () => {
+      await expect(
+        service.importTrack(
+          "admin-1",
+          dto({ style: "Bachata" }),
+          file(MP3),
+          undefined,
+        ),
+      ).rejects.toThrow("Danse inconnue");
+      expect(prisma.track.create).not.toHaveBeenCalled();
     });
 
     it("keeps the raw tempo but no MPM without a dance (#338)", async () => {

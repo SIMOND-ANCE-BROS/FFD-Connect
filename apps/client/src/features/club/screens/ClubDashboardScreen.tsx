@@ -54,6 +54,7 @@ import DraggableFlatList, {
   type RenderItemParams as DraggableRenderItemParams,
 } from "react-native-draggable-flatlist";
 import { AppText as DraggableLabel } from "../../../components/AppText";
+import { useHasCapability } from "../../../stores/capability.store";
 
 const logger = createLogger("ClubDashboardScreen");
 
@@ -211,6 +212,12 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
 
   const [registrationMode, setRegistrationMode] =
     React.useState<ClubRegistrationMode | null>(null);
+
+  // Couples and teams only for clubs whose disciplines use them (#1026).
+  const hasCouples = useHasCapability("COUPLE");
+  const hasTeams = useHasCapability("TEAM");
+  const isWidgetAvailable = (id: ClubDashboardWidgetId) =>
+    id === "couples" ? hasCouples : id === "soloTeams" ? hasTeams : true;
 
   // Registrations awaiting the club's validation (#944), loaded only when the
   // club's mode has a validation step. No figure while it is unknown.
@@ -405,7 +412,7 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
                 const def = DEFAULT_CLUB_DASHBOARD_WIDGETS.find(
                   (d) => d.id === item.id,
                 );
-                if (!def) return null;
+                if (!def || !isWidgetAvailable(def.id)) return null;
 
                 const disabledByMode =
                   def.id === "registrations" &&
@@ -581,7 +588,7 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
               const def = DEFAULT_CLUB_DASHBOARD_WIDGETS.find(
                 (d) => d.id === w.id,
               );
-              if (!def) return null;
+              if (!def || !isWidgetAvailable(def.id)) return null;
 
               if (
                 def.id === "registrations" &&
@@ -675,28 +682,32 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
           accessibilityHint="Ouvre la gestion des membres"
         />
 
-        <MenuRow
-          icon={Users}
-          label="Couples"
-          subtitle="Créer et gérer les partenariats"
-          color="#E91E63"
-          onPress={() => navigateTo("ClubCouples")}
-          testID="club-dashboard-couples-row"
-          theme={theme}
-          accessibilityHint="Ouvre la gestion des couples"
-        />
+        {hasCouples && (
+          <MenuRow
+            icon={Users}
+            label="Couples"
+            subtitle="Créer et gérer les partenariats"
+            color="#E91E63"
+            onPress={() => navigateTo("ClubCouples")}
+            testID="club-dashboard-couples-row"
+            theme={theme}
+            accessibilityHint="Ouvre la gestion des couples"
+          />
+        )}
 
-        <MenuRow
-          icon={UsersRound}
-          label="Solo Teams"
-          subtitle="Équipes de danse en ligne"
-          color="#9C27B0"
-          onPress={() => navigateTo("ClubSoloTeams")}
-          testID="club-dashboard-soloteams-row"
-          theme={theme}
-          iconSize={24}
-          accessibilityHint="Ouvre la gestion des équipes solo"
-        />
+        {hasTeams && (
+          <MenuRow
+            icon={UsersRound}
+            label="Solo Teams"
+            subtitle="Équipes de danse en ligne"
+            color="#9C27B0"
+            onPress={() => navigateTo("ClubSoloTeams")}
+            testID="club-dashboard-soloteams-row"
+            theme={theme}
+            iconSize={24}
+            accessibilityHint="Ouvre la gestion des équipes solo"
+          />
+        )}
 
         <MenuRow
           icon={ReceiptEuro}

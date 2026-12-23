@@ -1825,12 +1825,31 @@ export const competitionTopTurnierIndexMatchSelect = {
  */
 export const DISCIPLINE_CATALOG_MAX_PER_DOMAIN = 100;
 
-/** A discipline as served by the public catalog (#1022). */
+/** A dance and its tempo rules (#1028): the `DanceTempo` of the shared package. */
+export const danceTempoSelect = {
+  code: true,
+  label: true,
+  bpmMin: true,
+  bpmMax: true,
+  beatsPerMeasure: true,
+  keywords: true,
+  aliases: true,
+} as const;
+
+/** Upper bound of the dances read, for one discipline or for all of them. */
+export const DANCES_MAX = 500;
+
+/** A discipline as served by the public catalog (#1022), with its dances (#1028). */
 export const disciplineCatalogSelect = {
   code: true,
   label: true,
   aliases: true,
-} as const;
+  dances: {
+    orderBy: [{ position: "asc" }, { code: "asc" }],
+    select: danceTempoSelect,
+    take: DANCES_MAX,
+  },
+} satisfies Prisma.DisciplineSelect;
 
 /**
  * A dance domain of the public catalog (#1022, ADR-0026): its capabilities
@@ -1851,6 +1870,31 @@ export const danceDomainCatalogSelect = {
   // array, and the literals still narrow the result type.
 } satisfies Prisma.DanceDomainSelect;
 
+/** A discipline as managed from the back-office (#1027), with its usage. */
+export const adminDisciplineSelect = {
+  id: true,
+  code: true,
+  label: true,
+  position: true,
+  active: true,
+  aliases: true,
+  _count: { select: { clubs: true, users: true } },
+} as const;
+
+/** A dance domain of the back-office catalog: inactive disciplines included. */
+export const adminDanceDomainSelect = {
+  id: true,
+  code: true,
+  label: true,
+  position: true,
+  capabilities: true,
+  disciplines: {
+    orderBy: [{ position: "asc" }, { code: "asc" }],
+    select: adminDisciplineSelect,
+    take: DISCIPLINE_CATALOG_MAX_PER_DOMAIN,
+  },
+} satisfies Prisma.DanceDomainSelect;
+
 /**
  * Legacy discipline columns of a user (#1023): the source of the
  * `UserDiscipline` rows during the dual-write step (ADR-0026 §5, step 2).
@@ -1869,6 +1913,31 @@ export const userDisciplineSourceSelect = {
 export const disciplineCodeSelect = {
   id: true,
   code: true,
+} as const;
+
+/**
+ * A discipline of a club (#1025), with its domain and the capabilities the
+ * domain brings to the club (ADR-0026).
+ */
+export const clubDisciplineSelect = {
+  code: true,
+  label: true,
+  domain: { select: { code: true, label: true, capabilities: true } },
+} as const;
+
+/**
+ * What decides the capabilities of a user (#1026): their club, and the
+ * domains of the disciplines they practise.
+ */
+export const userCapabilitySourceSelect = {
+  clubId: true,
+  clubName: true,
+  disciplines: {
+    select: {
+      discipline: { select: { domain: { select: { capabilities: true } } } },
+    },
+    take: DISCIPLINE_CATALOG_MAX_PER_DOMAIN,
+  },
 } as const;
 
 /** First and last name only (no id, no e-mail): a name shown to someone else. */

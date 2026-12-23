@@ -25,6 +25,28 @@ jest.mock("../../../../context/ThemeContext", () => ({
   useTheme: require("../../../../__tests__/mocks/mockTheme").mockUseTheme,
 }));
 
+// The international list has its own tests (WdsfScreens.test.tsx).
+jest.mock("../../components/WdsfEventsList", () => {
+  const MockReact = require("react");
+  const { Text } = require("react-native");
+  return {
+    WdsfEventsList: ({
+      period,
+      search,
+      onOpen,
+    }: {
+      period: string;
+      search: string;
+      onOpen: (id: string) => void;
+    }) =>
+      MockReact.createElement(
+        Text,
+        { testID: "wdsf-list", onPress: () => onOpen("8805") },
+        `${period}|${search}`,
+      ),
+  };
+});
+
 // Mock FluidSegmentedTab
 jest.mock("../../../../components/FluidSegmentedTab", () => {
   const MockReact = require("react");
@@ -33,9 +55,11 @@ jest.mock("../../../../components/FluidSegmentedTab", () => {
     FluidSegmentedTab: ({
       options,
       activeValue,
+      onChange,
     }: {
       options: Array<{ value: string; label: string }>;
       activeValue: string;
+      onChange: (value: string) => void;
     }) => {
       return MockReact.createElement(
         View,
@@ -43,7 +67,7 @@ jest.mock("../../../../components/FluidSegmentedTab", () => {
         options.map((opt: { value: string; label: string }) =>
           MockReact.createElement(
             Text,
-            { key: opt.value },
+            { key: opt.value, onPress: () => onChange(opt.value) },
             opt.label + (activeValue === opt.value ? " (Active)" : ""),
           ),
         ),
@@ -130,6 +154,40 @@ describe("CompetitionsScreen", () => {
 
   const createTestProps = () =>
     createMockScreenProps("Competitions", undefined);
+
+  it("switches to the WDSF international calendar and back (#1185)", async () => {
+    (useCompetitionsLogic as jest.Mock).mockReturnValue({
+      state: mockState,
+      actions: mockActions,
+    });
+    const props = createTestProps();
+    const screen = await render(
+      <CompetitionsScreen
+        {...(props as unknown as React.ComponentProps<
+          typeof CompetitionsScreen
+        >)}
+      />,
+    );
+    expect(screen.queryByTestId("wdsf-list")).toBeNull();
+
+    await fireEvent.press(screen.getByText("International"));
+    expect(screen.getByText("upcoming|")).toBeTruthy();
+    expect(screen.queryByTestId("competitions-filter-button")).toBeNull();
+    await fireEvent.press(screen.getByText("Passées"));
+    await fireEvent.changeText(screen.getByTestId("wdsf-search"), "oslo");
+    expect(screen.getByText("past|oslo")).toBeTruthy();
+    // The French list keeps its own filters.
+    expect(mockActions.setStatusFilter).not.toHaveBeenCalled();
+    expect(mockActions.setSearchQuery).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId("wdsf-list"));
+    expect(props.navigation.navigate).toHaveBeenCalledWith("WdsfEvent", {
+      eventId: "8805",
+    });
+
+    await fireEvent.press(screen.getByText("France"));
+    expect(screen.queryByTestId("wdsf-list")).toBeNull();
+    expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
+  });
 
   it("renders correctly", async () => {
     (useCompetitionsLogic as jest.Mock).mockReturnValue({

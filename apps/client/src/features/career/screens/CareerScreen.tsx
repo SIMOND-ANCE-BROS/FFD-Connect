@@ -45,6 +45,7 @@ import { usePartnerRequests } from "../hooks/usePartnerRequests";
 import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
 import { formatDiscipline } from "../../../utils/discipline";
 import { joinA11yLabel } from "../../../utils/a11y";
+import { useHasCapability } from "../../../stores/capability.store";
 
 type Props = CompositeScreenProps<
   BottomTabScreenProps<TabParamList, "Career">,
@@ -121,6 +122,13 @@ export const CareerScreen = ({ navigation }: Props) => {
 
   const currentPartnerships = partnerships.filter((p) => p.isCurrent);
   const pastPartnerships = partnerships.filter((p) => !p.isCurrent);
+  const hasCouples = useHasCapability("COUPLE");
+  const showPartnerships =
+    hasCouples ||
+    currentPartnerships.length > 0 ||
+    pastPartnerships.length > 0 ||
+    partnerRequests.requests.sent.length > 0 ||
+    partnerRequests.requests.received.length > 0;
 
   const openMemberCareer = useCallback(
     (member: CareerSearchMember) => {
@@ -168,64 +176,70 @@ export const CareerScreen = ({ navigation }: Props) => {
             <ScreenLoader testID="career-loading" />
           ) : (
             <>
-              {/* Partenariats */}
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Users size={22} color={currentTheme.primary} />
-                  <AppText
-                    variant="h2"
-                    accessibilityRole="header"
-                    style={[styles.sectionTitle, { color: currentTheme.text }]}
-                  >
-                    Partenariats
-                  </AppText>
-                </View>
-                {currentPartnerships.length === 0 &&
-                pastPartnerships.length === 0 ? (
-                  <AppText
-                    variant="body"
-                    style={[
-                      styles.emptyPartners,
-                      { color: currentTheme.textSecondary },
-                    ]}
-                  >
-                    Aucun partenaire enregistré.
-                  </AppText>
-                ) : (
-                  <>
-                    {currentPartnerships.map((p) => (
-                      <PartnershipCard
-                        key={p.id}
-                        item={p}
-                        theme={currentTheme}
-                        isCurrent
-                      />
-                    ))}
-                    {pastPartnerships.map((p) => (
-                      <PartnershipCard
-                        key={p.id}
-                        item={p}
-                        theme={currentTheme}
-                        isCurrent={false}
-                      />
-                    ))}
-                  </>
-                )}
-                {/* Available with partnerships too: a dancer may change
+              {/* Partenariats: hidden without couples in the disciplines
+                  (#1026), unless there is something to show. */}
+              {showPartnerships && (
+                <View style={styles.section}>
+                  <View style={styles.sectionHeader}>
+                    <Users size={22} color={currentTheme.primary} />
+                    <AppText
+                      variant="h2"
+                      accessibilityRole="header"
+                      style={[
+                        styles.sectionTitle,
+                        { color: currentTheme.text },
+                      ]}
+                    >
+                      Partenariats
+                    </AppText>
+                  </View>
+                  {currentPartnerships.length === 0 &&
+                  pastPartnerships.length === 0 ? (
+                    <AppText
+                      variant="body"
+                      style={[
+                        styles.emptyPartners,
+                        { color: currentTheme.textSecondary },
+                      ]}
+                    >
+                      Aucun partenaire enregistré.
+                    </AppText>
+                  ) : (
+                    <>
+                      {currentPartnerships.map((p) => (
+                        <PartnershipCard
+                          key={p.id}
+                          item={p}
+                          theme={currentTheme}
+                          isCurrent
+                        />
+                      ))}
+                      {pastPartnerships.map((p) => (
+                        <PartnershipCard
+                          key={p.id}
+                          item={p}
+                          theme={currentTheme}
+                          isCurrent={false}
+                        />
+                      ))}
+                    </>
+                  )}
+                  {/* Available with partnerships too: a dancer may change
                     partner. */}
-                <PartnerRequestsSection
-                  theme={currentTheme}
-                  requests={partnerRequests.requests}
-                  busyId={partnerRequests.busyId}
-                  loadError={partnerRequests.isError}
-                  onRetry={() => {
-                    partnerRequests.refetch().catch(() => {});
-                  }}
-                  onCreate={partnerRequests.createRequest}
-                  onRespond={partnerRequests.respondToRequest}
-                  onCancel={partnerRequests.cancelRequest}
-                />
-              </View>
+                  <PartnerRequestsSection
+                    theme={currentTheme}
+                    requests={partnerRequests.requests}
+                    busyId={partnerRequests.busyId}
+                    loadError={partnerRequests.isError}
+                    onRetry={() => {
+                      partnerRequests.refetch().catch(() => {});
+                    }}
+                    onCreate={partnerRequests.createRequest}
+                    onRespond={partnerRequests.respondToRequest}
+                    onCancel={partnerRequests.cancelRequest}
+                  />
+                </View>
+              )}
 
               {/* Compétitions (inscriptions) */}
               <View style={styles.section}>

@@ -6,6 +6,7 @@ Types et utilitaires partagés entre le backend et le client FFD Connect.
 
 - **ID** : Type alias pour les identifiants uniques (UUID)
 - **DANCE_CAPABILITIES**, **DanceCapability**, **isDanceCapability** : capacités d'un domaine de danse (ADR-0026).
+- **findDance**, **mpmFromRawBpm**, **mpmFromTypedTempo**, **DanceTempo** : reconnaissance d'une danse et conversion BPM → MPM, à partir des danses du référentiel (#1028).
 
 ## Usage
 

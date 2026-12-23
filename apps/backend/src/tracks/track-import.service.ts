@@ -1,3 +1,4 @@
+import type { DanceTempo } from "@ffd-connect/shared";
 import {
   BadRequestException,
   ConflictException,
@@ -12,11 +13,13 @@ import { promises as fsp } from "fs";
 import * as os from "os";
 import * as path from "path";
 import { AdminAuditService } from "../admin/admin-audit.service";
+import { readDances } from "../disciplines/dances";
 import { PrismaService } from "../prisma/prisma.service";
 import { getErrorMessage } from "../utils/error.utils";
 import { idOnlySelect, trackDuplicateSelect } from "../utils/prisma-selects";
 import { withTimeout } from "../utils/timeout.utils";
 import { AdminTracksQueryService } from "./admin-tracks.query-service";
+import { AMBIANCE_STYLE } from "./dance-labels";
 import { BpmService } from "./bpm.service";
 import { AdminTrackDto } from "./dto/admin-track.dto";
 import {
@@ -161,10 +164,20 @@ export class TrackImportService {
         "L'empreinte SHA-256 ne correspond pas au fichier reçu.",
       );
     }
+    const dances = await readDances(this.prisma);
+    if (
+      dto.style !== undefined &&
+      dto.style !== AMBIANCE_STYLE &&
+      !dances.some(({ label }) => label === dto.style)
+    ) {
+      throw new BadRequestException(
+        "Danse inconnue : choisissez une danse du référentiel.",
+      );
+    }
     const existing = await this.findDuplicate(dto.sourceKey, contentHash);
     if (existing) throw TrackImportService.duplicate(existing);
 
-    const tempo = await this.tempo(audio.buffer, dto);
+    const tempo = await this.tempo(audio.buffer, dto, dances);
     const filename = `${randomUUID()}.mp3`;
     const artworkName = artworkExt ? `${randomUUID()}.${artworkExt}` : null;
     const stored: string[] = [];
@@ -265,19 +278,29 @@ export class TrackImportService {
    * No tempo at all (analysis failed, no MPM given): the track is created in
    * ERROR, out of the library, until an admin sets its MPM.
    */
-  private async tempo(audio: Buffer, dto: ImportTrackDto): Promise<Tempo> {
+  private async tempo(
+    audio: Buffer,
+    dto: ImportTrackDto,
+    dances: readonly DanceTempo[],
+  ): Promise<Tempo> {
     const rawBpm = dto.rawBpm ?? (await this.analyze(audio));
     if (rawBpm > 0) {
       const bpm =
-        this.tracks.bpmForPatch(rawBpm, { bpm: dto.mpm, style: dto.style }) ??
-        0;
+        this.tracks.bpmForPatch(
+          rawBpm,
+          { bpm: dto.mpm, style: dto.style },
+          null,
+          dances,
+        ) ?? 0;
       return { rawBpm, bpm, status: TrackStatus.READY };
     }
     if (dto.mpm !== undefined) {
-      const bpm = this.tracks.bpmForPatch(0, {
-        bpm: dto.mpm,
-        style: dto.style,
-      });
+      const bpm = this.tracks.bpmForPatch(
+        0,
+        { bpm: dto.mpm, style: dto.style },
+        null,
+        dances,
+      );
       return { rawBpm: 0, bpm: bpm ?? dto.mpm, status: TrackStatus.READY };
     }
     return { rawBpm: 0, bpm: 0, status: TrackStatus.ERROR };

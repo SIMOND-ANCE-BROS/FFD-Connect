@@ -163,6 +163,19 @@ class EnvironmentVariables {
   @IsOptional()
   WDSF_API_V2_URL?: string;
 
+  // MINs (comma-separated) of dancers who asked not to be named in the WDSF
+  // rankings shown by the app (GDPR right to object, #1186).
+  // A typo would silently name the person again: refuse to start instead.
+  @IsString()
+  @IsOptional()
+  @Matches(/^[\d\s]*(,[\d\s]*)*$/, {
+    message: "WDSF_HIDDEN_MINS must be a comma-separated list of numbers",
+  })
+  @Matches(/^(?!.*\d\s+\d)/, {
+    message: "WDSF_HIDDEN_MINS must be a comma-separated list of numbers",
+  })
+  WDSF_HIDDEN_MINS?: string;
+
   // TEMPORAIRE (#787, à retirer avec l'accès aux données FFD, #651) : import
   // des résultats depuis l'adresse publique d'un export TopTurnier, staff et
   // admins. Désactivé sauf « true ». Hôtes autorisés séparés par des virgules

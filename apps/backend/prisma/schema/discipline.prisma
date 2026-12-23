@@ -47,8 +47,40 @@ model Discipline {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
   users     UserDiscipline[]
+  clubs     ClubDiscipline[]
+  dances    Dance[]
 
   @@index([domainId])
+}
+
+/// Danse du lecteur de musique (ADR-0026, #1028) et ses règles de tempo,
+/// utilisées pour convertir un BPM en MPM (`dance-tempo.ts` de
+/// `@ffd-connect/shared`). Servie par `GET /disciplines` : une danse s'ajoute
+/// sans modifier le code du lecteur.
+model Dance {
+  id              String     @id @default(uuid())
+  /// Code stable, ex. VALSE_LENTE.
+  code            String     @unique
+  /// Libellé affiché, et enregistré dans `Track.style`.
+  label           String
+  disciplineId    String
+  discipline      Discipline @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
+  /// Ordre d'affichage dans la discipline (croissant).
+  position        Int
+  /// Plage de BPM bruts attendue, un peu plus large que le règlement pour ne
+  /// pas pousser un morceau valable dans la mauvaise octave.
+  bpmMin          Int
+  bpmMax          Int
+  beatsPerMeasure Int
+  /// Mots reconnus n'importe où dans un style, normalisés comme
+  /// `Discipline.aliases`.
+  keywords        String[]   @default([])
+  /// Styles reconnus seulement en entier (« valse », « fox »), normalisés.
+  aliases         String[]   @default([])
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([disciplineId])
 }
 
 /// Disciplines pratiquées par un danseur, avec ses niveaux (ADR-0026 §3,
@@ -77,5 +109,22 @@ model UserDiscipline {
   updatedAt        DateTime       @updatedAt
 
   @@unique([userId, disciplineId])
+  @@index([disciplineId])
+}
+
+/// Disciplines proposées par un club (ADR-0026 §3, #1025). Ses capacités sont
+/// l'union de celles des domaines de ces disciplines.
+///
+/// Un club SANS ligne (créé après la reprise, ou par un import) est lu comme
+/// proposant la danse sportive : `src/disciplines/club-disciplines.ts`.
+model ClubDiscipline {
+  id           String     @id @default(uuid())
+  clubId       String
+  club         Club       @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  disciplineId String
+  discipline   Discipline @relation(fields: [disciplineId], references: [id], onDelete: Restrict)
+  createdAt    DateTime   @default(now())
+
+  @@unique([clubId, disciplineId])
   @@index([disciplineId])
 }

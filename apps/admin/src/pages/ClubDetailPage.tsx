@@ -35,6 +35,7 @@ import type {
 } from '../api/generated/types.gen';
 import { auditQuery, clubQuery, ensureOk, unwrap } from '../api/queries';
 import { ChangeSummary } from '../components/ChangeSummary';
+import { ClubDisciplinesCard } from '../components/ClubDisciplinesCard';
 import { LinkMemberModal } from '../components/LinkMemberModal';
 import { StoreReviewBlockedModal, StoreReviewNotice } from '../components/StoreReview';
 import { apiErrorMessage } from '../lib/apiError';
@@ -266,6 +267,8 @@ export function ClubDetailPage() {
           <Button type="submit">Enregistrer</Button>
         </Group>
       </form>
+
+      <ClubDisciplinesCard clubId={id} />
 
       <Card withBorder style={{ borderColor: 'var(--mantine-color-red-6)' }}>
         <Stack gap="xs">

@@ -43,6 +43,7 @@ model Club {
   soloTeams                  SoloTeam[]
   organizedCompetitions      Competition[]              @relation("CompetitionOrganizerClub")
   partnerRequests            PartnerRequest[]
+  disciplines                ClubDiscipline[]
   // Copies sans casse ni accents (#566) pour la recherche et les filtres du back-office : colonnes
   // GÉNÉRÉES par PostgreSQL (ffd_search_fold), jamais écrites. Le dbgenerated reflète l'expression de
   // génération pour que Prisma ne voie pas de dérive.

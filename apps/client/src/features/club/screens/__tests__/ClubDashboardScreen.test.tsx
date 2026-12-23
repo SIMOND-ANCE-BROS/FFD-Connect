@@ -18,6 +18,7 @@ import {
 } from "../../../../api/generated/sdk.gen";
 import { ClubService } from "../../services/ClubService";
 import { ClubDashboardScreen } from "../ClubDashboardScreen";
+import { useCapabilityStore } from "../../../../stores/capability.store";
 
 // Mock Auth Context
 jest.mock("../../../../features/auth/context/AuthContext", () => ({
@@ -253,6 +254,31 @@ describe("ClubDashboardScreen", () => {
       />,
       { wrapper: QueryWrapper },
     );
+
+  it("opens the couples and the teams from their rows", async () => {
+    const screen = await renderDashboard();
+    await fireEvent.press(
+      await screen.findByTestId("club-dashboard-couples-row"),
+    );
+    expect(mockNavigation.navigate).toHaveBeenLastCalledWith("ClubCouples");
+    await fireEvent.press(screen.getByTestId("club-dashboard-soloteams-row"));
+    expect(mockNavigation.navigate).toHaveBeenLastCalledWith("ClubSoloTeams");
+  });
+
+  it("offers couples and teams only with their capability (#1026)", async () => {
+    useCapabilityStore.setState({ capabilities: ["TEAM"] });
+    try {
+      const screen = await renderDashboard();
+      expect(
+        await screen.findByTestId("club-dashboard-soloteams-row"),
+      ).toBeTruthy();
+      expect(screen.queryByTestId("club-dashboard-couples-row")).toBeNull();
+      expect(screen.queryByText("Couples")).toBeNull();
+      expect(screen.getByTestId("club-dashboard-members-row")).toBeTruthy();
+    } finally {
+      useCapabilityStore.setState({ capabilities: null });
+    }
+  });
 
   it("shows the number of refunds due and opens their list (#516)", async () => {
     refundsDueMock.mockResolvedValue({

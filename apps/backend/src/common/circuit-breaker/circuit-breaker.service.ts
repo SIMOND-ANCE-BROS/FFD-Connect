@@ -10,6 +10,7 @@ type BreakerKey =
   | "azure-vision"
   | "azure-tts"
   | "wdsf"
+  | "wdsf-events"
   | "helloasso"
   | "fcm"
   | "azure-blob"
@@ -46,6 +47,14 @@ const BREAKER_CONFIGS: Record<BreakerKey, BreakerConfig> = {
     volumeThreshold: 5,
   },
   wdsf: {
+    errorThresholdPercentage: 50,
+    timeout: 30_000,
+    resetTimeout: 60_000,
+    volumeThreshold: 5,
+  },
+  // WDSF calendar and rankings (#1185): many reads, on their own breaker so
+  // that their failures never block the licence checks made through `wdsf`.
+  "wdsf-events": {
     errorThresholdPercentage: 50,
     timeout: 30_000,
     resetTimeout: 60_000,

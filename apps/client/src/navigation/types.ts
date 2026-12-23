@@ -25,6 +25,8 @@ export type RootStackParamList = {
   Competitions: undefined; // Tab
   CompetitionDetail: { competitionId: ID };
   LiveResults: { competitionId: ID };
+  WdsfEvent: { eventId: string };
+  WdsfResults: { competitionId: number };
   PerformanceSetup: undefined;
   PerformancePlayer: undefined;
   AudioPlayer: undefined;

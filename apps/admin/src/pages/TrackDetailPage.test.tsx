@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
 import { API_ORIGIN } from '../config';
 import { UNAVAILABLE_MESSAGE } from '../lib/apiError';
+import { mockDances } from '../test/dances';
 import { fill, renderWithProviders, setupUser } from '../test/render';
 import { TrackDetailPage } from './TrackDetailPage';
 
@@ -73,6 +74,7 @@ async function confirmSave() {
 describe('TrackDetailPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    mockDances();
     user = setupUser();
   });
 

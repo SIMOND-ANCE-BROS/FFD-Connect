@@ -21,6 +21,7 @@ import { PlayerProvider } from "./src/features/player/context/PlayerContext.web"
 import { TrackProvider } from "./src/features/player/context/TrackContext";
 import { TrackService } from "./src/features/player/services/TrackService";
 import { AppNavigator } from "./src/navigation/AppNavigator";
+import { PersistedQueryClientProvider } from "./src/services/queryClient";
 
 if (__DEV__) {
   LogBox.ignoreLogs([
@@ -65,23 +66,25 @@ function App(): React.JSX.Element {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider initialMetrics={getWebInitialMetrics()}>
         <ErrorBoundary>
-          <AuthProvider implementation={AuthService}>
-            <ThemeProvider>
-              <ClubProvider implementation={defaultClubRepository}>
-                <TrackProvider implementation={trackService}>
-                  <LibraryProvider>
-                    <PlayerProvider>
-                      <PerformanceProvider>
-                        <CompetitionProvider>
-                          <ThemedAppContent />
-                        </CompetitionProvider>
-                      </PerformanceProvider>
-                    </PlayerProvider>
-                  </LibraryProvider>
-                </TrackProvider>
-              </ClubProvider>
-            </ThemeProvider>
-          </AuthProvider>
+          <PersistedQueryClientProvider>
+            <AuthProvider implementation={AuthService}>
+              <ThemeProvider>
+                <ClubProvider implementation={defaultClubRepository}>
+                  <TrackProvider implementation={trackService}>
+                    <LibraryProvider>
+                      <PlayerProvider>
+                        <PerformanceProvider>
+                          <CompetitionProvider>
+                            <ThemedAppContent />
+                          </CompetitionProvider>
+                        </PerformanceProvider>
+                      </PlayerProvider>
+                    </LibraryProvider>
+                  </TrackProvider>
+                </ClubProvider>
+              </ThemeProvider>
+            </AuthProvider>
+          </PersistedQueryClientProvider>
         </ErrorBoundary>
       </SafeAreaProvider>
     </GestureHandlerRootView>

@@ -1,5 +1,6 @@
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import {
+  adminClubDisciplinesControllerGetClubDisciplines,
   adminControllerAuditLog,
   adminControllerClubOptions,
   adminControllerGetClub,
@@ -7,6 +8,7 @@ import {
   adminControllerListClubs,
   adminControllerListUsers,
   adminControllerReferenceData,
+  adminDisciplinesControllerGetCatalog,
   adminLicenseRenewalsControllerDetail,
   adminLicenseRenewalsControllerList,
   adminStatsControllerGet,
@@ -20,6 +22,7 @@ import {
   competitionsControllerFindAll,
   competitionsControllerFindOne,
   competitionsControllerGetProgram,
+  disciplinesControllerGetCatalog,
   trackCorrectionsControllerFindOne,
   trackCorrectionsControllerList,
   trackCorrectionsControllerPendingCount,
@@ -76,6 +79,33 @@ export const clubOptionsQuery = (includeId?: string | null) =>
       unwrap(adminControllerClubOptions(includeId ? { query: { includeId } } : undefined)),
     staleTime: 5 * 60_000,
   });
+
+/** Disciplines and capabilities of a club (#1025). */
+export const clubDisciplinesQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['admin', 'club-disciplines', id],
+    queryFn: () => unwrap(adminClubDisciplinesControllerGetClubDisciplines({ path: { id } })),
+  });
+
+/**
+ * Whole catalogue of dance domains and disciplines, inactive ones included
+ * (#1027). Not the public one: browsers keep that answer for an hour, so a
+ * discipline just added could not be given to a club.
+ */
+export const disciplineCatalogQuery = queryOptions({
+  queryKey: ['admin', 'disciplines'],
+  queryFn: () => unwrap(adminDisciplinesControllerGetCatalog()),
+});
+
+/** Dances of the catalog with their tempo rules (#1028), in display order. */
+export const dancesQuery = queryOptions({
+  queryKey: ['admin', 'dances'],
+  queryFn: async () => {
+    const { domains } = await unwrap(disciplinesControllerGetCatalog());
+    return domains.flatMap((domain) => domain.disciplines.flatMap(({ dances }) => dances));
+  },
+  staleTime: Infinity,
+});
 
 export const referenceQuery = queryOptions({
   queryKey: ['admin', 'reference'],

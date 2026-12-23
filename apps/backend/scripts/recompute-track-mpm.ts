@@ -20,7 +20,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import "dotenv/config";
 import { Pool } from "pg";
-import { BpmService } from "../src/tracks/bpm.service";
+import { readDances } from "../src/disciplines/dances";
 import { recomputeTrackMpm } from "./recompute-track-mpm.utils";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -45,7 +45,7 @@ async function main(): Promise<void> {
           })
         ).count,
     },
-    new BpmService(),
+    await readDances(prisma),
     { apply },
   );
 

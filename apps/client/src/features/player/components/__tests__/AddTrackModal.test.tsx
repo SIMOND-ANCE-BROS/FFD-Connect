@@ -3,7 +3,11 @@ import React from "react";
 import { Alert } from "react-native";
 import { BackendService } from "../../../../services/BackendService";
 import { AddTrackModal } from "../AddTrackModal";
-import { mpmFromBpm } from "../../utils/danceTempo";
+import { mpmFromRawBpm } from "@ffd-connect/shared";
+import {
+  seedDances,
+  SPORT_DANCES,
+} from "../../../../__tests__/mocks/danceCatalog";
 
 jest.mock("../../../../services/BackendService", () => ({
   BackendService: {
@@ -44,6 +48,7 @@ const editTrack = {
 describe("AddTrackModal (edit-only)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    seedDances();
     jest.spyOn(Alert, "alert").mockImplementation(jest.fn());
   });
 
@@ -95,8 +100,53 @@ describe("AddTrackModal (edit-only)", () => {
     await fireEvent.press(getByText("Jive"));
 
     expect(getByTestId("add-track-bpm-input").props.value).toBe(
-      String(mpmFromBpm(120, "Jive")),
+      String(mpmFromRawBpm(120, "Jive", SPORT_DANCES)),
     );
+  });
+
+  it("edits a dance outside sport dance in BPM and saves its MPM", async () => {
+    const { getByTestId, getByText, getByLabelText } = await render(
+      <AddTrackModal visible onClose={jest.fn()} editTrack={editTrack} />,
+    );
+    await fireEvent.press(getByText("Rock 4 temps"));
+    expect(
+      getByLabelText("Cadence en BPM (battements par minute)"),
+    ).toBeTruthy();
+    expect(getByTestId("add-track-bpm-input").props.value).toBe("120");
+
+    await fireEvent.changeText(getByTestId("add-track-bpm-input"), "160");
+    await fireEvent.press(getByTestId("add-track-save-button"));
+    await waitFor(() => {
+      expect(BackendService.updateTrack).toHaveBeenCalledWith("track-1", {
+        bpm: 40,
+        style: "Rock 4 temps",
+      });
+    });
+  });
+
+  it("never sets a dance on a track that has none", async () => {
+    const { getByTestId } = await render(
+      <AddTrackModal
+        visible
+        onClose={jest.fn()}
+        editTrack={{ ...editTrack, style: null }}
+      />,
+    );
+    await fireEvent.changeText(getByTestId("add-track-title-input"), "Neuf");
+    await fireEvent.press(getByTestId("add-track-save-button"));
+    await waitFor(() => {
+      expect(BackendService.updateTrack).toHaveBeenCalledWith("track-1", {
+        title: "Neuf",
+      });
+    });
+  });
+
+  it("says why no dance is offered before the first load", async () => {
+    seedDances([]);
+    const { getByText } = await render(
+      <AddTrackModal visible onClose={jest.fn()} editTrack={editTrack} />,
+    );
+    expect(getByText(/Les danses s'afficheront/)).toBeTruthy();
   });
 
   it("deletes the track after confirming the destructive alert", async () => {

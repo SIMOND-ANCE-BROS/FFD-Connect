@@ -1,3 +1,4 @@
+import { type DanceTempo, mpmForPatch } from "@ffd-connect/shared";
 import {
   BadRequestException,
   ConflictException,
@@ -12,6 +13,7 @@ import { AdminAuditService } from "../admin/admin-audit.service";
 import { diffFields } from "../admin/admin-audit.util";
 import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
 import { createPaginatedResponse } from "../common/utils/pagination.util";
+import { readDances } from "../disciplines/dances";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   idOnlySelect,
@@ -19,7 +21,6 @@ import {
   trackDeletionSelect,
   trackUpdateTargetSelect,
 } from "../utils/prisma-selects";
-import { BpmService } from "./bpm.service";
 import { UpdateTrackDto } from "./dto/update-track.dto";
 import { PASO_MAX_CLASHES, PASO_MAX_CLASHES_MESSAGE } from "./paso-clashes";
 import { TrackFilesService } from "./track-files.service";
@@ -65,7 +66,6 @@ export class TracksService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bpmService: BpmService,
     private readonly files: TrackFilesService,
     private readonly audit: AdminAuditService,
   ) {}
@@ -216,7 +216,12 @@ export class TracksService {
       }
       data.clashTimecodes = clashes;
     }
-    const bpm = this.bpmForPatch(existing.rawBpm, patch, existing.style);
+    const bpm = this.bpmForPatch(
+      existing.rawBpm,
+      patch,
+      existing.style,
+      patch.bpm !== undefined || patch.style ? await readDances(tx) : [],
+    );
     if (bpm !== undefined) data.bpm = bpm;
     // A back-office import without a detectable tempo creates the track in
     // ERROR (out of the library): the admin who sets its MPM publishes it.
@@ -267,15 +272,10 @@ export class TracksService {
   bpmForPatch(
     rawBpm: number,
     patch: Pick<UpdateTrackDto, "bpm" | "style">,
-    currentStyle?: string | null,
+    currentStyle: string | null | undefined,
+    dances: readonly DanceTempo[],
   ): number | undefined {
-    if (patch.bpm !== undefined) {
-      return this.bpmService.toMpm(patch.bpm, patch.style ?? currentStyle);
-    }
-    if (patch.style && rawBpm > 0) {
-      return this.bpmService.calculateMpm(rawBpm, patch.style);
-    }
-    return undefined;
+    return mpmForPatch(rawBpm, patch, currentStyle, dances);
   }
 
   /**

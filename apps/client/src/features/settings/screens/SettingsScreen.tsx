@@ -40,6 +40,7 @@ import { AuthService } from "../../auth/services/AuthService";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
 import { useRestoreFocusOnClose } from "../../../utils/a11yFocus";
+import { SettingsClubDisciplinesSection } from "../components/SettingsClubDisciplinesSection";
 import { SettingsClubSection } from "../components/SettingsClubSection";
 import { SettingsFiltersSection } from "../components/SettingsFiltersSection";
 import { SettingsInterfaceSection } from "../components/SettingsInterfaceSection";
@@ -397,6 +398,9 @@ export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
             onOpenHelloAsso={() => setHelloAssoModalVisible(true)}
             helloAssoRef={helloAssoRef}
           />
+        )}
+        {role === "CLUB" && (
+          <SettingsClubDisciplinesSection theme={currentTheme} />
         )}
 
         {role === "LICENSEE" && (
