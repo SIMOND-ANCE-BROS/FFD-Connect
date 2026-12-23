@@ -50,12 +50,15 @@ overrides:
   lodash: '>=4.18.0'
   protobufjs: '>=8.6.6'
   '@xmldom/xmldom': '0.8.15'
-  axios: '^1.20.0'
+  # axios ^1.22.0: GHSA-6746-99mh-37fc (high, fixed in 1.21.0); same range as the
+  # backend and client manifests, which this override wins over.
+  axios: '^1.22.0'
   fast-xml-builder: '>=1.1.7'
   fast-uri: '^4.2.3'
-  # astro ^7.4.7: GHSA-mh32-jxcr-mh9f (XSS, fixed in 7.4.5). The 7.4 line needs
+  # astro ^7.5.1: GHSA-mh32-jxcr-mh9f (XSS, fixed in 7.4.5). This override wins over
+  # the range of apps/docs/package.json: raise both together. The 7.4+ line needs
   # Node >=22.23.4 (.nvmrc, apps/client/eas.json) or `astro build` refuses to run.
-  astro: '^7.4.7'
+  astro: '^7.5.1'
   # shell-quote GHSA-pqg4-j6r4-53mv (CRITICAL, 2026-10) — quote() injection, fixed in 1.11.0.
   # Dependents: launch-editor (^1.8.4), react-devtools-core (^1.6.1).
   'shell-quote@<1.11.0': '^1.11.0'
