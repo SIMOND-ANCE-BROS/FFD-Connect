@@ -13,7 +13,7 @@
 import * as LocalAuthentication from "expo-local-authentication";
 import { Platform } from "react-native";
 
-export enum BiometryType {
+export enum BiometryTypes {
   TouchID = "TouchID",
   FaceID = "FaceID",
   Face = "Face",
@@ -24,7 +24,7 @@ export enum BiometryType {
 
 export interface BiometryAvailability {
   available: boolean;
-  biometryType?: BiometryType;
+  biometryType?: BiometryTypes;
   error?: string;
 }
 
@@ -51,12 +51,12 @@ class BiometricsAdapter {
         ) {
           return {
             available: true,
-            biometryType: BiometryType.None, // WebAuthn doesn't expose biometry type
+            biometryType: BiometryTypes.None, // WebAuthn doesn't expose biometry type
           };
         }
         return {
           available: false,
-          biometryType: BiometryType.None,
+          biometryType: BiometryTypes.None,
           error: "WebAuthn not available",
         };
       }
@@ -66,7 +66,7 @@ class BiometricsAdapter {
       if (!hasHardware) {
         return {
           available: false,
-          biometryType: BiometryType.None,
+          biometryType: BiometryTypes.None,
           error: "No biometric hardware available",
         };
       }
@@ -75,7 +75,7 @@ class BiometricsAdapter {
       if (!isEnrolled) {
         return {
           available: false,
-          biometryType: BiometryType.None,
+          biometryType: BiometryTypes.None,
           error: "No biometrics enrolled",
         };
       }
@@ -84,14 +84,14 @@ class BiometricsAdapter {
         await LocalAuthentication.supportedAuthenticationTypesAsync();
 
       // Map expo types to react-native-biometrics types
-      let biometryType = BiometryType.None;
+      let biometryType = BiometryTypes.None;
       if (
         supportedTypes.includes(
           LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION,
         )
       ) {
         biometryType =
-          Platform.OS === "ios" ? BiometryType.FaceID : BiometryType.Face;
+          Platform.OS === "ios" ? BiometryTypes.FaceID : BiometryTypes.Face;
       } else if (
         supportedTypes.includes(
           LocalAuthentication.AuthenticationType.FINGERPRINT,
@@ -99,12 +99,12 @@ class BiometricsAdapter {
       ) {
         biometryType =
           Platform.OS === "ios"
-            ? BiometryType.TouchID
-            : BiometryType.Fingerprint;
+            ? BiometryTypes.TouchID
+            : BiometryTypes.Fingerprint;
       } else if (
         supportedTypes.includes(LocalAuthentication.AuthenticationType.IRIS)
       ) {
-        biometryType = BiometryType.Iris;
+        biometryType = BiometryTypes.Iris;
       }
 
       return {
@@ -114,7 +114,7 @@ class BiometricsAdapter {
     } catch (error) {
       return {
         available: false,
-        biometryType: BiometryType.None,
+        biometryType: BiometryTypes.None,
         error: error instanceof Error ? error.message : "Unknown error",
       };
     }
@@ -186,6 +186,3 @@ class BiometricsAdapter {
 // Export singleton instance (matching react-native-biometrics API)
 const biometricsAdapter = new BiometricsAdapter();
 export default biometricsAdapter;
-
-// Export BiometryType as BiometryTypes for compatibility
-export const BiometryTypes = BiometryType;

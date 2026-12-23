@@ -8,7 +8,7 @@ import {
   API_RETRY_INITIAL_DELAY_MS,
   API_RETRY_MAX_RETRIES,
   API_TIMEOUT_MS,
-  API_URL,
+  BACKEND_URL,
 } from "../config";
 import { createLogger } from "../utils/logger";
 import {
@@ -26,7 +26,7 @@ import { isSameSession } from "../utils/sessionGeneration";
 const logger = createLogger("api");
 
 const api: AxiosInstance = axios.create({
-  baseURL: API_URL,
+  baseURL: BACKEND_URL,
   timeout: API_TIMEOUT_MS,
 });
 

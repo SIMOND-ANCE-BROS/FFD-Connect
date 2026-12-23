@@ -179,6 +179,8 @@ export function getCompetitionLevelForCategory(
  * versions only know it) and mirrored in the legacy column for a rolled-back
  * revision: the highest per-discipline level, the legacy value when the
  * profile has none. Removed with the column in phase 2 (#239).
+ *
+ * @alias of getHighestCompetitionLevel
  */
 export const deriveLegacyCompetitionLevel = getHighestCompetitionLevel;
 

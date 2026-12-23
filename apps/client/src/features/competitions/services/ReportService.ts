@@ -1,6 +1,6 @@
 import axios from "axios";
 import { Platform } from "react-native";
-import { API_URL } from "../../../config";
+import { BACKEND_URL } from "../../../config";
 import { createLogger } from "../../../utils/logger";
 import { AuthService } from "../../auth/services/AuthService";
 
@@ -52,7 +52,7 @@ export const ReportService = {
         });
       }
 
-      await axios.post(`${API_URL}/reports`, formData, {
+      await axios.post(`${BACKEND_URL}/reports`, formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
