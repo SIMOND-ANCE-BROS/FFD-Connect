@@ -79,6 +79,7 @@ describe("PartnershipService", () => {
 
   beforeEach(async () => {
     prisma = mockDeep<PrismaClient>();
+    prisma.license.findMany.mockResolvedValue([]);
     // Interactive transaction: the callback runs on the same mock.
     prisma.$transaction.mockImplementation(
       (fn: (tx: typeof prisma) => Promise<unknown>) => fn(prisma),
@@ -335,6 +336,10 @@ describe("PartnershipService", () => {
     tx.partnership.findFirst.mockResolvedValue(null);
     tx.partnership.create.mockResolvedValue(makePartnership() as never);
 
+    tx.license.findMany.mockResolvedValue([
+      { userId: "user-b", number: "FFD-B" },
+    ] as never);
+
     const result = await service.createPartnershipInTransaction(
       tx,
       "club-1",
@@ -368,7 +373,17 @@ describe("PartnershipService", () => {
         },
       },
       {
-        where: { OR, status: PartnerRequestStatus.PENDING_PARTNER },
+        where: {
+          status: PartnerRequestStatus.PENDING_PARTNER,
+          OR: [
+            { OR },
+            {
+              requesterId: "user-a",
+              partnerId: null,
+              partnerLicenseNumber: "FFD-B",
+            },
+          ],
+        },
         data: { status: PartnerRequestStatus.CANCELLED },
       },
     ]);
@@ -394,6 +409,8 @@ describe("PartnershipService", () => {
       }) as never,
     );
     prisma.user.findMany.mockResolvedValue([{ id: "org-2" }] as never);
+
+    tx.license.findMany.mockResolvedValue([]);
 
     const result = await service.createPartnershipInTransaction(tx, "club-1", {
       user1Id: "user-a",
