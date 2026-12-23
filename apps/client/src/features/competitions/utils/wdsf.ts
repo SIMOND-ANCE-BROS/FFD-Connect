@@ -15,10 +15,12 @@ const COUNTRY_NAMES: Record<string, string> = {
   Brazil: "Brésil",
   Bulgaria: "Bulgarie",
   China: "Chine",
+  "China, People's Republic of": "Chine",
   Colombia: "Colombie",
   Croatia: "Croatie",
   Cyprus: "Chypre",
   "Czech Republic": "Tchéquie",
+  Czechia: "Tchéquie",
   Denmark: "Danemark",
   Egypt: "Égypte",
   Estonia: "Estonie",
@@ -32,6 +34,7 @@ const COUNTRY_NAMES: Record<string, string> = {
   India: "Inde",
   Indonesia: "Indonésie",
   Ireland: "Irlande",
+  "Ireland, Republic of": "Irlande",
   Israel: "Israël",
   Italy: "Italie",
   Japan: "Japon",
@@ -57,6 +60,7 @@ const COUNTRY_NAMES: Record<string, string> = {
   Romania: "Roumanie",
   Russia: "Russie",
   "San Marino": "Saint-Marin",
+  Senegal: "Sénégal",
   Serbia: "Serbie",
   Singapore: "Singapour",
   Slovakia: "Slovaquie",
@@ -76,7 +80,16 @@ const COUNTRY_NAMES: Record<string, string> = {
   "United States": "États-Unis",
   "United States of America": "États-Unis",
   Uzbekistan: "Ouzbékistan",
+  Vietnam: "Viêt Nam",
 };
+
+/**
+ * WDSF ends most names with « in <city> - <country> on <dd/mm/yyyy> », which
+ * the screens already show.
+ */
+export function competitionTitle(name: string): string {
+  return name.replace(/^(.+) in .+ on \d{1,2}\/\d{1,2}\/\d{4}$/, "$1");
+}
 
 export function countryLabel(country: string): string {
   return COUNTRY_NAMES[country] ?? country;

@@ -17,6 +17,7 @@ import { openExternalUrl } from "../../../utils/externalUrl";
 import { WdsfStatusView } from "../components/WdsfStatusView";
 import { useWdsfEvent } from "../hooks/useWdsf";
 import {
+  competitionTitle,
   formatWdsfDay,
   formatWdsfRange,
   hasWdsfResults,
@@ -49,13 +50,14 @@ export const WdsfEventScreen = ({ route, navigation }: Props) => {
 
   const renderItem = ({ item }: { item: WdsfCompetitionDto }) => {
     const opens = hasWdsfResults(item.status);
+    const title = competitionTitle(item.name);
     const status = wdsfStatusLabel(item);
     return (
       <TouchableOpacity
         testID={`wdsf-competition-${item.id}`}
         accessible
         accessibilityRole={opens ? "button" : "text"}
-        accessibilityLabel={joinA11yLabel([item.name, status])}
+        accessibilityLabel={joinA11yLabel([title, status])}
         accessibilityHint={opens ? "Ouvre le classement" : undefined}
         disabled={!opens}
         activeOpacity={0.7}
@@ -69,7 +71,7 @@ export const WdsfEventScreen = ({ route, navigation }: Props) => {
       >
         <View style={styles.rowText}>
           <AppText variant="body" weight="600" color={theme.text}>
-            {item.name}
+            {title}
           </AppText>
           <AppText
             variant="caption"

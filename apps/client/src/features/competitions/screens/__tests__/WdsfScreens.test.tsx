@@ -57,7 +57,7 @@ const oslo = {
 };
 const done = {
   id: 1,
-  name: "World Open Latin Adult",
+  name: "World Open Latin Adult in Paris - France on 05/12/2026",
   date: "2026-12-05",
   discipline: "Latin",
   ageGroup: "Adult",
@@ -187,6 +187,7 @@ describe("WDSF screens", () => {
       />,
     );
     expect(await screen.findByText("samedi 5 décembre 2026")).toBeTruthy();
+    expect(screen.getByText("World Open Latin Adult")).toBeTruthy();
     expect(screen.getByText("Annulée")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("wdsf-competition-2"));
     expect(props.navigation.navigate).not.toHaveBeenCalled();
