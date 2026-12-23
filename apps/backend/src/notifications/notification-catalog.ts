@@ -202,13 +202,16 @@ export const NOTIFICATION_CATALOG: Readonly<
 
   // ── Announcements (#648, #646) ──────────────────────────────────────────
   //
-  // Enum values shipped before their producers (docs/exploitation/
-  // deploiement-azure.md, « valeurs d'enum ajoutées »). `configurable: false`
-  // until then: a switch must not be offered for something nothing sends. The
-  // PR that adds each producer turns it on.
+  // FEDERATION_ANNOUNCEMENT: AdminAnnouncementsService (#648), audience chosen
+  // by an administrator. On by default: a rare message about the season, the
+  // discipline or the club, not advertising; anyone can switch it off.
+  //
+  // CLUB_ANNOUNCEMENT: enum value shipped before its producer (docs/
+  // exploitation/deploiement-azure.md, « valeurs d'enum ajoutées »).
+  // `configurable: false` until then: no switch for something nothing sends.
   [NotificationType.FEDERATION_ANNOUNCEMENT]: {
     defaultEnabled: true,
-    configurable: false,
+    configurable: true,
     roles: ALL_ROLES,
     label: "Annonces de FFD Connect",
     description:

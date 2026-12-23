@@ -58,6 +58,8 @@ export const AUDIT_ACTIONS = [
   "DISCIPLINE_CREATE",
   "DISCIPLINE_UPDATE",
   "DISCIPLINE_DELETE",
+  // Announcement sent to an audience (#648): title, target and count only.
+  "ANNOUNCEMENT_SEND",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_TARGET_TYPES = [
@@ -69,6 +71,7 @@ export const AUDIT_TARGET_TYPES = [
   "COMPETITION",
   "DANCE_DOMAIN",
   "DISCIPLINE",
+  "ANNOUNCEMENT",
 ] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 

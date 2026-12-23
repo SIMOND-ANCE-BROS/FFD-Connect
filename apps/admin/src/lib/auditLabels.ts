@@ -31,4 +31,5 @@ export const ACTION_LABELS: Record<AuditLogEntryDto['action'], string> = {
   DISCIPLINE_CREATE: 'Ajout de discipline',
   DISCIPLINE_UPDATE: 'Modification de discipline',
   DISCIPLINE_DELETE: 'Suppression de discipline',
+  ANNOUNCEMENT_SEND: "Envoi d'une annonce",
 };

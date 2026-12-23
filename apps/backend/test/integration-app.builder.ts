@@ -61,6 +61,9 @@ const mockNotifications = {
     .mockResolvedValue({ recipients: 0, sent: 0, failed: 0, pruned: 0 }),
   sendToDevice: jest.fn().mockResolvedValue(undefined),
   sendToTopic: jest.fn().mockResolvedValue(undefined),
+  pushToUsers: jest
+    .fn()
+    .mockResolvedValue({ recipients: 0, sent: 0, failed: 0, pruned: 0 }),
 };
 
 const mockSessionCleanup = {

@@ -64,6 +64,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   { to: '/license-renewals', label: 'Renouvellements', queue: 'renewals' },
   { to: '/refunds-due', label: 'Remboursements dus' },
+  { to: '/announcements', label: 'Annonces' },
   { to: '/disciplines', label: 'Disciplines' },
   { to: '/audit-log', label: "Journal d'audit" },
   { to: '/health-data-access-log', label: 'Accès données de santé' },

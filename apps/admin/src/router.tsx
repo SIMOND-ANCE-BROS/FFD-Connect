@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from './components/AppLayout';
+import { AnnouncementsPage } from './pages/AnnouncementsPage';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { ChairpersonCompetitionsPage } from './pages/ChairpersonCompetitionsPage';
 import { DisciplinesPage } from './pages/DisciplinesPage';
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
       { path: 'tracks', element: <TracksPage /> },
       { path: 'tracks/import', element: <TrackImportPage /> },
       { path: 'tracks/:id', element: <TrackDetailPage /> },
+      { path: 'announcements', element: <AnnouncementsPage /> },
       { path: 'disciplines', element: <DisciplinesPage /> },
       { path: 'audit-log', element: <AuditLogPage /> },
       { path: 'health-data-access-log', element: <HealthDataAccessLogPage /> },
