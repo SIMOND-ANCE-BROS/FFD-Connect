@@ -46,6 +46,7 @@ import {
   runWithProgress,
   TrackDownloadError,
 } from "../services/competitionAudioCache";
+import { cacheTrackOrSubstitute } from "../services/trackSubstitution";
 import { loadCompetitionLibrary } from "../services/competitionLibrary";
 import { capPasoClashes, selectPasoPool } from "../utils/pasoClashCap";
 import {
@@ -53,6 +54,7 @@ import {
   CLOSING_ANNOUNCEMENT,
   describeValidation,
   selectTempoCompliant,
+  trackMatchesDance,
   validateProgram,
 } from "../utils/competitionProgram";
 
@@ -634,21 +636,30 @@ export async function startPerformance(): Promise<boolean> {
     await d.ensurePlayerReady?.();
 
     // --- Download everything before starting --------------------------------
-    const uniqueTracks = [
-      ...new Map(list.map((i) => [i.track.id, i.track])).values(),
-    ];
+    const uniqueItems = [...new Map(list.map((i) => [i.track.id, i])).values()];
+    const usedIds = new Set(uniqueItems.map((i) => i.track.id));
+    const missingIds = new Set<string>();
     const speaks = announcementsOn();
     const texts = speaks
       ? [...new Set(list.map((i) => i.announcementText))]
       : [];
-    const trackUris = new Map<string, string>();
+    // Drawn track id → the track really played, with its local copy.
+    const played = new Map<string, { track: TrackData; uri: string }>();
     const ttsPaths = new Map<string, string>();
     // Holder object: assigned inside a task closure.
     const ambianceCache: { uri: string | null } = { uri: null };
 
     const tasks: (() => Promise<void>)[] = [
-      ...uniqueTracks.map((t) => async () => {
-        trackUris.set(t.id, await cacheTrack(t));
+      ...uniqueItems.map(({ track, style }) => async () => {
+        played.set(
+          track.id,
+          await cacheTrackOrSubstitute(
+            track,
+            pool.filter((t) => trackMatchesDance(t.style, style)),
+            usedIds,
+            missingIds,
+          ),
+        );
       }),
       ...texts.map((text) => async () => {
         const path = await Tts.preload(text);
@@ -691,7 +702,9 @@ export async function startPerformance(): Promise<boolean> {
       if (e instanceof TrackDownloadError) {
         return await abort(
           "Chargement impossible",
-          `Impossible de télécharger « ${e.track.title} ». Vérifiez votre connexion puis réessayez.`,
+          e.missing
+            ? `La musique « ${e.track.title} » n'est plus disponible, et aucune autre ne peut la remplacer pour cette danse. Retirez cette danse du programme ou réessayez plus tard.`
+            : `Impossible de télécharger « ${e.track.title} ». Vérifiez votre connexion puis réessayez.`,
         );
       }
       logger.warn("[Performance] TTS preload failed", e);
@@ -700,11 +713,17 @@ export async function startPerformance(): Promise<boolean> {
     }
     if (!alive(token)) return false;
 
-    const ready: PlaylistItem[] = list.map((item) => ({
-      ...item,
-      track: { ...item.track, url: trackUris.get(item.track.id) ?? "" },
-      announcementPath: ttsPaths.get(item.announcementText),
-    }));
+    const ready: PlaylistItem[] = capPasoClashes(
+      list.map((item) => {
+        const local = played.get(item.track.id);
+        return {
+          ...item,
+          track: { ...(local?.track ?? item.track), url: local?.uri ?? "" },
+          announcementPath: ttsPaths.get(item.announcementText),
+        };
+      }),
+      cfg,
+    );
     ambianceTrack =
       ambiance && ambianceCache.uri
         ? { ...ambiance, url: ambianceCache.uri }
