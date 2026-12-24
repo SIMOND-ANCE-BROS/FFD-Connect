@@ -24,6 +24,7 @@ jest.mock("../../../auth/services/AuthService", () => ({
 }));
 
 const mockHandler = {
+  isPermissionGranted: jest.fn(),
   requestUserPermission: jest.fn(),
   getToken: jest.fn(),
   deleteToken: jest.fn(),
@@ -55,6 +56,7 @@ beforeEach(() => {
   mockGetAuthConfig.mockResolvedValue({ impersonating: false });
   mockHandler.requestUserPermission.mockResolvedValue("fcm-token-1");
   mockHandler.getToken.mockResolvedValue("fcm-token-1");
+  mockHandler.isPermissionGranted.mockResolvedValue(true);
   mockHandler.deleteToken.mockResolvedValue(undefined);
   mockHandler.onTokenRefresh.mockReturnValue(jest.fn());
   mockHandler.setupNotificationListeners.mockReturnValue(jest.fn());
@@ -64,6 +66,55 @@ beforeEach(() => {
 });
 
 describe("registerDeviceTokenForPush", () => {
+  describe("outcome told to the caller", () => {
+    it("is registered once the backend knows the phone", async () => {
+      await expect(pushRegistration.registerDeviceTokenForPush()).resolves.toBe(
+        "registered",
+      );
+    });
+
+    it("is denied when the system hides notifications, even with a token", async () => {
+      mockHandler.isPermissionGranted.mockResolvedValue(false);
+
+      await expect(pushRegistration.registerDeviceTokenForPush()).resolves.toBe(
+        "denied",
+      );
+      // Still registered: allowing notifications later is then enough.
+      expect(mockRegister).toHaveBeenCalledTimes(1);
+    });
+
+    it("is denied without a token when the permission is refused", async () => {
+      mockHandler.requestUserPermission.mockResolvedValue(undefined);
+      mockHandler.isPermissionGranted.mockResolvedValue(false);
+
+      await expect(pushRegistration.registerDeviceTokenForPush()).resolves.toBe(
+        "denied",
+      );
+    });
+
+    it.each([
+      [
+        "no token can be obtained",
+        () => mockHandler.requestUserPermission.mockResolvedValue(undefined),
+      ],
+      [
+        "the backend refuses the token",
+        () => mockRegister.mockResolvedValue({ error: { statusCode: 500 } }),
+      ],
+      [
+        "Firebase throws",
+        () =>
+          mockHandler.requestUserPermission.mockRejectedValue(new Error("x")),
+      ],
+    ])("is failed when %s", async (_, arrange) => {
+      arrange();
+
+      await expect(pushRegistration.registerDeviceTokenForPush()).resolves.toBe(
+        "failed",
+      );
+    });
+  });
+
   it("sends the FCM token with the device platform", async () => {
     await pushRegistration.registerDeviceTokenForPush();
 
@@ -83,26 +134,26 @@ describe("registerDeviceTokenForPush", () => {
   it("stays silent on a build without Firebase instead of throwing", async () => {
     mockHandlerUnavailable = true;
 
-    await expect(
-      pushRegistration.registerDeviceTokenForPush(),
-    ).resolves.toBeUndefined();
+    await expect(pushRegistration.registerDeviceTokenForPush()).resolves.toBe(
+      "failed",
+    );
     expect(mockRegister).not.toHaveBeenCalled();
   });
 
   it("swallows a backend failure so it cannot fail the login", async () => {
     mockRegister.mockResolvedValue({ error: { statusCode: 500 } });
 
-    await expect(
-      pushRegistration.registerDeviceTokenForPush(),
-    ).resolves.toBeUndefined();
+    await expect(pushRegistration.registerDeviceTokenForPush()).resolves.toBe(
+      "failed",
+    );
   });
 
   it("swallows a throwing permission request", async () => {
     mockHandler.requestUserPermission.mockRejectedValue(new Error("denied"));
 
-    await expect(
-      pushRegistration.registerDeviceTokenForPush(),
-    ).resolves.toBeUndefined();
+    await expect(pushRegistration.registerDeviceTokenForPush()).resolves.toBe(
+      "failed",
+    );
     expect(mockRegister).not.toHaveBeenCalled();
   });
 

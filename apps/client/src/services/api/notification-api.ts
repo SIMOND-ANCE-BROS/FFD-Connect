@@ -4,9 +4,11 @@ import {
   notificationsControllerDeleteAllMyNotifications,
   notificationsControllerDeleteMyNotification,
   notificationsControllerGetMyPreferences,
+  notificationsControllerSendTestNotification,
   notificationsControllerUpdateMyPreference,
   type UpdateNotificationPreferenceDto,
 } from "../../api/generated";
+import { runWithBody, type GeneratedResult } from "./generated-call";
 import { httpGet, httpPost, httpRequest } from "../../utils/httpInterceptor";
 
 /**
@@ -24,7 +26,25 @@ export interface NotificationPreference {
   enabled: boolean;
 }
 
+/** What the server answers to a test notification: one count per outcome. */
+interface TestNotificationResult {
+  sent: number;
+  failed: number;
+  pruned: number;
+}
+
 export const NotificationApi = {
+  /** Sends a test push to the devices of the caller, and to nobody else. */
+  async sendTest(): Promise<TestNotificationResult> {
+    // The contract only documents an example, so the body is `unknown`.
+    return runWithBody(
+      () =>
+        notificationsControllerSendTestNotification() as Promise<
+          GeneratedResult<TestNotificationResult>
+        >,
+    );
+  },
+
   async getNotifications<T = unknown>(token: string): Promise<T> {
     return httpGet(`${BACKEND_URL}/notifications`, {
       headers: { Authorization: `Bearer ${token}` },

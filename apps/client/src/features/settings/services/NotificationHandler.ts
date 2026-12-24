@@ -1,7 +1,7 @@
 import messaging, {
   type RemoteMessage,
 } from "@react-native-firebase/messaging";
-import { Alert } from "react-native";
+import { Alert, PermissionsAndroid, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
 import { notificationTargetOf } from "./notificationTarget";
@@ -53,6 +53,19 @@ export const handleBackgroundMessage = (
 
 class NotificationHandler {
   async requestUserPermission() {
+    // RNFB's requestPermission() asks nothing on Android and always answers
+    // AUTHORIZED, while Android 13+ (API 33) hides every notification until the
+    // user agrees (#1282). Whatever the answer, the phone is registered: the
+    // user may still allow notifications later in the system settings.
+    if (Platform.OS === "android" && Number(Platform.Version) >= 33) {
+      try {
+        await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+        );
+      } catch (error) {
+        logger.warn("Could not ask for the notification permission", error);
+      }
+    }
     const authStatus = await messaging().requestPermission();
     const enabled =
       authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
@@ -62,6 +75,15 @@ class NotificationHandler {
       return await this.getToken();
     }
     return undefined;
+  }
+
+  /** Whether the system lets this app display notifications right now. */
+  async isPermissionGranted(): Promise<boolean> {
+    const status = await messaging().hasPermission();
+    return (
+      status === messaging.AuthorizationStatus.AUTHORIZED ||
+      status === messaging.AuthorizationStatus.PROVISIONAL
+    );
   }
 
   async getToken() {

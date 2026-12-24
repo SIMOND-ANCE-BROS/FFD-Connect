@@ -38,6 +38,8 @@ export const ERROR_MESSAGES = {
   RENEWAL_LICENSE_CERT_REQUIRED: "Le certificat de licence est obligatoire",
 
   // Réseau
+  TOO_MANY_REQUESTS:
+    "Trop de demandes rapprochées. Attendez une minute, puis réessayez.",
   NETWORK_ERROR: "Erreur de connexion. Vérifiez votre connexion internet.",
   TIMEOUT_ERROR: "La requête a expiré. Veuillez réessayer.",
   /** A write without answer may have been processed: never "try again" (#1259). */
