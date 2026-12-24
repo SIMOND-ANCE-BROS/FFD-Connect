@@ -122,6 +122,29 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - name: Backend
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+          for _ in 1 2 3; do
+            brew install postgresql@15 redis ffmpeg > "$RUNNER_TEMP/brew.log" 2>&1 && break
+            tail -5 "$RUNNER_TEMP/brew.log"; sleep 10
+          done
+          brew services start postgresql@15; brew services start redis
+          export PATH="$(brew --prefix postgresql@15)/bin:$PATH"
+          for _ in $(seq 30); do pg_isready && break; sleep 1; done
+          createuser -s postgres || true; createdb -U postgres ffd
+          pnpm install --frozen-lockfile
+          pnpm --filter @ffd-connect/shared build
+          cd apps/backend
+          pnpm exec prisma migrate deploy
+          pnpm build
+          pnpm seed:e2e && pnpm exec tsx prisma/seed-trial.ts
+          mkdir -p uploads; i=0
+          for d in valse-lente tango valse-viennoise slow-fox quickstep samba cha-cha-cha rumba paso-doble jive; do
+            i=$((i + 1))
+            ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((200 + i * 40)):beep_factor=4:duration=150" -b:a 96k "uploads/trial-$d.mp3"
+          done
       - name: Simulator
         run: |
           set -euo pipefail
@@ -138,26 +161,6 @@ jobs:
            xcrun simctl spawn "$UDID" defaults write -g AppleLocale fr_FR
            xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"
            xcrun simctl bootstatus "$UDID" -b) > "$RUNNER_TEMP/sim.log" 2>&1 &
-      - name: Backend
-        run: |
-          set -euo pipefail
-          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
-          brew install postgresql@15 redis ffmpeg > "$RUNNER_TEMP/brew.log" 2>&1 || { tail -30 "$RUNNER_TEMP/brew.log"; exit 1; }
-          brew services start postgresql@15; brew services start redis
-          export PATH="$(brew --prefix postgresql@15)/bin:$PATH"
-          for _ in $(seq 30); do pg_isready && break; sleep 1; done
-          createuser -s postgres || true; createdb -U postgres ffd
-          pnpm install --frozen-lockfile
-          pnpm --filter @ffd-connect/shared build
-          cd apps/backend
-          pnpm exec prisma migrate deploy
-          pnpm build
-          pnpm seed:e2e && pnpm exec tsx prisma/seed-trial.ts
-          mkdir -p uploads; i=0
-          for d in valse-lente tango valse-viennoise slow-fox quickstep samba cha-cha-cha rumba paso-doble jive; do
-            i=$((i + 1))
-            ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((200 + i * 40)):beep_factor=4:duration=150" -b:a 96k "uploads/trial-$d.mp3"
-          done
       - name: Install Maestro
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
