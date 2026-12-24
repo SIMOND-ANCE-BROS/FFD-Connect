@@ -239,7 +239,10 @@ promotion a déjà eu lieu).
 Quand on commence une tâche sans PR (investigation, test sur appareil), on la
 passe `In Progress` à la main :
 `gh project item-edit` ou `.github/scripts/project-status.sh "In Progress" N`
-(avec un `GH_TOKEN` ayant le scope `project`).
+(avec un `GH_TOKEN` ayant le scope `project`), ou le workflow
+« Project Status » lancé à la main (onglet Actions, « Run workflow ») : un
+`Status` et des numéros d'issues, ou aucun numéro pour lister la colonne de
+chaque carte. Une issue fermée reste toujours `Done`.
 
 Les champs `Milestone`, `Labels`, `Parent issue` et `Sub-issues progress` du
 Project se lisent depuis l'issue : on ne les double pas.
