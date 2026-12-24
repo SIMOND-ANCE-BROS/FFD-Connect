@@ -291,6 +291,65 @@ describe("backendWake", () => {
     expect(useWakeStore.getState().waking).toBe(false);
   });
 
+  describe("when the backend never comes up (#1254)", () => {
+    const MINUTE = 60_000;
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    async function failOneWake() {
+      const backend = { up: false };
+      global.fetch = jest.fn(async () => {
+        if (!backend.up) throw new TypeError("Network request failed");
+        return { status: 200, ok: true };
+      }) as unknown as typeof fetch;
+      const { installBackendWake, useWakeStore } = loadModule(CONFIG);
+      installBackendWake();
+      const overlay: boolean[] = [];
+      const request = () => global.fetch("https://api.example/api/v1/tracks");
+
+      const first = request().catch((e: Error) => e);
+      await jest.advanceTimersByTimeAsync(3 * MINUTE);
+      expect(await first).toBeInstanceOf(TypeError);
+      expect(useWakeStore.getState().visible).toBe(false);
+      useWakeStore.subscribe((s) => overlay.push(s.visible));
+      return { backend, overlay, request, useWakeStore };
+    }
+
+    it("fails the next requests at once instead of showing the overlay again", async () => {
+      const { overlay, request } = await failOneWake();
+
+      await expect(request()).rejects.toThrow("Network request failed");
+
+      expect(overlay).toEqual([]);
+    });
+
+    it("waits for a wake again after five minutes", async () => {
+      const { overlay, request } = await failOneWake();
+      await jest.advanceTimersByTimeAsync(5 * MINUTE);
+
+      const later = request().catch((e: Error) => e);
+      await jest.advanceTimersByTimeAsync(3 * MINUTE);
+
+      expect(await later).toBeInstanceOf(TypeError);
+      expect(overlay).toContain(true);
+    });
+
+    it("wakes normally once the backend has answered in between", async () => {
+      const { backend, overlay, request } = await failOneWake();
+      backend.up = true;
+      await expect(request()).resolves.toMatchObject({ status: 200 });
+      expect(overlay).toEqual([]);
+
+      backend.up = false;
+      const asleep = request().catch((e: Error) => e);
+      await jest.advanceTimersByTimeAsync(3 * MINUTE);
+
+      await asleep;
+      expect(overlay).toContain(true);
+    });
+  });
+
   it("warmBackend leaves a warm backend alone", async () => {
     const mockFetch = jest.fn(async (url: string) => {
       if (url === CONFIG.HEALTH_URL) return { status: 200, ok: true };
