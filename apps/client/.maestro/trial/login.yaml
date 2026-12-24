@@ -13,6 +13,6 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { id: "login-submit-button", optional: true }
 - tapOn: { text: "Plus tard|Not Now", optional: true }
 - extendedWaitUntil:
-    { visible: { id: "cgu-accept-button" }, timeout: 12000, optional: true }
-- tapOn: { id: "cgu-accept-button", optional: true }
+    { visible: { id: "cgu-accept-button" }, timeout: 40000, optional: true }
 - takeScreenshot: ${SHOT}
+- runFlow: home.yaml

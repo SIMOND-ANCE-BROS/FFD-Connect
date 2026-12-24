@@ -126,6 +126,7 @@ jobs:
       - name: Backend
         run: |
           set -euo pipefail
+          sudo mdutil -a -i off > /dev/null || true # Spotlight starves the runner
           export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
           for _ in 1 2 3; do
             brew install postgresql@15 redis ffmpeg > "$RUNNER_TEMP/brew.log" 2>&1 && break
@@ -182,7 +183,14 @@ jobs:
           cp -R apps/client/.maestro "$RUNNER_TEMP/flows"
           find "$RUNNER_TEMP/flows" -name '*.yaml' -exec sed -i '' 's/^appId: fr.ffdanse.connect$/appId: fr.ffdanse.connect.beta/' {} +
           cd "$OUT"
+          for _ in 1 2 3 4 5; do xcrun simctl launch "$UDID" "$APP" && break; sleep 15; done
+          sleep 45; xcrun simctl terminate "$UDID" "$APP"
           run() {
+            attempt "$@"
+            # Only the harness gives a second chance, never the app.
+            if grep -qE 'failed to launch|driver not ready|Unreachable|isScreenStatic' "$OUT/$2.log"; then sleep 20; attempt "$@"; fi
+          }
+          attempt() {
             perl -e 'alarm shift; exec @ARGV' 1500 maestro test --no-reinstall-driver --debug-output "$OUT/debug/$2" "$1" > "$OUT/$2.log" 2>&1
             local rc=$?
             [ "$rc" -eq 0 ] && echo "PASS $2" || { echo "FAIL $2 ($rc)"; grep -E 'FAILED|Assertion|not found|Error' "$OUT/$2.log" | grep -v Warning | head -4; }

@@ -14,10 +14,11 @@ appId: fr.ffdanse.connect.beta
       env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
     }
 - pressKey: Enter
-- waitForAnimationToEnd: { timeout: 6000 }
+- extendedWaitUntil:
+    { visible: "Activer|J'accepte les conditions", timeout: 40000 }
 - takeScreenshot: "03-a-after-login"
 - tapOn: { id: "cgu-accept-button", optional: true }
-- waitForAnimationToEnd: { timeout: 6000 }
+- extendedWaitUntil: { visible: "Activer", timeout: 10000, optional: true }
 - takeScreenshot: "03-b-after-cgu"
 - tapOn: { text: "Activer", optional: true }
 - waitForAnimationToEnd: { timeout: 3000 }
@@ -26,6 +27,7 @@ appId: fr.ffdanse.connect.beta
 - runScript: { file: call.js, env: { TARGET: "/face?do=match" } }
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: "03-d-enabled"
+- runFlow: home.yaml
 - extendedWaitUntil: { visible: { id: "tab-settings" }, timeout: 20000 }
 - tapOn: { id: "tab-settings" }
 - scrollUntilVisible:

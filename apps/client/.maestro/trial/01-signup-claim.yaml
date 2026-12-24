@@ -12,69 +12,35 @@ appId: fr.ffdanse.connect.beta
       file: type.yaml,
       env: { FIELD: "register-license-input", VALUE: "FFD-T-RELEASED1" },
     }
-- runFlow:
-    {
-      file: type.yaml,
-      env: { FIELD: "register-lastname-input", VALUE: "Essai" },
-    }
-- runFlow:
-    {
-      file: type.yaml,
-      env: { FIELD: "register-firstname-input", VALUE: "Nouveau" },
-    }
-- tapOn: { text: "Terminé", optional: true }
-- scrollUntilVisible:
-    {
-      element: { id: "register-email-input" },
-      direction: DOWN,
-      centerElement: true,
-    }
-- runFlow:
-    {
-      file: type.yaml,
-      env: { FIELD: "register-email-input", VALUE: "nouveau.e2e@example.com" },
-    }
+- pressKey: Enter
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- inputText: "Essai"
+- pressKey: Enter
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- inputText: "Nouveau"
+- pressKey: Enter
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- inputText: "nouveau.e2e@example.com"
+- pressKey: Enter
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- inputText: "TestE2e123!"
+- pressKey: Enter
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- inputText: "TestE2e123!"
 - takeScreenshot: "01-c-filled"
-- scrollUntilVisible:
-    {
-      element: { id: "register-password-input" },
-      direction: DOWN,
-      centerElement: true,
-    }
-- runFlow:
-    {
-      file: type.yaml,
-      env: { FIELD: "register-password-input", VALUE: "TestE2e123!" },
-    }
-- scrollUntilVisible:
-    {
-      element: { id: "register-confirm-password-input" },
-      direction: DOWN,
-      centerElement: true,
-    }
-- runFlow:
-    {
-      file: type.yaml,
-      env: { FIELD: "register-confirm-password-input", VALUE: "TestE2e123!" },
-    }
-- takeScreenshot: "01-d-passwords"
-- tapOn: { text: "Terminé", optional: true }
+- pressKey: Enter
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: "01-d-done-key"
+- tapOn: { text: "OK", optional: true }
 - scrollUntilVisible:
     { element: { id: "register-cgu-checkbox" }, direction: DOWN }
 - tapOn: { id: "register-cgu-checkbox" }
-- scrollUntilVisible:
-    { element: { id: "register-submit-button" }, direction: DOWN }
 - takeScreenshot: "01-e-ready"
 - tapOn: { id: "register-submit-button" }
-- waitForAnimationToEnd: { timeout: 8000 }
+- extendedWaitUntil:
+    { visible: { id: "tab-career" }, timeout: 60000, optional: true }
 - takeScreenshot: "01-f-after-submit"
-- tapOn: { text: "OK|Se connecter|Continuer", optional: true }
-- runFlow:
-    when: { visible: { id: "login-email-input" } }
-    file: login.yaml
-    env: { EMAIL: "nouveau.e2e@example.com", SHOT: "01-g-login" }
-- tapOn: { id: "cgu-accept-button", optional: true }
-- extendedWaitUntil: { visible: { id: "tab-career" }, timeout: 30000 }
+- runFlow: home.yaml
 - takeScreenshot: "01-h-home"
 - runFlow: { file: claim.yaml, env: { NUMBER: "FFD-T-RELEASED1", N: "01-i" } }
 - runScript: { file: call.js, env: { TARGET: "/claim?do=approve&who=Nouveau" } }
@@ -82,8 +48,7 @@ appId: fr.ffdanse.connect.beta
 - launchApp
 - extendedWaitUntil: { visible: { id: "tab-license" }, timeout: 40000 }
 - waitForAnimationToEnd: { timeout: 5000 }
-- takeScreenshot: "01-j-home-approved"
-- assertNotVisible: { id: "license-claim-banner" }
 - tapOn: { id: "tab-license" }
 - extendedWaitUntil: { visible: ".*FFD-T-RELEASED1.*", timeout: 20000 }
 - takeScreenshot: "01-k-licence"
+- assertNotVisible: { id: "license-claim-banner" }

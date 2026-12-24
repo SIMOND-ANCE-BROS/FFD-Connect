@@ -73,6 +73,8 @@ def push(q):
     payload = {"aps": {"alert": {"title": q.get("title", "FFD Connect"), "body": "Notification d'essai"}, "sound": "default"},
                "gcm.message_id": str(time.time()), "type": q["type"]}
     simctl("push", UDID, APP, "-", input=json.dumps(payload))
+    time.sleep(2)
+    simctl("io", UDID, "screenshot", f"{os.environ['OUT']}/push-{q['type']}.png")
     return "sent"
 
 

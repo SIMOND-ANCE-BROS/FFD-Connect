@@ -1,0 +1,10 @@
+appId: fr.ffdanse.connect.beta
+---
+# The banner lasts 5 s: past it, the notification waits in the centre.
+- runFlow:
+    when: { notVisible: ".*Notification d'essai.*" }
+    commands:
+      - swipe: { start: "50%,0%", end: "50%,85%", duration: 600 }
+      - waitForAnimationToEnd: { timeout: 3000 }
+- extendedWaitUntil: { visible: ".*Notification d'essai.*", timeout: 15000 }
+- tapOn: { text: ".*Notification d'essai.*" }

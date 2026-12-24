@@ -1,5 +1,6 @@
 appId: fr.ffdanse.connect.beta
 ---
+- tapOn: { id: "tab-license" }
 - extendedWaitUntil: { visible: { id: "license-claim-banner" }, timeout: 20000 }
 - takeScreenshot: ${N + "-1-banner"}
 - tapOn: { id: "license-claim-banner" }
