@@ -8,6 +8,7 @@ import {
 } from "../license-api";
 import { HttpError } from "../../../utils/httpInterceptor";
 
+jest.mock("expo-file-system", () => ({ File: jest.fn() }));
 jest.mock("../../../api/generated", () => ({
   appleWalletControllerCreateDownloadLink: jest.fn(),
 }));

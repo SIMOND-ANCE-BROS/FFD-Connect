@@ -374,7 +374,13 @@ module.exports = {
       // when a config file exists: the @react-native-firebase/app plugin throws
       // during prebuild when googleServicesFile is missing.
       ...(FIREBASE_ENABLED
-        ? ["@react-native-firebase/app", "@react-native-firebase/messaging"]
+        ? [
+            "@react-native-firebase/app",
+            "@react-native-firebase/messaging",
+            // The library no longer finds where to start Firebase in the
+            // Expo SDK 58 AppDelegate: without this, no push on iOS.
+            "./plugins/withFirebaseConfigure.js",
+          ]
         : []),
       // Sentry - crash reports & stack traces (SENTRY_AUTH_TOKEN dans EAS pour l'upload)
       [

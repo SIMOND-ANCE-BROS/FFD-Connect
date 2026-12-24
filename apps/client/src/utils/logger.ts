@@ -12,7 +12,10 @@
  * would turn it into unscrubbed breadcrumbs.
  */
 import * as Sentry from "@sentry/react-native";
-import { isTokenStoreUnavailable } from "../api/tokenStoreErrors";
+import {
+  isSessionChanged,
+  isTokenStoreUnavailable,
+} from "../api/tokenStoreErrors";
 import { scrubLogData, scrubText } from "./logScrub";
 import {
   getHttpErrorInfo,
@@ -191,7 +194,11 @@ class Logger {
     // Unreadable token store (#582): never an error event. A locked
     // iPhone is expected; a persistent failure is reported once by
     // tokenStore itself (which also leaves the breadcrumbs).
-    if (isTokenStoreUnavailable(error)) {
+    // A request dropped because the user logged out or switched identity is the
+    // session guard doing its job: no event, and no screenshot of the next one.
+    // (Annotated so the structural guard does not narrow `error` to never.)
+    const droppedByGuard: boolean = isSessionChanged(error);
+    if (isTokenStoreUnavailable(error) || droppedByGuard) {
       if (consoleOn) console.warn(...logData, error);
       return;
     }

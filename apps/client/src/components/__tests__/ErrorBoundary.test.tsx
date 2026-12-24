@@ -80,4 +80,27 @@ describe("ErrorBoundary", () => {
       expect(Alert.alert).toHaveBeenCalled();
     });
   });
+
+  it("says when the report could not be sent (#1245)", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    alert.mockClear();
+    (ReportService.sendReport as jest.Mock).mockRejectedValueOnce(
+      new Error("Network Error"),
+    );
+    const Thrower = () => {
+      throw new Error("Crash");
+    };
+    const { getByText } = await render(
+      <ErrorBoundary>
+        <Thrower />
+      </ErrorBoundary>,
+    );
+
+    await fireEvent.press(getByText("Signaler au développeur"));
+
+    await waitFor(() => {
+      expect(alert).toHaveBeenCalledWith("Erreur", expect.any(String));
+    });
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
 });

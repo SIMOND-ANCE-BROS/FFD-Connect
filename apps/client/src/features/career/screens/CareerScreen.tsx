@@ -27,6 +27,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { NotificationBell } from "../../../components/NotificationBell";
 import { PinnedHeader } from "../../../components/PinnedHeader";
@@ -68,6 +69,9 @@ function formatDate(iso: string): string {
 
 const SEARCH_DEBOUNCE_MS = 350;
 
+/** Instead of "Aucun…" after a failed load: the list is unknown, not empty. */
+const NOT_LOADED = "Non disponible pour le moment.";
+
 export const CareerScreen = ({ navigation }: Props) => {
   const { theme: currentTheme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -81,6 +85,7 @@ export const CareerScreen = ({ navigation }: Props) => {
     results,
     isFirstLoad,
     refreshing,
+    loadError,
     refresh,
   } = useCareerLogic();
   // Couple requests (#875): the dancer asks, the partner confirms, the club
@@ -183,6 +188,28 @@ export const CareerScreen = ({ navigation }: Props) => {
             <ScreenLoader testID="career-loading" />
           ) : (
             <>
+              {loadError && (
+                <View style={styles.loadError} testID="career-load-error">
+                  <AppText
+                    variant="body"
+                    accessibilityLiveRegion="polite"
+                    style={{ color: currentTheme.textSecondary }}
+                  >
+                    Votre carrière n’a pas pu être chargée.
+                  </AppText>
+                  <AppButton
+                    title="Réessayer"
+                    variant="outline"
+                    size="compact"
+                    onPress={() => {
+                      refresh().catch(() => {});
+                    }}
+                    testID="career-retry"
+                    accessibilityLabel="Réessayer de charger la carrière"
+                    accessibilityHint="Recharge les partenariats, les compétitions et les résultats"
+                  />
+                </View>
+              )}
               <ClubMembershipSection
                 theme={currentTheme}
                 campaigns={clubMemberships.campaigns}
@@ -214,7 +241,7 @@ export const CareerScreen = ({ navigation }: Props) => {
                         { color: currentTheme.textSecondary },
                       ]}
                     >
-                      Aucun partenaire enregistré.
+                      {loadError ? NOT_LOADED : "Aucun partenaire enregistré."}
                     </AppText>
                   ) : (
                     <>
@@ -270,7 +297,9 @@ export const CareerScreen = ({ navigation }: Props) => {
                     variant="body"
                     style={{ color: currentTheme.textSecondary }}
                   >
-                    Aucune inscription à une compétition.
+                    {loadError
+                      ? NOT_LOADED
+                      : "Aucune inscription à une compétition."}
                   </AppText>
                 ) : (
                   registrations.slice(0, 30).map((r) => (
@@ -372,7 +401,9 @@ export const CareerScreen = ({ navigation }: Props) => {
                     variant="body"
                     style={{ color: currentTheme.textSecondary }}
                   >
-                    Aucun résultat enregistré pour le moment.
+                    {loadError
+                      ? NOT_LOADED
+                      : "Aucun résultat enregistré pour le moment."}
                   </AppText>
                 ) : (
                   results.slice(0, 30).map((r) => {
@@ -743,4 +774,5 @@ const styles = StyleSheet.create({
   subCaption: { marginTop: 4 },
   partnerDate: { marginTop: 2 },
   emptyPartners: { marginBottom: 10 },
+  loadError: { alignItems: "flex-start", gap: 8, marginBottom: 16 },
 });

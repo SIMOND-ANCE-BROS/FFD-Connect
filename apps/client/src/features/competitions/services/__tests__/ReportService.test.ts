@@ -84,7 +84,7 @@ describe("ReportService", () => {
     expect(mockAppend).toHaveBeenCalledWith("userId", "Anonymous");
   });
 
-  it("should handle errors when sending report", async () => {
+  it("rethrows a failed sending, for the caller to tell the user (#1245)", async () => {
     const mockData = {
       type: "BUG" as const,
       title: "Fail Bug",
@@ -98,10 +98,9 @@ describe("ReportService", () => {
 
     (axios.post as jest.Mock).mockRejectedValue(new Error("Network Error"));
 
-    await ReportService.sendReport(mockData);
-
-    // Should not throw, but handle error
-    expect(axios.post).toHaveBeenCalled();
+    await expect(ReportService.sendReport(mockData)).rejects.toThrow(
+      "Network Error",
+    );
   });
 
   it("should include image data in FormData when provided", async () => {

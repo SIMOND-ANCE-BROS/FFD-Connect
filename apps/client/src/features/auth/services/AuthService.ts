@@ -39,6 +39,7 @@ import { deleteAccountImages } from "../../settings/services/accountImages";
 import { deleteFavoriteDownloads } from "../../player/services/TrackOfflineService";
 import { clearCompetitionPresets } from "../../../stores/competitionPresets.store";
 import { clearAllDeadlineReminders } from "../../../utils/scheduleDeadlineNotification";
+import { HttpError } from "../../../utils/httpInterceptor";
 import { createLogger } from "../../../utils/logger";
 import { usage } from "../../../services/analytics/usage";
 import type { UsersControllerGetProfileResponse } from "../../../api/generated/types.gen";
@@ -514,7 +515,11 @@ export const AuthService = {
 
       // Never the identifier: it is an e-mail, personal data (#990).
       logger.info("Login attempt failed", { status });
-      throw new Error(message); // Propagate to UI with friendly message
+      // Propagate to UI with friendly message. The status travels with it, so
+      // the logger can tell a refusal (wrong password, 401: not a bug, never
+      // sent to Sentry) from a real failure.
+      if (status === undefined) throw new Error(message);
+      throw new HttpError(status, "Login refused", null, message);
     }
   },
 
