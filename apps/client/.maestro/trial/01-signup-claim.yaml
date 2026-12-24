@@ -1,6 +1,6 @@
 appId: fr.ffdanse.connect.beta
 ---
-- launchApp: { clearState: true, clearKeychain: true }
+- launchApp
 - extendedWaitUntil: { visible: { id: "login-register-link" }, timeout: 60000 }
 - takeScreenshot: "01-a-login"
 - tapOn: { id: "login-register-link" }

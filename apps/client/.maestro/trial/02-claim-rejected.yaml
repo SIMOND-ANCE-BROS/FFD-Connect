@@ -1,6 +1,6 @@
 appId: fr.ffdanse.connect.beta
 ---
-- launchApp: { clearState: true, clearKeychain: true }
+- launchApp
 - runFlow:
     {
       file: login.yaml,

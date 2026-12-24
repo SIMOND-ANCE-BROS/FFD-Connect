@@ -4,10 +4,10 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { id: "tab-competitions" }
 - extendedWaitUntil: { visible: { id: "competition-card-.*" }, timeout: 20000 }
 - takeScreenshot: "07-a-ffd"
-- tapOn: { text: "WDSF", index: 0 }
+- tapOn: { text: ".*WDSF.*", index: 0 }
 - extendedWaitUntil: { visible: { id: "wdsf-events" }, timeout: 30000 }
 - takeScreenshot: "07-b-wdsf-upcoming"
-- tapOn: { text: "Passé.*|Terminé.*|Résultats.*", optional: true }
+- tapOn: { text: "Passé.*", optional: true }
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: "07-c-wdsf-past"
 - tapOn: { id: "wdsf-event-9001" }

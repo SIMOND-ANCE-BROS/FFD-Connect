@@ -7,7 +7,6 @@ appId: fr.ffdanse.connect.beta
 - runFlow:
     when: { notVisible: { id: "tab-career" } }
     commands:
-      - launchApp: { clearState: true, clearKeychain: true }
       - runFlow:
           {
             file: login.yaml,

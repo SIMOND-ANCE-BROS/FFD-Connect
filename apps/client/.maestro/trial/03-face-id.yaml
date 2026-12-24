@@ -1,7 +1,7 @@
 appId: fr.ffdanse.connect.beta
 ---
 - runScript: { file: call.js, env: { TARGET: "/face?do=enroll" } }
-- launchApp: { clearState: true, clearKeychain: true }
+- launchApp
 - extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
 - runFlow:
     {
@@ -47,7 +47,7 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { id: "settings-logout-button" }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "03-f-logout"
-- tapOn: { text: "Se déconnecter|Déconnexion", optional: true }
+- tapOn: "Se déconnecter"
 - extendedWaitUntil:
     { visible: { id: "login-biometric-button" }, timeout: 20000 }
 - takeScreenshot: "03-g-login-with-face"

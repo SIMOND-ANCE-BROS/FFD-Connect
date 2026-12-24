@@ -173,7 +173,8 @@ jobs:
           set -uo pipefail
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           tar xzf sim-app.tgz -C "$RUNNER_TEMP"
-          xcrun simctl install "$UDID" "$(ls -d "$RUNNER_TEMP"/*.app | head -1)"
+          BUNDLE=$(ls -d "$RUNNER_TEMP"/*.app | head -1)
+          xcrun simctl install "$UDID" "$BUNDLE"
           # A page with fictitious text stands for the licence certificate.
           ffmpeg -loglevel error -y -f lavfi -i color=white:s=1240x1754:d=1 -frames:v 1 "$RUNNER_TEMP/attestation.jpg"
           xcrun simctl addmedia "$UDID" "$RUNNER_TEMP/attestation.jpg"
@@ -188,9 +189,15 @@ jobs:
           run() {
             attempt "$@"
             # Only the harness gives a second chance, never the app.
-            if grep -qE 'failed to launch|driver not ready|Unreachable|isScreenStatic' "$OUT/$2.log"; then sleep 20; attempt "$@"; fi
+            if grep -qE 'failed to launch|encountered processing the command|driver not ready|Unreachable|isScreenStatic' "$OUT/$2.log"; then sleep 20; attempt "$@"; fi
           }
           attempt() {
+            # A fresh install before each journey: Maestro's own clearState
+            # reinstalls a truncated copy when the runner is slow.
+            xcrun simctl terminate "$UDID" "$APP" 2>/dev/null; xcrun simctl uninstall "$UDID" "$APP"
+            xcrun simctl keychain "$UDID" reset
+            xcrun simctl install "$UDID" "$BUNDLE"; sleep 5
+            for _ in 1 2 3 4 5; do xcrun simctl launch "$UDID" "$APP" > /dev/null && break; sleep 10; done; sleep 10
             perl -e 'alarm shift; exec @ARGV' 1500 maestro test --no-reinstall-driver --debug-output "$OUT/debug/$2" "$1" > "$OUT/$2.log" 2>&1
             local rc=$?
             [ "$rc" -eq 0 ] && echo "PASS $2" || { echo "FAIL $2 ($rc)"; grep -E 'FAILED|Assertion|not found|Error' "$OUT/$2.log" | grep -v Warning | head -4; }
