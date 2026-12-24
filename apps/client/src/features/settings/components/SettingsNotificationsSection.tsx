@@ -4,6 +4,7 @@ import { ActivityIndicator, Switch, Text, View } from "react-native";
 import { AppTheme } from "../../../context/ThemeContext";
 import type { NotificationPreference } from "../../../services/api/notification-api";
 import { styles } from "./settings.styles";
+import { TestNotificationRow } from "./TestNotificationRow";
 
 interface SettingsNotificationsSectionProps {
   theme: AppTheme;
@@ -114,6 +115,8 @@ export const SettingsNotificationsSection: React.FC<
           />
         </View>
       ))}
+
+      <TestNotificationRow theme={theme} />
     </View>
   </>
 );
