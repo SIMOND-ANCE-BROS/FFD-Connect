@@ -16,6 +16,7 @@ jest.mock("../../utils/httpInterceptor", () => {
 });
 
 jest.mock("expo-file-system", () => ({
+  File: jest.fn((uri: string) => ({ uri })),
   downloadAsync: jest.fn(),
   uploadAsync: jest.fn(),
   getInfoAsync: jest.fn().mockResolvedValue({ exists: false }),
@@ -349,12 +350,10 @@ describe("BackendService", () => {
       beforeEach(() => {
         jest.requireMock("react-native").Platform.OS = "web";
 
-        const FileSystem = jest.requireMock("expo-file-system/legacy");
-        // minimal base64 for a 1-byte file ('A' = 0x41)
-        FileSystem.readAsStringAsync.mockResolvedValue("QQ==");
-
-        global.atob = (s: string) =>
-          Buffer.from(s, "base64").toString("binary");
+        // The picker's address is read first, then the form is posted.
+        mockFetch.mockResolvedValueOnce({
+          blob: () => Promise.resolve(new Blob(["x"])),
+        });
       });
 
       afterEach(() => {

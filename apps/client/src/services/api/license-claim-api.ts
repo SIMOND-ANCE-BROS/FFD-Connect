@@ -1,5 +1,3 @@
-import { readAsStringAsync as fsReadAsStringAsync } from "expo-file-system/legacy";
-import { Platform } from "react-native";
 // Side-effect: configures the generated OpenAPI client (baseUrl + auth + refresh).
 import "../../api/client";
 import {
@@ -8,32 +6,12 @@ import {
 } from "../../api/generated";
 import { getAccessToken } from "../../api/tokenStore";
 import { BACKEND_URL } from "../../config";
+import { appendPhoto } from "./appendPhoto";
 import { type GeneratedResult, runWithBody } from "./generated-call";
 
 export type { LicenseClaimDto };
 
 const FILE_NAME = "attestation.jpg";
-
-/** The photo as a multipart part: a Blob on the web, a file URI on a phone. */
-async function appendPhoto(form: FormData, uri: string): Promise<void> {
-  if (Platform.OS !== "web") {
-    form.append("document", { uri, type: "image/jpeg", name: FILE_NAME });
-    return;
-  }
-  const base64 = await fsReadAsStringAsync(uri.replace("file://", ""), {
-    encoding: "base64",
-  });
-  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  const blob = new Blob([bytes as unknown as string], {
-    type: "image/jpeg",
-    lastModified: Date.now(),
-  });
-  (form as FormData & { append(n: string, v: Blob, f: string): void }).append(
-    "document",
-    blob,
-    FILE_NAME,
-  );
-}
 
 /**
  * Written by hand: the generated client turns a React Native file object into
@@ -45,7 +23,7 @@ async function postProof(
 ): Promise<GeneratedResult<LicenseClaimDto>> {
   const form = new FormData();
   form.append("licenseNumber", licenseNumber);
-  await appendPhoto(form, photoUri);
+  await appendPhoto(form, "document", photoUri, FILE_NAME);
   const token = await getAccessToken();
   const response = await fetch(`${BACKEND_URL}/licenses/claim`, {
     method: "POST",
