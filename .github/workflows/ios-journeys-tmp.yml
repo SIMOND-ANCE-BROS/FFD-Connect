@@ -90,10 +90,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: licence, flows: '01-signup-claim 02-claim-rejected' }
-          - { shard: face-push, flows: '03-face-id 08-push' }
-          - { shard: music, flows: '04-music 05-programme' }
-          - { shard: offline, flows: '07-events 06-regulations' }
+          - { shard: face-push, flows: '08-push' }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
     timeout-minutes: 120

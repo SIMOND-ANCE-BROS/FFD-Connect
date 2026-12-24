@@ -15,8 +15,13 @@ appId: fr.ffdanse.connect.beta
 - assertVisible: "Licence rattachée|Rattacher ma licence"
 - stopApp
 - pressKey: home
-- runScript: { file: call.js, env: { TARGET: "/push?type=autre&title=Divers" } }
+- runScript:
+    {
+      file: call.js,
+      env: { TARGET: "/push?type=LICENSE_CLAIM_DECISION&title=Divers" },
+    }
 - runFlow: open-push.yaml
-- extendedWaitUntil: { visible: ".*Notifications.*", timeout: 40000 }
+- extendedWaitUntil:
+    { visible: "Licence rattachée|Rattacher ma licence", timeout: 40000 }
 - waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: "08-d-closed-app"
