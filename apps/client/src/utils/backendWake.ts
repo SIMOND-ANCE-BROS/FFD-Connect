@@ -22,6 +22,13 @@ const logger = createLogger("BackendWake");
 // debout, conteneur pas encore prêt).
 const WAKE_POLL_INTERVAL_MS = 3000;
 const WAKE_MAX_WAIT_MS = 150000; // ~2.5 min (boot 30-60s + large marge)
+/**
+ * After a wake that never succeeded, the backend is down rather than asleep:
+ * no new wake for this long. Without it, each failed request would bring the
+ * full-screen overlay back for another WAKE_MAX_WAIT_MS and the app would be
+ * unusable, bundled content included (#1254).
+ */
+const WAKE_GIVE_UP_MS = 5 * 60 * 1000;
 /** Sonde initiale du pré-réveil : au-delà, on considère le backend endormi. */
 const WARM_PROBE_TIMEOUT_MS = 4000;
 
@@ -36,6 +43,9 @@ let realFetch: typeof fetch | null = null;
 
 /** Promesse de réveil partagée : dédoublonne les réveils concurrents. */
 let wakePromise: Promise<boolean> | null = null;
+
+/** When the last wake ran out of time; null once the backend answers again. */
+let gaveUpAt: number | null = null;
 
 /** Indique si une requête cible le backend (et n'est pas l'infra de réveil). */
 function isBackendRequest(url: string): boolean {
@@ -58,7 +68,8 @@ function isBackendDownStatus(status: number): boolean {
  * et rend l'overlay visible (compteur déjà entamé).
  * Retourne true si le backend est prêt, false sinon (timeout).
  * Returns false immediately, without overlay, when NetInfo confirms the
- * device is offline.
+ * device is offline, or when a recent wake ran out of time (the caller's own
+ * request was just tried, so a backend that came back is still noticed).
  */
 async function ensureBackendAwake(opts?: {
   silent?: boolean;
@@ -77,6 +88,10 @@ async function ensureBackendAwake(opts?: {
     // l'utilisateur est bloqué, on montre l'overlay.
     if (!opts?.silent) useWakeStore.getState().setVisible(true);
     return wakePromise;
+  }
+  if (gaveUpAt !== null && Date.now() - gaveUpAt < WAKE_GIVE_UP_MS) {
+    logger.info("Last wake failed recently — not waiting again");
+    return false;
   }
   const doFetch = realFetch ?? fetch;
 
@@ -110,6 +125,7 @@ async function ensureBackendAwake(opts?: {
           const r = await doFetch(HEALTH_URL, { method: "GET" });
           if (r.ok) {
             logger.info("Backend healthy again");
+            gaveUpAt = null;
             return true;
           }
         } catch {
@@ -118,6 +134,7 @@ async function ensureBackendAwake(opts?: {
         await sleep(WAKE_POLL_INTERVAL_MS);
       }
       logger.warn("Backend did not come up within the wait window");
+      gaveUpAt = Date.now();
       return false;
     } finally {
       clearInterval(timer);
@@ -246,6 +263,9 @@ export function installBackendWake(): void {
       if (isBackendDownStatus(res.status)) {
         const ready = await ensureBackendAwake();
         if (ready) return await replay();
+      } else {
+        // The backend answers: the next sleep deserves a normal wake.
+        gaveUpAt = null;
       }
       return res;
     } catch (err) {
