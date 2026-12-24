@@ -97,13 +97,18 @@ export const AppNavigator = () => {
   );
   const navigationRef =
     useRef<NavigationContainerRef<RootStackParamList>>(null);
+  // The container resolves the launch URL first (`linking`): until it is
+  // ready it has no state, and nothing can be opened in it.
+  const [navigationReady, setNavigationReady] = useState(false);
 
   // Initialize auth state from AsyncStorage on mount
   React.useEffect(() => {
     void refreshAuth();
   }, [refreshAuth]);
 
-  // Navigate to pending deep link once authenticated
+  // Navigate to pending deep link once authenticated. A notification tapped
+  // while the app was closed is known before the container is ready: the
+  // effect runs again when it is.
   React.useEffect(() => {
     if (isLoggedIn && pendingDeepLink && navigationRef.current) {
       const state = navigationRef.current.getState() as unknown;
@@ -128,7 +133,7 @@ export const AppNavigator = () => {
         setPendingDeepLink(null);
       }
     }
-  }, [isLoggedIn, pendingDeepLink, setPendingDeepLink, role]);
+  }, [isLoggedIn, pendingDeepLink, setPendingDeepLink, role, navigationReady]);
 
   // Guest who left for Login from a protected action (#20): once signed in,
   // reopen the screen they started from instead of leaving them on the home
@@ -188,6 +193,7 @@ export const AppNavigator = () => {
         ref={navigationRef}
         linking={linking}
         onReady={() => {
+          setNavigationReady(true);
           const routeName = navigationRef.current?.getCurrentRoute()?.name;
           setCurrentRouteName(routeName ?? undefined);
           if (routeName) {
