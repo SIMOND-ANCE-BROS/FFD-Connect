@@ -1,7 +1,9 @@
-import { isSessionChanged } from "../api/tokenStoreErrors";
+import { isSessionChanged, SessionChangedError } from "../api/tokenStoreErrors";
 import { ERROR_MESSAGES } from "../constants/errorMessages";
+import { wakeBackend } from "./backendWake";
 import { createLogger } from "./logger";
 import { retry, RetryOptions } from "./retry";
+import { currentSessionGeneration, isSameSession } from "./sessionGeneration";
 
 const logger = createLogger("HTTP");
 
@@ -323,7 +325,24 @@ export async function httpRequest<T = unknown>(
   }
 
   // Sinon, exécuter directement
-  return performRequest();
+  const startedIn = currentSessionGeneration();
+  try {
+    return await performRequest();
+  } catch (error) {
+    // A read that timed out most often hit the sleeping backend: waking it
+    // takes about as long as the timeout. Same rule as the axios layer
+    // (services/api.ts): wait until it is ready, then replay ONCE. Reads only:
+    // a write may have reached the server. Silent: the screen shows its own
+    // loader. `wakeBackend` returns false at once when offline or disabled.
+    const isRead = (fetchOptions.method ?? "GET").toUpperCase() === "GET";
+    const timedOut = error instanceof HttpError && error.statusCode === 408;
+    if (!isRead || !timedOut || !(await wakeBackend({ silent: true }))) {
+      throw error;
+    }
+    // The replay carries the token of the identity it was started for (#893).
+    if (!isSameSession(startedIn)) throw new SessionChangedError();
+    return performRequest();
+  }
 }
 
 /**

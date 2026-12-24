@@ -1,3 +1,7 @@
+import {
+  getHttpErrorInfo,
+  isExpectedHttpStatus,
+} from "../../../../utils/httpErrorInfo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   clearImpersonationBackupTokens,
@@ -212,6 +216,28 @@ describe("AuthService", () => {
     });
     expect(loggedText()).not.toContain("u@test.com");
   });
+
+  it.each([
+    [401, true],
+    [500, false],
+  ])(
+    "keeps the status of a refused login (%s) so the logger can tell a wrong password from a failure",
+    async (status, expected) => {
+      (api.post as jest.Mock).mockRejectedValue({
+        isAxiosError: true,
+        response: { status },
+        message: "Refused",
+      });
+
+      const error: unknown = await AuthService.login("u@test.com", "bad").catch(
+        (e: unknown) => e,
+      );
+
+      const info = getHttpErrorInfo(error);
+      expect(info?.status).toBe(status);
+      expect(isExpectedHttpStatus(info?.status)).toBe(expected);
+    },
+  );
 
   it("logs out and updates storage", async () => {
     await AuthService.logout();

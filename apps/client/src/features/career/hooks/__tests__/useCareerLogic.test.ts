@@ -234,6 +234,25 @@ describe("useCareerLogic", () => {
       await waitFor(() => expect(result.current.loading).toBe(false));
 
       expect(result.current.partnerships).toEqual([]);
+      expect(result.current.loadError).toBe(true);
+    });
+
+    it("clears the error once a later load succeeds", async () => {
+      mockAuth.getAuthConfig.mockResolvedValue({
+        authToken: "token-abc",
+        isLoggedIn: true,
+      });
+      mockGetMyCareer.mockResolvedValue(mockCareerData);
+      mockWithErrorHandling.mockImplementationOnce(async () => {});
+      const { result } = await renderHook(() => useCareerLogic());
+      await waitFor(() => expect(result.current.loadError).toBe(true));
+
+      await act(async () => {
+        await result.current.refresh();
+      });
+
+      expect(result.current.loadError).toBe(false);
+      expect(result.current.results).toEqual(mockCareerData.results);
     });
   });
 });

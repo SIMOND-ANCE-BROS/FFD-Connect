@@ -23,6 +23,8 @@ export function useCareerLogic() {
   // loads (pull-to-refresh) never bring the full-screen loader back, even on
   // an empty career: the RefreshControl spinner is enough.
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  // The last load failed: the lists are unknown, not empty.
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     const config = await auth.getAuthConfig();
@@ -30,17 +32,20 @@ export function useCareerLogic() {
       setPartnerships([]);
       setRegistrations([]);
       setResults([]);
+      setLoadError(false);
       setLoading(false);
       setHasLoadedOnce(true);
       return;
     }
     setLoading(true);
+    let loaded = false;
     await withErrorHandling(
       async () => {
         const data = await BackendService.getMyCareer(config.authToken!);
         setPartnerships(data.partnerships);
         setRegistrations(data.registrations);
         setResults(data.results);
+        loaded = true;
       },
       {
         userMessage: "Impossible de charger la carrière",
@@ -48,6 +53,7 @@ export function useCareerLogic() {
         logError: true,
       },
     );
+    setLoadError(!loaded);
     setLoading(false);
     setHasLoadedOnce(true);
   }, [auth, withErrorHandling]);
@@ -73,6 +79,7 @@ export function useCareerLogic() {
     /** Full-screen loader: only until the first load settles. */
     isFirstLoad: loading && !hasLoadedOnce,
     refreshing,
+    loadError,
     refresh,
   };
 }
