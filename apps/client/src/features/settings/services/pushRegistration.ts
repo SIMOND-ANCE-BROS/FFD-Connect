@@ -52,7 +52,8 @@ const isImpersonating = async (): Promise<boolean> => {
   }
 };
 
-const sendToken = async (token: string): Promise<void> => {
+/** Resolves to whether the backend now knows this device. */
+const sendToken = async (token: string): Promise<boolean> => {
   // Never during an impersonation (#545): the request would carry the
   // impersonated user's JWT, and the upsert would re-attribute the ADMIN's
   // device to them — the admin would then receive that user's notifications.
@@ -62,7 +63,7 @@ const sendToken = async (token: string): Promise<void> => {
   // would close a require cycle.
   if (await isImpersonating()) {
     logger.info("Skipping device token registration during impersonation");
-    return;
+    return false;
   }
 
   const { error } = await notificationsControllerRegisterDeviceToken({
@@ -74,9 +75,10 @@ const sendToken = async (token: string): Promise<void> => {
     // self-healing. Ad-hoc retry/wake logic in features is against the grain
     // (the http layer already handles the scale-to-zero wake).
     logger.warn("Failed to register the device token with the backend", error);
-    return;
+    return false;
   }
   logger.info(`Device token registered (${devicePlatform()})`);
+  return true;
 };
 
 /**
@@ -111,18 +113,24 @@ export const setupPushListeners = (): void => {
  * backend, and keeps it in sync when FCM rotates it. Safe to call on every
  * login, on registration, and on a restored session: the backend upserts on
  * the token and the rotation listener is wired once.
+ *
+ * The outcome only serves a caller that has to explain it to the user:
+ * `denied` when the system hides this app's notifications, `failed` when the
+ * phone could not be registered for any other reason.
  */
-export const registerDeviceTokenForPush = async (): Promise<void> => {
+export const registerDeviceTokenForPush = async (): Promise<
+  "registered" | "denied" | "failed"
+> => {
   const handler = loadNotificationHandler();
   if (!handler) {
-    return;
+    return "failed";
   }
 
   try {
     const token = await handler.requestUserPermission();
     if (!token) {
       logger.info("No FCM token (permission refused or unavailable)");
-      return;
+      return (await handler.isPermissionGranted()) ? "failed" : "denied";
     }
 
     // Claimed synchronously, before any await: `??=` spanning the await below
@@ -137,9 +145,12 @@ export const registerDeviceTokenForPush = async (): Promise<void> => {
       });
     }
 
-    await sendToken(token);
+    const registered = await sendToken(token);
+    if (!(await handler.isPermissionGranted())) return "denied";
+    return registered ? "registered" : "failed";
   } catch (error) {
     logger.error("Device token registration failed", error);
+    return "failed";
   }
 };
 

@@ -2,7 +2,9 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { notificationsControllerSendTestNotification } from "../../../../api/generated";
 import { ThemeProvider, type AppTheme } from "../../../../context/ThemeContext";
+import { ERROR_MESSAGES } from "../../../../constants/errorMessages";
 import { registerDeviceTokenForPush } from "../../services/pushRegistration";
+import { isSameSession } from "../../../../utils/sessionGeneration";
 import { TestNotificationRow } from "../TestNotificationRow";
 
 const mockGetAuthConfig = jest.fn();
@@ -11,7 +13,11 @@ jest.mock("../../../auth/context/AuthContext", () => ({
   useAuthRepository: () => mockAuth,
 }));
 jest.mock("../../services/pushRegistration", () => ({
-  registerDeviceTokenForPush: jest.fn(() => Promise.resolve()),
+  registerDeviceTokenForPush: jest.fn(),
+}));
+jest.mock("../../../../utils/sessionGeneration", () => ({
+  currentSessionGeneration: () => 2,
+  isSameSession: jest.fn(() => true),
 }));
 jest.mock("../../../../api/generated", () => ({
   notificationsControllerSendTestNotification: jest.fn(),
@@ -37,6 +43,8 @@ describe("TestNotificationRow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetAuthConfig.mockResolvedValue({ isLoggedIn: true });
+    mockRegister.mockResolvedValue("registered");
+    (isSameSession as jest.Mock).mockReturnValue(true);
   });
 
   it.each([
@@ -48,9 +56,9 @@ describe("TestNotificationRow", () => {
     ],
     ["sent to a dead token", { sent: 0, failed: 0, pruned: 1 }, /échoué/],
     [
-      "without any registered phone",
+      "the server could not send",
       { sent: 0, failed: 0, pruned: 0 },
-      /Autorisez les notifications/,
+      /Le serveur n’a pas pu envoyer/,
     ],
   ])("tells the outcome of a push %s", async (_, data, message) => {
     mockSend.mockResolvedValue({ data, response: { status: 201 } });
@@ -65,6 +73,7 @@ describe("TestNotificationRow", () => {
     const order: string[] = [];
     mockRegister.mockImplementationOnce(async () => {
       order.push("register");
+      return "registered";
     });
     mockSend.mockImplementationOnce(async () => {
       order.push("send");
@@ -80,19 +89,60 @@ describe("TestNotificationRow", () => {
 
   it("says so when the server cannot be reached", async () => {
     mockSend.mockRejectedValue(new TypeError("Network request failed"));
-    const { findByTestId, queryByText } = await renderRow();
+    const { findByTestId } = await renderRow();
 
     await fireEvent.press(await findByTestId(BUTTON));
 
-    await findByTestId(OUTCOME);
-    expect(queryByText(/Network request failed|envoyée/)).toBeNull();
+    expect(await findByTestId(OUTCOME)).toHaveTextContent(
+      ERROR_MESSAGES.NETWORK_ERROR,
+    );
   });
 
-  it("is hidden during a support access", async () => {
-    mockGetAuthConfig.mockResolvedValue({
-      isLoggedIn: true,
-      impersonating: true,
+  it.each([
+    ["denied", /bloque les notifications/],
+    ["failed", /n’a pas pu être enregistré/],
+  ])("never claims success when this phone is %s", async (status, message) => {
+    // The server may still know an old token of this phone, or another device.
+    mockSend.mockResolvedValue({ data: { sent: 1, failed: 0, pruned: 0 } });
+    mockRegister.mockResolvedValue(status);
+    const { findByTestId } = await renderRow();
+
+    await fireEvent.press(await findByTestId(BUTTON));
+
+    expect(await findByTestId(OUTCOME)).toHaveTextContent(message);
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it("asks to wait past the limit of three per minute", async () => {
+    mockSend.mockResolvedValue({
+      error: { message: "ThrottlerException: Too Many Requests" },
+      response: { status: 429 },
     });
+    const { findByTestId } = await renderRow();
+
+    await fireEvent.press(await findByTestId(BUTTON));
+
+    expect(await findByTestId(OUTCOME)).toHaveTextContent(/une minute/);
+  });
+
+  it("sends nothing once the account changed", async () => {
+    (isSameSession as jest.Mock).mockReturnValue(false);
+    const { findByTestId, queryByTestId } = await renderRow();
+
+    await fireEvent.press(await findByTestId(BUTTON));
+    await waitFor(() => expect(mockRegister).toHaveBeenCalled());
+    await act(async () => {});
+
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(queryByTestId(OUTCOME)).toBeNull();
+  });
+
+  it.each([
+    ["a support access", { impersonating: true }],
+    ["a guest", { isGuest: true }],
+    ["the store-review account", { isStoreReview: true }],
+  ])("is hidden for %s", async (_, config) => {
+    mockGetAuthConfig.mockResolvedValue({ isLoggedIn: true, ...config });
     const { queryByTestId } = await renderRow();
     await waitFor(() => expect(mockGetAuthConfig).toHaveBeenCalled());
     await act(async () => {});
