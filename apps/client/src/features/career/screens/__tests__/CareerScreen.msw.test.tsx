@@ -140,6 +140,7 @@ const makeCareerState = (overrides = {}) => ({
   loading: false,
   isFirstLoad: false,
   refreshing: false,
+  loadError: false,
   refresh: jest.fn(),
   ...overrides,
 });
@@ -177,6 +178,29 @@ describe("CareerScreen (MSW)", () => {
     await waitFor(() => {
       expect(getByText("Partenariats")).toBeTruthy();
     });
+  });
+
+  it("offers a retry after a failed load, and never claims the career is empty", async () => {
+    const refresh = jest.fn().mockResolvedValue(undefined);
+    useCareerLogic.mockReturnValue(
+      makeCareerState({
+        partnerships: [],
+        registrations: [],
+        results: [],
+        loadError: true,
+        refresh,
+      }),
+    );
+
+    const screen = await render(<CareerScreen {...props} />);
+
+    expect(
+      screen.getByText("Votre carrière n’a pas pu être chargée."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Aucun/)).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("career-retry"));
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   describe("without couples in the disciplines (#1026)", () => {

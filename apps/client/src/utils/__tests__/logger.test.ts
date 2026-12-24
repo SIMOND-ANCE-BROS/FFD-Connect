@@ -1,6 +1,9 @@
 import * as Sentry from "@sentry/react-native";
 
-import { TokenStoreUnavailableError } from "../../api/tokenStoreErrors";
+import {
+  SessionChangedError,
+  TokenStoreUnavailableError,
+} from "../../api/tokenStoreErrors";
 import { createLogger, logger, LogLevel } from "../logger";
 
 describe("logger", () => {
@@ -217,6 +220,7 @@ describe("logger", () => {
         "Locked",
         new TokenStoreUnavailableError(new Error("interaction not allowed")),
       );
+      log.error("Dropped by the session guard", new SessionChangedError());
 
       expect(Sentry.captureException).not.toHaveBeenCalled();
       expect(Sentry.captureMessage).not.toHaveBeenCalled();
