@@ -79,8 +79,9 @@ const DANCE_FADE_OUT_S = 5;
 const FADE_STEP_MS = 100;
 const DOWNLOAD_CONCURRENCY = 3;
 
+const TTS_UNAVAILABLE_TITLE = "Annonces vocales indisponibles";
 const TTS_UNAVAILABLE_MESSAGE =
-  "Les annonces sont indispensables pour le mode compétition. Vérifiez la connexion au serveur TTS.";
+  "Vérifiez votre connexion et réessayez, ou désactivez « Annonces vocales » pour lancer le programme sans elles.";
 
 export interface EngineDeps {
   playTrack: (
@@ -387,7 +388,7 @@ async function announceBreak(index: number, token: number): Promise<void> {
         outcome = await Tts.speak(item.announcementText, item.announcementPath);
       } catch (e) {
         logger.warn("TTS Speak Error", e);
-        await handleTtsFailure(e instanceof Error ? e.message : undefined);
+        await handleTtsFailure();
         return;
       }
       if (!alive(token)) return;
@@ -468,7 +469,7 @@ async function transitionToDance(
         outcome = await Tts.speak(item.announcementText, item.announcementPath);
       } catch (e) {
         logger.warn("TTS Speak Error", e);
-        await handleTtsFailure(e instanceof Error ? e.message : undefined);
+        await handleTtsFailure();
         return;
       }
       if (!alive(token)) return;
@@ -521,11 +522,12 @@ async function finishPerformance(): Promise<void> {
   }
 }
 
-async function handleTtsFailure(message?: string): Promise<void> {
+/** Callers log the cause: it is technical, never shown. */
+async function handleTtsFailure(): Promise<void> {
   if (ttsFailureHandled) return;
   ttsFailureHandled = true;
   await stopPerformance();
-  Alert.alert("TTS indisponible", message ?? TTS_UNAVAILABLE_MESSAGE);
+  Alert.alert(TTS_UNAVAILABLE_TITLE, TTS_UNAVAILABLE_MESSAGE);
 }
 
 // --- Public API ----------------------------------------------------------------
@@ -693,11 +695,7 @@ export async function startPerformance(): Promise<boolean> {
         );
       }
       logger.warn("[Performance] TTS preload failed", e);
-      await handleTtsFailure(
-        e instanceof MissingAnnouncementError || !(e instanceof Error)
-          ? undefined
-          : e.message,
-      );
+      await handleTtsFailure();
       return false;
     }
     if (!alive(token)) return false;
