@@ -277,15 +277,38 @@ const RESIZE_STEP = 10;
 const RESIZE_BIG_STEP = 50;
 
 /**
- * Width a column needs to show its cells uncut (#670): what overflows each
- * cell, its own or that of a cut label inside (a header's).
+ * Width a column needs to show its cells uncut (#670), wider or narrower than
+ * now. A cell is never reported narrower than it is laid out, so the table is
+ * laid out by its content for the time of the measure: same task, never painted.
  */
-export function naturalWidth(cell: HTMLElement): number {
-  let width = cell.scrollWidth;
-  cell.querySelectorAll<HTMLElement>('.app-truncate').forEach((inner) => {
-    width += Math.max(0, inner.scrollWidth - inner.clientWidth);
-  });
-  return width;
+export function naturalColumnWidth(table: HTMLElement, key: string): number {
+  const elements = [
+    table,
+    ...table.querySelectorAll<HTMLElement>(':scope > colgroup > col, .app-row-detail'),
+  ];
+  const styles = elements.map((element) => element.style.cssText);
+  try {
+    for (const element of elements) {
+      if (element === table) {
+        element.style.tableLayout = 'auto';
+        element.style.width = 'max-content';
+        element.style.minWidth = '0';
+      } else if (element.tagName === 'COL') {
+        element.style.width = 'auto';
+      } else {
+        // An unfolded detail spans every column and would widen them.
+        element.style.display = 'none';
+      }
+    }
+    const cells = Array.from(table.querySelectorAll<HTMLElement>('[data-col]')).filter(
+      (cell) => cell.dataset.col === key,
+    );
+    return Math.ceil(Math.max(0, ...cells.map((cell) => cell.getBoundingClientRect().width)));
+  } finally {
+    elements.forEach((element, index) => {
+      element.style.cssText = styles[index];
+    });
+  }
 }
 
 interface ResizeProps {
@@ -796,10 +819,7 @@ export function DataTable<Row>({
       persist,
     );
   const autofit = (key: string) => {
-    const cells = Array.from(
-      tableRef.current?.querySelectorAll<HTMLElement>('[data-col]') ?? [],
-    ).filter((cell) => cell.dataset.col === key);
-    setWidth(key, Math.max(0, ...cells.map(naturalWidth)), true);
+    if (tableRef.current) setWidth(key, naturalColumnWidth(tableRef.current, key), true);
   };
   /** Width of a column now: the one set by hand, else its header's, else its minimum. */
   const widthOf = (c: DataTableColumn<Row>, header: HTMLElement | null) =>

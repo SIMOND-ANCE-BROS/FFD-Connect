@@ -387,13 +387,21 @@ describe('DataTable', () => {
       ).toBeInTheDocument();
     });
 
-    it('fits a column to its content on a double-click or Enter', async () => {
+    it('fits a column to its content on a double-click or Enter, narrower too', async () => {
+      localStorage.setItem(columnPrefsKey('test'), JSON.stringify({ widths: { email: 400 } }));
       renderWithProviders(<Harness />);
+      const table = screen.getByRole('table');
       const cell = screen.getByText('m@x.fr');
-      Object.defineProperty(cell, 'scrollWidth', { configurable: true, value: 260 });
+      let content = 260;
+      // Like a browser: the content only shows once the table is laid out by it.
+      vi.spyOn(cell, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, 0, table.style.tableLayout === 'auto' ? content : 400, 40),
+      );
       await user.dblClick(handle('Email'));
       expect(stored()).toEqual({ widths: { email: 260 } });
-      Object.defineProperty(cell, 'scrollWidth', { configurable: true, value: 180 });
+      expect(table.style.tableLayout).toBe('');
+      expect(colWidths()).toContain('260px');
+      content = 180;
       handle('Email').focus();
       await user.keyboard('{Enter}');
       expect(stored()).toEqual({ widths: { email: 180 } });
