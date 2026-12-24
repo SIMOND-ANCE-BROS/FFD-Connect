@@ -456,6 +456,26 @@ describe("CareerScreen (MSW)", () => {
     expect(queryByText("1")).toBeNull();
   });
 
+  it.each([
+    [1, "1er sur 12"],
+    [2, "2e sur 12"],
+  ])("écrit le rang %i « %s »", async (ranking, label) => {
+    useCareerLogic.mockReturnValue(
+      makeCareerState({
+        partnerships: [],
+        registrations: [],
+        results: [makePodiumResult(ranking)],
+      }),
+    );
+
+    const { findByText, getByLabelText } = await render(
+      <CareerScreen {...props} />,
+    );
+
+    expect(await findByText(label)).toBeTruthy();
+    expect(getByLabelText(new RegExp(`classé ${label}`))).toBeTruthy();
+  });
+
   it("garde le badge blanc-sur-primary hors podium (rang > 3)", async () => {
     useCareerLogic.mockReturnValue(
       makeCareerState({
