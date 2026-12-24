@@ -39,6 +39,10 @@ appId: fr.ffdanse.connect.beta
     }
 - pressKey: Enter
 - takeScreenshot: "05-e-duration"
+# No voice service on the test server: announcements off.
+- tapOn: { text: "Annonces vocales", index: 1, optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: "05-e2-no-voice"
 - scrollUntilVisible:
     {
       element: { id: "performance-setup-start-button" },

@@ -15,3 +15,20 @@ appId: fr.ffdanse.connect.beta
             - waitForAnimationToEnd: { timeout: 3000 }
 - extendedWaitUntil: { visible: ".*Notification d'essai.*", timeout: 15000 }
 - tapOn: { text: ".*Notification d'essai.*" }
+- waitForAnimationToEnd: { timeout: 4000 }
+# A first tap may only unfold the group: tap again while it is on screen.
+- runFlow:
+    when: { visible: ".*Notification d'essai.*" }
+    commands:
+      - tapOn: { text: ".*Notification d'essai.*", optional: true }
+      - waitForAnimationToEnd: { timeout: 4000 }
+- runFlow:
+    when: { visible: ".*Notification d'essai.*" }
+    commands:
+      - swipe:
+          {
+            from: { text: ".*Notification d'essai.*" },
+            direction: RIGHT,
+            duration: 400,
+          }
+      - tapOn: { text: "Ouvrir|Open", optional: true }

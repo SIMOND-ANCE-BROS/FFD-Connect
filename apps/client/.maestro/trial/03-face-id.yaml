@@ -29,8 +29,12 @@ appId: fr.ffdanse.connect.beta
 - takeScreenshot: "03-c-prompt"
 - tapOn: { text: "OK|Autoriser|Allow", optional: true }
 - runScript: { file: call.js, env: { TARGET: "/face?do=match" } }
-- waitForAnimationToEnd: { timeout: 5000 }
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
 - takeScreenshot: "03-d-enabled"
+# Still on the scan sheet: the first match was sent before it listened.
+- runScript: { file: call.js, env: { TARGET: "/face?do=match" } }
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
 - runFlow: home.yaml
 - extendedWaitUntil: { visible: { id: "tab-settings" }, timeout: 20000 }
 - tapOn: { id: "tab-settings" }
@@ -57,7 +61,9 @@ appId: fr.ffdanse.connect.beta
     { visible: { id: "login-biometric-button" }, timeout: 20000 }
 - takeScreenshot: "03-g-login-with-face"
 - tapOn: { id: "login-biometric-button" }
-- waitForAnimationToEnd: { timeout: 2000 }
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- runScript: { file: call.js, env: { TARGET: "/face?do=match" } }
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
 - runScript: { file: call.js, env: { TARGET: "/face?do=match" } }
 - extendedWaitUntil: { visible: { id: "tab-career" }, timeout: 30000 }
 - takeScreenshot: "03-h-logged-in"
