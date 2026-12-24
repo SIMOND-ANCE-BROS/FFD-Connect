@@ -29,6 +29,7 @@ import { isNetStateOnline } from "../utils/connectivity";
 import {
   identityBoundPersister,
   markQueryCachePurged,
+  purgeAwareWrites,
 } from "./identityBoundPersister";
 import { onSessionEnd } from "./sessionCleanup";
 
@@ -110,7 +111,7 @@ export const QUERY_CACHE_KEY = "FFD_CONNECT_QUERY_CACHE";
 // another identity is dropped on restore (app killed mid-switch).
 const asyncStoragePersister = identityBoundPersister(
   createAsyncStoragePersister({
-    storage: AsyncStorage,
+    ...purgeAwareWrites(AsyncStorage),
     key: QUERY_CACHE_KEY,
     throttleTime: 1000,
   }),
