@@ -1,5 +1,3 @@
-import { readAsStringAsync as fsReadAsStringAsync } from "expo-file-system/legacy";
-import { Platform } from "react-native";
 import {
   appleWalletControllerCreateDownloadLink,
   type AppleWalletPassLinkDto,
@@ -13,6 +11,7 @@ import {
   httpGet,
   httpPost,
 } from "../../utils/httpInterceptor";
+import { appendPhoto } from "./appendPhoto";
 
 /**
  * Error of a refused renewal-document upload (file type, size, request no
@@ -213,45 +212,9 @@ export const LicenseApi = {
   ): Promise<LicenseRenewalRequest> {
     const uploadUrl = `${BACKEND_URL}/licenses/renewal/${requestId}/documents`;
 
-    if (Platform.OS === "web") {
-      const fileUriNorm = fileUri.replace("file://", "");
-      const base64 = await fsReadAsStringAsync(fileUriNorm, {
-        encoding: "base64",
-      });
-      const byteCharacters = atob(base64);
-      const byteNumbers = new Array(byteCharacters.length);
-      for (let i = 0; i < byteCharacters.length; i++) {
-        byteNumbers[i] = byteCharacters.charCodeAt(i);
-      }
-      const byteArray = new Uint8Array(byteNumbers);
-      const blob = new Blob([byteArray as unknown as string], {
-        type: "image/jpeg",
-        lastModified: Date.now(),
-      });
-      const formData = new FormData();
-      formData.append("type", type);
-      (
-        formData as FormData & { append(n: string, v: Blob, f: string): void }
-      ).append("document", blob, "document.jpg");
-
-      const response = await fetch(uploadUrl, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
-      if (!response.ok) {
-        throw await uploadError(response);
-      }
-      return response.json() as Promise<LicenseRenewalRequest>;
-    }
-
     const formData = new FormData();
     formData.append("type", type);
-    formData.append("document", {
-      uri: fileUri,
-      type: "image/jpeg",
-      name: "document.jpg",
-    });
+    await appendPhoto(formData, "document", fileUri, "document.jpg");
 
     const response = await fetch(uploadUrl, {
       method: "POST",

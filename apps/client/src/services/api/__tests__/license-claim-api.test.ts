@@ -1,7 +1,17 @@
+import { convertFormDataAsync } from "expo/src/winter/fetch/convertFormData";
+// Jest runs with Node's FormData: the phone has React Native's, patched by Expo.
+import PhoneFormData from "react-native/Libraries/Network/FormData";
 import * as sdk from "../../../api/generated";
 import { ERROR_MESSAGES } from "../../../constants/errorMessages";
 import { LicenseClaimApi } from "../license-claim-api";
 
+jest.mock("expo-file-system", () => ({
+  File: class {
+    name = "photo.jpg";
+    type = "image/jpeg";
+    bytes = () => Promise.resolve(new TextEncoder().encode("PHOTO"));
+  },
+}));
 jest.mock("../../../api/client", () => ({}));
 jest.mock("../../../api/generated", () => ({
   licenseClaimControllerGetMine: jest.fn(),
@@ -21,6 +31,20 @@ const answer = (status: number, body: unknown) => {
 };
 
 describe("LicenseClaimApi (#987)", () => {
+  const nodeFormData = global.FormData;
+  beforeAll(() => {
+    // jest-expo replaces the patch by an empty function.
+    jest
+      .requireActual<
+        typeof import("expo/src/winter/FormData")
+      >("expo/src/winter/FormData")
+      .installFormDataPatch(PhoneFormData);
+    global.FormData = PhoneFormData;
+  });
+  afterAll(() => {
+    global.FormData = nodeFormData;
+  });
+
   it("reads where the proof stands", async () => {
     (sdk.licenseClaimControllerGetMine as jest.Mock).mockResolvedValue({
       data: claim,
@@ -31,24 +55,24 @@ describe("LicenseClaimApi (#987)", () => {
 
   it("sends the number and the photo as a file part", async () => {
     answer(201, claim);
-    const append = jest.spyOn(FormData.prototype, "append");
 
     await expect(
       LicenseClaimApi.submit("FFD-1", "file:///a.jpg"),
     ).resolves.toEqual(claim);
 
-    expect(append).toHaveBeenCalledWith("licenseNumber", "FFD-1");
-    expect(append).toHaveBeenCalledWith("document", {
-      uri: "file:///a.jpg",
-      type: "image/jpeg",
-      name: "attestation.jpg",
-    });
     const [url, init] = (global.fetch as jest.Mock).mock.calls[0] as [
       string,
       RequestInit,
     ];
     expect(url).toMatch(/\/licenses\/claim$/);
     expect(init.headers).toEqual({ Authorization: "Bearer tok" });
+    // Through Expo's own conversion: it refuses `{ uri, type, name }` (#1244).
+    const { body } = await convertFormDataAsync(init.body as FormData, "B");
+    const sent = new TextDecoder().decode(body);
+    expect(sent).toContain('name="licenseNumber"\r\n\r\nFFD-1');
+    expect(sent).toContain(
+      'name="document"; filename="photo.jpg"\r\ncontent-type: image/jpeg\r\n\r\nPHOTO',
+    );
   });
 
   it("shows the server's reason for a refusal", async () => {
