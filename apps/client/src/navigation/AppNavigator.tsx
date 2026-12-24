@@ -111,8 +111,8 @@ export const AppNavigator = () => {
   // effect runs again when it is.
   React.useEffect(() => {
     if (isLoggedIn && pendingDeepLink && navigationRef.current) {
-      const state = navigationRef.current.getState() as unknown;
-      if (state != null) {
+      // Not getState(): it stays undefined until a first navigation.
+      if (navigationRef.current.isReady()) {
         // Avec ses paramètres : sans eux, « ouvrir la compétition » se réduisait
         // à « ouvrir un écran », ce qui ne veut rien dire pour CompetitionDetail.
         //
@@ -146,7 +146,7 @@ export const AppNavigator = () => {
     }
     if (step !== "navigate" || !authReturnTarget) return;
     const nav = navigationRef.current;
-    if (nav?.getState() == null) return;
+    if (!nav?.isReady()) return;
     nav.dispatch(
       CommonActions.navigate({
         name: authReturnTarget.screen,
