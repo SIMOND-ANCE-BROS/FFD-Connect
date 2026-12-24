@@ -42,14 +42,22 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private handleReport = async () => {
     if (this.state.error) {
-      await ReportService.sendReport({
-        type: "BUG",
-        title: `App Crash: ${this.state.error.message}`,
-        description: "Automatic crash report from ErrorBoundary",
-        stackTrace: `${this.state.error.stack}\n${
-          this.state.errorInfo?.componentStack ?? ""
-        }`,
-      });
+      try {
+        await ReportService.sendReport({
+          type: "BUG",
+          title: `App Crash: ${this.state.error.message}`,
+          description: "Automatic crash report from ErrorBoundary",
+          stackTrace: `${this.state.error.stack}\n${
+            this.state.errorInfo?.componentStack ?? ""
+          }`,
+        });
+      } catch {
+        Alert.alert(
+          "Erreur",
+          "Impossible d'envoyer le rapport. Réessayez plus tard.",
+        );
+        return;
+      }
       Alert.alert("Merci", "Rapport envoyé. Merci !");
       this.handleReset();
     }

@@ -60,6 +60,8 @@ export const ReportService = {
       logger.info("Report sent successfully");
     } catch (error) {
       logger.error("Failed to send report", error);
+      // The caller says it to the user: never « envoyé » for a lost report.
+      throw error;
     }
   },
 };
