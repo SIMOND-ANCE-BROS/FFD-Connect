@@ -147,6 +147,7 @@ jobs:
             i=$((i + 1))
             ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((200 + i * 40)):beep_factor=4:duration=150" -b:a 96k "uploads/trial-$d.mp3"
           done
+          for d in samba rumba valse; do cp "uploads/trial-samba.mp3" "uploads/e2e-$d.mp3"; done
       - name: Simulator
         run: |
           set -euo pipefail
