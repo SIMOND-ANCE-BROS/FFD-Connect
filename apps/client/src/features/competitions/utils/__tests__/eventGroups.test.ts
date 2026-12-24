@@ -11,6 +11,22 @@ const ev = (id: string, o: Partial<Event> = {}): Event => ({
 });
 
 describe("groupEvents", () => {
+  it("names every age class of an Open", () => {
+    const groups = groupEvents([
+      ev("1", {
+        eventKind: "OPEN",
+        ageGroup: "Adulte",
+        ageGroups: ["Adulte", "Senior I"],
+      }),
+      ev("2", { eventKind: "CLASSIFICATRICE", ageGroup: "Adulte" }),
+    ]);
+
+    expect(groups.map((g) => g.ageLabel)).toEqual([
+      "Adulte, Senior I",
+      "Adulte",
+    ]);
+  });
+
   it("puts the levels of one discipline / age class / type in one group", () => {
     const groups = groupEvents([
       ev("1", { eventKind: "OPEN" }),
@@ -22,6 +38,7 @@ describe("groupEvents", () => {
     ]);
 
     expect(groups).toHaveLength(3);
+    expect(groups[0].ageLabel).toBe("Junior I");
     // Levels in ascending order, the Open after the classificatrices.
     expect(groups[0].events.map((e) => e.id)).toEqual(["3", "4", "2", "1"]);
     expect(groups[1].events.map((e) => e.id)).toEqual(["5"]);

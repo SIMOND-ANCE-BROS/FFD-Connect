@@ -48,7 +48,7 @@ export function CompetitionEventGroupCard({
           style={styles.eventDetails}
         >
           {group.dance && `${group.dance} • `}
-          {group.ageGroup}
+          {group.ageLabel}
           {group.eventType === "SOLO" ? " • Solo" : " • Couple"}
         </AppText>
       </View>

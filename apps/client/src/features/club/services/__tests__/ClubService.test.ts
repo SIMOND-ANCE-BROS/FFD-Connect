@@ -140,6 +140,17 @@ describe("ClubService", () => {
       );
     });
 
+    it("accepts a member through any age class of an Open", () => {
+      const open = { ageGroup: "Youth", ageGroups: ["Youth", "Adulte"] };
+      expect(ClubService.checkEligibility(member, open)).toBe(true);
+      expect(
+        ClubService.checkEligibility(
+          { ...member, ageGroup: "Senior II" },
+          open,
+        ),
+      ).toBe(false);
+    });
+
     it("matches canonical and legacy age-class spellings", () => {
       // Legacy member class « Adult » vs canonical deduced event « Adulte ».
       expect(ClubService.checkEligibility(member, { ageGroup: "Adulte" })).toBe(

@@ -1,4 +1,5 @@
 import type { Event } from "../../../stores/competition.store";
+import { eventAgeLabel } from "../../../utils/ageGroup";
 
 /**
  * Events of one discipline, age class and couple/solo type (#beta: a
@@ -7,7 +8,8 @@ import type { Event } from "../../../stores/competition.store";
 export interface EventGroup {
   key: string;
   category: string;
-  ageGroup: string;
+  /** Every age class of the events, as shown: « Adulte, Senior I ». */
+  ageLabel: string;
   eventType: "COUPLE" | "SOLO";
   dance?: string;
   /** Classificatrices by ascending level, then Open, Majeure… */
@@ -38,18 +40,16 @@ export function groupEvents(events: Event[]): EventGroup[] {
   const groups = new Map<string, EventGroup>();
   for (const event of events) {
     const eventType = event.eventType === "SOLO" ? "SOLO" : "COUPLE";
-    const key = [
-      event.category,
-      event.ageGroup,
-      eventType,
-      event.dance ?? "",
-    ].join("\u0000");
+    const ageLabel = eventAgeLabel(event);
+    const key = [event.category, ageLabel, eventType, event.dance ?? ""].join(
+      "\u0000",
+    );
     let group = groups.get(key);
     if (!group) {
       group = {
         key,
         category: event.category,
-        ageGroup: event.ageGroup,
+        ageLabel,
         eventType,
         dance: event.dance,
         events: [],

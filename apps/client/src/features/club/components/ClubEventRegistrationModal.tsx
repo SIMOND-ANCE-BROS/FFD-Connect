@@ -15,6 +15,7 @@ import { useTheme } from "../../../context/ThemeContext";
 import { Event } from "../../competitions/context/CompetitionContext";
 import { ClubMember } from "../services/ClubService";
 import { formatDiscipline } from "@ffd-connect/shared";
+import { eventAgeLabel } from "../../../utils/ageGroup";
 import { joinA11yLabel } from "../../../utils/a11y";
 
 interface Props {
@@ -97,7 +98,7 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
               Gérer les inscriptions
             </AppText>
             <AppText variant="caption" style={{ color: theme.textSecondary }}>
-              {formatDiscipline(event.category)} {event.ageGroup}
+              {formatDiscipline(event.category)} {eventAgeLabel(event)}
               {event.eventType === "SOLO" ? " • Solo" : " • Couple"}
             </AppText>
           </View>

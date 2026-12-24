@@ -7,6 +7,7 @@ import type { Event } from "../../context/CompetitionContext";
 import { getEligibilityReasonLabel, styles } from "./competition-detail.styles";
 import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../../utils/a11y";
+import { eventAgeLabel } from "../../../../utils/ageGroup";
 
 interface CompetitionEventCardProps {
   currentTheme: AppTheme;
@@ -62,7 +63,7 @@ export function CompetitionEventCard({
   const eventName = joinA11yLabel([
     formatDiscipline(event.category),
     event.dance,
-    event.ageGroup,
+    eventAgeLabel(event),
     variantLabel,
     event.eventType === "SOLO" ? "solo" : "couple",
   ]);
@@ -118,7 +119,7 @@ export function CompetitionEventCard({
                 style={styles.eventDetails}
               >
                 {event.dance && `${event.dance} • `}
-                {event.ageGroup}
+                {eventAgeLabel(event)}
                 {event.eventType === "SOLO" ? " • Solo" : " • Couple"}
               </AppText>
             </>

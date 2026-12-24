@@ -38,6 +38,8 @@ export interface ApiEvent {
   category: string;
   level?: string;
   ageGroup: string;
+  /** Open : classes d'âge réunies (la première est aussi dans `ageGroup`), vide sinon. */
+  ageGroups?: string[];
   dance?: string;
   /** SOLO ou COUPLE ; défaut COUPLE si absent (rétrocompat) */
   eventType?: EventType;
