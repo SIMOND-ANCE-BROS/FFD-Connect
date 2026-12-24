@@ -40,6 +40,7 @@ import { AppNavigator } from "./src/navigation/AppNavigator";
 import { PersistedQueryClientProvider } from "./src/services/queryClient";
 import { WakeOverlay } from "./src/components/WakeOverlay";
 import { installBackendWake, warmBackend } from "./src/utils/backendWake";
+import { installStandardFetchErrors } from "./src/utils/standardFetchErrors";
 import { analytics, usage } from "./src/services/analytics";
 import {
   registerDeviceTokenForPush,
@@ -50,6 +51,7 @@ import { deleteExportFile } from "./src/features/settings/services/PrivacyServic
 // Wrappe `fetch` au plus tôt : réveille le Container App si le backend est
 // down. Puis pré-réveil silencieux : le backend démarre pendant le
 // splash/login au lieu d'attendre la première requête qui échoue.
+installStandardFetchErrors();
 installBackendWake();
 void warmBackend();
 
