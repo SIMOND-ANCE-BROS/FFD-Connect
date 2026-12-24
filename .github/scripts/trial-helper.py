@@ -42,7 +42,7 @@ def call(path, body=None, token=None):
 def start():
     global backend
     log = open(os.environ["OUT"] + "/backend.log", "a")
-    backend = subprocess.Popen(["node", "dist/main"], cwd=ROOT + "/apps/backend", stdout=log, stderr=log)
+    backend = subprocess.Popen(["node", "dist/src/main"], cwd=ROOT + "/apps/backend", stdout=log, stderr=log)
     for _ in range(90):
         try:
             urllib.request.urlopen("http://localhost:3000/health", timeout=2)
