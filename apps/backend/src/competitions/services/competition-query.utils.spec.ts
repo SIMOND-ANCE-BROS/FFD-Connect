@@ -44,6 +44,48 @@ describe("evaluateEventEligibility", () => {
     });
   });
 
+  describe("solo and couple classes (#1261)", () => {
+    const at = { competitionType: "NATIONALE", date: "2026-11-14" };
+    const born = (year: number) => new Date(Date.UTC(year, 5, 15));
+
+    it("keeps couples open to a dancer whose profile holds a solo class", () => {
+      const dancer = profile({
+        ageGroup: "Solo Adulte",
+        birthDate: born(2004),
+      });
+      expect(evaluateEventEligibility(event(), at, dancer).eligible).toBe(true);
+      expect(
+        evaluateEventEligibility(event({ ageGroup: "Senior II" }), at, dancer)
+          .eligible,
+      ).toBe(false);
+    });
+
+    it("opens solos to a dancer whose profile holds a couple class", () => {
+      const dancer = profile({ ageGroup: "Adulte", birthDate: born(2004) });
+      const solo = (ageGroup: string) =>
+        evaluateEventEligibility(
+          event({ eventType: "SOLO", ageGroup }),
+          at,
+          dancer,
+        ).eligible;
+      expect(solo("Solo Adulte")).toBe(true);
+      expect(solo("Solo Junior 1")).toBe(false);
+    });
+
+    it("computes the class of a profile that has none", () => {
+      const dancer = profile({ ageGroup: null, birthDate: born(2004) });
+      expect(evaluateEventEligibility(event(), at, dancer).eligible).toBe(true);
+    });
+
+    it("keeps the class of the profile when it is the right kind", () => {
+      const dancer = profile({ ageGroup: "Senior I", birthDate: born(2004) });
+      expect(
+        evaluateEventEligibility(event({ ageGroup: "Senior I" }), at, dancer)
+          .eligible,
+      ).toBe(true);
+    });
+  });
+
   it("rejects a discipline the dancer does not practise", () => {
     expect(
       evaluateEventEligibility(

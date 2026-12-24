@@ -140,7 +140,6 @@ describe("CompetitionRegistrationService", () => {
       mockPrismaService.event.findUnique.mockResolvedValue(mockEvent);
       mockPrismaService.registration.findFirst.mockResolvedValue(null);
       mockPrismaService.registration.create.mockResolvedValue({ id: "r1" });
-      mockPrismaService.user.update.mockResolvedValue({});
       // registrant has birthDate, partner has no birthDate → computeCoupleAgeGroup returns null
       mockPrismaService.user.findUnique
         .mockResolvedValueOnce({ birthDate: new Date(2000, 0, 1) })
@@ -164,6 +163,8 @@ describe("CompetitionRegistrationService", () => {
           }),
         }),
       );
+      // Registering never rewrites the profile's age class (#1261).
+      expect(mockPrismaService.user.update).not.toHaveBeenCalled();
     });
 
     it("should throw BadRequestException when age group mismatch even without eventKind/competitionType", async () => {
