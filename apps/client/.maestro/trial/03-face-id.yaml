@@ -51,7 +51,8 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { id: "settings-logout-button" }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "03-f-logout"
-- tapOn: "Se déconnecter"
+# The header icon carries the same label: tap the alert by position.
+- tapOn: { point: "50%,54%" }
 - extendedWaitUntil:
     { visible: { id: "login-biometric-button" }, timeout: 20000 }
 - takeScreenshot: "03-g-login-with-face"

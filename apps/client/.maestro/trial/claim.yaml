@@ -36,5 +36,5 @@ appId: fr.ffdanse.connect.beta
 - scrollUntilVisible:
     { element: { id: "license-claim-submit" }, direction: DOWN }
 - tapOn: { id: "license-claim-submit" }
-- extendedWaitUntil: { visible: "Vérification en cours", timeout: 60000 }
+- extendedWaitUntil: { visible: ".*Vérification en cours.*", timeout: 60000 }
 - takeScreenshot: ${N + "-7-pending"}

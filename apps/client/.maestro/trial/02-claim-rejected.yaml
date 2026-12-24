@@ -18,7 +18,7 @@ appId: fr.ffdanse.connect.beta
 - launchApp
 - extendedWaitUntil: { visible: { id: "tab-license" }, timeout: 40000 }
 - tapOn: { id: "tab-license" }
-- extendedWaitUntil: { visible: "Attestation refusée.*", timeout: 40000 }
+- extendedWaitUntil: { visible: ".*Attestation refusée.*", timeout: 40000 }
 - takeScreenshot: "02-c-banner"
 - tapOn: { id: "license-claim-banner" }
 - extendedWaitUntil:
