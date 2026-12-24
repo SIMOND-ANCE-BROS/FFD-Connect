@@ -5,7 +5,6 @@ import {
   wdsfEventsControllerGetEvents,
   wdsfEventsControllerGetResults,
   type WdsfCompetitionDto,
-  type WdsfEventDetailDto,
   type WdsfEventResponseDto,
   type WdsfEventsResponseDto,
   type WdsfEventSummaryDto,
@@ -16,7 +15,6 @@ import { ERROR_MESSAGES } from "../../constants/errorMessages";
 
 export type {
   WdsfCompetitionDto,
-  WdsfEventDetailDto,
   WdsfEventResponseDto,
   WdsfEventsResponseDto,
   WdsfEventSummaryDto,

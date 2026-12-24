@@ -4,6 +4,8 @@ import {
   type CompetitionLevelProfile,
 } from "../../common/competition-level";
 import {
+  computeCoupleAgeGroup,
+  computeSoloAgeGroup,
   ESPOIR_AGE_GROUP,
   getReferenceYear,
   isEspoirAge,
@@ -43,9 +45,37 @@ export interface EventEligibility {
 }
 
 /**
+ * Age class of the dancer in the event's own list: solos and couples have
+ * separate classes (Article 5), and a profile stores only one. When it holds
+ * the other kind, or none, the class comes from the birth date (#1261). For a
+ * couple the partner is not known yet: the dancer's age stands for both, and
+ * the registration check decides with the real partner.
+ */
+function ageGroupForEvent(
+  eventType: string,
+  competitionDate: Date | string | null | undefined,
+  registrant: EligibilityProfile | null,
+): string | null {
+  const stored = registrant?.ageGroup?.trim() ?? "";
+  const isSolo = eventType === "SOLO";
+  if (stored && /^solo\b/i.test(stored) === isSolo) return stored;
+  if (registrant?.birthDate) {
+    const birthDate = new Date(registrant.birthDate);
+    const year = getReferenceYear(
+      competitionDate ? new Date(competitionDate) : null,
+    );
+    const computed = isSolo
+      ? computeSoloAgeGroup(birthDate, year)
+      : computeCoupleAgeGroup(birthDate, birthDate, year);
+    if (computed) return computed;
+  }
+  return stored || null;
+}
+
+/**
  * Single source of truth for "can this dancer take part in this event?",
  * shared by the competitions list badge and the detail screen.
- * - no age class → AGE_GROUP_REQUIRED;
+ * - no age class, stored or computed → AGE_GROUP_REQUIRED;
  * - the dancer does not practise the event discipline (Ten Dance = both
  *   Latin and Standard) → WRONG_CATEGORY; no discipline info → not blocking;
  * - Article 9 (age class + upward choices, level of the dancer IN THE EVENT
@@ -57,8 +87,12 @@ export function evaluateEventEligibility(
   competition: { competitionType?: string | null; date?: Date | string | null },
   registrant: EligibilityProfile | null,
 ): EventEligibility {
-  const registrantAgeGroup = registrant?.ageGroup?.trim() ?? "";
-  if (!registrant || registrantAgeGroup === "") {
+  const registrantAgeGroup = ageGroupForEvent(
+    event.eventType,
+    competition.date,
+    registrant,
+  );
+  if (!registrant || !registrantAgeGroup) {
     return { eligible: false, reason: "AGE_GROUP_REQUIRED" };
   }
 

@@ -117,6 +117,7 @@ export const CompetitionEventsTab: React.FC<Props> = ({
   // Closing the modal returns the reader focus to « Ajouter une épreuve ».
   const addButtonRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(showEventModal, addButtonRef);
+  const isWideCategory = categoryOptionsForNewEvent.length > 2;
 
   return (
     <>
@@ -312,8 +313,14 @@ export const CompetitionEventsTab: React.FC<Props> = ({
 
               {newEventKind !== "SOLO_TEAM" &&
                 newEventKind !== "SHOW_DANSE" && (
-                  <View style={styles.rowInput}>
-                    <View style={[styles.inputGroup, styles.flex1MR8]}>
+                  // Three disciplines (majeure) do not fit in half a row.
+                  <View style={isWideCategory ? undefined : styles.rowInput}>
+                    <View
+                      style={[
+                        styles.inputGroup,
+                        !isWideCategory && styles.flex1MR8,
+                      ]}
+                    >
                       <AppText
                         variant="caption"
                         color={theme.textSecondary}
@@ -334,7 +341,12 @@ export const CompetitionEventsTab: React.FC<Props> = ({
                         ]}
                       />
                     </View>
-                    <View style={[styles.inputGroup, styles.flex1]}>
+                    <View
+                      style={[
+                        styles.inputGroup,
+                        !isWideCategory && styles.flex1,
+                      ]}
+                    >
                       <AppText
                         variant="caption"
                         color={theme.textSecondary}
@@ -347,16 +359,10 @@ export const CompetitionEventsTab: React.FC<Props> = ({
                         activeValue={newEventCategory}
                         testID="event-editor-category-tabs"
                         onChange={(v) => setNewEventCategory(v)}
-                        options={[
-                          {
-                            label: formatDiscipline("Latine"),
-                            value: "Latine",
-                          },
-                          {
-                            label: formatDiscipline("Standard"),
-                            value: "Standard",
-                          },
-                        ]}
+                        options={categoryOptionsForNewEvent.map((value) => ({
+                          label: formatDiscipline(value),
+                          value,
+                        }))}
                       />
                     </View>
                   </View>

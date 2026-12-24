@@ -254,8 +254,8 @@ describe("competitionController", () => {
       await expect(engine.startPerformance()).resolves.toBe(false);
       expect(store().status).toBe("idle");
       expect(Alert.alert).toHaveBeenCalledWith(
-        "TTS indisponible",
-        "TTS indisponible (500)",
+        "Annonces vocales indisponibles",
+        expect.stringContaining("désactivez « Annonces vocales »"),
       );
     });
 
@@ -1263,7 +1263,10 @@ describe("competitionController", () => {
       await engine.startPerformance();
       await advance(4000);
       expect(store().status).toBe("idle");
-      expect(Alert.alert).toHaveBeenCalledWith("TTS indisponible", "TTS Dead");
+      expect(Alert.alert).toHaveBeenCalledWith(
+        "Annonces vocales indisponibles",
+        expect.stringContaining("désactivez « Annonces vocales »"),
+      );
     });
   });
 });

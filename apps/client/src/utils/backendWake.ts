@@ -22,8 +22,28 @@ const logger = createLogger("BackendWake");
 // debout, conteneur pas encore prêt).
 const WAKE_POLL_INTERVAL_MS = 3000;
 const WAKE_MAX_WAIT_MS = 150000; // ~2.5 min (boot 30-60s + large marge)
+/**
+ * After a wake that never succeeded, the backend is down rather than asleep:
+ * no new wake for this long. Without it, each failed request would bring the
+ * full-screen overlay back for another WAKE_MAX_WAIT_MS and the app would be
+ * unusable, bundled content included (#1254).
+ */
+const WAKE_GIVE_UP_MS = 5 * 60 * 1000;
+/**
+ * The Container App scales to zero after 5 minutes without a request. Under
+ * this age, the last answer proves the backend is still up.
+ */
+const STILL_AWAKE_MS = 4 * 60 * 1000;
 /** Sonde initiale du pré-réveil : au-delà, on considère le backend endormi. */
 const WARM_PROBE_TIMEOUT_MS = 4000;
+
+/** When the backend last answered something else than "down". */
+let lastAnswerAt: number | null = null;
+
+/** Records an answer of the backend (called by both HTTP layers). */
+export function noteBackendAnswer(): void {
+  lastAnswerAt = Date.now();
+}
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
@@ -36,6 +56,9 @@ let realFetch: typeof fetch | null = null;
 
 /** Promesse de réveil partagée : dédoublonne les réveils concurrents. */
 let wakePromise: Promise<boolean> | null = null;
+
+/** When the last wake ran out of time; null once the backend answers again. */
+let gaveUpAt: number | null = null;
 
 /** Indique si une requête cible le backend (et n'est pas l'infra de réveil). */
 function isBackendRequest(url: string): boolean {
@@ -58,7 +81,8 @@ function isBackendDownStatus(status: number): boolean {
  * et rend l'overlay visible (compteur déjà entamé).
  * Retourne true si le backend est prêt, false sinon (timeout).
  * Returns false immediately, without overlay, when NetInfo confirms the
- * device is offline.
+ * device is offline, or when a recent wake ran out of time (the caller's own
+ * request was just tried, so a backend that came back is still noticed).
  */
 async function ensureBackendAwake(opts?: {
   silent?: boolean;
@@ -77,6 +101,10 @@ async function ensureBackendAwake(opts?: {
     // l'utilisateur est bloqué, on montre l'overlay.
     if (!opts?.silent) useWakeStore.getState().setVisible(true);
     return wakePromise;
+  }
+  if (gaveUpAt !== null && Date.now() - gaveUpAt < WAKE_GIVE_UP_MS) {
+    logger.info("Last wake failed recently — not waiting again");
+    return false;
   }
   const doFetch = realFetch ?? fetch;
 
@@ -110,6 +138,8 @@ async function ensureBackendAwake(opts?: {
           const r = await doFetch(HEALTH_URL, { method: "GET" });
           if (r.ok) {
             logger.info("Backend healthy again");
+            gaveUpAt = null;
+            noteBackendAnswer();
             return true;
           }
         } catch {
@@ -118,6 +148,7 @@ async function ensureBackendAwake(opts?: {
         await sleep(WAKE_POLL_INTERVAL_MS);
       }
       logger.warn("Backend did not come up within the wait window");
+      gaveUpAt = Date.now();
       return false;
     } finally {
       clearInterval(timer);
@@ -169,27 +200,52 @@ export async function warmBackend(): Promise<void> {
     await wakePromise;
     return;
   }
-  const doFetch = realFetch ?? fetch;
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), WARM_PROBE_TIMEOUT_MS);
-    try {
-      const r = await doFetch(HEALTH_URL, {
-        method: "GET",
-        signal: controller.signal,
-      });
-      if (r.ok) {
-        logger.info("Backend already warm");
-        return;
-      }
-    } finally {
-      clearTimeout(timeout);
-    }
-  } catch {
-    /* endormi ou réseau coupé — on tente le réveil */
+  if (await isBackendWarm()) {
+    logger.info("Backend already warm");
+    return;
   }
   await ensureBackendAwake({ silent: true });
+}
+
+/** One bounded /health probe. False: asleep, or no network. */
+async function isBackendWarm(): Promise<boolean> {
+  const doFetch = realFetch ?? fetch;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), WARM_PROBE_TIMEOUT_MS);
+  try {
+    const r = await doFetch(HEALTH_URL, {
+      method: "GET",
+      signal: controller.signal,
+    });
+    if (r.ok) noteBackendAnswer();
+    return r.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * To await before sending a write (#1259). A write that times out cannot be
+ * replayed: the platform holds requests while the backend boots, then delivers
+ * them, so the first one may well have been processed. Waking first lets it be
+ * sent once, to a server that is ready. Costs one /health probe, and only when
+ * the backend has not answered for a few minutes. Never rejects: when the wake
+ * fails, the caller sends its request and gets the usual network error.
+ */
+export async function awaitBackendForWrite(opts?: {
+  silent?: boolean;
+}): Promise<void> {
+  if (!WAKE_ENABLED || !HEALTH_URL) return;
+  if (lastAnswerAt !== null && Date.now() - lastAnswerAt < STILL_AWAKE_MS) {
+    return;
+  }
+  if (!wakePromise) {
+    if (await isDeviceOffline()) return;
+    if (await isBackendWarm()) return;
+  }
+  await ensureBackendAwake(opts);
 }
 
 /**
@@ -246,6 +302,10 @@ export function installBackendWake(): void {
       if (isBackendDownStatus(res.status)) {
         const ready = await ensureBackendAwake();
         if (ready) return await replay();
+      } else {
+        // The backend answers: the next sleep deserves a normal wake.
+        gaveUpAt = null;
+        noteBackendAnswer();
       }
       return res;
     } catch (err) {

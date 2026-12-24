@@ -5,6 +5,11 @@ import {
   queryClient,
   shouldPersistQuery,
 } from "../queryClient";
+import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
+import {
+  identityBoundPersister,
+  purgeAwareWrites,
+} from "../identityBoundPersister";
 import { runSessionEndCleanups } from "../sessionCleanup";
 
 const seed = async (queryKey: readonly unknown[]) => {
@@ -86,5 +91,46 @@ describe("queryClient — persistance et déconnexion", () => {
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(AsyncStorage.removeItem).toHaveBeenCalledWith(QUERY_CACHE_KEY);
+  });
+
+  it("drops a write queued before the purge (#935)", async () => {
+    const stored = new Map<string, string>();
+    const inner = createAsyncStoragePersister({
+      ...purgeAwareWrites({
+        getItem: async (key) => stored.get(key) ?? null,
+        setItem: async (key, value) => {
+          stored.set(key, value);
+        },
+        removeItem: async (key) => {
+          stored.delete(key);
+        },
+      }),
+      key: "cache",
+      throttleTime: 50,
+    });
+    const persister = identityBoundPersister(inner, async () => "user:a");
+    const snapshot = (timestamp: number) => ({
+      timestamp,
+      buster: "",
+      clientState: { mutations: [], queries: [] },
+    });
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 120));
+
+    await persister.persistClient(snapshot(1));
+    expect(stored.get("cache")).toContain('"timestamp":1');
+
+    // Still waiting for the throttle when the account's session ends.
+    const queued = persister.persistClient(snapshot(2));
+    await Promise.resolve();
+    await clearQueryCache();
+    stored.delete("cache");
+    await queued;
+    await settled();
+    expect(stored.has("cache")).toBe(false);
+
+    // The next session's cache is written as usual.
+    await persister.persistClient(snapshot(3));
+    await settled();
+    expect(stored.get("cache")).toContain('"timestamp":3');
   });
 });

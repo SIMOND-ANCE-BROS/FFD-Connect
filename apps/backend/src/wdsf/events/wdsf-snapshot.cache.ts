@@ -2,8 +2,6 @@ import { Injectable, Logger } from "@nestjs/common";
 import { RedisService } from "../../redis/redis.service";
 import { getErrorMessage } from "../../utils/error.utils";
 
-export type WdsfSnapshotState = "READY" | "LOADING" | "UNAVAILABLE";
-
 export type WdsfSnapshot<T> =
   | { state: "READY"; value: T }
   | { state: "LOADING" | "UNAVAILABLE"; value: null };

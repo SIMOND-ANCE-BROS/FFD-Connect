@@ -67,6 +67,9 @@ function formatDate(iso: string): string {
   });
 }
 
+/** French ordinal: « 1er », then « 2e », « 3e »… */
+const rankLabel = (rank: number): string => (rank === 1 ? "1er" : `${rank}e`);
+
 const SEARCH_DEBOUNCE_MS = 350;
 
 /** Instead of "Aucun…" after a failed load: the list is unknown, not empty. */
@@ -418,8 +421,8 @@ export const CareerScreen = ({ navigation }: Props) => {
                         accessibilityLabel={joinA11yLabel([
                           r.competition.title,
                           r.totalParticipants
-                            ? `classé ${r.ranking}e sur ${r.totalParticipants}`
-                            : `classé ${r.ranking}e`,
+                            ? `classé ${rankLabel(r.ranking)} sur ${r.totalParticipants}`
+                            : `classé ${rankLabel(r.ranking)}`,
                           podium.isPodium ? "podium" : null,
                           formatDiscipline(r.event.category),
                           r.event.ageGroup,
@@ -495,8 +498,8 @@ export const CareerScreen = ({ navigation }: Props) => {
                               style={{ color: currentTheme.primary }}
                             >
                               {r.totalParticipants
-                                ? `${r.ranking}e sur ${r.totalParticipants}`
-                                : `${r.ranking}e`}
+                                ? `${rankLabel(r.ranking)} sur ${r.totalParticipants}`
+                                : rankLabel(r.ranking)}
                             </AppText>
                           </View>
                         </View>

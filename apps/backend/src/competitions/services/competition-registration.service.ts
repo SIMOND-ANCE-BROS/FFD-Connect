@@ -335,22 +335,6 @@ export class CompetitionRegistrationService {
       })
       .catch((err) => handlePrismaError(err, "Registration"));
 
-    // Mise à jour automatique de la classe d'âge du licencié (Article 5 – année civile en cours)
-    if (registrant?.birthDate) {
-      const currentYear = getReferenceYear(null);
-      const soloGroup = computeSoloAgeGroup(registrant.birthDate, currentYear);
-      if (soloGroup) {
-        await this.prisma.user
-          .update({
-            where: { id: userId },
-            data: { ageGroup: soloGroup },
-          })
-          .catch(() => {
-            // Ne pas faire échouer l'inscription si la mise à jour du profil échoue
-          });
-      }
-    }
-
     await this.cacheService.invalidateCompetition(event.competitionId, userId);
 
     const member = options.byOrganizer

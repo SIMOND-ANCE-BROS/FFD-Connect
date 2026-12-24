@@ -12,7 +12,10 @@ name: Project Status
 #                                                 closed by hand once validated)
 #   PR merged, `Closes/Fixes #N`     → Done      (GitHub closes the issue)
 #   PR closed without merge          → Todo
-#   issue closed                     → Done
+#   issue closed                     → Done, and nothing moves it out of Done
+#
+# Run by hand (workflow_dispatch), it moves the given issues, or lists every
+# card's Status when no issue is given.
 #
 # Feature PRs into `develop` move their referenced cards. A merged promotion
 # into `staging` ships all of develop, so it moves every `Merged` card at once.
@@ -26,12 +29,23 @@ on:
   pull_request:
     types: [opened, reopened, ready_for_review, converted_to_draft, edited, closed]
     branches: [develop, staging]
+  workflow_dispatch:
+    inputs:
+      status:
+        description: Status to give to the issues
+        type: choice
+        options: [Todo, In Progress, In Review, Merged, In Beta, Done]
+        default: Todo
+      issues:
+        description: Issue numbers separated by spaces (empty = list every card, move nothing)
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: project-status-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: project-status-${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -45,6 +59,7 @@ jobs:
     timeout-minutes: 5
     if: >-
       github.event_name == 'issues' ||
+      github.event_name == 'workflow_dispatch' ||
       github.event.pull_request.head.repo.full_name == github.repository
 
     steps:
@@ -63,12 +78,28 @@ jobs:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           PR_MERGED: ${{ github.event.pull_request.merged }}
           PR_BASE: ${{ github.event.pull_request.base.ref }}
+          MANUAL_STATUS: ${{ inputs.status }}
+          MANUAL_ISSUES: ${{ inputs.issues }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::PROJECT_TOKEN secret missing — Project not updated."
             exit 0
           fi
           move() { bash .github/scripts/project-status.sh "$@"; }
+
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [[ ! "$MANUAL_ISSUES" =~ ^[0-9\ ]*$ ]]; then
+              echo "::error::Issue numbers only, separated by spaces."
+              exit 1
+            fi
+            # shellcheck disable=SC2086
+            if [ -n "${MANUAL_ISSUES// /}" ]; then
+              move "$MANUAL_STATUS" $MANUAL_ISSUES
+            else
+              move --list
+            fi
+            exit 0
+          fi
 
           if [ "$EVENT" = "issues" ]; then
             case "$ACTION" in

@@ -40,6 +40,9 @@ export const ERROR_MESSAGES = {
   // Réseau
   NETWORK_ERROR: "Erreur de connexion. Vérifiez votre connexion internet.",
   TIMEOUT_ERROR: "La requête a expiré. Veuillez réessayer.",
+  /** A write without answer may have been processed: never "try again" (#1259). */
+  WRITE_TIMEOUT_ERROR:
+    "Le serveur met trop de temps à répondre. Vérifiez si votre demande a été prise en compte avant de recommencer.",
 
   // Générique
   UNKNOWN_ERROR: "Une erreur inattendue est survenue",
