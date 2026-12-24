@@ -8,9 +8,12 @@ appId: fr.ffdanse.connect.beta
 - takeScreenshot: ${N + "-2-form"}
 - tapOn: { id: "license-claim-submit" }
 - takeScreenshot: ${N + "-3-empty-submit"}
-- tapOn: { id: "license-claim-number-input" }
-- eraseText: 40
-- inputText: ${NUMBER}
+- runFlow:
+    {
+      file: type.yaml,
+      env:
+        { FIELD: "license-claim-number-input", ERASE: "1", VALUE: "${NUMBER}" },
+    }
 - pressKey: Enter
 - tapOn: { id: "license-claim-pick" }
 - waitForAnimationToEnd: { timeout: 4000 }

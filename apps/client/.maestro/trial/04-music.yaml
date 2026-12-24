@@ -6,8 +6,8 @@ appId: fr.ffdanse.connect.beta
 - extendedWaitUntil: { visible: { id: "library-search" }, timeout: 20000 }
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: "04-b-library"
-- tapOn: { id: "library-search" }
-- inputText: "Essai Samba"
+- runFlow:
+    { file: type.yaml, env: { FIELD: "library-search", VALUE: "Essai Samba" } }
 - pressKey: Enter
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "04-c-search"

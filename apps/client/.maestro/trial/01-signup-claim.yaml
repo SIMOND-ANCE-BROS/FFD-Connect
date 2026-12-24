@@ -7,21 +7,33 @@ appId: fr.ffdanse.connect.beta
 - extendedWaitUntil:
     { visible: { id: "register-license-input" }, timeout: 20000 }
 - takeScreenshot: "01-b-register"
-- tapOn: { id: "register-license-input" }
-- inputText: "FFD-T-RELEASED1"
-- tapOn: { id: "register-lastname-input" }
-- inputText: "Essai"
-- tapOn: { id: "register-firstname-input" }
-- inputText: "Nouveau"
-- hideKeyboard: { optional: true }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "register-license-input", VALUE: "FFD-T-RELEASED1" },
+    }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "register-lastname-input", VALUE: "Essai" },
+    }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "register-firstname-input", VALUE: "Nouveau" },
+    }
+- tapOn: { text: "Terminé", optional: true }
 - scrollUntilVisible:
     {
       element: { id: "register-email-input" },
       direction: DOWN,
       centerElement: true,
     }
-- tapOn: { id: "register-email-input" }
-- inputText: "nouveau.e2e@example.com"
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "register-email-input", VALUE: "nouveau.e2e@example.com" },
+    }
 - takeScreenshot: "01-c-filled"
 - scrollUntilVisible:
     {
@@ -29,18 +41,24 @@ appId: fr.ffdanse.connect.beta
       direction: DOWN,
       centerElement: true,
     }
-- tapOn: { id: "register-password-input" }
-- inputText: "TestE2e123!"
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "register-password-input", VALUE: "TestE2e123!" },
+    }
 - scrollUntilVisible:
     {
       element: { id: "register-confirm-password-input" },
       direction: DOWN,
       centerElement: true,
     }
-- tapOn: { id: "register-confirm-password-input" }
-- inputText: "TestE2e123!"
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "register-confirm-password-input", VALUE: "TestE2e123!" },
+    }
 - takeScreenshot: "01-d-passwords"
-- hideKeyboard: { optional: true }
+- tapOn: { text: "Terminé", optional: true }
 - scrollUntilVisible:
     { element: { id: "register-cgu-checkbox" }, direction: DOWN }
 - tapOn: { id: "register-cgu-checkbox" }

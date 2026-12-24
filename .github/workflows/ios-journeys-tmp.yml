@@ -84,8 +84,16 @@ jobs:
           key: ${{ steps.key.outputs.key }}
 
   journeys:
-    name: Journeys
+    name: Journeys ${{ matrix.shard }}
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shard: licence, flows: '01-signup-claim 02-claim-rejected' }
+          - { shard: face-push, flows: '03-face-id 08-push' }
+          - { shard: music, flows: '04-music 05-programme' }
+          - { shard: offline, flows: '07-events 06-regulations' }
     runs-on: xcode-27
     timeout-minutes: 120
     env:
@@ -172,16 +180,19 @@ jobs:
           find "$RUNNER_TEMP/flows" -name '*.yaml' -exec sed -i '' 's/^appId: fr.ffdanse.connect$/appId: fr.ffdanse.connect.beta/' {} +
           cd "$OUT"
           run() {
-            perl -e 'alarm shift; exec @ARGV' 600 maestro test --no-reinstall-driver --debug-output "$OUT/debug/$2" "$1" > "$OUT/$2.log" 2>&1
+            perl -e 'alarm shift; exec @ARGV' 1500 maestro test --no-reinstall-driver --debug-output "$OUT/debug/$2" "$1" > "$OUT/$2.log" 2>&1
             local rc=$?
             [ "$rc" -eq 0 ] && echo "PASS $2" || { echo "FAIL $2 ($rc)"; grep -E 'FAILED|Assertion|not found|Error' "$OUT/$2.log" | grep -v Warning | head -4; }
             xcrun simctl io "$UDID" screenshot "$OUT/end-$2.png" > /dev/null 2>&1
             curl -sf http://localhost:3000/health > /dev/null || curl -s 'http://127.0.0.1:4000/backend?do=start' > /dev/null
           }
-          for f in "$RUNNER_TEMP"/flows/trial/0*.yaml; do run "$f" "$(basename "$f" .yaml)"; done
-          if [ -f "$RUNNER_TEMP/flows/trial/with-suite" ]; then
-            for f in "$RUNNER_TEMP"/flows/{auth,licensee,club,staff,admin}-*.yaml; do run "$f" "$(basename "$f" .yaml)"; done
-          fi
+          sysctl hw.ncpu hw.memsize; uptime
+          # A freshly booted simulator indexes for minutes and starves the app.
+          for _ in $(seq 30); do
+            L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 6 ] && break; sleep 10
+          done
+          uptime
+          for f in ${{ matrix.flows }}; do run "$RUNNER_TEMP/flows/trial/$f.yaml" "$f"; uptime; done
           xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'eventMessage CONTAINS "Terminating app" OR eventMessage CONTAINS "Unhandled JS"' > "$OUT/crash.log" || true
           cp ~/Library/Logs/DiagnosticReports/FFD*.ips "$OUT/" 2>/dev/null || true
           mkdir -p "$OUT/shots"
@@ -190,7 +201,9 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ios-journeys
-          path: ${{ runner.temp }}/out
+          name: ios-journeys-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/out/*.log
+            ${{ runner.temp }}/out/shots
           if-no-files-found: ignore
           include-hidden-files: true

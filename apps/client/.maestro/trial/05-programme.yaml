@@ -31,9 +31,12 @@ appId: fr.ffdanse.connect.beta
       timeout: 30000,
       optional: true,
     }
-- tapOn: { id: "performance-setup-duration-input", optional: true }
-- eraseText: 5
-- inputText: "20"
+- runFlow:
+    {
+      file: type.yaml,
+      env:
+        { FIELD: "performance-setup-duration-input", ERASE: "1", VALUE: "20" },
+    }
 - pressKey: Enter
 - takeScreenshot: "05-e-duration"
 - tapOn: { id: "performance-setup-start-button" }

@@ -3,10 +3,16 @@ appId: fr.ffdanse.connect.beta
 - runScript: { file: call.js, env: { TARGET: "/face?do=enroll" } }
 - launchApp: { clearState: true, clearKeychain: true }
 - extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
-- tapOn: { id: "login-email-input" }
-- inputText: "visage.e2e@ffd.com"
-- tapOn: { id: "login-password-input" }
-- inputText: "TestE2e123!"
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "login-email-input", VALUE: "visage.e2e@ffd.com" },
+    }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
 - pressKey: Enter
 - waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: "03-a-after-login"

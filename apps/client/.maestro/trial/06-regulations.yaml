@@ -7,8 +7,8 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { id: "career-regulations" }
 - extendedWaitUntil: { visible: { id: "regulations-search" }, timeout: 20000 }
 - takeScreenshot: "06-b-list"
-- tapOn: { id: "regulations-search" }
-- inputText: "junior I"
+- runFlow:
+    { file: type.yaml, env: { FIELD: "regulations-search", VALUE: "junior I" } }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "06-c-junior"
 - tapOn: { id: "regulation-.*", index: 0 }
@@ -27,8 +27,11 @@ appId: fr.ffdanse.connect.beta
     { element: { id: "career-regulations" }, direction: DOWN, timeout: 30000 }
 - tapOn: { id: "career-regulations" }
 - extendedWaitUntil: { visible: { id: "regulations-search" }, timeout: 20000 }
-- tapOn: { id: "regulations-search" }
-- inputText: "reclamation"
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "regulations-search", VALUE: "reclamation" },
+    }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "06-g-offline-search"
 - assertVisible: { id: "regulation-.*" }
