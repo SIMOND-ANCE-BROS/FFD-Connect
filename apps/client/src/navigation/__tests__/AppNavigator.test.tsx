@@ -354,7 +354,7 @@ jest.mock("@react-navigation/native", () => {
       ref?: React.Ref<unknown>;
     }) => {
       ReactMock.useImperativeHandle(ref, () => ({
-        getState: () => (mockContainer.ready ? { routes: [] } : undefined),
+        isReady: () => mockContainer.ready,
         getCurrentRoute: () => undefined,
         dispatch: mockDispatch,
       }));
