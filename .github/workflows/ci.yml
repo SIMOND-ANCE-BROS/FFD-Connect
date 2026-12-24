@@ -630,6 +630,11 @@ jobs:
       - name: Test log summary (no log text in public logs)
         run: sh .github/scripts/log-summary.test.sh
 
+      # An exhausted Expo quota must not look like a failed upload (#1242), and
+      # the build id must stay out of the public logs (#511). Stub `eas`.
+      - name: Test EAS upload script
+        run: sh .github/actions/eas-local-build/eas-upload.test.sh
+
       # Guards of the per-PR preview OTA (eas-pr-preview.yml, #496): branch
       # name, "no channel serves the PR branch", PR comment. Builtins only.
       - name: Test PR preview OTA script
@@ -896,7 +901,7 @@ jobs:
           && steps.trivy-report.outcome == 'success'
           && github.event.pull_request.head.repo.full_name == github.repository
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/trivy-backend.sarif
           category: trivy-backend-image

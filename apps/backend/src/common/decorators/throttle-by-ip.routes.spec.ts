@@ -31,8 +31,7 @@ function controllers(): ControllerClass[] {
   return controllerFiles(SRC).flatMap((file) =>
     Object.values(require(file) as Record<string, unknown>).filter(
       (value): value is ControllerClass =>
-        typeof value === "function" &&
-        Reflect.hasMetadata("path", value as object),
+        typeof value === "function" && Reflect.hasMetadata("path", value),
     ),
   );
 }
