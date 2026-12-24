@@ -1,14 +1,11 @@
 appId: fr.ffdanse.connect.beta
 ---
-# Taps a field, waits for its focus (slow on the runner), then types.
-- retry:
-    maxRetries: 2
-    commands:
-      - tapOn: { id: "${FIELD}" }
-      - extendedWaitUntil:
-          { visible: { id: "${FIELD}", focused: true }, timeout: 15000 }
+# Taps a field, leaves the slow simulator time to move the focus, then types.
+- tapOn: { id: "${FIELD}" }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
 - runFlow:
     when: { true: "${ERASE == '1'}" }
     commands:
       - eraseText: 25
 - inputText: ${VALUE}
+- waitForAnimationToEnd: { timeout: 2000 }

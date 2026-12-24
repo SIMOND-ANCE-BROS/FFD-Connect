@@ -94,7 +94,8 @@ jobs:
           - { shard: face-push, flows: '03-face-id 08-push' }
           - { shard: music, flows: '04-music 05-programme' }
           - { shard: offline, flows: '07-events 06-regulations' }
-    runs-on: xcode-27
+    # iOS 27 simulators overload the 3-core runner (load > 200): older system.
+    runs-on: macos-15
     timeout-minutes: 120
     env:
       DATABASE_URL: postgresql://postgres@localhost:5432/ffd
@@ -148,11 +149,10 @@ jobs:
       - name: Simulator
         run: |
           set -euo pipefail
-          sudo xcode-select -s /Applications/Xcode_27.2.app
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           d = json.load(sys.stdin)["devices"]
-          c = [x["udid"] for r, l in sorted(d.items()) if "iOS-27" in r for x in l if x["name"].startswith("iPhone") and "Duo" not in x["name"]]
+          c = [x["udid"] for r, l in sorted(d.items()) if "iOS-18" in r for x in l if x["name"].startswith("iPhone") and "Pro" in x["name"]]
           print(c[-1])')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/out"
@@ -196,6 +196,7 @@ jobs:
           done
           uptime
           for f in ${{ matrix.flows }}; do run "$RUNNER_TEMP/flows/trial/$f.yaml" "$f"; uptime; done
+          ps -Ao %cpu,%mem,comm -r | head -15
           xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'eventMessage CONTAINS "Terminating app" OR eventMessage CONTAINS "Unhandled JS"' > "$OUT/crash.log" || true
           cp ~/Library/Logs/DiagnosticReports/FFD*.ips "$OUT/" 2>/dev/null || true
           mkdir -p "$OUT/shots"
