@@ -1,7 +1,19 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import * as AuthContext from "../../../auth/context/AuthContext";
 import { BackendService } from "../../../../services/BackendService";
+import { refreshSession } from "../../../../api/sessionRefresh";
+import { HttpError } from "../../../../utils/httpInterceptor";
+import { isSameSession } from "../../../../utils/sessionGeneration";
 import { useCareerLogic } from "../useCareerLogic";
+
+jest.mock("../../../../api/sessionRefresh", () => ({
+  refreshSession: jest.fn(),
+}));
+
+jest.mock("../../../../utils/sessionGeneration", () => ({
+  ...jest.requireActual("../../../../utils/sessionGeneration"),
+  isSameSession: jest.fn(() => true),
+}));
 
 jest.mock("../../../auth/context/AuthContext", () => ({
   useAuthRepository: jest.fn(),
@@ -235,6 +247,80 @@ describe("useCareerLogic", () => {
 
       expect(result.current.partnerships).toEqual([]);
       expect(result.current.loadError).toBe(true);
+    });
+
+    describe("with an expired access token", () => {
+      const swallow = async (fn: () => Promise<void>) => {
+        await fn().catch(() => {});
+      };
+
+      beforeEach(() => {
+        mockAuth.getAuthConfig.mockResolvedValue({
+          authToken: "expired",
+          isLoggedIn: true,
+        });
+        mockWithErrorHandling.mockImplementation(swallow);
+        mockGetMyCareer.mockReset();
+        mockGetMyCareer.mockRejectedValueOnce(
+          new HttpError(401, "Unauthorized"),
+        );
+        mockGetMyCareer.mockResolvedValue(mockCareerData);
+        (isSameSession as jest.Mock).mockReturnValue(true);
+      });
+
+      it("refreshes the session once and loads the career", async () => {
+        (refreshSession as jest.Mock).mockResolvedValue("fresh");
+        const { result } = await renderHook(() => useCareerLogic());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        expect(mockGetMyCareer.mock.calls).toEqual([["expired"], ["fresh"]]);
+        expect(result.current.loadError).toBe(false);
+        expect(result.current.results).toEqual(mockCareerData.results);
+      });
+
+      it.each([
+        ["the refresh fails", null, true],
+        ["the identity changed meanwhile", "other-account", false],
+      ])("does not read again when %s", async (_, token, sameSession) => {
+        (refreshSession as jest.Mock).mockResolvedValue(token);
+        (isSameSession as jest.Mock).mockReturnValue(sameSession);
+        const { result } = await renderHook(() => useCareerLogic());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        expect(mockGetMyCareer).toHaveBeenCalledTimes(1);
+        expect(result.current.loadError).toBe(true);
+      });
+    });
+
+    it("ignores an older load that fails after a newer one succeeded", async () => {
+      mockAuth.getAuthConfig.mockResolvedValue({
+        authToken: "token-abc",
+        isLoggedIn: true,
+      });
+      mockWithErrorHandling.mockImplementation(async (fn) => {
+        await fn().catch(() => {});
+      });
+      let failFirst: (e: Error) => void = () => {};
+      mockGetMyCareer.mockReset();
+      mockGetMyCareer.mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            failFirst = reject;
+          }),
+      );
+      mockGetMyCareer.mockResolvedValue(mockCareerData);
+      const { result } = await renderHook(() => useCareerLogic());
+      await waitFor(() => expect(mockGetMyCareer).toHaveBeenCalledTimes(1));
+
+      await act(async () => {
+        await result.current.refresh();
+      });
+      await act(async () => {
+        failFirst(new Error("timeout"));
+      });
+
+      expect(result.current.loadError).toBe(false);
+      expect(result.current.results).toEqual(mockCareerData.results);
     });
 
     it("clears the error once a later load succeeds", async () => {

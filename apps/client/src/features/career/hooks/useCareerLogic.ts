@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { refreshSession } from "../../../api/sessionRefresh";
 import { useAuthRepository } from "../../auth/context/AuthContext";
 import { useErrorHandler } from "../../../hooks/useErrorHandler";
 import {
@@ -7,6 +8,28 @@ import {
   CareerRegistration,
   CareerResult,
 } from "../../../services/BackendService";
+import { HttpError } from "../../../utils/httpInterceptor";
+import {
+  currentSessionGeneration,
+  isSameSession,
+} from "../../../utils/sessionGeneration";
+
+/**
+ * `httpGet` has no 401 handling of its own. The backend sleeps for about as
+ * long as an access token lives, so the first load after a pause often meets
+ * both: refresh the session once and read again, for the same identity only.
+ */
+async function fetchMyCareer(authToken: string) {
+  const startedIn = currentSessionGeneration();
+  try {
+    return await BackendService.getMyCareer(authToken);
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.statusCode !== 401) throw error;
+    const newToken = await refreshSession();
+    if (!newToken || !isSameSession(startedIn)) throw error;
+    return BackendService.getMyCareer(newToken);
+  }
+}
 
 export function useCareerLogic() {
   const auth = useAuthRepository();
@@ -26,13 +49,21 @@ export function useCareerLogic() {
   // The last load failed: the lists are unknown, not empty.
   const [loadError, setLoadError] = useState(false);
 
+  // Only the most recent load may write the state: an older one, still waiting
+  // for the backend to wake, must not flag an error over fresh data.
+  const latestLoad = useRef(0);
+
   const load = useCallback(async () => {
+    const thisLoad = ++latestLoad.current;
+    const isLatest = () => latestLoad.current === thisLoad;
     const config = await auth.getAuthConfig();
+    if (!isLatest()) return;
     if (!config.authToken || !config.isLoggedIn) {
       setPartnerships([]);
       setRegistrations([]);
       setResults([]);
-      setLoadError(false);
+      // Logged in without a readable token: unknown, not empty.
+      setLoadError(config.isLoggedIn);
       setLoading(false);
       setHasLoadedOnce(true);
       return;
@@ -41,7 +72,8 @@ export function useCareerLogic() {
     let loaded = false;
     await withErrorHandling(
       async () => {
-        const data = await BackendService.getMyCareer(config.authToken!);
+        const data = await fetchMyCareer(config.authToken!);
+        if (!isLatest()) return;
         setPartnerships(data.partnerships);
         setRegistrations(data.registrations);
         setResults(data.results);
@@ -53,6 +85,7 @@ export function useCareerLogic() {
         logError: true,
       },
     );
+    if (!isLatest()) return;
     setLoadError(!loaded);
     setLoading(false);
     setHasLoadedOnce(true);
