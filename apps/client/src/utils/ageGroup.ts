@@ -61,6 +61,19 @@ export function ageGroupsMatch(
   return familyA === familyB && (restA.length === 0 || restB.length === 0);
 }
 
+/** Age class(es) of an event: an Open can gather several (`ageGroups`). */
+export interface EventAgeGroups {
+  ageGroup?: string | null;
+  ageGroups?: string[] | null;
+}
+
+/** Text of the age classes of an event: « Adulte, Senior I » for an Open. */
+export function eventAgeLabel(event: EventAgeGroups): string {
+  return event.ageGroups?.length
+    ? event.ageGroups.join(", ")
+    : (event.ageGroup ?? "");
+}
+
 /** Couple classes allowed to enter an `Espoir` (under 21) event. */
 const ESPOIR_ENTRANTS = new Set(["espoir", "youth", "adulte"]);
 
@@ -77,5 +90,19 @@ export function isAgeGroupAllowedForEvent(
   return (
     normalizeAgeGroup(eventAgeGroup) === "espoir" &&
     ESPOIR_ENTRANTS.has(normalizeAgeGroup(personAgeGroup))
+  );
+}
+
+/**
+ * True when a person may enter the event through ANY of its age classes, as
+ * the server does for an Open. An event without age class is open to all.
+ */
+export function canEnterEventByAge(
+  event: EventAgeGroups,
+  personAgeGroup: string | null | undefined,
+): boolean {
+  const groups = event.ageGroups?.length ? event.ageGroups : [event.ageGroup];
+  return groups.some(
+    (group) => !group || isAgeGroupAllowedForEvent(group, personAgeGroup),
   );
 }

@@ -403,6 +403,29 @@ describe("CompetitionDetailScreen", () => {
       expect(getByText("Débutant")).toBeTruthy();
     });
 
+    it("explains an empty list when no event is open to the dancer", async () => {
+      mockUseLogic.mockReturnValue({
+        state: { ...baseState, details: withLevels },
+        actions: {
+          ...baseActions,
+          isEligible: () => ({ eligible: false, reason: "NOT_ALLOWED" }),
+        },
+      });
+
+      const { getByTestId, queryByTestId } = await render(
+        <CompetitionDetailScreen {...createTestProps()} />,
+      );
+      const message = "competition-detail-no-eligible-event";
+
+      expect(queryByTestId(message)).toBeNull();
+      await fireEvent(
+        getByTestId("competition-detail-eligible-only"),
+        "valueChange",
+        true,
+      );
+      expect(getByTestId(message)).toBeTruthy();
+    });
+
     it("offers no filter when every event is open to the dancer", async () => {
       mockUseLogic.mockReturnValue({
         state: { ...baseState, details: withLevels },

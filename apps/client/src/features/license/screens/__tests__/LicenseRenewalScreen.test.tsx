@@ -133,7 +133,7 @@ describe("LicenseRenewalScreen — decision shown to the licensee (#268)", () =>
     const { getByText } = await renderScreen();
 
     expect(getByText("Motif : Document illisible")).toBeTruthy();
-    expect(getByText("Commentaire de la fédération")).toBeTruthy();
+    expect(getByText("Commentaire de l’administrateur")).toBeTruthy();
     expect(
       getByText("Merci de reprendre la photo en pleine lumière."),
     ).toBeTruthy();
@@ -156,7 +156,7 @@ describe("LicenseRenewalScreen — decision shown to the licensee (#268)", () =>
     const { getByText, queryByText } = await renderScreen();
 
     expect(getByText("Motif : Certificat trop ancien")).toBeTruthy();
-    expect(queryByText("Commentaire de la fédération")).toBeNull();
+    expect(queryByText("Commentaire de l’administrateur")).toBeNull();
   });
 
   it("keeps the generic text for a refusal without a reason (older request)", async () => {

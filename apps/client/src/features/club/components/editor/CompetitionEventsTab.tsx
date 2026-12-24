@@ -22,13 +22,12 @@ import { EditorNotice } from "./EditorNotice";
 import { styles } from "./competition-editor.styles";
 import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../../utils/a11y";
+import { eventAgeLabel } from "../../../../utils/ageGroup";
 import { useRestoreFocusOnClose } from "../../../../utils/a11yFocus";
 
 /** Details line of an event card (age groups, level / open levels). */
 function eventDetails(event: EventItem): string {
-  const ages = event.ageGroups?.length
-    ? event.ageGroups.join(", ")
-    : event.ageGroup;
+  const ages = eventAgeLabel(event);
   const level =
     event.kind === "CLASSIFICATRICE" && event.level
       ? event.level

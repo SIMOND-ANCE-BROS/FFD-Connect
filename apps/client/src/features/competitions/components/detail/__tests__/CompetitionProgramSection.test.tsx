@@ -61,3 +61,22 @@ describe("CompetitionProgramSection links", () => {
     );
   });
 });
+
+describe("CompetitionProgramSection type", () => {
+  it("never shows the technical value of the club editor", async () => {
+    const { queryByText, getByText } = await render(
+      <CompetitionProgramSection type="COMPETITION" />,
+    );
+    expect(queryByText("COMPETITION")).toBeNull();
+    expect(getByText(/programme détaillé sera communiqué/)).toBeTruthy();
+  });
+
+  it("names a non-competitive event and keeps a federation type", async () => {
+    const event = await render(<CompetitionProgramSection type="EVENT" />);
+    expect(event.getByText("Événement")).toBeTruthy();
+    const ffd = await render(
+      <CompetitionProgramSection type="Championnat de France" />,
+    );
+    expect(ffd.getByText("Championnat de France")).toBeTruthy();
+  });
+});
