@@ -1,0 +1,19 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: session.yaml
+- tapOn: { id: "tab-competitions" }
+- extendedWaitUntil: { visible: { id: "competition-card-.*" }, timeout: 20000 }
+- takeScreenshot: "07-a-ffd"
+- tapOn: { text: "WDSF", index: 0 }
+- extendedWaitUntil: { visible: { id: "wdsf-events" }, timeout: 30000 }
+- takeScreenshot: "07-b-wdsf-upcoming"
+- tapOn: { text: "Passé.*|Terminé.*|Résultats.*", optional: true }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: "07-c-wdsf-past"
+- tapOn: { id: "wdsf-event-9001" }
+- extendedWaitUntil:
+    { visible: "World Open Latin Adult.*|.*Latin.*", timeout: 20000 }
+- takeScreenshot: "07-d-event"
+- tapOn: { text: ".*World Open.*|.*Latin.*", index: 0 }
+- extendedWaitUntil: { visible: ".*Danseur 11.*", timeout: 30000 }
+- takeScreenshot: "07-e-results"

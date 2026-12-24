@@ -1,0 +1,77 @@
+/** TEMPORARY (#1178): fictitious data for the simulator journeys. */
+import "dotenv/config";
+import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+
+const DANCES: [string, number][] = [
+  ["Valse Lente", 29],
+  ["Tango", 32],
+  ["Valse Viennoise", 59],
+  ["Slow Fox", 29],
+  ["Quickstep", 51],
+  ["Samba", 51],
+  ["Cha-Cha-Cha", 31],
+  ["Rumba", 26],
+  ["Paso Doble", 61],
+  ["Jive", 43],
+];
+
+async function main() {
+  const validUntil = new Date(Date.now() + 200 * 86_400_000);
+  const base = await prisma.user.findUniqueOrThrow({
+    where: { email: "test.e2e@ffd.com" },
+    select: { password: true, clubId: true, clubName: true },
+  });
+  for (const [email, firstName] of [
+    ["preuve.e2e@ffd.com", "Preuve"],
+    ["visage.e2e@ffd.com", "Visage"],
+  ]) {
+    await prisma.user.create({
+      data: {
+        ...base,
+        email,
+        emailNormalized: email,
+        role: "LICENSEE",
+        firstName,
+        lastName: "Essai",
+      },
+    });
+  }
+  for (const number of ["FFD-T-RELEASED1", "FFD-T-RELEASED2"]) {
+    await prisma.license.create({
+      data: {
+        number,
+        validUntil,
+        category: "Latin",
+        clubName: "E2E Test Club",
+        releasedAt: new Date(),
+      },
+    });
+  }
+  for (const [style, bpm] of DANCES) {
+    const key = `trial-${style.toLowerCase().replace(/ /g, "-")}`;
+    await prisma.track.create({
+      data: {
+        sourceKey: key,
+        filename: `${key}.mp3`,
+        title: `Essai ${style}`,
+        artist: "FFD Test",
+        style,
+        bpm,
+        rawBpm: bpm,
+        status: "READY",
+      },
+    });
+  }
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

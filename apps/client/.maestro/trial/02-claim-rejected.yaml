@@ -1,0 +1,23 @@
+appId: fr.ffdanse.connect.beta
+---
+- launchApp: { clearState: true, clearKeychain: true }
+- runFlow:
+    {
+      file: login.yaml,
+      env: { EMAIL: "preuve.e2e@ffd.com", SHOT: "02-a-login" },
+    }
+- extendedWaitUntil: { visible: { id: "tab-career" }, timeout: 30000 }
+- runFlow: { file: claim.yaml, env: { NUMBER: "FFD-T-RELEASED2", N: "02-b" } }
+- runScript:
+    {
+      file: call.js,
+      env: { TARGET: "/claim?do=reject&who=Preuve&reason=NAME_MISMATCH" },
+    }
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: "Attestation refusée.*", timeout: 40000 }
+- takeScreenshot: "02-c-banner"
+- tapOn: { id: "license-claim-banner" }
+- extendedWaitUntil:
+    { visible: { id: "license-claim-rejection" }, timeout: 20000 }
+- takeScreenshot: "02-d-reason"

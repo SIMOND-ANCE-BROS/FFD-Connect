@@ -1,0 +1,66 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: session.yaml
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil:
+    { visible: { id: "library-performance-button" }, timeout: 20000 }
+- tapOn: { id: "library-performance-button" }
+- extendedWaitUntil:
+    { visible: { id: "performance-setup-scroll" }, timeout: 20000 }
+- takeScreenshot: "05-a-setup"
+- scrollUntilVisible:
+    {
+      element: { id: "performance-dance-order-latin-jive-down" },
+      direction: DOWN,
+      timeout: 40000,
+      speed: 50,
+      optional: true,
+    }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "05-b-order"
+- tapOn: { id: "performance-dance-order-latin-samba-down", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "05-c-samba-second"
+- swipe: { start: "8%,50%", end: "8%,68%", duration: 1500, optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "05-d-after-drag"
+- scrollUntilVisible:
+    {
+      element: { id: "performance-setup-duration-input" },
+      direction: DOWN,
+      timeout: 30000,
+      optional: true,
+    }
+- tapOn: { id: "performance-setup-duration-input", optional: true }
+- eraseText: 5
+- inputText: "20"
+- pressKey: Enter
+- takeScreenshot: "05-e-duration"
+- tapOn: { id: "performance-setup-start-button" }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: "05-f-started"
+- extendedWaitUntil:
+    {
+      visible: { id: "performance-player-phase" },
+      timeout: 30000,
+      optional: true,
+    }
+- extendedWaitUntil: { visible: "zzz", timeout: 20000, optional: true }
+- takeScreenshot: "05-g-first-dance"
+- tapOn: { id: "performance-player-next-button", optional: true }
+- extendedWaitUntil: { visible: "zzz", timeout: 8000, optional: true }
+- takeScreenshot: "05-h-next"
+- runFlow: session.yaml
+- tapOn: { id: "tab-library" }
+- tapOn: { id: "library-performance-button" }
+- extendedWaitUntil:
+    { visible: { id: "performance-setup-scroll" }, timeout: 20000 }
+- scrollUntilVisible:
+    {
+      element: { id: "performance-dance-order-latin-jive-down" },
+      direction: DOWN,
+      timeout: 40000,
+      speed: 50,
+      optional: true,
+    }
+- takeScreenshot: "05-i-order-kept"

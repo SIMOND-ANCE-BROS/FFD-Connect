@@ -1,0 +1,17 @@
+appId: fr.ffdanse.connect.beta
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    { visible: { id: "tab-career" }, timeout: 15000, optional: true }
+- runFlow:
+    when: { notVisible: { id: "tab-career" } }
+    commands:
+      - launchApp: { clearState: true, clearKeychain: true }
+      - runFlow:
+          {
+            file: login.yaml,
+            env: { EMAIL: "test.e2e@ffd.com", SHOT: "00-login" },
+          }
+- extendedWaitUntil: { visible: { id: "tab-career" }, timeout: 30000 }
+- tapOn: { id: "tab-career" }

@@ -1,0 +1,25 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: session.yaml
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- takeScreenshot: "08-a-home"
+- pressKey: home
+- runScript:
+    {
+      file: call.js,
+      env: { TARGET: "/push?type=LICENSE_CLAIM_DECISION&title=Attestation" },
+    }
+- extendedWaitUntil: { visible: ".*Notification d'essai.*", timeout: 10000 }
+- takeScreenshot: "08-b-banner"
+- tapOn: { text: ".*Notification d'essai.*" }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: "08-c-opened"
+- assertVisible: "Licence rattachée|Rattacher ma licence"
+- stopApp
+- pressKey: home
+- runScript: { file: call.js, env: { TARGET: "/push?type=autre&title=Divers" } }
+- extendedWaitUntil: { visible: ".*Notification d'essai.*", timeout: 10000 }
+- tapOn: { text: ".*Notification d'essai.*" }
+- extendedWaitUntil: { visible: ".*Notifications.*", timeout: 40000 }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: "08-d-closed-app"
