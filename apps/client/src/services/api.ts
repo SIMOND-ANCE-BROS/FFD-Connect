@@ -10,13 +10,18 @@ import {
   API_TIMEOUT_MS,
   BACKEND_URL,
 } from "../config";
+import { ERROR_MESSAGES } from "../constants/errorMessages";
 import { createLogger } from "../utils/logger";
 import {
   parseRetryAfter,
   retryAxios,
   RETRY_AFTER_MAX_MS,
 } from "../utils/retry";
-import { wakeBackend } from "../utils/backendWake";
+import {
+  awaitBackendForWrite,
+  noteBackendAnswer,
+  wakeBackend,
+} from "../utils/backendWake";
 import { usage } from "./analytics/usage";
 import { refreshSession } from "../api/sessionRefresh";
 import { getAccessToken, getSessionGeneration } from "../api/tokenStore";
@@ -46,6 +51,18 @@ function assertSameSession(config: AxiosRequestConfig): void {
   }
 }
 
+function isWrite(config: AxiosRequestConfig | undefined): boolean {
+  return !["get", "head"].includes((config?.method ?? "get").toLowerCase());
+}
+
+function isTimeout(error: AxiosError): boolean {
+  return (
+    !error.response &&
+    (error.code === AxiosError.ECONNABORTED ||
+      error.code === AxiosError.ETIMEDOUT)
+  );
+}
+
 // Request Interceptor — never log auth_config, authToken, or Authorization header values.
 api.interceptors.request.use(
   async (config) => {
@@ -64,6 +81,14 @@ api.interceptors.request.use(
     // or replay keeps its stamp and is cancelled once the identity moved on.
     config._sessionGeneration ??= getSessionGeneration();
     assertSameSession(config);
+
+    // Sent once, to a backend that is up (#1259). A caller with its own signal
+    // bounds the wait itself.
+    if (isWrite(config) && !config.signal) {
+      await awaitBackendForWrite({ silent: config._silentWake });
+      // The wait may span a login or a logout.
+      assertSameSession(config);
+    }
 
     // Inject Auth Token (from SecureStore via tokenStore)
     try {
@@ -97,6 +122,7 @@ api.interceptors.request.use(
 // Response Interceptor avec retry automatique pour les erreurs réseau
 api.interceptors.response.use(
   (response) => {
+    noteBackendAnswer();
     if (!response.config.url?.includes("/reports"))
       try {
         logger.info(`API Response: ${response.status} ${response.config.url}`);
@@ -126,6 +152,14 @@ api.interceptors.response.use(
       _wakeRetry?: boolean;
       _rateLimitRetry?: boolean;
     };
+
+    // A write without answer may have been processed: sending it again would
+    // do it twice (#1259: "Un compte existe déjà" on a fresh sign-up).
+    if (isWrite(config) && isTimeout(error)) {
+      logger.warn(`API Error: write timed out on ${url}`, error, { url });
+      error.message = ERROR_MESSAGES.WRITE_TIMEOUT_ERROR;
+      return Promise.reject(error);
+    }
 
     // Backend endormi (scale-to-zero) : erreur réseau ou 502/503/504. Axios
     // passe par XHR sur React Native — le wrapper fetch de backendWake ne le

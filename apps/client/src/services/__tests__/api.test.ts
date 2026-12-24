@@ -3,7 +3,7 @@
  * Mocks config and dependencies so we can test interceptor behavior.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { AxiosError } from "axios";
+import { AxiosError, InternalAxiosRequestConfig } from "axios";
 import api from "../api";
 import { TokenStoreUnavailableError } from "../../api/tokenStoreErrors";
 
@@ -44,8 +44,12 @@ jest.mock("../../utils/retry", () => ({
 }));
 
 const mockWakeBackend = jest.fn();
+const mockAwaitBackendForWrite = jest.fn();
 jest.mock("../../utils/backendWake", () => ({
   wakeBackend: (): Promise<boolean> => mockWakeBackend() as Promise<boolean>,
+  awaitBackendForWrite: (): Promise<void> =>
+    mockAwaitBackendForWrite() as Promise<void>,
+  noteBackendAnswer: jest.fn(),
 }));
 
 const mockRefreshSession = jest.fn();
@@ -468,6 +472,75 @@ describe("api", () => {
     expect(mockError).not.toHaveBeenCalled();
 
     api.defaults.adapter = originalAdapter;
+  });
+
+  describe("writes on a slow or sleeping backend (#1259)", () => {
+    const timeoutError = () =>
+      new AxiosError("timeout of 30000ms exceeded", AxiosError.ECONNABORTED);
+
+    it("never sends a timed-out write again, and says it may have worked", async () => {
+      mockWakeBackend.mockResolvedValue(true);
+      const adapter = jest.fn((config: InternalAxiosRequestConfig) => {
+        const error = timeoutError();
+        error.config = config;
+        return Promise.reject(error);
+      });
+
+      await expect(
+        api.post("/auth/register", { email: "a@b.fr" }, { adapter }),
+      ).rejects.toThrow(/Vérifiez si votre demande a été prise en compte/);
+
+      expect(adapter).toHaveBeenCalledTimes(1);
+      expect(mockWakeBackend).not.toHaveBeenCalled();
+    });
+
+    it("waits for the backend before sending a write", async () => {
+      const order: string[] = [];
+      mockAwaitBackendForWrite.mockImplementation(() => {
+        order.push("awake");
+        return Promise.resolve();
+      });
+      const adapter = jest.fn((config: InternalAxiosRequestConfig) => {
+        order.push(`sent ${config.method}`);
+        return Promise.resolve({
+          data: {},
+          status: 201,
+          statusText: "Created",
+          headers: {},
+          config,
+        });
+      });
+
+      await api.post("/auth/register", {}, { adapter });
+      await api.get("/tracks", { adapter });
+
+      expect(order).toEqual(["awake", "sent post", "sent get"]);
+    });
+
+    it("still replays a read that timed out", async () => {
+      mockWakeBackend.mockResolvedValue(true);
+      const adapter = jest
+        .fn()
+        .mockImplementationOnce((config: InternalAxiosRequestConfig) => {
+          const error = timeoutError();
+          error.config = config;
+          return Promise.reject(error);
+        })
+        .mockImplementation((config: InternalAxiosRequestConfig) =>
+          Promise.resolve({
+            data: "ok",
+            status: 200,
+            statusText: "OK",
+            headers: {},
+            config,
+          }),
+        );
+
+      await expect(api.get("/tracks", { adapter })).resolves.toMatchObject({
+        data: "ok",
+      });
+      expect(adapter).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe("429 rate limiting (#585)", () => {

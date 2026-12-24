@@ -1,6 +1,6 @@
 import { isSessionChanged, SessionChangedError } from "../api/tokenStoreErrors";
 import { ERROR_MESSAGES } from "../constants/errorMessages";
-import { wakeBackend } from "./backendWake";
+import { awaitBackendForWrite, wakeBackend } from "./backendWake";
 import { createLogger } from "./logger";
 import { retry, RetryOptions } from "./retry";
 import { currentSessionGeneration, isSameSession } from "./sessionGeneration";
@@ -191,8 +191,17 @@ export async function httpRequest<T = unknown>(
     ...fetchOptions
   } = options;
 
+  const isRead = (fetchOptions.method ?? "GET").toUpperCase() === "GET";
+
   // Fonction interne pour effectuer la requête
   const performRequest = async (): Promise<T> => {
+    // Before the timer starts: a write is sent once, to a backend that is up.
+    if (!isRead) {
+      const requestedIn = currentSessionGeneration();
+      await awaitBackendForWrite();
+      if (!isSameSession(requestedIn)) throw new SessionChangedError();
+    }
+
     const controller = new AbortController();
     const timeoutId = timeout
       ? setTimeout(() => controller.abort(), timeout)
@@ -264,7 +273,9 @@ export async function httpRequest<T = unknown>(
           408,
           "Request Timeout",
           null,
-          ERROR_MESSAGES.TIMEOUT_ERROR,
+          isRead
+            ? ERROR_MESSAGES.TIMEOUT_ERROR
+            : ERROR_MESSAGES.WRITE_TIMEOUT_ERROR,
         );
 
         if (logErrors) {
@@ -334,7 +345,6 @@ export async function httpRequest<T = unknown>(
     // (services/api.ts): wait until it is ready, then replay ONCE. Reads only:
     // a write may have reached the server. Silent: the screen shows its own
     // loader. `wakeBackend` returns false at once when offline or disabled.
-    const isRead = (fetchOptions.method ?? "GET").toUpperCase() === "GET";
     const timedOut = error instanceof HttpError && error.statusCode === 408;
     if (!isRead || !timedOut || !(await wakeBackend({ silent: true }))) {
       throw error;
