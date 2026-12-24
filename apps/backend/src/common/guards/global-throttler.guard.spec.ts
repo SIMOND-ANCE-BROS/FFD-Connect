@@ -21,6 +21,7 @@ import request from "supertest";
 import { applyTrustProxy } from "../../config/trust-proxy";
 import { ThrottleByIp } from "../decorators/throttle-by-ip.decorator";
 import { GlobalThrottlerGuard } from "./global-throttler.guard";
+import { THROTTLER_OPTIONS } from "./throttler.options";
 import { ThrottlerUserGuard } from "./throttler-user.guard";
 
 const JWT_SECRET = "global-throttler-spec-secret";
@@ -152,7 +153,10 @@ describe("GlobalThrottlerGuard (HTTP)", () => {
     });
     const moduleRef = await Test.createTestingModule({
       imports: [
-        ThrottlerModule.forRoot([{ ttl: 60_000, limit: GLOBAL_LIMIT }]),
+        ThrottlerModule.forRoot({
+          ...THROTTLER_OPTIONS,
+          throttlers: [{ ttl: 60_000, limit: GLOBAL_LIMIT }],
+        }),
       ],
       controllers: [RoutesController, ClassLevelController, ClassIpController],
       providers: [
@@ -211,6 +215,10 @@ describe("GlobalThrottlerGuard (HTTP)", () => {
         .set(from("203.0.113.1"));
       expect(blocked.status).toBe(429);
       expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+      // Displayed as is by the apps: French, never the library's default.
+      expect(blocked.body.message).toBe(
+        "Trop de demandes. Réessayez dans quelques minutes.",
+      );
 
       await request(server())
         .post("/t/public")
