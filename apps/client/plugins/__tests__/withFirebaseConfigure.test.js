@@ -8,7 +8,9 @@
  */
 const { execFileSync } = require("child_process");
 const path = require("path");
-const { addFirebaseConfigure } = require("../withFirebaseConfigure");
+const withFirebaseConfigure = require("../withFirebaseConfigure");
+
+const { addFirebaseConfigure } = withFirebaseConfigure;
 
 /**
  * AppDelegate.swift of the INSTALLED Expo SDK — the file `expo prebuild` starts
@@ -58,5 +60,28 @@ describe("withFirebaseConfigure", () => {
     expect(() => addFirebaseConfigure("class AppDelegate {}\n")).toThrow(
       "cannot import FirebaseCore",
     );
+  });
+
+  describe("as the prebuild runs it", () => {
+    const runMod = (modResults) =>
+      withFirebaseConfigure({ name: "app", slug: "app" }).mods.ios.appDelegate({
+        modRequest: {},
+        modResults,
+      });
+
+    it("rewrites the AppDelegate", async () => {
+      const { modResults } = await runMod({
+        language: "swift",
+        contents: installedTemplate(),
+      });
+
+      expect(count(modResults.contents, "FirebaseApp.configure()")).toBe(1);
+    });
+
+    it("refuses an AppDelegate that is not in Swift", async () => {
+      await expect(
+        runMod({ language: "objcpp", contents: "" }),
+      ).rejects.toThrow('unsupported AppDelegate language "objcpp"');
+    });
   });
 });
