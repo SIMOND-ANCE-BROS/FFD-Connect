@@ -1,4 +1,5 @@
 import type {
+  AsyncStorage,
   PersistedClient,
   Persister,
 } from "@tanstack/react-query-persist-client";
@@ -41,6 +42,11 @@ export async function readCacheIdentity(): Promise<string> {
  */
 let cacheOwnerGeneration = currentSessionGeneration();
 
+/** Counts the purges: a snapshot taken before the last one is outdated. */
+let purgeCount = 0;
+/** `purgeCount` when each snapshot was handed to the throttled persister. */
+const snapshotPurge = new WeakMap<PersistedClient, number>();
+
 /**
  * Records that the in-memory cache was just purged (clearQueryCache): it now
  * belongs to the current identity. A purge run INSIDE an identity change (odd
@@ -50,6 +56,38 @@ let cacheOwnerGeneration = currentSessionGeneration();
 export function markQueryCachePurged(): void {
   const generation = currentSessionGeneration();
   cacheOwnerGeneration = generation % 2 === 0 ? generation : generation + 1;
+  purgeCount += 1;
+}
+
+/**
+ * Storage and serializer for the throttled persister: a write runs up to one
+ * throttle interval after its snapshot was taken, so one queued just before a
+ * purge would land after it and put the previous identity's data back on the
+ * disk (#935: account deleted from another device). Such a write is dropped.
+ *
+ * Checked in `setItem`, synchronously before the native write: between
+ * `serialize` and `setItem` a purge can still slip in. The persister never
+ * runs two writes at once, so one variable is enough to link them.
+ */
+export function purgeAwareWrites(storage: AsyncStorage<string>): {
+  storage: AsyncStorage<string>;
+  serialize: (client: PersistedClient) => string;
+} {
+  let writing: number | undefined;
+  return {
+    serialize: (client) => {
+      writing = snapshotPurge.get(client);
+      return JSON.stringify(client);
+    },
+    storage: {
+      getItem: (key) => storage.getItem(key),
+      setItem: async (key, value) => {
+        if (writing !== purgeCount) return;
+        await storage.setItem(key, value);
+      },
+      removeItem: (key) => storage.removeItem(key),
+    },
+  };
 }
 
 /**
@@ -120,9 +158,12 @@ export function identityBoundPersister(
       // written, whatever happens next.
       const generation = currentSessionGeneration();
       if (cacheOwnerGeneration !== generation) return;
+      const takenAt = purgeCount;
       const identity = await settledIdentity(generation);
       if (identity === undefined) return;
-      await inner.persistClient({ ...client, buster: identity });
+      const tagged = { ...client, buster: identity };
+      snapshotPurge.set(tagged, takenAt);
+      await inner.persistClient(tagged);
     },
     restoreClient: async () => {
       const stored = await inner.restoreClient();
