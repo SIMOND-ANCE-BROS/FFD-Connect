@@ -4,7 +4,6 @@ import { notificationsControllerSendTestNotification } from "../../../../api/gen
 import { ThemeProvider, type AppTheme } from "../../../../context/ThemeContext";
 import { ERROR_MESSAGES } from "../../../../constants/errorMessages";
 import { registerDeviceTokenForPush } from "../../services/pushRegistration";
-import { isSameSession } from "../../../../utils/sessionGeneration";
 import { TestNotificationRow } from "../TestNotificationRow";
 
 const mockGetAuthConfig = jest.fn();
@@ -15,9 +14,10 @@ jest.mock("../../../auth/context/AuthContext", () => ({
 jest.mock("../../services/pushRegistration", () => ({
   registerDeviceTokenForPush: jest.fn(),
 }));
+let mockGeneration = 2;
 jest.mock("../../../../utils/sessionGeneration", () => ({
-  currentSessionGeneration: () => 2,
-  isSameSession: jest.fn(() => true),
+  currentSessionGeneration: () => mockGeneration,
+  isSameSession: (startedIn: number) => startedIn === mockGeneration,
 }));
 jest.mock("../../../../api/generated", () => ({
   notificationsControllerSendTestNotification: jest.fn(),
@@ -44,7 +44,7 @@ describe("TestNotificationRow", () => {
     jest.clearAllMocks();
     mockGetAuthConfig.mockResolvedValue({ isLoggedIn: true });
     mockRegister.mockResolvedValue("registered");
-    (isSameSession as jest.Mock).mockReturnValue(true);
+    mockGeneration = 2;
   });
 
   it.each([
@@ -113,9 +113,21 @@ describe("TestNotificationRow", () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [{ sent: 1, failed: 1, pruned: 0 }, /Une partie seulement/],
+    [{ sent: 1, failed: 0, pruned: 1 }, /Notification envoyée/],
+  ])("tells a mixed result %j apart", async (data, message) => {
+    mockSend.mockResolvedValue({ data });
+    const { findByTestId } = await renderRow();
+
+    await fireEvent.press(await findByTestId(BUTTON));
+
+    expect(await findByTestId(OUTCOME)).toHaveTextContent(message);
+  });
+
   it("asks to wait past the limit of three per minute", async () => {
     mockSend.mockResolvedValue({
-      error: { message: "ThrottlerException: Too Many Requests" },
+      error: { message: "Trop de demandes. Réessayez dans quelques minutes." },
       response: { status: 429 },
     });
     const { findByTestId } = await renderRow();
@@ -126,7 +138,11 @@ describe("TestNotificationRow", () => {
   });
 
   it("sends nothing once the account changed", async () => {
-    (isSameSession as jest.Mock).mockReturnValue(false);
+    mockSend.mockResolvedValue({ data: { sent: 1, failed: 0, pruned: 0 } });
+    mockRegister.mockImplementation(async () => {
+      mockGeneration = 4;
+      return "registered";
+    });
     const { findByTestId, queryByTestId } = await renderRow();
 
     await fireEvent.press(await findByTestId(BUTTON));

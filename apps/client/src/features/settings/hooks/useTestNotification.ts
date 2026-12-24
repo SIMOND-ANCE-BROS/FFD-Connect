@@ -24,6 +24,9 @@ const SENT: TestNotificationOutcome = {
   message:
     "Notification envoyée. Elle doit arriver dans quelques secondes, même si vous quittez l’app.",
 };
+const PARTLY_SENT = failure(
+  "Une partie seulement de vos appareils a reçu l’envoi. Si rien n’arrive ici, fermez l’app, rouvrez-la, puis réessayez.",
+);
 const DENIED = failure(
   "Ce téléphone bloque les notifications de l’app. Autorisez-les dans les réglages du téléphone, puis réessayez.",
 );
@@ -49,7 +52,9 @@ async function sendTest(
   if (registration === "failed") return NOT_REGISTERED;
 
   const { sent, failed, pruned } = await NotificationApi.sendTest();
-  if (sent > 0) return SENT;
+  // The server does not say which device failed: it may be this one. A pruned
+  // token is only an old installation.
+  if (sent > 0) return failed > 0 ? PARTLY_SENT : SENT;
   return failed + pruned > 0 ? REFUSED : NOT_SENT;
 }
 
