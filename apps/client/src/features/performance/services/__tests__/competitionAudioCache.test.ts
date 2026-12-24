@@ -92,6 +92,19 @@ describe("cacheTrack", () => {
     expect(moveAsync).not.toHaveBeenCalled();
   });
 
+  it("reports a file the server does not have, without retrying", async () => {
+    (downloadAsync as jest.Mock).mockResolvedValue({ status: 404 });
+    await expect(cacheTrack(track)).rejects.toMatchObject({ missing: true });
+    expect(downloadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not take a server or network failure for a missing file", async () => {
+    (downloadAsync as jest.Mock).mockResolvedValue({ status: 503 });
+    await expect(cacheTrack(track)).rejects.toMatchObject({ missing: false });
+    (downloadAsync as jest.Mock).mockRejectedValue(new Error("network"));
+    await expect(cacheTrack(track)).rejects.toMatchObject({ missing: false });
+  });
+
   it("rejects a track without url", async () => {
     await expect(cacheTrack({ ...track, url: "" })).rejects.toBeInstanceOf(
       TrackDownloadError,
