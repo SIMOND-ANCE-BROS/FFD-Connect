@@ -113,6 +113,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: pnpm
       - name: Simulator
         run: |
           set -euo pipefail
@@ -132,6 +133,7 @@ jobs:
       - name: Backend
         run: |
           set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
           brew install postgresql@15 redis ffmpeg > "$RUNNER_TEMP/brew.log" 2>&1 || { tail -30 "$RUNNER_TEMP/brew.log"; exit 1; }
           brew services start postgresql@15; brew services start redis
           export PATH="$(brew --prefix postgresql@15)/bin:$PATH"
@@ -155,6 +157,7 @@ jobs:
           echo "JAVA_HOME=${JAVA_HOME_21_arm64:-${JAVA_HOME_17_arm64:-$JAVA_HOME}}" >> "$GITHUB_ENV"
       - name: Journeys
         run: |
+          set +e
           set -uo pipefail
           xcrun simctl bootstatus "$UDID" -b > /dev/null
           tar xzf sim-app.tgz -C "$RUNNER_TEMP"
@@ -181,6 +184,8 @@ jobs:
           fi
           xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'eventMessage CONTAINS "Terminating app" OR eventMessage CONTAINS "Unhandled JS"' > "$OUT/crash.log" || true
           cp ~/Library/Logs/DiagnosticReports/FFD*.ips "$OUT/" 2>/dev/null || true
+          mkdir -p "$OUT/shots"
+          find "$OUT" "$HOME/.maestro/tests" -name '*.png' -not -path '*/shots/*' -exec cp -n {} "$OUT/shots/" ';' 2>/dev/null
           find "$OUT" -name '*.png' -exec sips -Z 1100 {} > /dev/null 2>&1 \;
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -188,3 +193,4 @@ jobs:
           name: ios-journeys
           path: ${{ runner.temp }}/out
           if-no-files-found: ignore
+          include-hidden-files: true
