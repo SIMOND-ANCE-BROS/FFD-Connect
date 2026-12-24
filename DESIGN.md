@@ -102,6 +102,10 @@ Primary = `ffdCyan`, not `ffdBlue` — the deep blue is unreadable on dark surfa
 
 **Don't** use `xl` everywhere. Bubbly = AI slop.
 
+### Public site shapes
+
+The home page of `apps/landing` takes its shapes from the app logo: a **head** (disc) and a **ribbon** that ends in a point. Buttons and cards round three corners and keep one sharp, at the top right (`--lead`) or the top left (`--follow`); two cards side by side point at each other. Diagrams join heads with ribbons. Styles in `apps/landing/src/home.css`, for the home page only.
+
 ## Elevation
 
 4 levels. Use the `elevation[N]` token, never inline shadow.

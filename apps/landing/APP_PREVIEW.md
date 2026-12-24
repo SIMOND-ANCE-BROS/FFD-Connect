@@ -46,7 +46,6 @@ The demo's WDSF invitation explains the feature without importing a real licence
 ## Assets
 
 - `public/app-logo.png`: user's previously generated 512 × 512 app icon.
-- `public/app-presentation.png`: user's previously generated 1024 × 500 image.
 - `public/license-source-logo.png`: original `apps/client/src/assets/logo.png`
   from the pinned upstream commit, used within the licence card.
 
@@ -57,8 +56,8 @@ commit `70036b30f98327f30c90ebf57edd8f7eb01d564c`: `CompetitionDetailScreen`,
 `CompetitionInfoCard` and `CompetitionProgramSection`. Dates, venues, schedule
 and organizer are fixtures. There is no real registration or live data. Maps
 and external documents are not simulated. Returning preserves filters and
-restores focus to the selected card. On mobile, the preview precedes its
-explanatory copy. Other screens use the pinned reference above; this is not
+restores focus to the selected card. On mobile, a short explanation and one
+thing to try precede the preview. Other screens use the pinned reference above; this is not
 a promise of pixel parity with later mobile releases.
 
 ## Guided examples (9 October 2026)
@@ -70,5 +69,5 @@ registration mode, now stated in the example. Other screen styling retains the
 pinned references above. User guides reuse this exact component on demand; they
 are not screenshots and do not establish native pixel parity.
 
-The landing provides three concrete tasks per module. Resetting a guide example
+The landing provides one thing to try per module. Resetting a guide example
 clears its local demo state. No authenticated requests or analytics are added.
