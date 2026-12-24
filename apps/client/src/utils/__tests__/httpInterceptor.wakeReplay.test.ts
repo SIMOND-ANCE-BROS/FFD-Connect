@@ -3,7 +3,10 @@ import { wakeBackend } from "../backendWake";
 import { HttpError, httpGet, httpPost } from "../httpInterceptor";
 import { isSameSession } from "../sessionGeneration";
 
-jest.mock("../backendWake", () => ({ wakeBackend: jest.fn() }));
+jest.mock("../backendWake", () => ({
+  wakeBackend: jest.fn(),
+  awaitBackendForWrite: jest.fn(() => Promise.resolve()),
+}));
 jest.mock("../sessionGeneration", () => ({
   currentSessionGeneration: () => 2,
   isSameSession: jest.fn(),

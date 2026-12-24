@@ -29,6 +29,8 @@ jest.mock("../../utils/logger", () => ({
 const mockWakeBackend = jest.fn<Promise<boolean>, []>();
 jest.mock("../../utils/backendWake", () => ({
   wakeBackend: () => mockWakeBackend(),
+  awaitBackendForWrite: () => Promise.resolve(),
+  noteBackendAnswer: jest.fn(),
 }));
 
 const mockRefreshSession = jest.fn<Promise<string | null>, []>();
