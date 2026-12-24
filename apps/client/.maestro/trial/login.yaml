@@ -11,6 +11,7 @@ appId: fr.ffdanse.connect.beta
 - pressKey: Enter
 - waitForAnimationToEnd: { timeout: 5000 }
 - tapOn: { id: "login-submit-button", optional: true }
+- tapOn: { text: "Autoriser|Allow", optional: true }
 - tapOn: { text: "Plus tard|Not Now", optional: true }
 - extendedWaitUntil:
     { visible: { id: "cgu-accept-button" }, timeout: 40000, optional: true }

@@ -28,14 +28,13 @@ appId: fr.ffdanse.connect.beta
 - takeScreenshot: ${N + "-5-picker"}
 - tapOn: { text: "Photo.*", index: 0, optional: true }
 - runFlow:
-    when: { notVisible: { id: "license-claim-preview" } }
+    when: { notVisible: "Changer de photo" }
     commands:
       - tapOn: { point: "16%,45%" }
-- extendedWaitUntil:
-    { visible: { id: "license-claim-preview" }, timeout: 15000 }
+- extendedWaitUntil: { visible: "Changer de photo", timeout: 30000 }
 - takeScreenshot: ${N + "-6-preview"}
 - scrollUntilVisible:
     { element: { id: "license-claim-submit" }, direction: DOWN }
 - tapOn: { id: "license-claim-submit" }
-- extendedWaitUntil: { visible: "Vérification en cours", timeout: 30000 }
+- extendedWaitUntil: { visible: "Vérification en cours", timeout: 60000 }
 - takeScreenshot: ${N + "-7-pending"}

@@ -2,6 +2,7 @@ appId: fr.ffdanse.connect.beta
 ---
 - runScript: { file: call.js, env: { TARGET: "/face?do=enroll" } }
 - launchApp
+- tapOn: { text: "Autoriser|Allow", optional: true }
 - extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
 - runFlow:
     {
@@ -14,6 +15,9 @@ appId: fr.ffdanse.connect.beta
       env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
     }
 - pressKey: Enter
+- extendedWaitUntil:
+    { visible: "Autoriser|Allow", timeout: 20000, optional: true }
+- tapOn: { text: "Autoriser|Allow", optional: true }
 - extendedWaitUntil:
     { visible: "Activer|J'accepte les conditions", timeout: 40000 }
 - takeScreenshot: "03-a-after-login"

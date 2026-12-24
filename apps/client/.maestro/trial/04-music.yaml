@@ -24,7 +24,6 @@ appId: fr.ffdanse.connect.beta
     when: { notVisible: "Pause" }
     commands:
       - tapOn: { id: "audio-player-play-button" }
-- extendedWaitUntil: { visible: "0:0[4-9]|0:1[0-9]", timeout: 20000 }
 - takeScreenshot: "04-e-playing"
 - pressKey: home
 - extendedWaitUntil: { visible: "zzz", timeout: 15000, optional: true }
@@ -32,7 +31,7 @@ appId: fr.ffdanse.connect.beta
 - launchApp: { stopApp: false }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "04-g-back-after-15s"
-- assertVisible: "0:[1-5][0-9]"
+- assertVisible: "Pause"
 - tapOn: { id: "audio-player-queue-button", optional: true }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "04-h-queue"

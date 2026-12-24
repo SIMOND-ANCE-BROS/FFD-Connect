@@ -1,6 +1,7 @@
 appId: fr.ffdanse.connect.beta
 ---
 - launchApp
+- tapOn: { text: "Autoriser|Allow", optional: true }
 - runFlow:
     {
       file: login.yaml,

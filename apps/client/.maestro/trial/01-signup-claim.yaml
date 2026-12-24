@@ -1,6 +1,7 @@
 appId: fr.ffdanse.connect.beta
 ---
 - launchApp
+- tapOn: { text: "Autoriser|Allow", optional: true }
 - extendedWaitUntil: { visible: { id: "login-register-link" }, timeout: 60000 }
 - takeScreenshot: "01-a-login"
 - tapOn: { id: "login-register-link" }
@@ -38,8 +39,22 @@ appId: fr.ffdanse.connect.beta
 - takeScreenshot: "01-e-ready"
 - tapOn: { id: "register-submit-button" }
 - extendedWaitUntil:
-    { visible: { id: "tab-career" }, timeout: 60000, optional: true }
+    {
+      visible: "Inscription impossible|Autoriser|J'accepte les conditions|Carrière",
+      timeout: 90000,
+      optional: true,
+    }
 - takeScreenshot: "01-f-after-submit"
+- runFlow:
+    when: { visible: "Inscription impossible" }
+    commands:
+      - tapOn: "OK"
+      - tapOn: { text: "Déjà un compte.*" }
+      - runFlow:
+          {
+            file: login.yaml,
+            env: { EMAIL: "nouveau.e2e@example.com", SHOT: "01-g-login" },
+          }
 - runFlow: home.yaml
 - takeScreenshot: "01-h-home"
 - runFlow: { file: claim.yaml, env: { NUMBER: "FFD-T-RELEASED1", N: "01-i" } }

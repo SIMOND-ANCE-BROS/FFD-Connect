@@ -21,7 +21,7 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { id: "performance-dance-order-latin-samba-down", optional: true }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "05-c-samba-second"
-- swipe: { start: "8%,50%", end: "8%,68%", duration: 1500, optional: true }
+- swipe: { start: "11%,28%", end: "11%,42%", duration: 1500, optional: true }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "05-d-after-drag"
 - scrollUntilVisible:
@@ -39,6 +39,12 @@ appId: fr.ffdanse.connect.beta
     }
 - pressKey: Enter
 - takeScreenshot: "05-e-duration"
+- scrollUntilVisible:
+    {
+      element: { id: "performance-setup-start-button" },
+      direction: DOWN,
+      timeout: 40000,
+    }
 - tapOn: { id: "performance-setup-start-button" }
 - waitForAnimationToEnd: { timeout: 6000 }
 - takeScreenshot: "05-f-started"

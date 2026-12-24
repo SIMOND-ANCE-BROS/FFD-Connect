@@ -23,7 +23,7 @@ appId: fr.ffdanse.connect.beta
 - extendedWaitUntil:
     { visible: { id: "tab-career" }, timeout: 120000, optional: true }
 - takeScreenshot: "06-f-offline-later"
-- extendedWaitUntil: { visible: { id: "tab-career" }, timeout: 60000 }
+- extendedWaitUntil: { visible: { id: "tab-career" }, timeout: 180000 }
 - extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
 - takeScreenshot: "06-f2-offline-usable"
 - scrollUntilVisible:

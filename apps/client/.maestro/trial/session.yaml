@@ -2,6 +2,7 @@ appId: fr.ffdanse.connect.beta
 ---
 - stopApp
 - launchApp
+- tapOn: { text: "Autoriser|Allow", optional: true }
 - extendedWaitUntil:
     { visible: { id: "tab-career" }, timeout: 15000, optional: true }
 - runFlow:
