@@ -2,7 +2,7 @@
  * Point d'entrée web : imports explicites des versions .web
  * Garantit qu'aucun module mobile-only (TrackPlayer, expo-camera) n'est chargé
  */
-import React from "react";
+import React, { useEffect } from "react";
 import { Dimensions, LogBox, StatusBar, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -22,6 +22,8 @@ import { TrackProvider } from "./src/features/player/context/TrackContext";
 import { TrackService } from "./src/features/player/services/TrackService";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { PersistedQueryClientProvider } from "./src/services/queryClient";
+import { watchCapabilities } from "./src/stores/capability.store";
+import { initClubLogo, watchClubLogo } from "./src/stores/club.store";
 
 if (__DEV__) {
   LogBox.ignoreLogs([
@@ -59,6 +61,18 @@ const ThemedAppContent = () => {
 };
 
 function App(): React.JSX.Element {
+  // Same as App.tsx: club logo and screens of the account's disciplines
+  // (#1026), reloaded at every identity switch.
+  useEffect(() => {
+    void initClubLogo();
+    const stopWatchingClubLogo = watchClubLogo();
+    const stopWatchingCapabilities = watchCapabilities();
+    return () => {
+      stopWatchingClubLogo();
+      stopWatchingCapabilities();
+    };
+  }, []);
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider initialMetrics={getWebInitialMetrics()}>
