@@ -4,6 +4,7 @@ import {
   Alert,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +13,7 @@ import {
 } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { useTheme } from "../../../context/ThemeContext";
 import { AuthService } from "../../auth/services/AuthService";
 
@@ -134,246 +136,252 @@ export const ChangePasswordModal = ({
           accessibilityLabel="Fermer"
           accessibilityHint="Ferme la fenêtre de changement de mot de passe"
         />
-        <View
-          testID="change-password-card"
-          style={[styles.modal, { backgroundColor: currentTheme.surface }]}
-        >
-          <View style={styles.header}>
-            <AppText
-              variant="h2"
-              color={currentTheme.text}
-              accessibilityRole="header"
-            >
-              Changer le mot de passe
-            </AppText>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Fermer"
-              accessibilityHint="Ferme la fenêtre de changement de mot de passe"
-              onPress={handleClose}
-              hitSlop={6}
-              style={styles.closeButton}
-            >
-              <Text
-                style={[
-                  styles.closeButtonText,
-                  { color: currentTheme.textSecondary },
-                ]}
+        <DialogKeyboardView>
+          <View
+            testID="change-password-card"
+            style={[styles.modal, { backgroundColor: currentTheme.surface }]}
+          >
+            <View style={styles.header}>
+              <AppText
+                variant="h2"
+                color={currentTheme.text}
+                accessibilityRole="header"
               >
-                ✕
-              </Text>
-            </TouchableOpacity>
+                Changer le mot de passe
+              </AppText>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Fermer"
+                accessibilityHint="Ferme la fenêtre de changement de mot de passe"
+                onPress={handleClose}
+                hitSlop={6}
+                style={styles.closeButton}
+              >
+                <Text
+                  style={[
+                    styles.closeButtonText,
+                    { color: currentTheme.textSecondary },
+                  ]}
+                >
+                  ✕
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+            >
+              {/* Bulleted caption read as one sentence (no "puce" × 5). */}
+              {/* eslint-disable-next-line react-native-a11y/has-accessibility-hint -- static content, no action to hint */}
+              <View
+                accessible
+                accessibilityLabel="Le mot de passe doit contenir : au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial"
+              >
+                <Text
+                  style={[
+                    styles.policyText,
+                    { color: currentTheme.textSecondary },
+                  ]}
+                >
+                  Le mot de passe doit contenir :
+                </Text>
+                <View style={styles.policyList}>
+                  <Text
+                    style={[
+                      styles.policyItem,
+                      { color: currentTheme.textSecondary },
+                    ]}
+                  >
+                    • Au moins 8 caractères
+                  </Text>
+                  <Text
+                    style={[
+                      styles.policyItem,
+                      { color: currentTheme.textSecondary },
+                    ]}
+                  >
+                    • Au moins une majuscule
+                  </Text>
+                  <Text
+                    style={[
+                      styles.policyItem,
+                      { color: currentTheme.textSecondary },
+                    ]}
+                  >
+                    • Au moins une minuscule
+                  </Text>
+                  <Text
+                    style={[
+                      styles.policyItem,
+                      { color: currentTheme.textSecondary },
+                    ]}
+                  >
+                    • Au moins un chiffre
+                  </Text>
+                  <Text
+                    style={[
+                      styles.policyItem,
+                      { color: currentTheme.textSecondary },
+                    ]}
+                  >
+                    • Au moins un caractère spécial
+                  </Text>
+                </View>
+              </View>
+
+              {/* Current Password */}
+              <View style={styles.inputContainer}>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    { borderColor: currentTheme.border },
+                  ]}
+                >
+                  <Lock
+                    size={20}
+                    color={currentTheme.textSecondary}
+                    style={styles.icon}
+                  />
+                  <TextInput
+                    accessibilityLabel="Mot de passe actuel"
+                    accessibilityHint="Saisissez votre mot de passe actuel"
+                    style={[styles.input, { color: currentTheme.text }]}
+                    placeholder="Mot de passe actuel"
+                    placeholderTextColor={currentTheme.textSecondary}
+                    value={currentPassword}
+                    onChangeText={setCurrentPassword}
+                    secureTextEntry={!showCurrentPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showCurrentPassword
+                        ? "Masquer le mot de passe actuel"
+                        : "Afficher le mot de passe actuel"
+                    }
+                    accessibilityHint="Bascule l'affichage du mot de passe en clair"
+                    hitSlop={12}
+                    onPress={() => setShowCurrentPassword(!showCurrentPassword)}
+                    style={styles.eyeButton}
+                  >
+                    {showCurrentPassword ? (
+                      <EyeOff size={20} color={currentTheme.textSecondary} />
+                    ) : (
+                      <Eye size={20} color={currentTheme.textSecondary} />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* New Password */}
+              <View style={styles.inputContainer}>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    { borderColor: currentTheme.border },
+                  ]}
+                >
+                  <Lock
+                    size={20}
+                    color={currentTheme.textSecondary}
+                    style={styles.icon}
+                  />
+                  <TextInput
+                    accessibilityLabel="Nouveau mot de passe"
+                    accessibilityHint="Saisissez votre nouveau mot de passe"
+                    style={[styles.input, { color: currentTheme.text }]}
+                    placeholder="Nouveau mot de passe"
+                    placeholderTextColor={currentTheme.textSecondary}
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    secureTextEntry={!showNewPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showNewPassword
+                        ? "Masquer le nouveau mot de passe"
+                        : "Afficher le nouveau mot de passe"
+                    }
+                    accessibilityHint="Bascule l'affichage du mot de passe en clair"
+                    hitSlop={12}
+                    onPress={() => setShowNewPassword(!showNewPassword)}
+                    style={styles.eyeButton}
+                  >
+                    {showNewPassword ? (
+                      <EyeOff size={20} color={currentTheme.textSecondary} />
+                    ) : (
+                      <Eye size={20} color={currentTheme.textSecondary} />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Confirm Password */}
+              <View style={styles.inputContainer}>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    { borderColor: currentTheme.border },
+                  ]}
+                >
+                  <Lock
+                    size={20}
+                    color={currentTheme.textSecondary}
+                    style={styles.icon}
+                  />
+                  <TextInput
+                    accessibilityLabel="Confirmer le nouveau mot de passe"
+                    accessibilityHint="Confirmez votre nouveau mot de passe"
+                    style={[styles.input, { color: currentTheme.text }]}
+                    placeholder="Confirmer le nouveau mot de passe"
+                    placeholderTextColor={currentTheme.textSecondary}
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry={!showConfirmPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showConfirmPassword
+                        ? "Masquer la confirmation"
+                        : "Afficher la confirmation"
+                    }
+                    accessibilityHint="Bascule l'affichage du mot de passe en clair"
+                    hitSlop={12}
+                    onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                    style={styles.eyeButton}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff size={20} color={currentTheme.textSecondary} />
+                    ) : (
+                      <Eye size={20} color={currentTheme.textSecondary} />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={styles.buttonContainer}>
+                <AppButton
+                  title="Changer le mot de passe"
+                  onPress={() => {
+                    handleSubmit().catch(() => {});
+                  }}
+                  loading={loading}
+                  style={styles.submitButton}
+                />
+              </View>
+            </ScrollView>
           </View>
-
-          <View style={styles.content}>
-            {/* Bulleted caption read as one sentence (no "puce" × 5). */}
-            {/* eslint-disable-next-line react-native-a11y/has-accessibility-hint -- static content, no action to hint */}
-            <View
-              accessible
-              accessibilityLabel="Le mot de passe doit contenir : au moins 8 caractères, une majuscule, une minuscule, un chiffre et un caractère spécial"
-            >
-              <Text
-                style={[
-                  styles.policyText,
-                  { color: currentTheme.textSecondary },
-                ]}
-              >
-                Le mot de passe doit contenir :
-              </Text>
-              <View style={styles.policyList}>
-                <Text
-                  style={[
-                    styles.policyItem,
-                    { color: currentTheme.textSecondary },
-                  ]}
-                >
-                  • Au moins 8 caractères
-                </Text>
-                <Text
-                  style={[
-                    styles.policyItem,
-                    { color: currentTheme.textSecondary },
-                  ]}
-                >
-                  • Au moins une majuscule
-                </Text>
-                <Text
-                  style={[
-                    styles.policyItem,
-                    { color: currentTheme.textSecondary },
-                  ]}
-                >
-                  • Au moins une minuscule
-                </Text>
-                <Text
-                  style={[
-                    styles.policyItem,
-                    { color: currentTheme.textSecondary },
-                  ]}
-                >
-                  • Au moins un chiffre
-                </Text>
-                <Text
-                  style={[
-                    styles.policyItem,
-                    { color: currentTheme.textSecondary },
-                  ]}
-                >
-                  • Au moins un caractère spécial
-                </Text>
-              </View>
-            </View>
-
-            {/* Current Password */}
-            <View style={styles.inputContainer}>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  { borderColor: currentTheme.border },
-                ]}
-              >
-                <Lock
-                  size={20}
-                  color={currentTheme.textSecondary}
-                  style={styles.icon}
-                />
-                <TextInput
-                  accessibilityLabel="Mot de passe actuel"
-                  accessibilityHint="Saisissez votre mot de passe actuel"
-                  style={[styles.input, { color: currentTheme.text }]}
-                  placeholder="Mot de passe actuel"
-                  placeholderTextColor={currentTheme.textSecondary}
-                  value={currentPassword}
-                  onChangeText={setCurrentPassword}
-                  secureTextEntry={!showCurrentPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showCurrentPassword
-                      ? "Masquer le mot de passe actuel"
-                      : "Afficher le mot de passe actuel"
-                  }
-                  accessibilityHint="Bascule l'affichage du mot de passe en clair"
-                  hitSlop={12}
-                  onPress={() => setShowCurrentPassword(!showCurrentPassword)}
-                  style={styles.eyeButton}
-                >
-                  {showCurrentPassword ? (
-                    <EyeOff size={20} color={currentTheme.textSecondary} />
-                  ) : (
-                    <Eye size={20} color={currentTheme.textSecondary} />
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* New Password */}
-            <View style={styles.inputContainer}>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  { borderColor: currentTheme.border },
-                ]}
-              >
-                <Lock
-                  size={20}
-                  color={currentTheme.textSecondary}
-                  style={styles.icon}
-                />
-                <TextInput
-                  accessibilityLabel="Nouveau mot de passe"
-                  accessibilityHint="Saisissez votre nouveau mot de passe"
-                  style={[styles.input, { color: currentTheme.text }]}
-                  placeholder="Nouveau mot de passe"
-                  placeholderTextColor={currentTheme.textSecondary}
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                  secureTextEntry={!showNewPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showNewPassword
-                      ? "Masquer le nouveau mot de passe"
-                      : "Afficher le nouveau mot de passe"
-                  }
-                  accessibilityHint="Bascule l'affichage du mot de passe en clair"
-                  hitSlop={12}
-                  onPress={() => setShowNewPassword(!showNewPassword)}
-                  style={styles.eyeButton}
-                >
-                  {showNewPassword ? (
-                    <EyeOff size={20} color={currentTheme.textSecondary} />
-                  ) : (
-                    <Eye size={20} color={currentTheme.textSecondary} />
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Confirm Password */}
-            <View style={styles.inputContainer}>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  { borderColor: currentTheme.border },
-                ]}
-              >
-                <Lock
-                  size={20}
-                  color={currentTheme.textSecondary}
-                  style={styles.icon}
-                />
-                <TextInput
-                  accessibilityLabel="Confirmer le nouveau mot de passe"
-                  accessibilityHint="Confirmez votre nouveau mot de passe"
-                  style={[styles.input, { color: currentTheme.text }]}
-                  placeholder="Confirmer le nouveau mot de passe"
-                  placeholderTextColor={currentTheme.textSecondary}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  secureTextEntry={!showConfirmPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showConfirmPassword
-                      ? "Masquer la confirmation"
-                      : "Afficher la confirmation"
-                  }
-                  accessibilityHint="Bascule l'affichage du mot de passe en clair"
-                  hitSlop={12}
-                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                  style={styles.eyeButton}
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff size={20} color={currentTheme.textSecondary} />
-                  ) : (
-                    <Eye size={20} color={currentTheme.textSecondary} />
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={styles.buttonContainer}>
-              <AppButton
-                title="Changer le mot de passe"
-                onPress={() => {
-                  handleSubmit().catch(() => {});
-                }}
-                loading={loading}
-                style={styles.submitButton}
-              />
-            </View>
-          </View>
-        </View>
+        </DialogKeyboardView>
       </View>
     </Modal>
   );
@@ -390,6 +398,8 @@ const styles = StyleSheet.create({
   modal: {
     width: "100%",
     maxWidth: 400,
+    // Small screen or open keyboard: the fields scroll under the header.
+    maxHeight: "100%",
     borderRadius: 16,
     padding: 20,
   },
@@ -409,6 +419,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: "300",
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   content: {
     gap: 16,
   },

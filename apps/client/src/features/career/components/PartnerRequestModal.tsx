@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { Modal, StyleSheet, TextInput, View } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import type { AppTheme } from "../../../context/ThemeContext";
 import type { PartnerRequestCreatedDto } from "../../../services/api/partner-request-api";
 import { announce } from "../../../utils/announce";
@@ -84,110 +85,115 @@ export function PartnerRequestModal({
       onRequestClose={close}
     >
       <View style={styles.overlay}>
-        <View
-          style={[styles.box, { backgroundColor: theme.surface }]}
-          accessibilityViewIsModal
-          onAccessibilityEscape={close}
-        >
-          {sent ? (
-            <>
-              <AppText
-                variant="h3"
-                accessibilityRole="header"
-                style={[styles.mb8, { color: theme.text }]}
-              >
-                {PARTNER_REQUEST_FORM_COPY.SENT_TITLE}
-              </AppText>
-              <AppText
-                variant="body"
-                testID="partner-request-sent-number"
-                style={[styles.mb8, { color: theme.text }]}
-              >
-                {`Numéro de licence : ${sent.partnerLicenseNumber}`}
-              </AppText>
-              <AppText variant="caption" style={{ color: theme.textSecondary }}>
-                {PARTNER_REQUEST_FORM_COPY.SENT_MESSAGE}
-              </AppText>
-              <View style={styles.actions}>
-                <AppButton
-                  title="Fermer"
-                  onPress={close}
-                  testID="partner-request-close"
-                />
-              </View>
-            </>
-          ) : (
-            <>
-              <AppText
-                variant="h3"
-                accessibilityRole="header"
-                style={[styles.mb8, { color: theme.text }]}
-              >
-                {PARTNER_REQUEST_FORM_COPY.TITLE}
-              </AppText>
-              <AppText
-                variant="caption"
-                style={[styles.mb16, { color: theme.textSecondary }]}
-              >
-                {PARTNER_REQUEST_FORM_COPY.EXPLANATION}
-              </AppText>
-              <TextInput
-                testID="partner-request-license-input"
-                value={licenseNumber}
-                onChangeText={(text) => {
-                  setLicenseNumber(text);
-                  if (error) setError(null);
-                }}
-                placeholder={PARTNER_REQUEST_FORM_COPY.INPUT_LABEL}
-                placeholderTextColor={theme.textSecondary}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="off"
-                maxLength={32}
-                returnKeyType="send"
-                onSubmitEditing={() => {
-                  submit().catch(() => {});
-                }}
-                style={[
-                  styles.input,
-                  {
-                    borderColor: error ? theme.dangerText : theme.border,
-                    color: theme.text,
-                  },
-                ]}
-                accessibilityLabel={PARTNER_REQUEST_FORM_COPY.INPUT_LABEL}
-                accessibilityHint="Numéro exact, tel qu'il figure sur sa licence"
-              />
-              {error ? (
+        <DialogKeyboardView>
+          <View
+            style={[styles.box, { backgroundColor: theme.surface }]}
+            accessibilityViewIsModal
+            onAccessibilityEscape={close}
+          >
+            {sent ? (
+              <>
+                <AppText
+                  variant="h3"
+                  accessibilityRole="header"
+                  style={[styles.mb8, { color: theme.text }]}
+                >
+                  {PARTNER_REQUEST_FORM_COPY.SENT_TITLE}
+                </AppText>
+                <AppText
+                  variant="body"
+                  testID="partner-request-sent-number"
+                  style={[styles.mb8, { color: theme.text }]}
+                >
+                  {`Numéro de licence : ${sent.partnerLicenseNumber}`}
+                </AppText>
                 <AppText
                   variant="caption"
-                  testID="partner-request-error"
-                  accessibilityLiveRegion="polite"
-                  style={[styles.mt8, { color: theme.dangerText }]}
+                  style={{ color: theme.textSecondary }}
                 >
-                  {error}
+                  {PARTNER_REQUEST_FORM_COPY.SENT_MESSAGE}
                 </AppText>
-              ) : null}
-              <View style={styles.actions}>
-                <AppButton
-                  variant="secondary"
-                  title="Annuler"
-                  onPress={close}
-                />
-                <AppButton
-                  title={PARTNER_REQUEST_FORM_COPY.SUBMIT}
-                  testID="partner-request-submit"
-                  loading={submitting}
-                  disabled={!licenseNumber.trim() || submitting}
-                  onPress={() => {
+                <View style={styles.actions}>
+                  <AppButton
+                    title="Fermer"
+                    onPress={close}
+                    testID="partner-request-close"
+                  />
+                </View>
+              </>
+            ) : (
+              <>
+                <AppText
+                  variant="h3"
+                  accessibilityRole="header"
+                  style={[styles.mb8, { color: theme.text }]}
+                >
+                  {PARTNER_REQUEST_FORM_COPY.TITLE}
+                </AppText>
+                <AppText
+                  variant="caption"
+                  style={[styles.mb16, { color: theme.textSecondary }]}
+                >
+                  {PARTNER_REQUEST_FORM_COPY.EXPLANATION}
+                </AppText>
+                <TextInput
+                  testID="partner-request-license-input"
+                  value={licenseNumber}
+                  onChangeText={(text) => {
+                    setLicenseNumber(text);
+                    if (error) setError(null);
+                  }}
+                  placeholder={PARTNER_REQUEST_FORM_COPY.INPUT_LABEL}
+                  placeholderTextColor={theme.textSecondary}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="off"
+                  maxLength={32}
+                  returnKeyType="send"
+                  onSubmitEditing={() => {
                     submit().catch(() => {});
                   }}
-                  accessibilityHint="Envoie la demande à votre partenaire"
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: error ? theme.dangerText : theme.border,
+                      color: theme.text,
+                    },
+                  ]}
+                  accessibilityLabel={PARTNER_REQUEST_FORM_COPY.INPUT_LABEL}
+                  accessibilityHint="Numéro exact, tel qu'il figure sur sa licence"
                 />
-              </View>
-            </>
-          )}
-        </View>
+                {error ? (
+                  <AppText
+                    variant="caption"
+                    testID="partner-request-error"
+                    accessibilityLiveRegion="polite"
+                    style={[styles.mt8, { color: theme.dangerText }]}
+                  >
+                    {error}
+                  </AppText>
+                ) : null}
+                <View style={styles.actions}>
+                  <AppButton
+                    variant="secondary"
+                    title="Annuler"
+                    onPress={close}
+                  />
+                  <AppButton
+                    title={PARTNER_REQUEST_FORM_COPY.SUBMIT}
+                    testID="partner-request-submit"
+                    loading={submitting}
+                    disabled={!licenseNumber.trim() || submitting}
+                    onPress={() => {
+                      submit().catch(() => {});
+                    }}
+                    accessibilityHint="Envoie la demande à votre partenaire"
+                  />
+                </View>
+              </>
+            )}
+          </View>
+        </DialogKeyboardView>
       </View>
     </Modal>
   );

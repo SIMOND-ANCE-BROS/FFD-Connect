@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
+import { DialogKeyboardView } from "../../../../components/DialogKeyboardView";
 import type { CurrentPartner } from "../../../career/hooks/useCurrentPartner";
 
 /** From this text size on, the buttons stack instead of sharing a row. */
@@ -127,98 +128,100 @@ export function PartnerInputModal({
           accessibilityLabel="Fermer"
           accessibilityHint="Ferme la saisie du partenaire"
         />
-        <View
-          testID="partner-input-card"
-          style={[partnerModalStyles.box, { backgroundColor: theme.surface }]}
-        >
-          <ScrollView
-            style={partnerModalStyles.scroll}
-            keyboardShouldPersistTaps="handled"
+        <DialogKeyboardView>
+          <View
+            testID="partner-input-card"
+            style={[partnerModalStyles.box, { backgroundColor: theme.surface }]}
           >
-            <AppText
-              variant="h3"
-              color={theme.text}
-              style={partnerModalStyles.title}
+            <ScrollView
+              style={partnerModalStyles.scroll}
+              keyboardShouldPersistTaps="handled"
             >
-              Inscription en couple
-            </AppText>
-            <AppText
-              variant="caption"
-              color={theme.textSecondary}
-              style={partnerModalStyles.subtitle}
-            >
-              {eventLabel}
-            </AppText>
-            {showNoPartner && (
-              <View
-                testID="partner-input-no-partner"
+              <AppText
+                variant="h3"
+                color={theme.text}
+                style={partnerModalStyles.title}
+              >
+                Inscription en couple
+              </AppText>
+              <AppText
+                variant="caption"
+                color={theme.textSecondary}
+                style={partnerModalStyles.subtitle}
+              >
+                {eventLabel}
+              </AppText>
+              {showNoPartner && (
+                <View
+                  testID="partner-input-no-partner"
+                  style={[
+                    partnerModalStyles.notice,
+                    {
+                      // ~8% tint of the primary colour, like BetaNotice.
+                      backgroundColor: `${theme.primary}14`,
+                      borderColor: `${theme.primary}40`,
+                    },
+                  ]}
+                >
+                  {/* Title + message = one screen-reader stop; the button
+                  stays a separate, focusable control. */}
+                  <View accessible accessibilityRole="text">
+                    <AppText variant="body" weight="600" color={theme.text}>
+                      {NO_PARTNER_COPY.TITLE}
+                    </AppText>
+                    <AppText variant="caption" color={theme.textSecondary}>
+                      {NO_PARTNER_COPY.MESSAGE}
+                    </AppText>
+                  </View>
+                  {onManagePartner && (
+                    <AppButton
+                      testID="partner-input-manage"
+                      title={NO_PARTNER_COPY.ACTION}
+                      variant="outline"
+                      size="compact"
+                      onPress={onManagePartner}
+                      accessibilityHint={NO_PARTNER_COPY.ACTION_HINT}
+                      style={partnerModalStyles.noticeAction}
+                    />
+                  )}
+                </View>
+              )}
+              <TextInput
+                placeholder="Nom du partenaire"
+                placeholderTextColor={theme.textSecondary}
+                value={partnerName}
+                onChangeText={setPartnerName}
                 style={[
-                  partnerModalStyles.notice,
-                  {
-                    // ~8% tint of the primary colour, like BetaNotice.
-                    backgroundColor: `${theme.primary}14`,
-                    borderColor: `${theme.primary}40`,
-                  },
+                  partnerModalStyles.input,
+                  { color: theme.text, borderColor: theme.border },
+                ]}
+                accessibilityLabel="Nom du partenaire"
+                accessibilityHint="Saisissez le nom de votre partenaire de danse"
+              />
+              <View
+                testID="partner-input-buttons"
+                style={[
+                  partnerModalStyles.buttons,
+                  stackButtons && partnerModalStyles.buttonsStacked,
                 ]}
               >
-                {/* Title + message = one screen-reader stop; the button
-                  stays a separate, focusable control. */}
-                <View accessible accessibilityRole="text">
-                  <AppText variant="body" weight="600" color={theme.text}>
-                    {NO_PARTNER_COPY.TITLE}
-                  </AppText>
-                  <AppText variant="caption" color={theme.textSecondary}>
-                    {NO_PARTNER_COPY.MESSAGE}
-                  </AppText>
-                </View>
-                {onManagePartner && (
-                  <AppButton
-                    testID="partner-input-manage"
-                    title={NO_PARTNER_COPY.ACTION}
-                    variant="outline"
-                    size="compact"
-                    onPress={onManagePartner}
-                    accessibilityHint={NO_PARTNER_COPY.ACTION_HINT}
-                    style={partnerModalStyles.noticeAction}
-                  />
+                {/* Stacked, the main action comes first, in reading order:
+                  screen readers follow the tree, not a reversed layout. */}
+                {stackButtons ? (
+                  <>
+                    {confirmButton}
+                    {cancelButton}
+                  </>
+                ) : (
+                  <>
+                    {cancelButton}
+                    {confirmButton}
+                  </>
                 )}
               </View>
-            )}
-            <TextInput
-              placeholder="Nom du partenaire"
-              placeholderTextColor={theme.textSecondary}
-              value={partnerName}
-              onChangeText={setPartnerName}
-              style={[
-                partnerModalStyles.input,
-                { color: theme.text, borderColor: theme.border },
-              ]}
-              accessibilityLabel="Nom du partenaire"
-              accessibilityHint="Saisissez le nom de votre partenaire de danse"
-            />
-            <View
-              testID="partner-input-buttons"
-              style={[
-                partnerModalStyles.buttons,
-                stackButtons && partnerModalStyles.buttonsStacked,
-              ]}
-            >
-              {/* Stacked, the main action comes first, in reading order:
-                  screen readers follow the tree, not a reversed layout. */}
-              {stackButtons ? (
-                <>
-                  {confirmButton}
-                  {cancelButton}
-                </>
-              ) : (
-                <>
-                  {cancelButton}
-                  {confirmButton}
-                </>
-              )}
-            </View>
-          </ScrollView>
-        </View>
+            </ScrollView>
+          </View>
+        </DialogKeyboardView>
       </View>
     </Modal>
   );
