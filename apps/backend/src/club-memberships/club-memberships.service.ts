@@ -5,6 +5,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { ClubMembershipStatus } from "@prisma/client";
+import { ClubAnnouncementsService } from "../announcements/club-announcements.service";
+import type { ClubAnnouncementDto } from "../announcements/dto/club-announcement.dto";
 import { ClubsService } from "../clubs/clubs.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -21,7 +23,14 @@ import {
   type RecordMembershipDto,
   type SaveMembershipCampaignDto,
 } from "./dto/club-membership.dto";
-import { currentSeason, isEditableSeason } from "./membership-season";
+import {
+  currentSeason,
+  isEditableSeason,
+  seasonLabel,
+} from "./membership-season";
+
+/** Members, some of them minors, are not chased more often than this. */
+export const REMINDER_INTERVAL_DAYS = 7;
 
 /** Season memberships of a club: writes (#647). */
 @Injectable()
@@ -30,6 +39,7 @@ export class ClubMembershipsService {
     private readonly prisma: PrismaService,
     private readonly clubsService: ClubsService,
     private readonly query: ClubMembershipsQueryService,
+    private readonly announcements: ClubAnnouncementsService,
   ) {}
 
   /**
@@ -224,6 +234,51 @@ export class ClubMembershipsService {
       );
     }
     throw new NotFoundException("Ce membre n'a pas d'adhésion à retirer.");
+  }
+
+  /**
+   * Reminds the members without a membership that the campaign is open. Fixed
+   * wording, sent as an announcement of the club: same audience rules, same
+   * daily limit, and the club only learns how many members received it.
+   */
+  async remindNotRenewed(
+    clubUserId: string,
+    season: number,
+    id: string,
+  ): Promise<ClubAnnouncementDto> {
+    const clubId = await this.clubsService.getClubIdForOrganizer(clubUserId);
+    const campaign = isEditableSeason(season)
+      ? await this.findCampaign(clubId, season)
+      : null;
+    if (!campaign?.isOpen) {
+      throw new BadRequestException(
+        "Ouvrez les adhésions de cette saison avant de relancer vos membres.",
+      );
+    }
+    const title = `Votre adhésion ${seasonLabel(season)}`;
+    const since = new Date();
+    since.setDate(since.getDate() - REMINDER_INTERVAL_DAYS);
+    const recent = await this.prisma.announcement.count({
+      where: { sentByClubId: clubId, title, createdAt: { gt: since } },
+    });
+    if (recent > 0) {
+      throw new ConflictException(
+        `Vos membres ont déjà été relancés il y a moins de ${REMINDER_INTERVAL_DAYS} jours.`,
+      );
+    }
+    return this.announcements.send(
+      clubUserId,
+      {
+        id,
+        title,
+        body: "Les adhésions au club sont ouvertes. Choisissez votre tarif dans l'onglet Carrière. Si vous avez déjà vu cela avec votre club, ne tenez pas compte de ce message.",
+      },
+      {
+        where: { clubMemberships: { none: { campaign: { clubId, season } } } },
+        noneMessage:
+          "Aucun membre à relancer : tous ont une adhésion ou n'utilisent pas encore l'application.",
+      },
+    );
   }
 
   private findCampaign(clubId: string, season: number) {

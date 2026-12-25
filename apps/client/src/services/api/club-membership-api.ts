@@ -6,9 +6,11 @@ import {
   clubMembershipsControllerGetFollowUp,
   clubMembershipsControllerGetMine,
   clubMembershipsControllerRecordForMember,
+  clubMembershipsControllerRemindNotRenewed,
   clubMembershipsControllerRemoveForMember,
   clubMembershipsControllerSaveCampaign,
   type ChooseMembershipDto,
+  type ClubAnnouncementDto,
   type MembershipCampaignDto,
   type MembershipDto,
   type MembershipFollowUpPageDto,
@@ -70,6 +72,15 @@ export const ClubMembershipApi = {
       clubMembershipsControllerRecordForMember({
         path: { season, userId },
         body,
+      }),
+    ),
+
+  /** A fixed message to the members who did nothing yet; `id` = one send. */
+  remindNotRenewed: (season: number, id: string) =>
+    runWithBody<ClubAnnouncementDto>(() =>
+      clubMembershipsControllerRemindNotRenewed({
+        path: { season },
+        body: { id },
       }),
     ),
 

@@ -7,6 +7,7 @@ import {
   Param,
   ParseIntPipe,
   ParseUUIDPipe,
+  Post,
   Put,
   Query,
   Request,
@@ -19,6 +20,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { UserRole } from "@prisma/client";
+import { ClubAnnouncementDto } from "../announcements/dto/club-announcement.dto";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import type { RequestWithUser } from "../auth/interfaces/jwt-payload.interface";
@@ -29,6 +31,7 @@ import {
   StoreReviewSimulation,
 } from "../auth/store-review/store-review.decorator";
 import {
+  simulatedClubAnnouncement,
   simulatedClubMembership,
   simulatedMembershipCampaign,
   simulatedMembershipFollowUp,
@@ -44,6 +47,7 @@ import {
   MembershipFollowUpPageDto,
   MyMembershipCampaignDto,
   RecordMembershipDto,
+  RemindMembersDto,
   SaveMembershipCampaignDto,
 } from "./dto/club-membership.dto";
 
@@ -138,6 +142,31 @@ export class ClubMembershipsController {
     @Query() query: ListMembershipFollowUpQueryDto,
   ): Promise<MembershipFollowUpPageDto> {
     return this.query.getFollowUp(req.user.userId, season, query);
+  }
+
+  @StoreReviewSimulation(simulatedClubAnnouncement)
+  @Post("campaigns/:season/reminders")
+  @Roles(UserRole.CLUB)
+  // Speaks for the club: never from a support session.
+  @UseGuards(NoImpersonationGuard)
+  @ApiOperation({
+    summary: "Relancer les membres sans adhésion pour la saison",
+    description:
+      "Message fixe, envoyé comme une annonce du club. Une relance par semaine et par saison ; le club ne sait que combien de membres l'ont reçue.",
+  })
+  @ApiResponse({ status: 201, type: ClubAnnouncementDto })
+  @ApiResponse({
+    status: 400,
+    description:
+      "Adhésions fermées, personne à relancer ou limite d'annonces atteinte",
+  })
+  @ApiResponse({ status: 409, description: "Relance trop récente" })
+  remindNotRenewed(
+    @Request() req: RequestWithUser,
+    @Param("season", ParseIntPipe) season: number,
+    @Body() body: RemindMembersDto,
+  ): Promise<ClubAnnouncementDto> {
+    return this.service.remindNotRenewed(req.user.userId, season, body.id);
   }
 
   @StoreReviewSimulation(simulatedClubMembership)
