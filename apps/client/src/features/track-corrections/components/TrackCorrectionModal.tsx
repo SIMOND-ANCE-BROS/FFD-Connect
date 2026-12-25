@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { AppText } from "../../../components/AppText";
+import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { useTheme } from "../../../context/ThemeContext";
 import { announce } from "../../../utils/announce";
 import type {
@@ -331,170 +332,175 @@ export const TrackCorrectionModal = ({
             pointerEvents="none"
           />
         </Pressable>
-        <Animated.View
-          onAccessibilityEscape={onClose}
-          style={[
-            styles.container,
-            { backgroundColor: currentTheme.surface },
-            { transform: [{ translateY: cardTranslateY }] },
-          ]}
-        >
-          <View
-            style={[styles.header, { borderBottomColor: currentTheme.border }]}
+        <DialogKeyboardView>
+          <Animated.View
+            onAccessibilityEscape={onClose}
+            style={[
+              styles.container,
+              { backgroundColor: currentTheme.surface },
+              { transform: [{ translateY: cardTranslateY }] },
+            ]}
           >
-            <AppText
-              variant="body"
-              style={[styles.headerTitle, { color: currentTheme.text }]}
-              accessibilityRole="header"
-            >
-              Proposer une correction
-            </AppText>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Fermer"
-              accessibilityHint="Ferme la fenêtre de proposition"
-              onPress={onClose}
-              hitSlop={12}
-              style={styles.closeButton}
+            <View
+              style={[
+                styles.header,
+                { borderBottomColor: currentTheme.border },
+              ]}
             >
               <AppText
                 variant="body"
-                style={[styles.closeText, { color: currentTheme.text }]}
-              >
-                ×
-              </AppText>
-            </TouchableOpacity>
-          </View>
-
-          {sending ? (
-            <View style={styles.loadingContent}>
-              <ActivityIndicator size="large" color={currentTheme.primary} />
-              <AppText
-                variant="body"
-                style={[styles.loadingText, { color: currentTheme.text }]}
-              >
-                Envoi...
-              </AppText>
-            </View>
-          ) : (
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-            >
-              {track ? (
-                <>
-                  <AppText
-                    variant="body"
-                    style={[styles.trackTitle, { color: currentTheme.text }]}
-                    numberOfLines={2}
-                  >
-                    {track.title}
-                  </AppText>
-                  {track.artist ? (
-                    <AppText
-                      variant="caption"
-                      style={[
-                        styles.trackArtist,
-                        { color: currentTheme.textSecondary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {track.artist}
-                    </AppText>
-                  ) : null}
-                </>
-              ) : null}
-
-              <AppText
-                variant="caption"
-                style={[styles.label, { color: currentTheme.textSecondary }]}
+                style={[styles.headerTitle, { color: currentTheme.text }]}
                 accessibilityRole="header"
               >
-                Qu&apos;est-ce qui est incorrect ?
+                Proposer une correction
               </AppText>
-              <View style={chipStyles.grid}>
-                {CORRECTION_REASONS.map((r) => (
-                  <ChoiceChip
-                    key={r.value}
-                    label={r.label}
-                    selected={reason === r.value}
-                    onPress={() => setReason(r.value)}
-                    testID={`correction-reason-${r.value}`}
-                    accessibilityHint="Sélectionne ce qui est incorrect"
-                  />
-                ))}
-              </View>
-
-              {renderField()}
-
-              <AppText
-                variant="caption"
-                style={[styles.label, { color: currentTheme.textSecondary }]}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                {messageLabel(reason)}
-              </AppText>
-              <TextInput
-                accessibilityLabel="Commentaire pour les administrateurs"
-                accessibilityHint={
-                  reason === "DELETE" || reason === "OTHER"
-                    ? `Obligatoire. ${messageLabel(reason).replace(" (obligatoire)", "")}`
-                    : "Facultatif. Ajoutez des précisions pour les administrateurs"
-                }
-                style={[...inputStyle, styles.multiline]}
-                testID="correction-message-input"
-                value={message}
-                onChangeText={setMessage}
-                multiline
-                maxLength={MESSAGE_MAX_LENGTH}
-                placeholder={
-                  reason === "DELETE"
-                    ? "Ex. doublon de « … », mauvais fichier, son coupé…"
-                    : "Ex. source, version de la musique…"
-                }
-                placeholderTextColor={currentTheme.textSecondary}
-              />
-
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel="Envoyer la proposition"
-                accessibilityHint="Envoie la proposition aux administrateurs pour validation"
-                accessibilityState={{ disabled: !canSubmit }}
-                disabled={!canSubmit}
-                style={[
-                  styles.button,
-                  {
-                    backgroundColor: canSubmit
-                      ? currentTheme.primaryFill
-                      : currentTheme.disabledFill,
-                  },
-                ]}
-                onPress={() => {
-                  handleSubmit().catch(() => {});
-                }}
-                testID="correction-submit-button"
+                accessibilityLabel="Fermer"
+                accessibilityHint="Ferme la fenêtre de proposition"
+                onPress={onClose}
+                hitSlop={12}
+                style={styles.closeButton}
               >
                 <AppText
                   variant="body"
-                  style={[
-                    styles.buttonText,
-                    {
-                      color: canSubmit
-                        ? currentTheme.onPrimary
-                        : currentTheme.onDisabled,
-                    },
-                  ]}
+                  style={[styles.closeText, { color: currentTheme.text }]}
                 >
-                  Envoyer la proposition
+                  ×
                 </AppText>
               </TouchableOpacity>
-            </ScrollView>
-          )}
-        </Animated.View>
+            </View>
+
+            {sending ? (
+              <View style={styles.loadingContent}>
+                <ActivityIndicator size="large" color={currentTheme.primary} />
+                <AppText
+                  variant="body"
+                  style={[styles.loadingText, { color: currentTheme.text }]}
+                >
+                  Envoi...
+                </AppText>
+              </View>
+            ) : (
+              <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+              >
+                {track ? (
+                  <>
+                    <AppText
+                      variant="body"
+                      style={[styles.trackTitle, { color: currentTheme.text }]}
+                      numberOfLines={2}
+                    >
+                      {track.title}
+                    </AppText>
+                    {track.artist ? (
+                      <AppText
+                        variant="caption"
+                        style={[
+                          styles.trackArtist,
+                          { color: currentTheme.textSecondary },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {track.artist}
+                      </AppText>
+                    ) : null}
+                  </>
+                ) : null}
+
+                <AppText
+                  variant="caption"
+                  style={[styles.label, { color: currentTheme.textSecondary }]}
+                  accessibilityRole="header"
+                >
+                  Qu&apos;est-ce qui est incorrect ?
+                </AppText>
+                <View style={chipStyles.grid}>
+                  {CORRECTION_REASONS.map((r) => (
+                    <ChoiceChip
+                      key={r.value}
+                      label={r.label}
+                      selected={reason === r.value}
+                      onPress={() => setReason(r.value)}
+                      testID={`correction-reason-${r.value}`}
+                      accessibilityHint="Sélectionne ce qui est incorrect"
+                    />
+                  ))}
+                </View>
+
+                {renderField()}
+
+                <AppText
+                  variant="caption"
+                  style={[styles.label, { color: currentTheme.textSecondary }]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  {messageLabel(reason)}
+                </AppText>
+                <TextInput
+                  accessibilityLabel="Commentaire pour les administrateurs"
+                  accessibilityHint={
+                    reason === "DELETE" || reason === "OTHER"
+                      ? `Obligatoire. ${messageLabel(reason).replace(" (obligatoire)", "")}`
+                      : "Facultatif. Ajoutez des précisions pour les administrateurs"
+                  }
+                  style={[...inputStyle, styles.multiline]}
+                  testID="correction-message-input"
+                  value={message}
+                  onChangeText={setMessage}
+                  multiline
+                  maxLength={MESSAGE_MAX_LENGTH}
+                  placeholder={
+                    reason === "DELETE"
+                      ? "Ex. doublon de « … », mauvais fichier, son coupé…"
+                      : "Ex. source, version de la musique…"
+                  }
+                  placeholderTextColor={currentTheme.textSecondary}
+                />
+
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Envoyer la proposition"
+                  accessibilityHint="Envoie la proposition aux administrateurs pour validation"
+                  accessibilityState={{ disabled: !canSubmit }}
+                  disabled={!canSubmit}
+                  style={[
+                    styles.button,
+                    {
+                      backgroundColor: canSubmit
+                        ? currentTheme.primaryFill
+                        : currentTheme.disabledFill,
+                    },
+                  ]}
+                  onPress={() => {
+                    handleSubmit().catch(() => {});
+                  }}
+                  testID="correction-submit-button"
+                >
+                  <AppText
+                    variant="body"
+                    style={[
+                      styles.buttonText,
+                      {
+                        color: canSubmit
+                          ? currentTheme.onPrimary
+                          : currentTheme.onDisabled,
+                      },
+                    ]}
+                  >
+                    Envoyer la proposition
+                  </AppText>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+          </Animated.View>
+        </DialogKeyboardView>
       </Animated.View>
     </Modal>
   );
@@ -508,6 +514,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   container: {
+    width: "100%",
     borderRadius: 15,
     maxHeight: "85%",
     overflow: "hidden",
