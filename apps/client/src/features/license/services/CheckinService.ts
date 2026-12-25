@@ -1,8 +1,5 @@
 import api from "../../../services/api";
-import { createLogger } from "../../../utils/logger";
 import { Competition } from "../../competitions/context/CompetitionContext";
-
-const logger = createLogger("CheckinService");
 
 export interface CheckinResponse {
   user: {
@@ -58,14 +55,10 @@ export const CheckinService = {
     return response.data;
   },
 
+  /** Null = no competition today. A failed request throws: it says neither. */
   getActiveCompetition: async (): Promise<Competition | null> => {
-    try {
-      const response = await api.get<Competition>("/competitions/active");
-      return response.data; // Can be null or object
-    } catch (e) {
-      logger.error("Failed to fetch active competition", e);
-      return null;
-    }
+    const response = await api.get<Competition | null>("/competitions/active");
+    return response.data;
   },
 
   generateVolunteerToken: async (

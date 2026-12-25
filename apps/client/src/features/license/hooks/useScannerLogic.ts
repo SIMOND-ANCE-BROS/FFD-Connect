@@ -16,8 +16,16 @@ import {
   refreshEntryQrKeys,
   type OfflineCheckinResult,
 } from "../services/offlineCheckin";
+import {
+  loadActiveCompetitionId,
+  saveActiveCompetitionId,
+} from "../utils/activeCompetitionStorage";
 
 const logger = createLogger("useScannerLogic");
+
+const NO_ACTIVE_COMPETITION = "Aucune compétition active aujourd'hui.";
+const ACTIVE_COMPETITION_UNREACHABLE =
+  "Impossible de retrouver la compétition du jour sans réseau. Ouvrez le scanner une première fois avec du réseau le jour de la compétition.";
 
 export const useScannerLogic = (initialCompetitionId?: string) => {
   const [permission, requestPermission] = useCameraPermissions();
@@ -32,6 +40,8 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
   );
   const [isFetchingCompetition, setIsFetchingCompetition] =
     useState(!initialCompetitionId);
+  /** Bumped by « scan again » to look for today's competition once more. */
+  const [identifyAttempt, setIdentifyAttempt] = useState(0);
 
   const [torch, setTorch] = useState<"off" | "on">("off");
   const [isActive, setIsActive] = useState(true);
@@ -64,25 +74,36 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
     }
   }, [permission, hasPermission, canAskAgain, requestPermission]);
 
-  // Fetch Active Competition if needed
+  // Today's competition, when the scanner was not opened from one. Without an
+  // answer from the server, the one fetched earlier today applies (#668).
   useEffect(() => {
-    if (!competitionId) {
+    if (competitionId) return;
+    let cancelled = false;
+    const identify = async () => {
       setIsFetchingCompetition(true);
-      CheckinService.getActiveCompetition()
-        .then((comp) => {
-          if (comp) {
-            logger.info("Found Active Competition:", comp.title);
-            setCompetitionId(comp.id);
-          } else {
-            setError("Aucune compétition active aujourd'hui.");
-          }
-          setIsFetchingCompetition(false);
-        })
-        .catch(() => {
-          setIsFetchingCompetition(false);
-        });
-    }
-  }, [competitionId]);
+      let id: string | null;
+      let missing = NO_ACTIVE_COMPETITION;
+      try {
+        id = (await CheckinService.getActiveCompetition())?.id ?? null;
+        await saveActiveCompetitionId(id);
+      } catch (err) {
+        logger.warn(
+          "Active competition not fetched, using the cached one",
+          err,
+        );
+        id = await loadActiveCompetitionId();
+        missing = ACTIVE_COMPETITION_UNREACHABLE;
+      }
+      if (cancelled) return;
+      if (id) setCompetitionId(id);
+      else setError(missing);
+      setIsFetchingCompetition(false);
+    };
+    void identify();
+    return () => {
+      cancelled = true;
+    };
+  }, [competitionId, identifyAttempt]);
 
   const handleBarcodeScanned = useCallback(
     async ({ data }: BarcodeScanningResult) => {
@@ -161,6 +182,8 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
     setError(null);
     setIsActive(true);
     setIsLoading(false);
+    // No effect once the competition is known.
+    setIdentifyAttempt((attempt) => attempt + 1);
   }, []);
 
   const toggleTorch = useCallback(() => {
