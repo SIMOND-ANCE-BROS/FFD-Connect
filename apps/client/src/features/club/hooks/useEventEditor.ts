@@ -9,6 +9,7 @@ import {
   SOLO_TEAM_LEVELS,
   categoryOptionsForKind,
   coupleAgesForCategory,
+  DEFAULT_CATEGORY,
   levelsForAgeGroup,
   type CompetitionType,
   type EventItem,
@@ -36,7 +37,8 @@ export const useEventEditor = ({
   const [showEventModal, setShowEventModal] = useState(false);
 
   // Event Form
-  const [newEventCategory, setNewEventCategory] = useState("Latine");
+  const [newEventCategory, setNewEventCategory] =
+    useState<string>(DEFAULT_CATEGORY);
   const [newEventType, setNewEventType] = useState<"Couple" | "Solo">("Couple");
   const [newEventAge, setNewEventAge] = useState("Adulte");
   const [newEventKind, setNewEventKind] =
@@ -123,7 +125,7 @@ export const useEventEditor = ({
       newEventKind !== "SOLO_TEAM" &&
       !categoryOptionsForKind(newEventKind).includes(newEventCategory)
     ) {
-      setNewEventCategory("Latine");
+      setNewEventCategory(DEFAULT_CATEGORY);
     }
     if (newEventKind === "OPEN") {
       if (newEventAgeGroups.length === 0) setNewEventAgeGroups([newEventAge]);
