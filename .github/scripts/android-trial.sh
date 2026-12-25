@@ -24,7 +24,7 @@ for v in asked granted restart; do
     start
   fi
   flow a3-login -e V=$v
-  if [ "$v" = restart ]; then adb shell am force-stop "$APP"; start; adb shell pm grant "$APP" android.permission.ACCESS_FINE_LOCATION; fi
+  if [ "$v" = restart ]; then adb shell am force-stop "$APP"; for g in FINE COARSE; do adb shell pm grant "$APP" android.permission.ACCESS_${g}_LOCATION; done; start; fi
   adb logcat -c
   flow a3-scanner -e V=$v
   adb logcat -d > "$OUT/logcat-$v.log"
