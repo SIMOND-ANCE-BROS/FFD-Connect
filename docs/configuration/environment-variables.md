@@ -77,9 +77,16 @@ Intégration avec l'API de la Fédération Française de Danse (compétitions).
 | -------------------- | ------ | ----------------------------------------- |
 | `FFD_API_BASE_URL`   | —      | URL de base de l'API FFD.                 |
 | `FFD_API_PATH`       | —      | Chemin de l'endpoint (actions fédérales). |
+| `FFD_API_PASSWORD`   | —      | Extranet d'essai seulement (voir après).  |
 | `FFD_DANCE_FAMILIES` | —      | Familles de danses à récupérer.           |
 | `FFD_EVENT_CATEGORY` | —      | Catégorie d'événements à filtrer.         |
 | `FFD_ITEMS_PER_PAGE` | `100`  | Nombre d'éléments par page.               |
+
+`FFD_API_PASSWORD` sert à lire le calendrier de l'extranet d'essai (données
+inventées, dossier `extranet/` du dépôt danceresults) au lieu de celui de la FFD,
+dont l'API publique ne demande rien. Il part en `Authorization: Basic`, vers
+l'origine de `FFD_API_BASE_URL` seulement. À n'utiliser que sur une base de test :
+les compétitions inventées s'y mêleraient sinon aux vraies.
 
 ## Observabilité
 

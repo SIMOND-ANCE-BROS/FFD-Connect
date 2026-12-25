@@ -322,6 +322,10 @@ export class CompetitionSyncService {
       if (this.botCookie) {
         headers.Cookie = this.botCookie;
       }
+      const authorization = this.authorizationFor(target, baseUrl);
+      if (authorization) {
+        headers.Authorization = authorization;
+      }
 
       const response = await firstValueFrom(
         this.httpService.get<T>(target, {
@@ -374,6 +378,19 @@ export class CompetitionSyncService {
     throw new Error(
       "FFD request exceeded max redirects (anti-bot challenge not resolved)",
     );
+  }
+
+  /**
+   * Password of the trial extranet (`FFD_API_PASSWORD`), unset for the public
+   * FFD API. Sent to the configured origin only: a redirect or a circular
+   * hosted elsewhere must never receive it.
+   */
+  private authorizationFor(target: string, baseUrl: string): string | null {
+    const password = this.configService.get<string>("ffd.apiPassword");
+    if (!password || new URL(target).origin !== new URL(baseUrl).origin) {
+      return null;
+    }
+    return `Basic ${Buffer.from(`ffd-connect:${password}`).toString("base64")}`;
   }
 
   private extractJsRedirect(data: unknown): string | null {
