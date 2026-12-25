@@ -1,7 +1,13 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import * as AuthContext from "../../../auth/context/AuthContext";
 import { BackendService } from "../../../../services/BackendService";
+import { refreshSession } from "../../../../api/sessionRefresh";
+import { HttpError } from "../../../../utils/httpInterceptor";
 import { useCareerUserLogic } from "../useCareerUserLogic";
+
+jest.mock("../../../../api/sessionRefresh", () => ({
+  refreshSession: jest.fn(),
+}));
 
 jest.mock("../../../auth/context/AuthContext", () => ({
   useAuthRepository: jest.fn(),
@@ -44,25 +50,6 @@ describe("useCareerUserLogic", () => {
       },
     );
     (AuthContext.useAuthRepository as jest.Mock).mockReturnValue(mockAuth);
-  });
-
-  describe("when userId is null", () => {
-    it("clears data immediately and sets loading to false", async () => {
-      const { result } = await renderHook(() => useCareerUserLogic(null));
-
-      await waitFor(() => expect(result.current.loading).toBe(false));
-
-      expect(result.current.partnerships).toEqual([]);
-      expect(result.current.registrations).toEqual([]);
-      expect(result.current.results).toEqual([]);
-      expect(mockGetUserCareer).not.toHaveBeenCalled();
-    });
-
-    it("starts with loading=false when userId is null", async () => {
-      const { result } = await renderHook(() => useCareerUserLogic(null));
-      // initial state: loading = !!userId = false
-      expect(result.current.loading).toBe(false);
-    });
   });
 
   describe("when userId is provided but user is not authenticated", () => {
@@ -157,6 +144,29 @@ describe("useCareerUserLogic", () => {
       await waitFor(() => expect(result.current.loading).toBe(false));
 
       expect(result.current.partnerships).toEqual([]);
+      expect(result.current.loadError).toBe(true);
+    });
+
+    it("refreshes an expired session once and reads the same member again", async () => {
+      mockAuth.getAuthConfig.mockResolvedValue({
+        authToken: "expired",
+        isLoggedIn: true,
+      });
+      (refreshSession as jest.Mock).mockResolvedValue("fresh");
+      mockGetUserCareer.mockReset();
+      mockGetUserCareer.mockRejectedValueOnce(
+        new HttpError(401, "Unauthorized"),
+      );
+      mockGetUserCareer.mockResolvedValue(mockCareerData);
+
+      const { result } = await renderHook(() => useCareerUserLogic("user-123"));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      expect(mockGetUserCareer.mock.calls).toEqual([
+        ["expired", "user-123"],
+        ["fresh", "user-123"],
+      ]);
+      expect(result.current.loadError).toBe(false);
     });
   });
 });

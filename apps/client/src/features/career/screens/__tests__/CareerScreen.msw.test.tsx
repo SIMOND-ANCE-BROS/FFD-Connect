@@ -13,6 +13,10 @@ import React from "react";
 import { server } from "../../../../mocks/msw/server";
 import { mockCareer } from "../../../../mocks/msw/handlers";
 import { createMockScreenProps } from "../../../../utils/testUtils";
+import {
+  BackendService,
+  type CareerSearchMember,
+} from "../../../../services/BackendService";
 import { CareerScreen } from "../CareerScreen";
 import { useWakeStore } from "../../../../stores/wake.store";
 import { useCapabilityStore } from "../../../../stores/capability.store";
@@ -46,15 +50,18 @@ jest.mock(
   { virtual: true },
 );
 
-jest.mock("../../../../features/auth/context/AuthContext", () => ({
-  useAuthRepository: () => ({
-    getAuthConfig: jest.fn().mockResolvedValue({
-      authToken: "mock-token",
-      isLoggedIn: true,
-      role: "LICENSEE",
-    }),
-  }),
-}));
+jest.mock("../../../../features/auth/context/AuthContext", () => {
+  // One object for all renders, like the real context.
+  const auth = {
+    getAuthConfig: () =>
+      Promise.resolve({
+        authToken: "mock-token",
+        isLoggedIn: true,
+        role: "LICENSEE",
+      }),
+  };
+  return { useAuthRepository: () => auth };
+});
 
 jest.mock("@react-navigation/native", () => ({
   ...jest.requireActual("@react-navigation/native"),
@@ -603,6 +610,41 @@ describe("CareerScreen (MSW)", () => {
     expect(
       getByText("Léa Martin (Danse Club) souhaite former un couple avec vous"),
     ).toBeTruthy();
+  });
+
+  it("ignores the answer to an older search text", async () => {
+    useCareerLogic.mockReturnValue(makeCareerState());
+    const member = (firstName: string) => ({
+      id: firstName,
+      firstName,
+      lastName: "Test",
+      clubName: null,
+    });
+    let answerOld: (found: CareerSearchMember[]) => void = () => {};
+    const search = jest
+      .spyOn(BackendService, "searchCareerMembers")
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerOld = resolve;
+          }),
+      )
+      .mockResolvedValueOnce([member("Alice")]);
+    const { getByTestId, findByText, getByText, queryByText } = await render(
+      <CareerScreen {...createMockScreenProps()} />,
+    );
+    await fireEvent.changeText(getByTestId("career-search"), "al");
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith("mock-token", "al"),
+    );
+    await fireEvent.changeText(getByTestId("career-search"), "alice");
+    await findByText("Alice Test");
+
+    await act(async () => {
+      answerOld([member("Alba")]);
+    });
+    expect(getByText("Alice Test")).toBeTruthy();
+    expect(queryByText("Alba Test")).toBeNull();
   });
 
   it("ouvre la recherche dans les règlements", async () => {

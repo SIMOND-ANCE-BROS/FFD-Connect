@@ -55,6 +55,9 @@ const emptyLogic = {
   registrations: [],
   results: [],
   loading: false,
+  isFirstLoad: false,
+  refreshing: false,
+  loadError: false,
   refresh: jest.fn().mockResolvedValue(undefined),
 };
 
@@ -124,6 +127,30 @@ describe("ViewCareerScreen", () => {
     expect(getByText("Aucun résultat enregistré pour le moment.")).toBeTruthy();
   });
 
+  it("offers a retry after a failed load, and never claims the career is empty", async () => {
+    mockUseCareerUserLogic.mockReturnValue({ ...emptyLogic, loadError: true });
+    const { getByTestId, getByText, queryByText } = await render(
+      <ViewCareerScreen navigation={mockNavigation} route={makeRoute("u1")} />,
+    );
+    expect(getByText("Cette carrière n’a pas pu être chargée.")).toBeTruthy();
+    expect(queryByText(/^Aucun/)).toBeNull();
+    await fireEvent.press(getByTestId("career-retry"));
+    expect(emptyLogic.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows only the loader during the first load", async () => {
+    mockUseCareerUserLogic.mockReturnValue({
+      ...emptyLogic,
+      loading: true,
+      isFirstLoad: true,
+    });
+    const { getByTestId, queryByText } = await render(
+      <ViewCareerScreen navigation={mockNavigation} route={makeRoute("u1")} />,
+    );
+    expect(getByTestId("view-career-loading")).toBeTruthy();
+    expect(queryByText(/^Aucun/)).toBeNull();
+  });
+
   it("renders partnership cards", async () => {
     mockUseCareerUserLogic.mockReturnValue({
       ...emptyLogic,
@@ -183,6 +210,7 @@ describe("ViewCareerScreen", () => {
       <ViewCareerScreen navigation={mockNavigation} route={makeRoute("u1")} />,
     );
     expect(getByText("Coupe de France")).toBeTruthy();
+    expect(getByText("Confirmée")).toBeTruthy();
     await fireEvent.press(getByText("Coupe de France"));
     expect(mockNavigation.navigate).toHaveBeenCalledWith("CompetitionDetail", {
       competitionId: "c1",

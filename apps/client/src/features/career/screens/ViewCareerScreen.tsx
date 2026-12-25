@@ -3,7 +3,6 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Award, Calendar, MapPin, Trophy, Users } from "lucide-react-native";
 import React, { useState } from "react";
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -18,12 +17,17 @@ import {
 import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
+import { ScreenLoader } from "../../../components/ScreenLoader";
 import { useTheme } from "../../../context/ThemeContext";
 import { RootStackParamList } from "../../../navigation/types";
 import type { CareerPartnership } from "../../../services/BackendService";
-import { theme as themeTokens } from "../../../theme";
 import { getPodiumStyle } from "../../../utils/podium";
+import { CareerLoadError, NOT_LOADED } from "../components/CareerLoadError";
 import { useCareerUserLogic } from "../hooks/useCareerUserLogic";
+import {
+  registrationStatusColor,
+  registrationStatusLabel,
+} from "../utils/registrationStatus";
 import { formatDiscipline } from "@ffd-connect/shared";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ViewCareer">;
@@ -36,14 +40,6 @@ function formatDate(iso: string): string {
     month: "short",
     year: "numeric",
   });
-}
-
-// Fills under white captions: deep tones keep them AA in both themes
-// (#4CAF50 was 2.8:1, #FF9800 2.2:1, the greys about 2.7:1).
-function statusColor(status: string): string {
-  if (status === "CONFIRMED") return themeTokens.colors.successDeep;
-  if (status === "PENDING") return themeTokens.colors.warningDeep;
-  return themeTokens.colors.slate600;
 }
 
 function PartnershipCard({
@@ -109,8 +105,15 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
     (route.params.userName?.trim() !== ""
       ? route.params.userName?.trim()
       : undefined) ?? "Ce licencié";
-  const { partnerships, registrations, results, loading, refresh } =
-    useCareerUserLogic(userId);
+  const {
+    partnerships,
+    registrations,
+    results,
+    isFirstLoad,
+    refreshing,
+    loadError,
+    refresh,
+  } = useCareerUserLogic(userId);
 
   const currentPartnerships = partnerships.filter((p) => p.isCurrent);
   const pastPartnerships = partnerships.filter((p) => !p.isCurrent);
@@ -130,7 +133,7 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
         }}
         refreshControl={
           <RefreshControl
-            refreshing={loading}
+            refreshing={refreshing}
             progressViewOffset={headerH}
             onRefresh={() => {
               refresh().catch(() => {});
@@ -139,12 +142,18 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
           />
         }
       >
-        {loading && !partnerships.length && !registrations.length ? (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={currentTheme.primary} />
-          </View>
+        {isFirstLoad ? (
+          <ScreenLoader testID="view-career-loading" />
         ) : (
           <>
+            {loadError && (
+              <CareerLoadError
+                message="Cette carrière n’a pas pu être chargée."
+                onRetry={() => {
+                  refresh().catch(() => {});
+                }}
+              />
+            )}
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
                 <Users size={22} color={currentTheme.primary} />
@@ -161,7 +170,7 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                   variant="body"
                   style={{ color: currentTheme.textSecondary }}
                 >
-                  Aucun partenaire enregistré.
+                  {loadError ? NOT_LOADED : "Aucun partenaire enregistré."}
                 </AppText>
               ) : (
                 <>
@@ -200,7 +209,9 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                   variant="body"
                   style={{ color: currentTheme.textSecondary }}
                 >
-                  Aucune inscription à une compétition.
+                  {loadError
+                    ? NOT_LOADED
+                    : "Aucune inscription à une compétition."}
                 </AppText>
               ) : (
                 registrations.slice(0, 30).map((r) => (
@@ -231,11 +242,13 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                       <View
                         style={[
                           styles.badge,
-                          { backgroundColor: statusColor(r.status) },
+                          {
+                            backgroundColor: registrationStatusColor(r.status),
+                          },
                         ]}
                       >
                         <AppText variant="caption" style={styles.badgeText}>
-                          {r.status}
+                          {registrationStatusLabel(r.status)}
                         </AppText>
                       </View>
                     </View>
@@ -283,7 +296,9 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                   variant="body"
                   style={{ color: currentTheme.textSecondary }}
                 >
-                  Aucun résultat enregistré pour le moment.
+                  {loadError
+                    ? NOT_LOADED
+                    : "Aucun résultat enregistré pour le moment."}
                 </AppText>
               ) : (
                 results.slice(0, 30).map((r) => {
@@ -401,7 +416,6 @@ const styles = StyleSheet.create({
   headerCaption: { paddingHorizontal: 16, marginBottom: 8 },
   scroll: { flex: 1 },
   scrollContent: { padding: 20, paddingBottom: 40 },
-  centered: { paddingVertical: 40, alignItems: "center" },
   section: { marginBottom: 28 },
   sectionHeader: {
     flexDirection: "row",

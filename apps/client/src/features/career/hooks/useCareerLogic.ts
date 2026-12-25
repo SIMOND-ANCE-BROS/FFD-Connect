@@ -8,30 +8,48 @@ import {
   CareerRegistration,
   CareerResult,
 } from "../../../services/BackendService";
+import type { CareerResponse } from "../../../services/api/career-api";
 import { HttpError } from "../../../utils/httpInterceptor";
 import {
   currentSessionGeneration,
   isSameSession,
 } from "../../../utils/sessionGeneration";
 
+type ReadCareer = (authToken: string) => Promise<CareerResponse>;
+
 /**
  * `httpGet` has no 401 handling of its own. The backend sleeps for about as
  * long as an access token lives, so the first load after a pause often meets
  * both: refresh the session once and read again, for the same identity only.
  */
-async function fetchMyCareer(authToken: string) {
+async function readWithFreshSession(
+  read: ReadCareer,
+  authToken: string,
+): Promise<CareerResponse> {
   const startedIn = currentSessionGeneration();
   try {
-    return await BackendService.getMyCareer(authToken);
+    return await read(authToken);
   } catch (error) {
     if (!(error instanceof HttpError) || error.statusCode !== 401) throw error;
     const newToken = await refreshSession();
     if (!newToken || !isSameSession(startedIn)) throw error;
-    return BackendService.getMyCareer(newToken);
+    return read(newToken);
   }
 }
 
+const readMyCareer: ReadCareer = (authToken) =>
+  BackendService.getMyCareer(authToken);
+
+/** The dancer's own career (Career tab). */
 export function useCareerLogic() {
+  return useCareerLoader(readMyCareer);
+}
+
+/**
+ * Loads a career and says whether it is known. `read` must be stable between
+ * renders: a new one starts a new load.
+ */
+export function useCareerLoader(read: ReadCareer) {
   const auth = useAuthRepository();
   const { withErrorHandling } = useErrorHandler();
   const [partnerships, setPartnerships] = useState<CareerPartnership[]>([]);
@@ -72,7 +90,7 @@ export function useCareerLogic() {
     let loaded = false;
     await withErrorHandling(
       async () => {
-        const data = await fetchMyCareer(config.authToken!);
+        const data = await readWithFreshSession(read, config.authToken!);
         if (!isLatest()) return;
         setPartnerships(data.partnerships);
         setRegistrations(data.registrations);
@@ -89,7 +107,7 @@ export function useCareerLogic() {
     setLoadError(!loaded);
     setLoading(false);
     setHasLoadedOnce(true);
-  }, [auth, withErrorHandling]);
+  }, [auth, read, withErrorHandling]);
 
   useEffect(() => {
     load().catch(() => {});
