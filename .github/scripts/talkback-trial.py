@@ -24,8 +24,8 @@ def shot(name):
 def said():
     log = subprocess.run(["adb", "logcat", "-d", "-v", "raw"], capture_output=True, text=True).stdout
     with open(f"{OUT}/tb-logcat.log", "a") as f:
-        f.write(f"\\n##### {step[0]}\\n{log}")
-    return re.findall(r'(?i)(?:speak|text)[^"\\n]{0,40}"([^"\\n]+)"', log)
+        f.write(f"\n##### {step[0]}\n{log}")
+    return re.findall(r'(?i)(?:speak|text)[^"\n]{0,40}"([^"\n]+)"', log)
 
 
 def do(name, cmd, wait=1.8):
@@ -62,8 +62,8 @@ for d in (f"/data/user_de/0/{TB}", f"/data/data/{TB}"):
     f = f"{d}/shared_prefs/{TB}_preferences.xml"
     if "No such" in sh(f"ls {f}"):
         continue
-    sh(f"sed -i '/pref_log_level\\\\|pref_tts_overlay/d' {f}")
-    sh(f"sed -i 's#</map>#<string name=\\"pref_log_level\\">2</string><boolean name=\\"pref_tts_overlay\\" value=\\"true\\" /></map>#' {f}")
+    sh(f"sed -i '/pref_log_level\\|pref_tts_overlay/d' {f}")
+    sh(f"sed -i 's#</map>#<string name=\"pref_log_level\">2</string><boolean name=\"pref_tts_overlay\" value=\"true\" /></map>#' {f}")
     print(f, sh(f"grep -c pref_tts_overlay {f}"))
 sh(f"am force-stop {TB}")
 sh(f"settings put secure enabled_accessibility_services {SVC}")
@@ -75,7 +75,7 @@ time.sleep(4)
 print(sh("dumpsys accessibility | grep -iE 'touchExploration|Enabled services|Bound services' | head"))
 shot("app-front")
 
-W = [int(v) for v in re.findall(r"\\d+", sh("wm size"))][-2:]
+W = [int(v) for v in re.findall(r"\d+", sh("wm size"))][-2:]
 print("size", W)
 do("tab-touch", f"input tap {int(W[0]*.40)} {int(W[1]*.935)}")
 do("tab-open", tap2(int(W[0] * .40), int(W[1] * .935)), 4)
