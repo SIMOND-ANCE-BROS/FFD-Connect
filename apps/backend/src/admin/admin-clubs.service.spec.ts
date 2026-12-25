@@ -541,6 +541,21 @@ describe("AdminClubsService", () => {
         id: "c1",
         name: "Club A",
       } as never);
+      // Nobody else carries the name.
+      prisma.club.findMany.mockResolvedValue([]);
+    });
+
+    it("links the accounts of a homonym left alone with the name (#625)", async () => {
+      prisma.club.findMany.mockResolvedValue([{ id: "c2" }] as never);
+      prisma.club.findFirst.mockResolvedValue({ id: "c2" } as never);
+      await service.delete("admin-1", "c1");
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: {
+          clubId: null,
+          clubName: { equals: "Club A", mode: "insensitive" },
+        },
+        data: { clubId: "c2" },
+      });
     });
 
     it("locks the club row before counting what points at it", async () => {

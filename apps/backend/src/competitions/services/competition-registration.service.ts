@@ -31,9 +31,11 @@ import {
 import { checkEventParticipation } from "./competition-query.utils";
 import { handlePrismaError } from "../../utils/prisma-errors.util";
 import { hasRole } from "../../auth/roles";
+import { isSameClub } from "../competition-organizer";
 import {
   competitionForRegistrationSelect,
   userEligibilityProfileSelect,
+  userClubIdSelect,
   userRolesClubSelect,
 } from "../../utils/prisma-selects";
 
@@ -400,14 +402,7 @@ export class CompetitionRegistrationService {
     if (!organizer || !hasRole(organizer, UserRole.CLUB)) {
       throw new ForbiddenException("Réservé à l'organisateur du club");
     }
-    const sameClub =
-      organizer.clubId && registration.user.clubId
-        ? organizer.clubId === registration.user.clubId
-        : organizer.clubName?.trim() && registration.user.clubName?.trim()
-          ? organizer.clubName.trim().toLowerCase() ===
-            registration.user.clubName.trim().toLowerCase()
-          : false;
-    if (!sameClub) {
+    if (!isSameClub(organizer, registration.user)) {
       throw new ForbiddenException(
         "Vous ne pouvez valider que les inscriptions des membres de votre club",
       );
@@ -565,7 +560,7 @@ export class CompetitionRegistrationService {
       }),
       this.prisma.user.findUnique({
         where: { id: memberUserId },
-        select: { clubId: true, clubName: true },
+        select: userClubIdSelect,
       }),
     ]);
     if (!organizer || !hasRole(organizer, UserRole.CLUB)) {
@@ -573,15 +568,7 @@ export class CompetitionRegistrationService {
     }
     if (!member) throw new NotFoundException("Membre non trouvé");
 
-    const sameClub =
-      organizer.clubId && member.clubId
-        ? organizer.clubId === member.clubId
-        : organizer.clubName?.trim() && member.clubName?.trim()
-          ? organizer.clubName.trim().toLowerCase() ===
-            member.clubName.trim().toLowerCase()
-          : false;
-
-    if (!sameClub) {
+    if (!isSameClub(organizer, member)) {
       throw new NotFoundException(
         "Vous ne pouvez inscrire que les membres de votre club",
       );

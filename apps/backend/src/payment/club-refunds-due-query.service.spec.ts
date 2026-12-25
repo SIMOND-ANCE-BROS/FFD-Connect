@@ -116,15 +116,13 @@ describe("ClubRefundsDueQueryService (#516)", () => {
     });
   });
 
-  it("gives nothing to a legacy account whose name designates no club (#625)", async () => {
+  it("gives nothing to an account without link, even with a club name (#625)", async () => {
     prisma.user.findUnique.mockResolvedValue({
       ...clubManager,
       clubId: null,
       club: null,
       clubName: "  Club A ",
     } as never);
-    // No club carries that name: the account stays without club id.
-    prisma.club.findMany.mockResolvedValue([]);
 
     const page = await service.listForClubManager("user-1");
 
@@ -132,26 +130,6 @@ describe("ClubRefundsDueQueryService (#516)", () => {
     expect(prisma.competition.findMany).not.toHaveBeenCalled();
     expect(prisma.seatBooking.findMany).not.toHaveBeenCalled();
     expect(page.data).toEqual([]);
-  });
-
-  it("lists the competitions of the club a legacy account resolves to (#625)", async () => {
-    prisma.user.findUnique.mockResolvedValue({
-      ...clubManager,
-      clubId: null,
-      club: null,
-      clubName: "Club A",
-    } as never);
-    // Name resolution: the one club named "Club A" is club-7.
-    prisma.club.findMany.mockResolvedValueOnce([{ id: "club-7" }] as never);
-    prisma.club.findFirst.mockResolvedValue({ id: "club-7" } as never);
-    prisma.competition.findMany.mockResolvedValue([{ id: "comp-6" }] as never);
-
-    await service.listForClubManager("user-1");
-
-    expect(prisma.competition.findMany.mock.calls[0][0]?.where).toMatchObject({
-      AND: [{ organizerClubId: "club-7" }, {}],
-    });
-    expect(listedCompetitionIds()).toEqual(["comp-6"]);
   });
 
   it("uses the default page and reports more pages", async () => {

@@ -276,8 +276,8 @@ describe("Club memberships (#647, integration, real DB)", () => {
     const other = await setup();
     const a = await user(UserRole.LICENSEE, { clubId }, "Aaa");
     const b = await user(UserRole.LICENSEE, { clubId }, "Bbb");
-    // Legacy member: linked by the club's name only.
-    const c = await user(UserRole.LICENSEE, { clubName: name }, "Ccc");
+    // Carries the club's name without a link (#625): not a member.
+    await user(UserRole.LICENSEE, { clubName: name }, "Ccc");
     const gone = await user(UserRole.LICENSEE, { clubId }, "Ddd");
     await user(UserRole.LICENSEE, { clubId: other.clubId }, "Eee");
     await service.recordForMember(account, season, a, paid(adult.id));
@@ -289,7 +289,6 @@ describe("Club memberships (#647, integration, real DB)", () => {
     });
 
     const all = await query.getFollowUp(account, season, {});
-    // A linked account lists linked members (#749); a legacy account, both.
     expect(all.counts).toEqual({
       members: 2,
       paid: 1,
@@ -304,14 +303,14 @@ describe("Club memberships (#647, integration, real DB)", () => {
       "membership",
     ]);
 
-    const legacy = await user(UserRole.CLUB, { clubName: name });
-    const page = await query.getFollowUp(legacy, season, {
+    const late = await user(UserRole.LICENSEE, { clubId }, "Fff");
+    const page = await query.getFollowUp(account, season, {
       followUp: "NOT_RENEWED",
       take: 1,
     });
     expect(page).toMatchObject({
       counts: { members: 3, paid: 1, pendingPayment: 1, notRenewed: 1 },
-      data: [{ id: c, membership: null }],
+      data: [{ id: late, membership: null }],
       meta: { total: 1, hasMore: false },
     });
     await expect(
@@ -319,7 +318,7 @@ describe("Club memberships (#647, integration, real DB)", () => {
     ).resolves.toMatchObject({ data: [{ id: a }], meta: { total: 1 } });
     await expect(
       query.getFollowUp(account, season, { take: 1 }),
-    ).resolves.toMatchObject({ meta: { total: 2, hasMore: true } });
+    ).resolves.toMatchObject({ meta: { total: 3, hasMore: true } });
   });
 
   it("the club corrects and removes an entry, never another club's member", async () => {

@@ -131,29 +131,7 @@ describe("PartnershipService", () => {
       return prisma.user.findMany.mock.calls[0][0];
     };
 
-    it("targets the club's accounts and the legacy accounts named after it alone", async () => {
-      const args = await decide();
-      expect(args?.where).toEqual({
-        AND: [
-          expect.anything(),
-          {
-            OR: [
-              { clubId: "club-1" },
-              {
-                clubId: null,
-                clubName: { equals: "Test Club", mode: "insensitive" },
-              },
-            ],
-          },
-        ],
-      });
-    });
-
-    it("never targets a CLUB account by name when a homonym club exists", async () => {
-      prisma.club.findMany.mockResolvedValue([
-        { id: "club-1" },
-        { id: "club-homonym" },
-      ] as never);
+    it("targets the accounts linked to the club, never by name (#625)", async () => {
       const args = await decide();
       expect(args?.where).toEqual({
         AND: [expect.anything(), { clubId: "club-1" }],

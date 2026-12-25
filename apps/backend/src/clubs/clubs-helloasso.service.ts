@@ -11,9 +11,8 @@ import {
   clubNameRegistrationModeSelect,
   clubRegistrationModeSelect,
   competitionOrganizerSelect,
-  userClubRefSelect,
+  userClubIdSelect,
 } from "../utils/prisma-selects";
-import { findClubIdByName } from "../competitions/competition-organizer";
 import { PrismaService } from "../prisma/prisma.service";
 import { ClubsService } from "./clubs.service";
 import type { ConnectHelloAssoDto } from "./dto/connect-helloasso.dto";
@@ -66,18 +65,11 @@ export class ClubsHelloAssoService {
   ): Promise<ClubRegistrationMode> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: userClubRefSelect,
+      select: userClubIdSelect,
     });
-    if (!user) {
-      return ClubRegistrationMode.MEMBERS_AUTO_CONFIRM;
-    }
-    // Legacy member without `clubId`: only the ONE club its name designates
-    // (homonyms → default mode, never another club's setting, #743).
-    const clubId =
-      user.clubId ?? (await findClubIdByName(this.prisma, user.clubName));
-    const club = clubId
+    const club = user?.clubId
       ? await this.prisma.club.findUnique({
-          where: { id: clubId },
+          where: { id: user.clubId },
           select: clubRegistrationModeSelect,
         })
       : null;

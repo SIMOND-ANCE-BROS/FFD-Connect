@@ -33,32 +33,6 @@ describe("ClubRegistrationModeQueryService (#665)", () => {
     expect(prisma.club.findMany).not.toHaveBeenCalled();
   });
 
-  it("resolves a legacy account to the one club its name designates", async () => {
-    user(null, " Club A ");
-    prisma.club.findMany.mockResolvedValue([{ id: "club-7" }] as never);
-    prisma.club.findUnique.mockResolvedValue({
-      registrationMode: ClubRegistrationMode.CLUB_AND_MEMBERS_PENDING,
-    } as never);
-
-    await expect(service.getMyClubRegistrationMode("u1")).resolves.toBe(
-      ClubRegistrationMode.CLUB_AND_MEMBERS_PENDING,
-    );
-    expect(prisma.club.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "club-7" } }),
-    );
-  });
-
-  it("returns null, never a homonym's setting, when the name is ambiguous", async () => {
-    user(null, "Club A");
-    prisma.club.findMany.mockResolvedValue([
-      { id: "club-1" },
-      { id: "club-2" },
-    ] as never);
-
-    await expect(service.getMyClubRegistrationMode("u1")).resolves.toBeNull();
-    expect(prisma.club.findUnique).not.toHaveBeenCalled();
-  });
-
   it.each([
     ["no club", null],
     ["an unknown club name", "Ghost Club"],

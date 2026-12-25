@@ -1,10 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { ClubRegistrationMode } from "@prisma/client";
-import { findClubIdByName } from "../competitions/competition-organizer";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   clubRegistrationModeSelect,
-  userClubRefSelect,
+  userClubIdSelect,
 } from "../utils/prisma-selects";
 
 /**
@@ -18,23 +17,18 @@ export class ClubRegistrationModeQueryService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * The mode of the user's club: by `clubId`, else (legacy account) the ONE
-   * club its name designates. `null` when there is no such club (no club,
-   * unknown name, homonyms): never another club's setting.
+   * The mode of the user's club; `null` without a club.
    */
   async getMyClubRegistrationMode(
     userId: string,
   ): Promise<ClubRegistrationMode | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: userClubRefSelect,
+      select: userClubIdSelect,
     });
-    if (!user) return null;
-    const clubId =
-      user.clubId ?? (await findClubIdByName(this.prisma, user.clubName));
-    if (!clubId) return null;
+    if (!user?.clubId) return null;
     const club = await this.prisma.club.findUnique({
-      where: { id: clubId },
+      where: { id: user.clubId },
       select: clubRegistrationModeSelect,
     });
     return club?.registrationMode ?? null;
