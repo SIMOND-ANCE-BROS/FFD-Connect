@@ -3,22 +3,18 @@ import type { AddressInfo } from "node:net";
 import { HttpService } from "@nestjs/axios";
 import { ConfigService } from "@nestjs/config";
 import axios from "axios";
-import { PrismaService } from "../../prisma/prisma.service";
-import { CompetitionCacheService } from "./competition-cache.service";
-import { CompetitionEventNotificationService } from "./competition-event-notification.service";
 import {
-  CompetitionEventsDeductionService,
   FfdDocumentTooLargeError,
   MAX_FFD_DOCUMENT_BYTES,
 } from "./competition-events-deduction.service";
-import { CompetitionSyncService } from "./competition-sync.service";
+import { FfdApiClient } from "./ffd-api.client";
 
 /**
  * Real axios against a local HTTP server: proves the document size cap is
  * enforced WHILE streaming (the transfer is aborted), not by measuring a
  * fully downloaded buffer.
  */
-describe("CompetitionSyncService.downloadFfdDocument (real HTTP)", () => {
+describe("FfdApiClient.downloadDocument (real HTTP)", () => {
   let server: Server;
   let baseUrl: string;
   let bytesSent = 0;
@@ -42,14 +38,9 @@ describe("CompetitionSyncService.downloadFfdDocument (real HTTP)", () => {
   });
 
   const makeService = () =>
-    new CompetitionSyncService(
-      {} as PrismaService,
-      new HttpService(axios.create()),
-      { get: () => baseUrl } as unknown as ConfigService,
-      {} as CompetitionCacheService,
-      {} as CompetitionEventNotificationService,
-      {} as CompetitionEventsDeductionService,
-    );
+    new FfdApiClient(new HttpService(axios.create()), {
+      get: () => baseUrl,
+    } as unknown as ConfigService);
 
   it("aborts an endless chunked transfer once the cap is crossed", async () => {
     const chunk = Buffer.alloc(256 * 1024, 0x41);
@@ -65,7 +56,7 @@ describe("CompetitionSyncService.downloadFfdDocument (real HTTP)", () => {
     };
 
     await expect(
-      makeService().downloadFfdDocument(`${baseUrl}/endless.pdf`),
+      makeService().downloadDocument(`${baseUrl}/endless.pdf`),
     ).rejects.toBeInstanceOf(FfdDocumentTooLargeError);
 
     // Stopped right after the cap (+ socket buffers), never "all of it".
@@ -88,7 +79,7 @@ describe("CompetitionSyncService.downloadFfdDocument (real HTTP)", () => {
     };
 
     await expect(
-      makeService().downloadFfdDocument(`${baseUrl}/announced.pdf`),
+      makeService().downloadDocument(`${baseUrl}/announced.pdf`),
     ).rejects.toBeInstanceOf(FfdDocumentTooLargeError);
     expect(bytesSent).toBeLessThan(2 * MAX_FFD_DOCUMENT_BYTES);
   });
@@ -99,7 +90,7 @@ describe("CompetitionSyncService.downloadFfdDocument (real HTTP)", () => {
       res.end("%PDF-1.7 small");
     };
 
-    const data = await makeService().downloadFfdDocument(`${baseUrl}/ok.pdf`);
+    const data = await makeService().downloadDocument(`${baseUrl}/ok.pdf`);
 
     expect(data.toString()).toBe("%PDF-1.7 small");
   });

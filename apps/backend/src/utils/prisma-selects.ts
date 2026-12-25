@@ -2222,3 +2222,14 @@ export const clubMembershipExportSelect = {
   createdAt: true,
   campaign: { select: { season: true, club: { select: { name: true } } } },
 } as const;
+
+/** A workshop of the federal calendar, as listed in the app (#1344). */
+export const workshopSelect = {
+  id: true,
+  title: true,
+  startsAt: true,
+  endsAt: true,
+  city: true,
+  organizer: true,
+  url: true,
+} satisfies Prisma.WorkshopSelect;
