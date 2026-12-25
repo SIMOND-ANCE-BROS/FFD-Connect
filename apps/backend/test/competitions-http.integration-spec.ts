@@ -762,8 +762,15 @@ describe("CompetitionsController HTTP Integration", () => {
 
       it("lets the organizing CLUB account check a participant in", async () => {
         const { user } = await makeUser();
-        const { token } = await makeClubUser(ORGANIZER);
-        const comp = await makeCompetition({ organizer: ORGANIZER });
+        const { user: manager, token } = await makeClubUser(ORGANIZER);
+        const { clubId } = await prisma.user.findUniqueOrThrow({
+          where: { id: manager.id },
+          select: { clubId: true },
+        });
+        const comp = await makeCompetition({
+          organizer: ORGANIZER,
+          organizerClubId: clubId,
+        });
         await seedConfirmed(comp.id, user.id);
 
         const res = await request(app.getHttpServer())

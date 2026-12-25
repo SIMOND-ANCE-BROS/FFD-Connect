@@ -229,9 +229,9 @@ describe("CompetitionQueryService", () => {
       ).toEqual([true, false]);
     });
 
-    it("flags an unlinked row only when its label designates exactly my club (#408)", async () => {
+    it("never flags an unlinked row, even labelled with my club's name (#625)", async () => {
       mockRedisService.get.mockResolvedValue(null);
-      mockPrismaService.competition.count.mockResolvedValue(2);
+      mockPrismaService.competition.count.mockResolvedValue(1);
       mockPrismaService.competition.findMany.mockResolvedValue([
         {
           ...mockCompetition,
@@ -239,25 +239,13 @@ describe("CompetitionQueryService", () => {
           organizerClubId: null,
           events: [],
         },
-        {
-          ...mockCompetition,
-          id: "comp-2",
-          organizer: "Club Homo",
-          organizerClubId: null,
-          events: [],
-        },
       ]);
       mockPrismaService.user.findUnique.mockResolvedValue({
         role: "CLUB",
         clubId: "club-1",
-        clubName: "Club Homo",
+        clubName: "Club Test",
       });
       mockPrismaService.registration.findMany.mockResolvedValue([]);
-      mockPrismaService.club.findMany.mockResolvedValue([
-        { id: "club-1", name: "Club Test" },
-        { id: "club-1", name: "Club Homo" },
-        { id: "club-2", name: "club homo" },
-      ] as never);
 
       const result = await service.findAll("user-club");
 
@@ -265,7 +253,7 @@ describe("CompetitionQueryService", () => {
         result.data.map(
           (c: { isOrganizedByMyClub?: boolean }) => c.isOrganizedByMyClub,
         ),
-      ).toEqual([true, false]);
+      ).toEqual([false]);
     });
 
     it("counts no member for a legacy account whose name designates homonym clubs (#749)", async () => {
@@ -1012,7 +1000,7 @@ describe("CompetitionQueryService", () => {
   });
 
   describe("findOrganizedByClub", () => {
-    it("returns the competitions linked to the club, or unlinked with its name, bounded (#408)", async () => {
+    it("returns the competitions linked to the club, bounded (#408)", async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({
         role: "CLUB",
         extraRoles: [],
@@ -1020,37 +1008,16 @@ describe("CompetitionQueryService", () => {
         clubName: " Club Test ",
         club: { disabledAt: null, name: "Club Test" },
       });
-      const homonymRow = {
-        ...mockCompetition,
-        id: "comp-homonym",
-        organizer: "club homo",
-      };
       mockPrismaService.competition.findMany.mockResolvedValue([
         mockCompetition,
-        homonymRow,
       ]);
-      // "Club Test" is mine alone; "club homo" is shared by two clubs.
-      mockPrismaService.club.findMany.mockResolvedValue([
-        { id: "club-1", name: "Club Test" },
-        { id: "club-1", name: "Club Homo" },
-        { id: "club-2", name: "club homo" },
-      ] as never);
 
       const result = await service.findOrganizedByClub("user-1");
 
-      // Unlinked rows kept only when the label designates exactly my club.
       expect(result).toEqual([mockCompetition]);
       expect(mockPrismaService.competition.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            OR: [
-              { organizerClubId: "club-1" },
-              {
-                organizerClubId: null,
-                organizer: { equals: "Club Test", mode: "insensitive" },
-              },
-            ],
-          },
+          where: { organizerClubId: "club-1" },
           orderBy: { date: "desc" },
           take: CLUB_COMPETITIONS_LIMIT,
           select: expect.objectContaining({ id: true, layout: true }),
@@ -1071,15 +1038,7 @@ describe("CompetitionQueryService", () => {
 
       expect(mockPrismaService.competition.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            OR: [
-              { organizerClubId: "club-1" },
-              {
-                organizerClubId: null,
-                organizer: { equals: "Club Test", mode: "insensitive" },
-              },
-            ],
-          },
+          where: { organizerClubId: "club-1" },
         }),
       );
     });
@@ -1102,15 +1061,7 @@ describe("CompetitionQueryService", () => {
 
       expect(mockPrismaService.competition.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            OR: [
-              { organizerClubId: "club-1" },
-              {
-                organizerClubId: null,
-                organizer: { equals: "Club Test", mode: "insensitive" },
-              },
-            ],
-          },
+          where: { organizerClubId: "club-1" },
         }),
       );
     });

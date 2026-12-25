@@ -143,47 +143,13 @@ describe("PaymentNotificationService", () => {
     );
   });
 
-  it("falls back to the one club the label names on an unlinked competition", async () => {
+  it("notifies nobody for an unlinked competition, even labelled with a club's name (#625)", async () => {
     prisma.seatBooking.findUnique.mockResolvedValue(unlinked as never);
-    prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
-    prisma.club.findUnique.mockResolvedValue(club as never);
-    prisma.user.findMany.mockResolvedValue([{ id: "manager-1" }] as never);
 
     await service.notifyPaymentReceived("booking-1");
 
-    // Label trimmed, case ignored.
-    expect(prisma.club.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { name: { equals: "Club Danse Lyon", mode: "insensitive" } },
-      }),
-    );
-    expect(prisma.club.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "club-1" } }),
-    );
-    expect(notifications.createManyForUsers).toHaveBeenCalled();
-  });
-
-  it("notifies nobody when two clubs share the label up to case (#408)", async () => {
-    prisma.seatBooking.findUnique.mockResolvedValue(unlinked as never);
-    prisma.club.findMany.mockResolvedValue([
-      { id: "club-1" },
-      { id: "club-2" },
-    ] as never);
-
-    await service.notifyPaymentReceived("booking-1");
-
+    expect(prisma.club.findMany).not.toHaveBeenCalled();
     expect(prisma.club.findUnique).not.toHaveBeenCalled();
-    expect(notifications.createManyForUsers).not.toHaveBeenCalled();
-  });
-
-  it("notifies nobody when the label of an unlinked competition names no club", async () => {
-    prisma.seatBooking.findUnique.mockResolvedValue(unlinked as never);
-    prisma.club.findMany.mockResolvedValue([] as never);
-
-    await service.notifyPaymentReceived("booking-1");
-
-    expect(prisma.club.findUnique).not.toHaveBeenCalled();
-    expect(prisma.user.findMany).not.toHaveBeenCalled();
     expect(notifications.createManyForUsers).not.toHaveBeenCalled();
   });
 

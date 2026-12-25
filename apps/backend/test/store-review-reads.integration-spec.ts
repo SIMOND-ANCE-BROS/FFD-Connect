@@ -158,6 +158,7 @@ describe("Store-review read allowlist (integration, real DB)", () => {
         date: new Date(Date.now() + 86_400_000),
         location: "Lyon",
         organizer: club.name,
+        organizerClubId: club.id,
         events: {
           create: {
             category: "Latin",

@@ -4,11 +4,10 @@ import {
   clubManagersOfClubWhere,
   clubMembersScopeOf,
   findClubIdByName,
+  isOrganizedBy,
   matchClubByName,
   organizedByClubWhere,
   organizerActorOf,
-  organizerMatcher,
-  resolveOrganizerClubId,
 } from "./competition-organizer";
 
 describe("competition-organizer (#408)", () => {
@@ -63,109 +62,25 @@ describe("competition-organizer (#408)", () => {
     });
   });
 
-  describe("resolveOrganizerClubId", () => {
-    it("returns the stored link without any name lookup", async () => {
-      await expect(
-        resolveOrganizerClubId(prisma, {
-          organizerClubId: "c1",
-          organizer: "Whatever",
-        }),
-      ).resolves.toBe("c1");
-      expect(prisma.club.findMany).not.toHaveBeenCalled();
-    });
-
-    it("falls back to the label while the row is unlinked", async () => {
-      prisma.club.findMany.mockResolvedValue([{ id: "c9" }] as never);
-      await expect(
-        resolveOrganizerClubId(prisma, {
-          organizerClubId: null,
-          organizer: "Club A",
-        }),
-      ).resolves.toBe("c9");
-    });
-  });
-
-  describe("organizerMatcher", () => {
-    const rows = [
-      { organizerClubId: "c1", organizer: "Old label" }, // mine by id
-      { organizerClubId: "c2", organizer: "Club A" }, // other club by id
-      { organizerClubId: null, organizer: " club a " }, // unique label → c1
-      { organizerClubId: null, organizer: "Club X" }, // homonyms c1/c3
-      { organizerClubId: null, organizer: "Inconnu" }, // no club
-    ];
-
-    it("applies ids, then exact label resolution, for a linked account", async () => {
-      prisma.club.findMany.mockResolvedValue([
-        { id: "c1", name: "Club A" },
-        { id: "c1", name: "Club X" },
-        { id: "c3", name: "club x" },
-      ] as never);
-
-      const isMine = await organizerMatcher(prisma, rows, {
-        clubId: "c1",
-        clubNames: ["Club X", "Club A"],
-      });
-
-      expect(rows.map(isMine)).toEqual([true, false, true, false, false]);
-      // One bounded read for the distinct unlinked labels.
-      expect(prisma.club.findMany).toHaveBeenCalledTimes(1);
-      expect(prisma.club.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            OR: [
-              { name: { equals: "club a", mode: "insensitive" } },
-              { name: { equals: "Club X", mode: "insensitive" } },
-              { name: { equals: "Inconnu", mode: "insensitive" } },
-            ],
-          },
-          take: 200,
-        }),
-      );
-    });
-
-    it("never lets a label override the link (#625)", async () => {
-      // Row linked to c2 but labelled with c1's exact name.
-      prisma.club.findMany.mockResolvedValue([
-        { id: "c1", name: "Club A" },
-      ] as never);
-      const isMine = await organizerMatcher(
-        prisma,
-        [{ organizerClubId: "c2", organizer: "Club A" }],
-        { clubId: "c1", clubNames: ["Club A"] },
-      );
-      expect(isMine({ organizerClubId: "c2", organizer: "Club A" })).toBe(
-        false,
-      );
-    });
-
-    it("needs no lookup when every row is linked", async () => {
-      const isMine = await organizerMatcher(prisma, rows.slice(0, 2), {
-        clubId: "c1",
-        clubNames: [],
-      });
-      expect(rows.slice(0, 2).map(isMine)).toEqual([true, false]);
-      expect(prisma.club.findMany).not.toHaveBeenCalled();
-    });
-
-    it("grants nothing to an actor without club id, even on an exact label (#625)", async () => {
-      const isMine = await organizerMatcher(prisma, rows, {
-        clubId: null,
-        clubNames: ["club x", "Club A", "Old label"],
-      });
-      expect(rows.map(isMine)).toEqual([false, false, false, false, false]);
-      expect(prisma.club.findMany).not.toHaveBeenCalled();
+  describe("isOrganizedBy (#625)", () => {
+    it.each([
+      ["linked to my club", "c1", "c1", true],
+      ["linked to another club", "c2", "c1", false],
+      ["not linked", null, "c1", false],
+      ["not linked, account without club", null, null, false],
+    ])("%s", (_case, organizerClubId, clubId, expected) => {
+      expect(isOrganizedBy({ organizerClubId }, { clubId })).toBe(expected);
     });
   });
 
   describe("organizerActorOf (#625)", () => {
-    it("uses the club id and the club's current name, never User.clubName, for a linked account", async () => {
+    it("uses the club id, never a name, for a linked account", async () => {
       await expect(
         organizerActorOf(prisma, {
           clubId: "c1",
           clubName: "Stale copy",
-          club: { name: "Current Name" },
         }),
-      ).resolves.toEqual({ clubId: "c1", clubNames: ["Current Name"] });
+      ).resolves.toEqual({ clubId: "c1" });
       expect(prisma.club.findMany).not.toHaveBeenCalled();
     });
 
@@ -174,7 +89,7 @@ describe("competition-organizer (#408)", () => {
       prisma.club.findFirst.mockResolvedValue({ id: "c7" } as never);
       await expect(
         organizerActorOf(prisma, { clubId: null, clubName: " Club A " }),
-      ).resolves.toEqual({ clubId: "c7", clubNames: [" Club A "] });
+      ).resolves.toEqual({ clubId: "c7" });
       expect(prisma.club.findFirst).toHaveBeenCalledWith({
         where: { id: "c7", disabledAt: null },
         select: { id: true },
@@ -186,7 +101,7 @@ describe("competition-organizer (#408)", () => {
       prisma.club.findFirst.mockResolvedValue(null);
       await expect(
         organizerActorOf(prisma, { clubId: null, clubName: "Club A" }),
-      ).resolves.toEqual({ clubId: null, clubNames: ["Club A"] });
+      ).resolves.toEqual({ clubId: null });
     });
 
     it("leaves a legacy account with an ambiguous or unknown name without id", async () => {
@@ -196,57 +111,25 @@ describe("competition-organizer (#408)", () => {
       ] as never);
       await expect(
         organizerActorOf(prisma, { clubId: null, clubName: "Club X" }),
-      ).resolves.toEqual({ clubId: null, clubNames: ["Club X"] });
+      ).resolves.toEqual({ clubId: null });
 
       prisma.club.findMany.mockResolvedValueOnce([]);
       await expect(
         organizerActorOf(prisma, { clubId: null, clubName: "Inconnu" }),
-      ).resolves.toEqual({ clubId: null, clubNames: ["Inconnu"] });
+      ).resolves.toEqual({ clubId: null });
       expect(prisma.club.findFirst).not.toHaveBeenCalled();
     });
   });
 
   describe("organizedByClubWhere", () => {
-    it("matches the link, or unlinked rows by name, for a linked club", () => {
-      expect(
-        organizedByClubWhere({
-          clubId: "c1",
-          clubNames: [" Club A ", "club a", null],
-        }),
-      ).toEqual({
-        OR: [
-          { organizerClubId: "c1" },
-          {
-            organizerClubId: null,
-            organizer: { equals: "Club A", mode: "insensitive" },
-          },
-          {
-            organizerClubId: null,
-            organizer: { equals: "club a", mode: "insensitive" },
-          },
-        ],
+    it("matches the link only", () => {
+      expect(organizedByClubWhere({ clubId: "c1" })).toEqual({
+        organizerClubId: "c1",
       });
     });
 
-    it("escapes LIKE wildcards in the names (#625)", () => {
-      expect(
-        organizedByClubWhere({ clubId: "c1", clubNames: ["Club_A 100%"] }),
-      ).toEqual({
-        OR: [
-          { organizerClubId: "c1" },
-          {
-            organizerClubId: null,
-            organizer: { equals: "Club\\_A 100\\%", mode: "insensitive" },
-          },
-        ],
-      });
-    });
-
-    it("returns null for an actor without club id, whatever its names (#625)", () => {
-      expect(
-        organizedByClubWhere({ clubId: null, clubNames: ["Club A"] }),
-      ).toBeNull();
-      expect(organizedByClubWhere({ clubNames: [" ", null] })).toBeNull();
+    it("returns null for an actor without club id (#625)", () => {
+      expect(organizedByClubWhere({ clubId: null })).toBeNull();
     });
   });
 

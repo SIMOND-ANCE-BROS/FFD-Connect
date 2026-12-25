@@ -1,10 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { NotificationType, UserRole } from "@prisma/client";
 import { withActiveRole } from "../auth/roles";
-import {
-  clubManagersOfClubWhere,
-  resolveOrganizerClubId,
-} from "../competitions/competition-organizer";
+import { clubManagersOfClubWhere } from "../competitions/competition-organizer";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { getErrorMessage } from "../utils/error.utils";
@@ -39,7 +36,7 @@ export const CLUB_PAYMENT_RECEIVED_COPY = {
  * The concerned club is the one whose HelloAsso account was charged: the
  * competition's organising club, resolved exactly like
  * `ClubsHelloAssoService.getHelloAssoCredentialsForCompetition`
- * (`organizerClubId`, unambiguous label fallback — #408). Only that
+ * (`organizerClubId` — #408). Only that
  * club's managers (active CLUB role) are addressed — never a broadcast.
  *
  * IN-APP FEED ONLY: no push, push arbitration is decided elsewhere.
@@ -64,10 +61,7 @@ export class PaymentNotificationService {
         select: seatBookingPaymentNotificationSelect,
       });
       if (!booking) return;
-      const clubId = await resolveOrganizerClubId(
-        this.prisma,
-        booking.competition,
-      );
+      const clubId = booking.competition.organizerClubId;
       if (!clubId) return;
 
       const club = await this.prisma.club.findUnique({

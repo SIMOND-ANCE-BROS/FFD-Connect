@@ -39,7 +39,9 @@ describe("Competition ownership (integration, real DB)", () => {
     ).token;
     adminToken = (await f.user(UserRole.ADMIN)).token;
     staffToken = (await f.user(UserRole.STAFF)).token;
-    clubBCompetitionId = (await f.competition({ organizer: clubB.name })).id;
+    clubBCompetitionId = (
+      await f.competition({ organizer: clubB.name, organizerClubId: clubB.id })
+    ).id;
   });
 
   afterAll(async () => {

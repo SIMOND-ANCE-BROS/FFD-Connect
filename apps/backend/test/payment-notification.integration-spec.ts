@@ -57,13 +57,17 @@ describe("HelloAsso payment notification (integration, real DB)", () => {
   const checkoutIntentId = 4242;
 
   /** A competition organised by `club`, and a PENDING booking on it. */
-  const pendingBooking = async (club: { name: string }, payerId: string) => {
+  const pendingBooking = async (
+    club: { id: string; name: string },
+    payerId: string,
+  ) => {
     const competition = await prisma.competition.create({
       data: {
         title: "Open de test",
         date: new Date("2099-06-01T00:00:00Z"),
         location: "Lyon",
         organizer: club.name,
+        organizerClubId: club.id,
       },
       select: { id: true },
     });
