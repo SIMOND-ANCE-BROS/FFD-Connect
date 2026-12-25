@@ -137,6 +137,15 @@ describe("ClubMembershipsScreen (#647)", () => {
         "1 membre l'a reçue.",
       ),
     );
+    api.remindNotRenewed.mockResolvedValue({ recipientCount: 4 } as never);
+    await fireEvent.press(ui.getByTestId("membership-remind"));
+    await confirm("Relancer");
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenLastCalledWith(
+        "Relance envoyée",
+        "4 membres l'ont reçue.",
+      ),
+    );
     api.remindNotRenewed.mockRejectedValue(new Error("Déjà relancés."));
     await fireEvent.press(ui.getByTestId("membership-remind"));
     await confirm("Relancer");
