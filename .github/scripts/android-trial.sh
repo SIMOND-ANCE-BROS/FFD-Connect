@@ -19,7 +19,8 @@ adb shell dumpsys package "$APP" | grep -A1 POST_NOTIFICATIONS | tee before-perm
 flow a1-permission
 adb shell dumpsys package "$APP" | grep -A1 POST_NOTIFICATIONS | tee after-permission.log
 flow a2-play
-adb shell input keyevent KEYCODE_BACK; sleep 2
+for g in FINE COARSE; do adb shell pm grant "$APP" android.permission.ACCESS_${g}_LOCATION; done
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
 adb shell am force-stop "$APP"; start
 flow tabs -e N=portrait
 adb shell settings put system accelerometer_rotation 0

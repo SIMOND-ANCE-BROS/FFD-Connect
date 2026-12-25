@@ -37,8 +37,8 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { point: "4%,12%" }
 - waitForAnimationToEnd: { timeout: 3000 }
 - tapOn: { id: "tab-settings" }
-- extendedWaitUntil: { visible: "Modifier ma photo", timeout: 20000 }
-- tapOn: "Modifier ma photo"
+- extendedWaitUntil: { visible: "Changer ma photo de profil", timeout: 20000 }
+- tapOn: "Changer ma photo de profil"
 - waitForAnimationToEnd: { timeout: 4000 }
 - tapOn:
     {

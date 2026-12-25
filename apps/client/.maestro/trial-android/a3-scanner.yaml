@@ -4,6 +4,9 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { id: "tab-scanner" }
 - extendedWaitUntil: { visible: "zzz", timeout: 6000, optional: true }
 - takeScreenshot: "a3-a-scanner"
+- tapOn: { text: "Autoriser", optional: true }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "a3-c-asked"
 - tapOn: { text: "While using the app|Lorsque vous utilisez.*", optional: true }
 - extendedWaitUntil: { visible: "zzz", timeout: 6000, optional: true }
 - takeScreenshot: "a3-b-scanner"

@@ -7,7 +7,7 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { id: "library-filter-button" }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: "14-a-filters"
-- tapOn: { text: "Appliquer.*|Fermer.*|Voir.*", optional: true }
+- tapOn: { point: "93%,49%" }
 - waitForAnimationToEnd: { timeout: 2000 }
 - runFlow:
     { file: type.yaml, env: { FIELD: "library-search", VALUE: "Essai Samba" } }
