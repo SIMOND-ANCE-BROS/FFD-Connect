@@ -1,3 +1,4 @@
+import { DANCE_FAMILIES } from "@ffd-connect/shared";
 import { useNavigation } from "@react-navigation/native";
 import { Plus } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -37,7 +38,6 @@ import {
 import {
   createDefaultConfig,
   usePerformanceStore,
-  type Category,
 } from "../../../stores/performance.store";
 import {
   addGroup,
@@ -51,8 +51,6 @@ import {
   setRoundType,
   toggleRoundDance,
 } from "../utils/competitionProgram";
-
-const CATEGORIES: Category[] = ["Standard", "Latin"];
 
 export const PerformanceSetupScreen = () => {
   const { theme: currentTheme, isDark } = useTheme();
@@ -149,7 +147,7 @@ export const PerformanceSetupScreen = () => {
     );
   };
   // Only the categories danced somewhere in the programme are reorderable.
-  const programCategories = CATEGORIES.filter((c) =>
+  const programCategories = DANCE_FAMILIES.filter((c) =>
     config.rounds.some((r) => r.groups.includes(c)),
   );
 

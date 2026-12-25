@@ -1,8 +1,9 @@
+import type { DanceFamily } from "@ffd-connect/shared";
 import React from "react";
 import { create } from "zustand";
 import type { TrackData } from "../features/player/context/PlayerContext";
 
-export type Category = "Standard" | "Latin";
+export type Category = DanceFamily;
 /** Round = « Passage » (qualifying round), Final = « Finale » (wording only). */
 export type RoundType = "Round" | "Final";
 /** @deprecated kept for backwards compatibility — use RoundType. */

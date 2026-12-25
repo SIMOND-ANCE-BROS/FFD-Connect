@@ -1,3 +1,4 @@
+import { DANCE_FAMILIES } from "@ffd-connect/shared";
 import { Plus, Trash2, X } from "lucide-react-native";
 import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
@@ -45,7 +46,6 @@ const slug = (s: string) => s.replace(/\s+/g, "-").toLowerCase();
  */
 const ICON_HIT_SLOP = 7;
 const CHIP_HIT_SLOP = { top: 6, bottom: 6 };
-const CATEGORIES: Category[] = ["Standard", "Latin"];
 /** Steps shown in the floor-order preview before « … ». */
 const PREVIEW_STEPS = 6;
 
@@ -144,7 +144,7 @@ export const RoundCard: React.FC<RoundCardProps> = ({
             Groupe {g + 1}
           </AppText>
           <View style={styles.categoryChips}>
-            {CATEGORIES.map((c) => {
+            {DANCE_FAMILIES.map((c) => {
               const active = c === category;
               return (
                 <TouchableOpacity

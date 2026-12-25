@@ -13,6 +13,11 @@ export const DISCIPLINES = ['Latin', 'Standard', 'Ten Dance'] as const;
 
 export type Discipline = (typeof DISCIPLINES)[number];
 
+/** Families of five dances, in competition order; « Ten Dance » is both of them. */
+export const DANCE_FAMILIES = ['Standard', 'Latin'] as const satisfies readonly Discipline[];
+
+export type DanceFamily = (typeof DANCE_FAMILIES)[number];
+
 /** French label of each discipline. Never a value to store or send. */
 export const DISCIPLINE_LABELS: Readonly<Record<Discipline, string>> = {
   Latin: 'Latines',
