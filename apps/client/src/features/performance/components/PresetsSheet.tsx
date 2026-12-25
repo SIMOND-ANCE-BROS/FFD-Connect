@@ -213,7 +213,12 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
           ]}
         >
           <View style={styles.header}>
-            <AppText variant="h3" color={theme.text} style={styles.title}>
+            <AppText
+              variant="h3"
+              color={theme.text}
+              style={styles.title}
+              accessibilityRole="header"
+            >
               Presets
             </AppText>
             <TouchableOpacity

@@ -36,7 +36,11 @@ export const VolunteerCheckinScreen = ({ route, navigation }: Props) => {
           { backgroundColor: currentTheme.background },
         ]}
       >
-        <AppText variant="h2" style={styles.centerText}>
+        <AppText
+          variant="h2"
+          style={styles.centerText}
+          accessibilityRole="header"
+        >
           Accès Caméra Requis
         </AppText>
         <AppText
@@ -60,7 +64,7 @@ export const VolunteerCheckinScreen = ({ route, navigation }: Props) => {
     <SafeAreaView style={styles.flexOne}>
       <View style={[styles.container, styles.blackBackground]}>
         <View style={styles.header}>
-          <AppText variant="h2" color="white">
+          <AppText variant="h2" color="white" accessibilityRole="header">
             Scanner Participant
           </AppText>
           <AppText variant="caption" color="#AAA">

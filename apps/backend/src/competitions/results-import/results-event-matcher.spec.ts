@@ -49,6 +49,25 @@ describe("results event matcher (#690)", () => {
     });
   });
 
+  it("matches the order the federation writes, singular or plural", () => {
+    expect(match("Adultes Avancé Latines")).toEqual({
+      kind: "match",
+      eventId: "lat-adv",
+    });
+    const synced = buildEventNameMatcher([
+      { id: "jun2", category: "Latin", ageGroup: "Junior II", level: "Avancé" },
+      { id: "jun1", category: "Latin", ageGroup: "Junior I", level: "Avancé" },
+    ]);
+    expect(synced("Juniors II Avancé Latines")).toEqual({
+      kind: "match",
+      eventId: "jun2",
+    });
+    expect(synced("Juniors I Avancé Latines")).toEqual({
+      kind: "match",
+      eventId: "jun1",
+    });
+  });
+
   it("prefers the full name: an event without level beats a homonym with one", () => {
     expect(match("Latines Juniors")).toEqual({
       kind: "match",

@@ -1,4 +1,3 @@
-/* eslint-disable react-native-a11y/has-valid-accessibility-descriptors */
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Award, Calendar, MapPin, Trophy, Users } from "lucide-react-native";
 import React, { useState } from "react";
@@ -21,7 +20,8 @@ import { ScreenLoader } from "../../../components/ScreenLoader";
 import { useTheme } from "../../../context/ThemeContext";
 import { RootStackParamList } from "../../../navigation/types";
 import type { CareerPartnership } from "../../../services/BackendService";
-import { getPodiumStyle } from "../../../utils/podium";
+import { joinA11yLabel } from "../../../utils/a11y";
+import { getPodiumStyle, rankLabel } from "../../../utils/podium";
 import { CareerLoadError, NOT_LOADED } from "../components/CareerLoadError";
 import { useCareerUserLogic } from "../hooks/useCareerUserLogic";
 import {
@@ -61,6 +61,7 @@ function PartnershipCard({
   const name = `${item.partner.firstName} ${item.partner.lastName}`.trim();
   return (
     <View
+      accessible
       style={[
         styles.card,
         { backgroundColor: theme.surface, borderColor: theme.border },
@@ -159,6 +160,7 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                 <Users size={22} color={currentTheme.primary} />
                 <AppText
                   variant="h2"
+                  accessibilityRole="header"
                   style={[styles.sectionTitle, { color: currentTheme.text }]}
                 >
                   Partenariats
@@ -199,6 +201,7 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                 <Calendar size={22} color={currentTheme.primary} />
                 <AppText
                   variant="h2"
+                  accessibilityRole="header"
                   style={[styles.sectionTitle, { color: currentTheme.text }]}
                 >
                   Compétitions
@@ -217,6 +220,18 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                 registrations.slice(0, 30).map((r) => (
                   <TouchableOpacity
                     key={r.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={joinA11yLabel([
+                      r.competition.title,
+                      `inscription ${registrationStatusLabel(r.status).toLowerCase()}`,
+                      r.competition.location,
+                      formatDate(r.competition.date),
+                      formatDiscipline(r.event.category),
+                      r.event.ageGroup,
+                      r.bibNumber != null ? `dossard ${r.bibNumber}` : null,
+                      r.partnerName ? `avec ${r.partnerName}` : null,
+                    ])}
+                    accessibilityHint="Ouvre le détail de la compétition"
                     style={[
                       styles.card,
                       {
@@ -286,6 +301,7 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                 <Award size={22} color={currentTheme.primary} />
                 <AppText
                   variant="h2"
+                  accessibilityRole="header"
                   style={[styles.sectionTitle, { color: currentTheme.text }]}
                 >
                   Résultats & classement
@@ -309,6 +325,19 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                   return (
                     <TouchableOpacity
                       key={r.id}
+                      accessibilityRole="button"
+                      // The podium badge is an icon: the rank is only spoken
+                      // through this label.
+                      accessibilityLabel={joinA11yLabel([
+                        r.competition.title,
+                        `classé ${rankLabel(r.ranking)}`,
+                        podium.isPodium ? "podium" : null,
+                        formatDiscipline(r.event.category),
+                        r.event.ageGroup,
+                        r.round,
+                        formatDate(r.competition.date),
+                      ])}
+                      accessibilityHint="Ouvre les résultats de la compétition"
                       style={[
                         styles.card,
                         styles.resultCard,

@@ -370,6 +370,14 @@ function statusOf(err: unknown): number | undefined {
   return axios.isAxiosError(err) ? err.response?.status : undefined;
 }
 
+/** The server's own sentence when it refuses a registration, else null. */
+export function refusalMessageOf(err: unknown): string | null {
+  const status = statusOf(err);
+  return status === 400 || status === 403 || status === 409
+    ? serverMessageOf(err)
+    : null;
+}
+
 /** Replay-time guard: dispatch unless the deadline passed meanwhile. */
 export function assertReplayable(m: PendingMutation): void {
   if (

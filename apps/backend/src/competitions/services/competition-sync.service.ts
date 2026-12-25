@@ -91,7 +91,7 @@ export class CompetitionSyncService {
   }
 
   private async processCompetitionsSync(
-    items: FFDCompetitionItem[],
+    items: Pick<FFDCompetitionItem, "@id">[],
   ): Promise<{ synced: number; failed: number }> {
     let syncedCount = 0;
     let failedCount = 0;
@@ -144,6 +144,13 @@ export class CompetitionSyncService {
     }
 
     return { synced: syncedCount, failed: failedCount };
+  }
+
+  /** One competition, when the linked extranet says it has changed (#1346). */
+  async syncCompetition(ffdId: string): Promise<void> {
+    const { failed } = await this.processCompetitionsSync([{ "@id": ffdId }]);
+    if (failed > 0) throw new Error(`Failed to sync ${ffdId}`);
+    await this.cacheService.invalidateAll();
   }
 
   private async syncSingleCompetition(
@@ -322,6 +329,10 @@ export class CompetitionSyncService {
       if (this.botCookie) {
         headers.Cookie = this.botCookie;
       }
+      const authorization = this.authorizationFor(target, baseUrl);
+      if (authorization) {
+        headers.Authorization = authorization;
+      }
 
       const response = await firstValueFrom(
         this.httpService.get<T>(target, {
@@ -374,6 +385,19 @@ export class CompetitionSyncService {
     throw new Error(
       "FFD request exceeded max redirects (anti-bot challenge not resolved)",
     );
+  }
+
+  /**
+   * Password of the trial extranet (`FFD_API_PASSWORD`), unset for the public
+   * FFD API. Sent to the configured origin only: a redirect or a circular
+   * hosted elsewhere must never receive it.
+   */
+  private authorizationFor(target: string, baseUrl: string): string | null {
+    const password = this.configService.get<string>("ffd.apiPassword");
+    if (!password || new URL(target).origin !== new URL(baseUrl).origin) {
+      return null;
+    }
+    return `Basic ${Buffer.from(`ffd-connect:${password}`).toString("base64")}`;
   }
 
   private extractJsRedirect(data: unknown): string | null {

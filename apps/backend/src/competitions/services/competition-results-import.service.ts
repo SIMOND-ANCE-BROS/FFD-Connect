@@ -66,9 +66,15 @@ const MAX_COMPETITION_REGISTRATIONS = 10_000;
 const MAX_EVENT_RESULTS_DELETED = 5000;
 
 /** Role the audit trail records for the author of an import (#690). */
-export type ResultsActorRole = "ADMIN" | "STAFF" | "CLUB";
+export type ResultsActorRole = "ADMIN" | "STAFF" | "CLUB" | "FEDERATION";
 
-export function resultsActorRole(actor: CompetitionActor): ResultsActorRole {
+/** The linked extranet (#1346): no account, recorded as such in the audit. */
+export const FEDERATION_ACTOR = { userId: null, role: "FEDERATION" } as const;
+
+export type ResultsImportActor = CompetitionActor | typeof FEDERATION_ACTOR;
+
+export function resultsActorRole(actor: ResultsImportActor): ResultsActorRole {
+  if (actor.userId === null) return "FEDERATION";
   const subject = { roles: actor.roles ?? rolesOf({ role: actor.role }) };
   if (hasRole(subject, UserRole.ADMIN)) return "ADMIN";
   if (hasRole(subject, UserRole.STAFF)) return "STAFF";
@@ -295,7 +301,7 @@ export class CompetitionResultsImportService {
   async importCsv(
     competitionId: string,
     csv: string,
-    actor: CompetitionActor,
+    actor: ResultsImportActor,
     options: ImportResultsOptions = {},
   ): Promise<ImportResultsReportDto> {
     return this.importRows(
@@ -315,7 +321,7 @@ export class CompetitionResultsImportService {
   async importRows(
     competitionId: string,
     parse: () => { rows: ParsedResultRow[]; errors: ResultParseError[] },
-    actor: CompetitionActor,
+    actor: ResultsImportActor,
     options: ImportRowsOptions = {},
   ): Promise<ImportResultsReportDto> {
     const dryRun = options.dryRun === true;

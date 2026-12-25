@@ -18,7 +18,8 @@ type BreakerKey =
   | "ffd-documents"
   | "email"
   | "email-auth"
-  | "topturnier";
+  | "topturnier"
+  | "federation-link";
 
 interface BreakerConfig {
   errorThresholdPercentage: number;
@@ -127,6 +128,14 @@ const BREAKER_CONFIGS: Record<BreakerKey, BreakerConfig> = {
     timeout: 15_000,
     resetTimeout: 60_000,
     volumeThreshold: 3,
+  },
+  // Trial extranet (#1346): entries sent from an HTTP path, never retried by
+  // the server. Each call is also bounded by withTimeout(10s).
+  "federation-link": {
+    errorThresholdPercentage: 50,
+    timeout: 12_000,
+    resetTimeout: 30_000,
+    volumeThreshold: 5,
   },
 };
 

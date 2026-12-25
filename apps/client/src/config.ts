@@ -130,6 +130,9 @@ export const HEALTH_URL: string = STATIC_BASE_URL
 export const WAKE_ENABLED: boolean =
   (typeof __DEV__ === "undefined" || !__DEV__) && HEALTH_URL !== "";
 
+/** App d'essai reliée à l'extranet d'essai (#1346) : jamais la bêta ni la production. */
+export const TRIAL_LINK = process.env.EXPO_PUBLIC_TRIAL_LINK === "1";
+
 /** Active les logs détaillés pour déboguer player/thumbnails (dev ou EXPO_PUBLIC_DEBUG_PLAYER=1 en EAS) */
 export const DEBUG_PLAYER =
   (typeof __DEV__ !== "undefined" && __DEV__) ||

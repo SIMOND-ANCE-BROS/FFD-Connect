@@ -11,6 +11,7 @@ import rnBiometrics from "../../../../utils/biometrics-adapter";
 import { createMockNavigation } from "../../../../utils/testUtils";
 import { useAuthRepository } from "../../../auth/context/AuthContext";
 import { ClubService } from "../../../club/services/ClubService";
+import * as appIdentity from "../../../../utils/appIdentity";
 import { useSettingsLogic } from "../useSettingsLogic";
 
 // Mock dependencies
@@ -487,6 +488,24 @@ describe("useSettingsLogic", () => {
       // En test isEnabled=false → libellé dev explicite
       expect(body).toContain("Mise à jour : dev");
       expect(body).toContain("Backend : En ligne 🟢");
+    });
+
+    it("shows the installed app next to the running update", async () => {
+      const identity = jest.spyOn(appIdentity, "getAppIdentity");
+      identity.mockReturnValue({
+        ...appIdentity.getAppIdentity(),
+        running: "0.1.0",
+        version: "1.0.0 (35)",
+      });
+      const { result } = await renderHook(() =>
+        useSettingsLogic({ navigation: mockNavigation }),
+      );
+      await act(async () => {
+        await result.current.actions.handleShowTechInfo();
+      });
+      const body = (Alert.alert as jest.Mock).mock.lastCall?.[1] as string;
+      expect(body).toContain("FFD Connect 0.1.0\nApp installée : 1.0.0 (35)");
+      identity.mockRestore();
     });
 
     it("handles photo selection", async () => {

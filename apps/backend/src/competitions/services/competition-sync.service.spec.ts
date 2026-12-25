@@ -588,6 +588,53 @@ describe("CompetitionSyncService", () => {
     });
   });
 
+  describe("trial extranet password", () => {
+    const sentTo = (index: number) => {
+      const [url, options] = httpService.get.mock.calls[index];
+      return { url, headers: options?.headers as Record<string, string> };
+    };
+    const usePassword = () => {
+      const base = configService.get.getMockImplementation() as (
+        key: string,
+      ) => unknown;
+      configService.get.mockImplementation((key: string) =>
+        key === "ffd.apiPassword" ? "essai-local" : base(key),
+      );
+    };
+    const pdf = () => axiosResponse({ data: Buffer.from("%PDF") });
+
+    it("sends no Authorization header when no password is set", async () => {
+      httpService.get.mockReturnValueOnce(of(pdf()));
+
+      await service.downloadFfdDocument("https://api.ffd.fr/uploads/c.pdf");
+
+      expect(sentTo(0).headers).not.toHaveProperty("Authorization");
+    });
+
+    it("sends the password to the configured origin, never to another one", async () => {
+      usePassword();
+      httpService.get
+        .mockReturnValueOnce(
+          of(
+            axiosResponse({
+              data: Buffer.from(""),
+              status: 302,
+              headers: { location: "https://elsewhere.example/c.pdf" },
+            }),
+          ),
+        )
+        .mockReturnValueOnce(of(pdf()));
+
+      await service.downloadFfdDocument("https://api.ffd.fr/uploads/c.pdf");
+
+      expect(sentTo(0).headers.Authorization).toBe(
+        `Basic ${Buffer.from("ffd-connect:essai-local").toString("base64")}`,
+      );
+      expect(sentTo(1).url).toBe("https://elsewhere.example/c.pdf");
+      expect(sentTo(1).headers).not.toHaveProperty("Authorization");
+    });
+  });
+
   describe("downloadFfdDocument", () => {
     const pdf = Buffer.from("%PDF-1.7 circular");
 

@@ -70,7 +70,11 @@ export function ItemPopupModal({
           {item && (
             <>
               <View style={styles.popupHeader}>
-                <AppText variant="h3" style={popupTitleStyle}>
+                <AppText
+                  variant="h3"
+                  style={popupTitleStyle}
+                  accessibilityRole="header"
+                >
                   {item.label}
                 </AppText>
                 <TouchableOpacity

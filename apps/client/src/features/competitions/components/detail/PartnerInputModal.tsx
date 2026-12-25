@@ -141,6 +141,7 @@ export function PartnerInputModal({
                 variant="h3"
                 color={theme.text}
                 style={partnerModalStyles.title}
+                accessibilityRole="header"
               >
                 Inscription en couple
               </AppText>

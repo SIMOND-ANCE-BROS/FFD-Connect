@@ -25,6 +25,8 @@ export const ScannerScreen = ({ navigation }: Props) => {
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <TouchableOpacity
           accessibilityRole="button"
+          accessibilityLabel="Retour"
+          accessibilityHint="Ferme le scanner"
           testID="scanner-back-button"
           style={styles.circleButton}
           onPress={() => navigation.goBack()}

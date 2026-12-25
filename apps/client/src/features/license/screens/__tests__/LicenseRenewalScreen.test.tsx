@@ -117,6 +117,25 @@ describe("LicenseRenewalScreen — decision shown to the licensee (#268)", () =>
       />,
     );
 
+  it("names each upload button after its document, even while uploading (#22)", async () => {
+    (useLicenseRenewalLogic as jest.Mock).mockReturnValue({
+      ...baseLogic(),
+      request: { id: "req-1", status: "DRAFT", documents: [] },
+      uploadingType: "MEDICAL_CERTIFICATE",
+    });
+
+    const { getByTestId } = await renderScreen();
+
+    const medical = getByTestId("license-renewal-upload-MEDICAL_CERTIFICATE");
+    const license = getByTestId("license-renewal-upload-LICENSE_CERTIFICATE");
+    expect(medical).toHaveAccessibleName("Ajouter : Certificat médical");
+    expect(medical).toBeBusy();
+    expect(license).not.toBeBusy();
+    expect(license.props.accessibilityLabel).not.toBe(
+      medical.props.accessibilityLabel,
+    );
+  });
+
   it("shows the refusal reason and the federation's comment", async () => {
     (useLicenseRenewalLogic as jest.Mock).mockReturnValue({
       ...baseLogic(),

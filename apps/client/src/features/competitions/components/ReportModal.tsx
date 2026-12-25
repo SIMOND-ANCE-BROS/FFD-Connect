@@ -86,6 +86,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           <AppText
             variant="body"
             style={[styles.successTitle, { color: currentTheme.text }]}
+            accessibilityRole="header"
           >
             Rapport envoyé !
           </AppText>
@@ -134,6 +135,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
           <AppText
             variant="body"
             style={[styles.headerTitle, { color: currentTheme.text }]}
+            accessibilityRole="header"
           >
             Faire un retour
           </AppText>
@@ -434,7 +436,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             style={[styles.label, { color: currentTheme.text }]}
           >
             Titre{" "}
-            <AppText variant="caption" style={styles.asterisk}>
+            <AppText variant="caption" color={currentTheme.dangerText}>
               *
             </AppText>
           </AppText>
@@ -465,7 +467,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             style={[styles.label, { color: currentTheme.text }]}
           >
             Description{" "}
-            <AppText variant="caption" style={styles.asterisk}>
+            <AppText variant="caption" color={currentTheme.dangerText}>
               *
             </AppText>
           </AppText>
@@ -593,6 +595,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 
           <TouchableOpacity
             accessibilityRole="button"
+            // Keeps a name while the spinner replaces the text.
+            accessibilityLabel={
+              type === "BUG" ? "Envoyer le rapport" : "Envoyer la suggestion"
+            }
+            accessibilityHint="Envoie votre retour à l'équipe"
+            accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
             style={[
               styles.submitButton,
               { backgroundColor: currentTheme.primaryFill },
@@ -814,5 +822,4 @@ const styles = StyleSheet.create({
   highBgLight: { backgroundColor: "#FFEBEE" },
   highBorder: { borderColor: "#F44336" },
   spacer: { width: 24 },
-  asterisk: { color: "#e74c3c" },
 });

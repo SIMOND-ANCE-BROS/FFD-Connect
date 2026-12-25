@@ -1,5 +1,6 @@
 import { Job } from "bullmq";
 import { CompetitionSyncService } from "./services/competition-sync.service";
+import { FederationChangeService } from "./federation-link/federation-change.service";
 import { SyncProcessor } from "./sync.processor";
 
 const makeSyncService = () => ({
@@ -11,12 +12,14 @@ const makeSyncService = () => ({
 
 describe("SyncProcessor", () => {
   let processor: SyncProcessor;
+  const changes = { follow: jest.fn() };
   let syncService: ReturnType<typeof makeSyncService>;
 
   beforeEach(() => {
     syncService = makeSyncService();
     processor = new SyncProcessor(
       syncService as unknown as CompetitionSyncService,
+      changes as unknown as FederationChangeService,
     );
   });
 
@@ -39,5 +42,12 @@ describe("SyncProcessor", () => {
     const job = { id: "job-2" } as Partial<Job>;
 
     await expect(processor.process(job as Job)).rejects.toThrow("FFD API down");
+  });
+
+  it("follows a change of the linked extranet instead of a full sync", async () => {
+    const data = { competition: "t", what: "resultats" };
+    await processor.process({ name: "federation-change", data } as Job);
+    expect(changes.follow).toHaveBeenCalledWith(data);
+    expect(syncService.syncFFDCompetitions).not.toHaveBeenCalled();
   });
 });

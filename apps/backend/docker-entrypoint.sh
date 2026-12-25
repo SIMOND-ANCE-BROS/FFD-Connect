@@ -1,36 +1,9 @@
 #!/bin/sh
 set -e
 
-# MIGRATE_ON_BOOT=false (ADR-0025 phase 2, set by deploy-backend.yml on staging):
-# the deployment has already migrated the database with a dedicated job, before
-# switching to this image. The container then never touches the schema, so a
-# failed migration can no longer keep every image, the rollback one included,
-# from starting. /health reports `database.schema`, checked by the smoke test.
-# Default true: production and local containers have no such job yet.
-if [ "${MIGRATE_ON_BOOT:-true}" = "false" ]; then
-  echo "Migrations at boot are off (MIGRATE_ON_BOOT=false): applied by the deployment."
-else
-  # UTC timestamps around `migrate deploy` (ADR-0025 phase 0 recommendation):
-  # they give its exact duration at each wake, which the 300-line log window
-  # could only bracket.
-  echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Running Prisma migrations..."
-  # Call the Prisma CLI binary directly (no pnpm/npm in the slim runtime image).
-  # Explicit --schema for Prisma 7 multi-file schema. prisma.config.ts is not
-  # auto-loaded by all CLI versions, so we point at the schema folder directly.
-  PRISMA="./node_modules/.bin/prisma"
-  # Fast path: one SELECT tells whether there is anything to apply. Starting the
-  # Prisma CLI only to find out costs seconds at every wake. Pending or failed
-  # migration, or any doubt: the CLI runs as before.
-  if node dist/scripts/check-boot-migrations.js; then
-    echo "Schema already up to date, prisma migrate deploy skipped."
-  elif ! "$PRISMA" migrate deploy --schema=./prisma/schema; then
-    echo "ERROR: Prisma migration failed. Container will not start."
-    echo "Check your DATABASE_URL and migration files."
-    echo "To debug: docker exec -it <container> ./node_modules/.bin/prisma migrate status --schema=./prisma/schema"
-    exit 1
-  fi
-  echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Migrations applied successfully."
-fi
+# No migration here (ADR-0025): the image has no Prisma CLI. The deployment has
+# already migrated the database with the ffd-connect-backend-migrate image.
+# /health reports `database.schema`, checked by the smoke test.
 
 # Seeds staging/beta (jamais en prod : gated sur SEED_TEST_TRACKS=true).
 # Lancés en ARRIÈRE-PLAN pour ne pas retarder le démarrage de l'app : sur un

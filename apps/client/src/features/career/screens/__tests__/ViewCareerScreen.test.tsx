@@ -127,6 +127,62 @@ describe("ViewCareerScreen", () => {
     expect(getByText("Aucun résultat enregistré pour le moment.")).toBeTruthy();
   });
 
+  // The podium rank is only drawn as a trophy: without the label a screen
+  // reader never says it (#22).
+  it("speaks the rank of a podium result, and opens the results", async () => {
+    mockUseCareerUserLogic.mockReturnValue({
+      ...emptyLogic,
+      results: [
+        {
+          id: "res-1",
+          ranking: 2,
+          round: "Finale",
+          competition: { id: "c1", title: "Open de Lyon", date: "2026-03-14" },
+          event: { category: "LATIN", ageGroup: "Adultes" },
+        },
+      ],
+    } as unknown as ReturnType<typeof useCareerUserLogic>);
+    const { getByRole } = await render(
+      <ViewCareerScreen navigation={mockNavigation} route={makeRoute("u1")} />,
+    );
+    await fireEvent.press(
+      getByRole("button", {
+        name: /^Open de Lyon, classé 2e, podium, .*Adultes, Finale, /,
+      }),
+    );
+    expect(mockNavigation.navigate).toHaveBeenCalledWith("LiveResults", {
+      competitionId: "c1",
+    });
+  });
+
+  it("speaks the status of a registration", async () => {
+    mockUseCareerUserLogic.mockReturnValue({
+      ...emptyLogic,
+      registrations: [
+        {
+          id: "reg-1",
+          status: "PENDING",
+          bibNumber: 12,
+          competition: {
+            id: "c1",
+            title: "Open de Lyon",
+            location: "Lyon",
+            date: "2026-03-14",
+          },
+          event: { category: "LATIN", ageGroup: "Adultes" },
+        },
+      ],
+    } as unknown as ReturnType<typeof useCareerUserLogic>);
+    const { getByRole } = await render(
+      <ViewCareerScreen navigation={mockNavigation} route={makeRoute("u1")} />,
+    );
+    expect(
+      getByRole("button", {
+        name: /^Open de Lyon, inscription en attente, Lyon, .*dossard 12$/,
+      }),
+    ).toBeTruthy();
+  });
+
   it("offers a retry after a failed load, and never claims the career is empty", async () => {
     mockUseCareerUserLogic.mockReturnValue({ ...emptyLogic, loadError: true });
     const { getByTestId, getByText, queryByText } = await render(

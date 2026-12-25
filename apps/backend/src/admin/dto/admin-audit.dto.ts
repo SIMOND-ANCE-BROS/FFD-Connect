@@ -116,7 +116,8 @@ export const AuditLogFilterDto = listFilterSchema(
 );
 
 export interface AuditEntry {
-  actorId: string;
+  /** Null for a change made without an account (linked extranet, #1346). */
+  actorId: string | null;
   action: AuditAction;
   targetType: AuditTargetType;
   targetId: string;

@@ -1,11 +1,25 @@
 import { Injectable } from "@nestjs/common";
-import { PartnershipStatus } from "@prisma/client";
+import {
+  CompetitionStatus,
+  PartnershipStatus,
+  RegistrationStatus,
+} from "@prisma/client";
+import {
+  currentSeason,
+  seasonLabel,
+} from "../club-memberships/membership-season";
 import { PrismaService } from "../prisma/prisma.service";
 import type {
   CareerPartnership,
   CareerRegistration,
   CareerResult,
+  CareerSelection,
 } from "./career.types";
+import {
+  buildSelectionPath,
+  SELECTION_CUPS_COUNT,
+  type SelectionEntry,
+} from "./selection-path.util";
 
 @Injectable()
 export class CareerQueryService {
@@ -113,6 +127,80 @@ export class CareerQueryService {
               status: "",
             },
       };
+    });
+  }
+
+  /** Parcours vers le championnat de France du licencié (#6). */
+  async getSelectionPath(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<CareerSelection> {
+    const season = currentSeason(now);
+    // 1er septembre, 00:00 à Paris (heure d'été : UTC+2).
+    const seasonStart = new Date(Date.UTC(season, 7, 31, 22));
+
+    const cups = await this.prisma.competition.findMany({
+      where: {
+        // Copie sans casse ni accents (#566). Le calendrier fédéral ne porte
+        // pas de sous-type : une Coupe de France se reconnaît à son titre.
+        titleSearch: { contains: "coupe de france" },
+        status: { not: CompetitionStatus.CANCELLED },
+        date: { lte: now },
+      },
+      select: { id: true, title: true, date: true },
+      orderBy: { date: "desc" },
+      take: SELECTION_CUPS_COUNT,
+    });
+
+    const event = {
+      competition: {
+        status: { not: CompetitionStatus.CANCELLED },
+        OR: [
+          { date: { gte: seasonStart } },
+          { id: { in: cups.map((c) => c.id) } },
+        ],
+      },
+    };
+    const eventSelect = {
+      category: true,
+      ageGroup: true,
+      eventType: true,
+      eventKind: true,
+      competition: {
+        select: { id: true, title: true, date: true, majorSubType: true },
+      },
+    } as const;
+    const [results, registrations] = await Promise.all([
+      this.prisma.result.findMany({
+        where: { OR: [{ userId }, { partnerUserId: userId }], event },
+        select: { event: { select: eventSelect } },
+        take: 500,
+      }),
+      this.prisma.registration.findMany({
+        where: {
+          OR: [{ userId }, { partnerUserId: userId }],
+          status: RegistrationStatus.CONFIRMED,
+          event,
+        },
+        select: { checkedIn: true, event: { select: eventSelect } },
+        take: 500,
+      }),
+    ]);
+
+    const toEntry = (
+      { competition, ...rest }: (typeof results)[number]["event"],
+      proof: SelectionEntry["proof"],
+    ): SelectionEntry => ({ proof, event: rest, competition });
+    return buildSelectionPath({
+      seasonLabel: seasonLabel(season),
+      seasonStart,
+      cups,
+      entries: [
+        ...results.map((r) => toEntry(r.event, "PLAYED")),
+        ...registrations.map((r) =>
+          toEntry(r.event, r.checkedIn ? "PLAYED" : "REGISTERED"),
+        ),
+      ],
     });
   }
 
