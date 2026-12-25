@@ -256,7 +256,7 @@ describe("CompetitionQueryService", () => {
       ).toEqual([false]);
     });
 
-    it("counts no member for a legacy account whose name designates homonym clubs (#749)", async () => {
+    it("adds no club information for an account without link (#625)", async () => {
       mockRedisService.get.mockResolvedValue(null);
       mockPrismaService.competition.count.mockResolvedValue(1);
       mockPrismaService.competition.findMany.mockResolvedValue([
@@ -267,62 +267,11 @@ describe("CompetitionQueryService", () => {
         clubId: null,
         clubName: "Club Test",
       });
-      mockPrismaService.club.findMany.mockResolvedValue([
-        { id: "club-1" },
-        { id: "club-2" },
-      ]);
 
       const result = await service.findAll("user-club");
 
       expect(mockPrismaService.registration.findMany).not.toHaveBeenCalled();
-      expect(result.data[0]).toEqual(
-        expect.objectContaining({
-          isOrganizedByMyClub: false,
-          clubMembersRegisteredCount: 0,
-        }),
-      );
-    });
-
-    it("counts the resolved club's members for a legacy account (#749)", async () => {
-      mockRedisService.get.mockResolvedValue(null);
-      mockPrismaService.competition.count.mockResolvedValue(1);
-      mockPrismaService.competition.findMany.mockResolvedValue([
-        { ...mockCompetition, organizerClubId: "club-1", events: [] },
-      ]);
-      mockPrismaService.user.findUnique.mockResolvedValue({
-        role: "CLUB",
-        clubId: null,
-        clubName: "Club Test",
-      });
-      mockPrismaService.club.findMany.mockResolvedValue([{ id: "club-1" }]);
-      mockPrismaService.club.findFirst.mockResolvedValue({ id: "club-1" });
-      mockPrismaService.registration.findMany.mockResolvedValue([
-        { event: { competitionId: mockCompetition.id } },
-      ]);
-
-      const result = await service.findAll("user-club");
-
-      expect(mockPrismaService.registration.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            user: {
-              OR: [
-                { clubId: "club-1" },
-                {
-                  clubId: null,
-                  clubName: { equals: "Club Test", mode: "insensitive" },
-                },
-              ],
-            },
-          }),
-        }),
-      );
-      expect(result.data[0]).toEqual(
-        expect.objectContaining({
-          isOrganizedByMyClub: true,
-          clubMembersRegisteredCount: 1,
-        }),
-      );
+      expect(result.data[0]).not.toHaveProperty("isOrganizedByMyClub", true);
     });
 
     it("uses pagination parameters for cache key and query", async () => {
@@ -849,48 +798,12 @@ describe("CompetitionQueryService", () => {
       expect(mockPrismaService.competition.findMany).not.toHaveBeenCalled();
     });
 
-    it("scopes a legacy account (no clubId) to the one active club its name designates (#749)", async () => {
-      mockPrismaService.user.findUnique.mockResolvedValue({
-        role: "CLUB",
-        clubId: null,
-        clubName: " Club_Test ",
-      });
-      mockPrismaService.club.findMany.mockResolvedValue([{ id: "club-1" }]);
-      mockPrismaService.club.findFirst.mockResolvedValue({ id: "club-1" });
-      mockPrismaService.registration.findMany.mockResolvedValue([]);
-
-      await service.getPendingRegistrationsForClub("organizer-1");
-
-      expect(mockPrismaService.registration.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            status: "PENDING",
-            user: {
-              OR: [
-                { clubId: "club-1" },
-                {
-                  clubId: null,
-                  // LIKE metacharacters escaped: « _ » is not a wildcard.
-                  clubName: { equals: "Club\\_Test", mode: "insensitive" },
-                },
-              ],
-            },
-          },
-        }),
-      );
-    });
-
-    it("returns nothing for a legacy account whose name designates homonym clubs (#749)", async () => {
+    it("returns nothing for an account without link, even with a club name (#625)", async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({
         role: "CLUB",
         clubId: null,
         clubName: "Club Test",
       });
-      // « Club Test » and « club test »: never guessed.
-      mockPrismaService.club.findMany.mockResolvedValue([
-        { id: "club-1" },
-        { id: "club-2" },
-      ]);
 
       const result =
         await service.getPendingRegistrationsForClub("organizer-1");
@@ -926,11 +839,9 @@ describe("CompetitionQueryService", () => {
     it("counts with the same filter as the list", async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({
         role: "CLUB",
-        clubId: null,
-        clubName: " Club_Test ",
+        clubId: "club-1",
+        clubName: "Club Test",
       });
-      mockPrismaService.club.findMany.mockResolvedValue([{ id: "club-1" }]);
-      mockPrismaService.club.findFirst.mockResolvedValue({ id: "club-1" });
       mockPrismaService.registration.count.mockResolvedValue(3);
       mockPrismaService.registration.findMany.mockResolvedValue([]);
 
@@ -981,16 +892,12 @@ describe("CompetitionQueryService", () => {
       expect(mockPrismaService.registration.count).not.toHaveBeenCalled();
     });
 
-    it("is 0 for a legacy account whose name designates homonym clubs (#749)", async () => {
+    it("is 0 for an account without link, even with a club name (#625)", async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({
         role: "CLUB",
         clubId: null,
         clubName: "Club Test",
       });
-      mockPrismaService.club.findMany.mockResolvedValue([
-        { id: "club-1" },
-        { id: "club-2" },
-      ]);
 
       await expect(
         service.countPendingRegistrationsForClub("organizer-1"),
@@ -1043,40 +950,13 @@ describe("CompetitionQueryService", () => {
       );
     });
 
-    it("resolves a legacy account (no clubId) to the one club its name designates (#625)", async () => {
-      mockPrismaService.user.findUnique.mockResolvedValue({
-        role: "CLUB",
-        clubId: null,
-        clubName: "Club Test",
-        club: null,
-      });
-      mockPrismaService.club.findMany.mockResolvedValue([
-        { id: "club-1" },
-      ] as never);
-      // The club is active.
-      mockPrismaService.club.findFirst.mockResolvedValue({ id: "club-1" });
-      mockPrismaService.competition.findMany.mockResolvedValue([]);
-
-      await service.findOrganizedByClub("user-1");
-
-      expect(mockPrismaService.competition.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { organizerClubId: "club-1" },
-        }),
-      );
-    });
-
-    it("lists nothing for a legacy account whose name is shared by homonym clubs (#625)", async () => {
+    it("lists nothing for an account without link, even with a club name (#625)", async () => {
       mockPrismaService.user.findUnique.mockResolvedValue({
         role: "CLUB",
         clubId: null,
         clubName: "Club Homo",
         club: null,
       });
-      mockPrismaService.club.findMany.mockResolvedValue([
-        { id: "club-1" },
-        { id: "club-2" },
-      ] as never);
 
       await expect(service.findOrganizedByClub("user-1")).resolves.toEqual([]);
       expect(mockPrismaService.competition.findMany).not.toHaveBeenCalled();

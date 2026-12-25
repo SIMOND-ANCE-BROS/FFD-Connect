@@ -202,57 +202,20 @@ describe("ClubsService (integration with real DB)", () => {
         },
       });
 
-    it("resolves to the one club its name designates, case ignored", async () => {
-      const user = await legacyAccount(
-        "match",
-        ` ${testClubAName.toUpperCase()} `,
+    it("manages no club, even with the exact name of one (#625)", async () => {
+      const user = await legacyAccount("match", testClubAName);
+      const before = await prisma.club.count();
+      await expect(clubsService.getClubIdForOrganizer(user.id)).rejects.toThrow(
+        "n'est rattaché à aucun club",
       );
-      await expect(clubsService.getClubIdForOrganizer(user.id)).resolves.toBe(
-        clubAId,
-      );
-    });
-
-    it("refuses an unknown name and never creates a club", async () => {
-      const name = `Ghost Club ${suffix}`;
-      const user = await legacyAccount("ghost", name);
       await expect(
         helloAssoService.connectHelloAsso(user.id, {
           clientId: "id",
           clientSecret: "secret",
           organizationSlug: "slug",
         }),
-      ).rejects.toThrow("Aucun club ne correspond");
-      await expect(
-        prisma.club.count({
-          where: { name: { equals: name, mode: "insensitive" } },
-        }),
-      ).resolves.toBe(0);
-    });
-
-    it("refuses a disabled club and leaves its credentials untouched", async () => {
-      const disabled = await prisma.club.create({
-        data: { name: `Club Disabled ${suffix}`, disabledAt: new Date() },
-      });
-      try {
-        const user = await legacyAccount("disabled", disabled.name);
-        await expect(
-          helloAssoService.connectHelloAsso(user.id, {
-            clientId: "id",
-            clientSecret: "secret",
-            organizationSlug: "slug",
-          }),
-        ).rejects.toThrow("désactivé");
-        const after = await prisma.club.findUniqueOrThrow({
-          where: { id: disabled.id },
-          select: { helloAssoClientId: true },
-        });
-        expect(after.helloAssoClientId).toBeNull();
-      } finally {
-        await prisma.user.deleteMany({
-          where: { email: `legacy-disabled-${suffix}@test.com` },
-        });
-        await prisma.club.delete({ where: { id: disabled.id } });
-      }
+      ).rejects.toThrow("n'est rattaché à aucun club");
+      await expect(prisma.club.count()).resolves.toBe(before);
     });
 
     it("the database refuses a second club whose name only differs by case", async () => {

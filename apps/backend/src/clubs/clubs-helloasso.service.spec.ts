@@ -18,7 +18,7 @@ import {
   clubIdNameSelect,
 } from "../utils/prisma-selects";
 import {
-  CLUB_ACCOUNT_UNRESOLVED_MESSAGES,
+  CLUB_ACCOUNT_WITHOUT_CLUB_MESSAGE,
   ClubsService,
 } from "./clubs.service";
 import { ClubsHelloAssoService } from "./clubs-helloasso.service";
@@ -164,32 +164,6 @@ describe("ClubsHelloAssoService", () => {
         BadRequestException,
       );
     });
-
-    it("resolves a legacy account to the one active club its name designates", async () => {
-      prisma.user.findUnique.mockResolvedValue(
-        makeUser({ clubId: null, clubName: " test club " }) as never,
-      );
-      prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
-      prisma.club.findFirst.mockResolvedValue({ id: "club-1" } as never);
-      prisma.club.findUnique.mockResolvedValue(makeClub() as never);
-      const result = await service.getMyClubHelloAssoStatus("user-1");
-      expect(result.clubName).toBe("Test Club");
-      expect(prisma.club.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { name: { equals: "test club", mode: "insensitive" } },
-          take: 2,
-        }),
-      );
-      expect(prisma.club.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: "club-1", disabledAt: null },
-        }),
-      );
-      expect(prisma.club.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: "club-1" } }),
-      );
-      expect(prisma.club.create).not.toHaveBeenCalled();
-    });
   });
 
   // ----------------------------------------------------------------
@@ -218,59 +192,15 @@ describe("ClubsHelloAssoService", () => {
     };
 
     it.each(Object.entries(actions))(
-      "%s: refuses when two clubs share the name up to case (homonyms)",
+      "%s: refuses, whatever club name the account carries (#625)",
       async (_name, run) => {
         legacy();
-        prisma.club.findMany.mockResolvedValue([
-          { id: "club-1" },
-          { id: "club-2" },
-        ] as never);
         await expect(run()).rejects.toThrow(
-          new BadRequestException(CLUB_ACCOUNT_UNRESOLVED_MESSAGES.ambiguous),
+          new BadRequestException(CLUB_ACCOUNT_WITHOUT_CLUB_MESSAGE),
         );
         expectNoClubTouched();
       },
     );
-
-    it.each(Object.entries(actions))(
-      "%s: refuses when the club its name designates is disabled",
-      async (_name, run) => {
-        legacy();
-        prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
-        prisma.club.findFirst.mockResolvedValue(null);
-        await expect(run()).rejects.toThrow(
-          new BadRequestException(CLUB_ACCOUNT_UNRESOLVED_MESSAGES.disabled),
-        );
-        expectNoClubTouched();
-      },
-    );
-
-    it.each(Object.entries(actions))(
-      "%s: refuses, and creates no club, when no club carries the name",
-      async (_name, run) => {
-        legacy();
-        prisma.club.findMany.mockResolvedValue([] as never);
-        await expect(run()).rejects.toThrow(
-          new BadRequestException(CLUB_ACCOUNT_UNRESOLVED_MESSAGES.none),
-        );
-        expectNoClubTouched();
-      },
-    );
-
-    it("connect: writes the credentials on the resolved club only", async () => {
-      legacy();
-      prisma.club.findMany.mockResolvedValue([{ id: "club-7" }] as never);
-      prisma.club.findFirst.mockResolvedValue({ id: "club-7" } as never);
-      prisma.club.findUnique.mockResolvedValue({
-        id: "club-7",
-        name: "Test Club",
-      } as never);
-      await service.connectHelloAsso("user-1", DTO);
-      expect(prisma.club.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: "club-7" } }),
-      );
-      expect(prisma.club.create).not.toHaveBeenCalled();
-    });
   });
 
   // ----------------------------------------------------------------
@@ -722,35 +652,15 @@ describe("ClubsHelloAssoService", () => {
       expect(result).toBe(ClubRegistrationMode.CLUB_ONLY);
     });
 
-    it("reads the one club a legacy member's name designates", async () => {
+    it("never reads a club's mode from a member's club name (#625)", async () => {
       prisma.user.findUnique.mockResolvedValue(
         makeUser({ clubId: null, clubName: "Test Club" }) as never,
       );
-      prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
-      prisma.club.findUnique.mockResolvedValue({
-        registrationMode: ClubRegistrationMode.CLUB_ONLY,
-      } as never);
-      await expect(service.getRegistrationModeForUser("user-1")).resolves.toBe(
-        ClubRegistrationMode.CLUB_ONLY,
-      );
-      expect(prisma.club.findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: "club-1" } }),
-      );
-    });
-
-    it("never reads a homonym club's mode for a legacy member (#743)", async () => {
-      prisma.user.findUnique.mockResolvedValue(
-        makeUser({ clubId: null, clubName: "Test Club" }) as never,
-      );
-      prisma.club.findMany.mockResolvedValue([
-        { id: "club-1" },
-        { id: "club-2" },
-      ] as never);
       await expect(service.getRegistrationModeForUser("user-1")).resolves.toBe(
         ClubRegistrationMode.MEMBERS_AUTO_CONFIRM,
       );
+      expect(prisma.club.findMany).not.toHaveBeenCalled();
       expect(prisma.club.findUnique).not.toHaveBeenCalled();
-      expect(prisma.club.findFirst).not.toHaveBeenCalled();
     });
 
     it("returns MEMBERS_AUTO_CONFIRM when user has no club info", async () => {

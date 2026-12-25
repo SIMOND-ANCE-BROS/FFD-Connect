@@ -15,6 +15,7 @@ import { handlePrismaError } from "../utils/prisma-errors.util";
 import {
   competitionLevelsSelect,
   soloTeamMemberUserSelect,
+  userClubIdSelect,
 } from "../utils/prisma-selects";
 import type { CreateSoloTeamDto } from "./dto/create-soloteam.dto";
 import { ClubsService } from "./clubs.service";
@@ -122,22 +123,13 @@ export class SoloTeamService {
       where: { id: teamId, clubId },
     });
     if (!team) throw new NotFoundException("Solo team not found");
-    const [user, club] = await Promise.all([
-      this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { clubId: true, clubName: true },
-      }),
-      this.prisma.club.findUnique({
-        where: { id: clubId },
-        select: { name: true },
-      }),
-    ]);
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: userClubIdSelect,
+    });
     if (!user) throw new NotFoundException("User not found");
-    if (!club) throw new NotFoundException("Club not found");
-    const belongs =
-      user.clubId === clubId ||
-      user.clubName?.trim().toLowerCase() === club.name.toLowerCase();
-    if (!belongs)
+    // By id only (#625): a club name may be shared by two clubs.
+    if (user.clubId !== clubId)
       throw new BadRequestException("User must be a member of your club");
     try {
       await this.prisma.soloTeamMember.create({ data: { teamId, userId } });

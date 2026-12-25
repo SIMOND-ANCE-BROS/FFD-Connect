@@ -1,9 +1,8 @@
 /**
- * Member lists of a club account (#749), on a real database: a legacy CLUB
- * account (no `clubId`) is resolved to the ONE active club its name
- * designates, then lists that club's members — never the members of a
- * homonym club (same name up to case), nor of a club whose name only matches
- * through a LIKE wildcard. An account resolving to no club lists nobody.
+ * Member lists of a club account (#749, #625), on a real database: a club
+ * lists the accounts linked to it, and nobody else. A club name without link
+ * gives nothing: neither to the club account that carries it, nor to the
+ * member that carries it.
  */
 import { TestingModule } from "@nestjs/testing";
 import { RegistrationStatus, UserRole } from "@prisma/client";
@@ -22,19 +21,7 @@ describe("Club member lists by club id (#749, integration, real DB)", () => {
   let users: UsersService;
   let partnerships: PartnershipQueryService;
   let query: CompetitionQueryService;
-  // The case-insensitive unique index on Club.name (#743), when the database
-  // has it: dropped while this suite creates case homonyms, then restored.
-  let hadCaseIndex = false;
-
-  const ids = {
-    legacyOrganizer: "",
-    homonymOrganizer: "",
-    linkedMember: "",
-    legacyMember: "",
-    wildcardMember: "",
-    homonymMember: "",
-  };
-  // `_` would be a LIKE wildcard if the name were compared unescaped.
+  const ids = { organizer: "", unlinkedOrganizer: "", linkedMember: "" };
   const clubName = `Club_Membres ${suffix}`;
 
   const idsOf = (rows: readonly { id: string }[]) =>
@@ -47,59 +34,35 @@ describe("Club member lists by club id (#749, integration, real DB)", () => {
     partnerships = module.get(PartnershipQueryService);
     query = module.get(CompetitionQueryService);
 
-    const indexes = await prisma.$queryRaw<{ n: bigint }[]>`
-      SELECT count(*) AS n FROM pg_indexes WHERE indexname = 'Club_name_lower_key'`;
-    hadCaseIndex = Number(indexes[0]?.n ?? 0) > 0;
-    await prisma.$executeRaw`DROP INDEX IF EXISTS "Club_name_lower_key"`;
-
     const club = await f.club({ name: clubName });
-    const wildcardClub = await f.club({ name: `ClubXMembres ${suffix}` });
-    const homonymA = await f.club({ name: `Homonyme ${suffix}` });
-    const homonymB = await f.club({ name: `homonyme ${suffix}` });
+    const other = await f.club({ name: `Autre ${suffix}` });
 
-    ids.legacyOrganizer = (
-      await f.user(UserRole.CLUB, {
-        clubId: null,
-        clubName: ` ${clubName.toLowerCase()} `,
-      })
-    ).user.id;
-    ids.homonymOrganizer = (
-      await f.user(UserRole.CLUB, {
-        clubId: null,
-        clubName: `Homonyme ${suffix}`,
-      })
-    ).user.id;
-    ids.linkedMember = (
-      await f.user(UserRole.LICENSEE, { clubId: club.id, clubName })
-    ).user.id;
-    ids.legacyMember = (
-      await f.user(UserRole.LICENSEE, { clubId: null, clubName })
-    ).user.id;
-    ids.wildcardMember = (
-      await f.user(UserRole.LICENSEE, {
-        clubId: null,
-        clubName: wildcardClub.name,
-      })
-    ).user.id;
-    // Members of both homonym clubs: the legacy account could be either.
-    ids.homonymMember = (
-      await f.user(UserRole.LICENSEE, {
-        clubId: homonymA.id,
-        clubName: homonymA.name,
-      })
-    ).user.id;
-    await f.user(UserRole.LICENSEE, {
-      clubId: homonymB.id,
-      clubName: homonymB.name,
+    const account = async (
+      role: UserRole,
+      link: { clubId: string | null; clubName: string },
+    ) => (await f.user(role, link)).user.id;
+    ids.organizer = await account(UserRole.CLUB, { clubId: club.id, clubName });
+    ids.unlinkedOrganizer = await account(UserRole.CLUB, {
+      clubId: null,
+      clubName,
+    });
+    ids.linkedMember = await account(UserRole.LICENSEE, {
+      clubId: club.id,
+      clubName,
+    });
+    const unlinkedMember = await account(UserRole.LICENSEE, {
+      clubId: null,
+      clubName,
+    });
+    // Linked to another club, with a stale copy of this club's name.
+    const otherMember = await account(UserRole.LICENSEE, {
+      clubId: other.id,
+      clubName,
     });
 
     const competition = await f.competition();
     const event = await f.event(competition.id);
-    for (const userId of [
-      ids.linkedMember,
-      ids.wildcardMember,
-      ids.homonymMember,
-    ]) {
+    for (const userId of [ids.linkedMember, unlinkedMember, otherMember]) {
       await f.registration(userId, event.id, {
         status: RegistrationStatus.PENDING,
         feePaid: false,
@@ -109,84 +72,42 @@ describe("Club member lists by club id (#749, integration, real DB)", () => {
 
   afterAll(async () => {
     await f.cleanup();
-    if (hadCaseIndex) {
-      await prisma.$executeRaw`
-        CREATE UNIQUE INDEX IF NOT EXISTS "Club_name_lower_key" ON "Club" (lower("name"))`;
-    }
     await module.close();
   });
 
-  describe("UsersService.findClubMembers", () => {
-    it("lists the resolved club's linked and legacy members only", async () => {
-      const result = await users.findClubMembers(ids.legacyOrganizer, {
-        skip: 0,
-        take: 50,
-      });
-
-      expect(idsOf(result.data)).toEqual(
-        [ids.linkedMember, ids.legacyMember].sort(),
-      );
-      expect(result.meta.total).toBe(2);
+  it("lists the linked members only", async () => {
+    const page = await users.findClubMembers(ids.organizer, {
+      skip: 0,
+      take: 50,
     });
+    expect(idsOf(page.data)).toEqual([ids.linkedMember]);
+    expect(page.meta.total).toBe(1);
 
-    it("lists nobody when the name designates homonym clubs", async () => {
-      const result = await users.findClubMembers(ids.homonymOrganizer, {
-        skip: 0,
-        take: 50,
-      });
+    expect(
+      idsOf(await partnerships.getMembersForPartnership(ids.organizer)),
+    ).toEqual([ids.linkedMember]);
 
-      expect(result.data).toEqual([]);
-      expect(result.meta.total).toBe(0);
-    });
+    const pending = await query.getPendingRegistrationsForClub(ids.organizer);
+    expect(pending.map((registration) => registration.user.id)).toEqual([
+      ids.linkedMember,
+    ]);
+    await expect(
+      query.countPendingRegistrationsForClub(ids.organizer),
+    ).resolves.toEqual({ count: 1 });
   });
 
-  describe("PartnershipQueryService.getMembersForPartnership", () => {
-    it("lists the resolved club's members only", async () => {
-      const members = await partnerships.getMembersForPartnership(
-        ids.legacyOrganizer,
-      );
-
-      expect(idsOf(members)).toEqual(
-        [ids.linkedMember, ids.legacyMember].sort(),
-      );
-    });
-
-    it("lists nobody when the name designates homonym clubs", async () => {
-      await expect(
-        partnerships.getMembersForPartnership(ids.homonymOrganizer),
-      ).resolves.toEqual([]);
-    });
-  });
-
-  describe("CompetitionQueryService.getPendingRegistrationsForClub", () => {
-    it("returns the resolved club's members' pending registrations only", async () => {
-      const pending = await query.getPendingRegistrationsForClub(
-        ids.legacyOrganizer,
-      );
-
-      expect(pending.map((registration) => registration.user.id)).toEqual([
-        ids.linkedMember,
-      ]);
-    });
-
-    it("returns nothing when the name designates homonym clubs", async () => {
-      await expect(
-        query.getPendingRegistrationsForClub(ids.homonymOrganizer),
-      ).resolves.toEqual([]);
-    });
-  });
-
-  describe("CompetitionQueryService.countPendingRegistrationsForClub (#948)", () => {
-    it("counts the resolved club's members' pending registrations only", async () => {
-      await expect(
-        query.countPendingRegistrationsForClub(ids.legacyOrganizer),
-      ).resolves.toEqual({ count: 1 });
-    });
-
-    it("counts nothing when the name designates homonym clubs", async () => {
-      await expect(
-        query.countPendingRegistrationsForClub(ids.homonymOrganizer),
-      ).resolves.toEqual({ count: 0 });
-    });
+  it("gives nothing to a club account without link, whatever its club name", async () => {
+    await expect(users.findClubMembers(ids.unlinkedOrganizer)).rejects.toThrow(
+      "Organizer has no club assigned",
+    );
+    await expect(
+      partnerships.getMembersForPartnership(ids.unlinkedOrganizer),
+    ).resolves.toEqual([]);
+    await expect(
+      query.getPendingRegistrationsForClub(ids.unlinkedOrganizer),
+    ).resolves.toEqual([]);
+    await expect(
+      query.countPendingRegistrationsForClub(ids.unlinkedOrganizer),
+    ).resolves.toEqual({ count: 0 });
   });
 });

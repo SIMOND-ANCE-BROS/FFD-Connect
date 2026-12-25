@@ -255,7 +255,7 @@ export class UsersService {
   ) {
     const { skip, take } = pagination;
 
-    // 1. Fetch Organizer to get their club (clubId or clubName)
+    // 1. Fetch Organizer to get their club
     const organizer = await this.prisma.user.findUnique({
       where: { id: organizerId },
       select: userRolesClubSelect,
@@ -265,13 +265,8 @@ export class UsersService {
       throw new NotFoundException("Organizer not found or invalid role");
     }
 
-    if (!organizer.clubId && !organizer.clubName?.trim()) {
-      throw new NotFoundException("Organizer has no club assigned");
-    }
-    // The account's club, by id (#749): a legacy account resolving to no
-    // single active club (homonyms…) lists nobody.
-    const scope = await clubMembersScopeOf(this.prisma, organizer);
-    if (!scope) return createPaginatedResponse([], 0, skip ?? 0, take ?? 10);
+    const scope = clubMembersScopeOf(organizer);
+    if (!scope) throw new NotFoundException("Organizer has no club assigned");
 
     // 2. Fetch the club's members (dancers only) with pagination
     const membersWhere: Prisma.UserWhereInput = {

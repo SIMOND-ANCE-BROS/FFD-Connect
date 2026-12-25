@@ -59,12 +59,6 @@ describe("RefundOwedAlertService (#428)", () => {
   it("alerts the organising club's managers, without payer data", async () => {
     await service.alertClub("booking-1", 98765);
 
-    expect(prisma.club.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { name: { equals: "Club A", mode: "insensitive" } },
-        take: 2,
-      }),
-    );
     expect(prisma.club.findUnique).toHaveBeenCalledWith({
       where: { id: "club-a" },
       select: { id: true, name: true },
@@ -139,14 +133,8 @@ describe("RefundOwedAlertService (#428)", () => {
 
     await service.alertClub("booking-1", 1);
 
-    // No label resolution: the only name lookup is the uniqueness check of
-    // the linked club's own name, for legacy recipients (#625).
-    expect(prisma.club.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.club.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { name: { equals: "Club A", mode: "insensitive" } },
-      }),
-    );
+    // By link only, no name is looked up (#625).
+    expect(prisma.club.findMany).not.toHaveBeenCalled();
     expect(prisma.club.findUnique).toHaveBeenCalledWith({
       where: { id: "club-a" },
       select: { id: true, name: true },

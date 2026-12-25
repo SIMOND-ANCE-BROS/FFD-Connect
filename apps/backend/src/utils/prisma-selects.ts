@@ -1620,9 +1620,8 @@ export const clubNameRegistrationModeSelect = {
 } as const;
 
 /** A user's club reference: linked id, or the legacy free-text name. */
-export const userClubRefSelect = {
+export const userClubIdSelect = {
   clubId: true,
-  clubName: true,
 } as const;
 
 /** Back-office club page: one member row. */
@@ -2068,7 +2067,6 @@ export const clubDisciplineSelect = {
  */
 export const userCapabilitySourceSelect = {
   clubId: true,
-  clubName: true,
   disciplines: {
     select: {
       discipline: { select: { domain: { select: { capabilities: true } } } },

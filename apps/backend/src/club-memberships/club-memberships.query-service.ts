@@ -1,15 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { ClubMembershipStatus, Prisma } from "@prisma/client";
-import {
-  clubLicenseesWhere,
-  findClubIdByName,
-} from "../competitions/competition-organizer";
+import { clubLicenseesWhere } from "../competitions/competition-organizer";
 import { ClubsService } from "../clubs/clubs.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   clubMembershipCampaignSelect,
   clubMembershipSelect,
-  userClubRefSelect,
+  userClubIdSelect,
   userNameSelect,
 } from "../utils/prisma-selects";
 import type {
@@ -145,14 +142,13 @@ export class ClubMembershipsQueryService {
     }));
   }
 
-  /** The member's club: by id, else (legacy) the ONE club its name designates. */
+  /** The member's club. */
   async clubIdOfMember(userId: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: userClubRefSelect,
+      select: userClubIdSelect,
     });
-    if (!user) return null;
-    return user.clubId ?? (await findClubIdByName(this.prisma, user.clubName));
+    return user?.clubId ?? null;
   }
 
   /** Whether `memberId` is a current licensee of the club account's club. */

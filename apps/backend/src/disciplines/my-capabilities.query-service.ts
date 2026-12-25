@@ -1,6 +1,5 @@
 import type { DanceCapability } from "@ffd-connect/shared";
 import { Injectable } from "@nestjs/common";
-import { findClubIdByName } from "../competitions/competition-organizer";
 import { PrismaService } from "../prisma/prisma.service";
 import { userCapabilitySourceSelect } from "../utils/prisma-selects";
 import {
@@ -27,10 +26,9 @@ export class MyCapabilitiesQueryService {
     const own = (user?.disciplines ?? []).flatMap(
       (row) => row.discipline.domain.capabilities,
     );
-    const clubId = user
-      ? (user.clubId ?? (await findClubIdByName(this.prisma, user.clubName)))
+    const club = user?.clubId
+      ? await readClubDisciplines(this.prisma, user.clubId)
       : null;
-    const club = clubId ? await readClubDisciplines(this.prisma, clubId) : null;
     if (user?.disciplines.length || club?.declared) {
       return knownCapabilities([
         ...own,
