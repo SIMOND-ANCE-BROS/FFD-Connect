@@ -94,7 +94,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: keyboard, flows: '17-keyboard' }
           - { shard: push, flows: '' }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
