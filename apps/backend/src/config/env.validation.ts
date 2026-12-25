@@ -81,6 +81,11 @@ class EnvironmentVariables {
   @IsOptional()
   FFD_API_PATH?: string;
 
+  // Mot de passe de l'extranet d'essai ; vide pour l'API publique de la FFD.
+  @IsString()
+  @IsOptional()
+  FFD_API_PASSWORD?: string;
+
   @IsString()
   @IsOptional()
   FFD_DANCE_FAMILIES?: string;
