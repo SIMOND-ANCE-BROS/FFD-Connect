@@ -5,6 +5,7 @@ import { RootStackParamList } from "../../../navigation/types";
 import { analytics } from "../../../services/analytics";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
+import { isExpectedServerRefusal } from "../../../utils/sentryPrivacy";
 import { acceptCgu } from "../../legal/cguConsent";
 import { currentCguSubject } from "../../legal/cguSubject";
 import {
@@ -113,7 +114,12 @@ export const useRegisterLogic = ({ navigation }: UseRegisterLogicProps) => {
       await refreshAuth();
     } catch (e) {
       const error = e as Error;
-      logger.error("Registration failed", error);
+      // A refused form (weak password, expired licence) is not a bug.
+      if (isExpectedServerRefusal(error)) {
+        logger.warn("Registration refused", error);
+      } else {
+        logger.error("Registration failed", error);
+      }
       Alert.alert("Inscription impossible", error.message);
     } finally {
       setLoading(false);

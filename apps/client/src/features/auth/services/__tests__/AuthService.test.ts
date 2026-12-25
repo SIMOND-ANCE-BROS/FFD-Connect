@@ -13,6 +13,7 @@ import { TokenStoreUnavailableError } from "../../../../api/tokenStoreErrors";
 import api from "../../../../services/api";
 import { usage } from "../../../../services/analytics/usage";
 import { createLogger } from "../../../../utils/logger";
+import { isExpectedServerRefusal } from "../../../../utils/sentryPrivacy";
 import {
   AuthService,
   DEFAULT_CONFIG,
@@ -79,11 +80,12 @@ jest.mock("../../../../utils/logger", () => ({
     info: jest.fn(),
     error: jest.fn(),
     debug: jest.fn(),
+    warn: jest.fn(),
   })),
 }));
 
 describe("AuthService", () => {
-  let mockLogger: { info: jest.Mock; error: jest.Mock; debug: jest.Mock };
+  let mockLogger: Record<"info" | "error" | "debug" | "warn", jest.Mock>;
 
   beforeAll(() => {
     // Retrieve the logger instance created by AuthService
@@ -100,6 +102,7 @@ describe("AuthService", () => {
         info: jest.fn(),
         error: jest.fn(),
         debug: jest.fn(),
+        warn: jest.fn(),
       };
     }
   });
@@ -111,7 +114,7 @@ describe("AuthService", () => {
   // #990: personal data (e-mail, name) must never reach the logs, whatever
   // the level or the argument it is passed in.
   const loggedText = (): string =>
-    [mockLogger.info, mockLogger.error, mockLogger.debug]
+    [mockLogger.info, mockLogger.error, mockLogger.debug, mockLogger.warn]
       .flatMap((fn) => fn.mock.calls)
       .map((args) => JSON.stringify(args))
       .join("\n");
@@ -467,6 +470,29 @@ describe("AuthService", () => {
       ).rejects.toThrow("Données invalides");
     });
 
+    it.each([
+      ["a refusal written for the user", 400, "Licence expirée", true],
+      ["a malformed request", 400, ["email must be an email"], false],
+      ["a server failure", 500, "Server error", false],
+    ])("marks %s", async (_, status, text, refused) => {
+      (api.post as jest.Mock).mockRejectedValue({
+        isAxiosError: true,
+        response: { status, data: { message: text } },
+        message: "Request failed",
+      });
+
+      const error: unknown = await AuthService.register(
+        "a@b.com",
+        "pw",
+        "LIC-004",
+        "Test",
+        "Jo",
+      ).catch((e: unknown) => e);
+
+      expect(isExpectedServerRefusal(error)).toBe(refused);
+      expect(error).toMatchObject({ statusCode: status });
+    });
+
     it("throws generic axios error message on other status", async () => {
       (api.post as jest.Mock).mockRejectedValue({
         isAxiosError: true,
@@ -696,6 +722,25 @@ describe("AuthService", () => {
       expect(mockLogger.info).toHaveBeenCalledWith(
         "Password reset successfully",
       );
+    });
+
+    it.each([
+      ["resetPassword", "Lien expiré", 0],
+      ["resetPassword", ["token must be a string"], 1],
+      ["changePassword", "Le mot de passe est identique", 0],
+      ["changePassword", ["newPassword must be a string"], 1],
+    ] as const)("%s refused with %j logs %i error", async (method, text, n) => {
+      (api.post as jest.Mock).mockRejectedValue(
+        Object.assign(new Error("Request failed"), {
+          isAxiosError: true,
+          response: { status: 400, data: { message: text } },
+        }),
+      );
+
+      await expect(AuthService[method]("a", "b")).rejects.toThrow();
+
+      expect(mockLogger.error).toHaveBeenCalledTimes(n);
+      expect(mockLogger.warn).toHaveBeenCalledTimes(1 - n);
     });
 
     it("handles resetPassword validation errors", async () => {

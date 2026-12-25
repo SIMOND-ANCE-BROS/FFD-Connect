@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { acceptCgu } from "../../../legal/cguConsent";
 import * as AuthContext from "../../context/AuthContext";
+import { HttpError } from "../../../../utils/httpInterceptor";
 import { useRegisterLogic } from "../useRegisterLogic";
 
 jest.mock("../../context/AuthContext", () => ({
@@ -12,6 +13,14 @@ jest.mock("react-native", () => ({
   Platform: { OS: "ios" },
 }));
 const mockRefreshAuth = jest.fn().mockResolvedValue(undefined);
+const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+jest.mock("../../../../utils/logger", () => ({
+  createLogger: () => ({
+    info: (...a: unknown[]) => mockLog.info(...a) as unknown,
+    warn: (...a: unknown[]) => mockLog.warn(...a) as unknown,
+    error: (...a: unknown[]) => mockLog.error(...a) as unknown,
+  }),
+}));
 jest.mock("../../../../stores/auth.store", () => ({
   useAuthStore: (selector: (s: Record<string, unknown>) => unknown) =>
     selector({ refreshAuth: mockRefreshAuth }),
@@ -129,5 +138,21 @@ describe("useRegisterLogic — parental consent (#61)", () => {
     expect((acceptCgu as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
       mockRefreshAuth.mock.invocationCallOrder[0],
     );
+  });
+
+  it.each([
+    ["a refused form", { code: "FORM_REFUSED" }, 0],
+    ["a failure", {}, 1],
+  ])("shows %s, and reports only failures", async (_, details, errors) => {
+    const text = "Le mot de passe doit contenir au moins une majuscule";
+    register.mockRejectedValueOnce(
+      new HttpError(400, "Form refused", null, text, details),
+    );
+    const { result } = await fill(ADULT_LICENSE);
+
+    await act(async () => result.current.actions.onRegister());
+
+    expect(Alert.alert).toHaveBeenCalledWith("Inscription impossible", text);
+    expect(mockLog.error).toHaveBeenCalledTimes(errors);
   });
 });

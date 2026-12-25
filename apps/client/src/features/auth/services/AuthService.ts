@@ -25,6 +25,7 @@ import {
   loggedOutConfigOf,
   withoutAccountData,
 } from "./accountData";
+import { formError, isFormRefusal } from "./formRefusal";
 import { clearLicenseSnapshot } from "../../license/utils/licenseSnapshot";
 import { runSessionEndCleanups } from "../../../services/sessionCleanup";
 import { subjectOf } from "../../../utils/jwtSubject";
@@ -623,7 +624,7 @@ export const AuthService = {
         message = error.message;
       }
 
-      throw new Error(message);
+      throw formError(error, message);
     }
   },
 
@@ -1198,7 +1199,7 @@ export const AuthService = {
       });
       logger.info("Password reset successfully");
     } catch (error: unknown) {
-      logger.error("Failed to reset password", error);
+      reportFormFailure("Failed to reset password", error);
       let message = "Erreur lors de la réinitialisation du mot de passe.";
 
       if (axios.isAxiosError(error)) {
@@ -1231,7 +1232,7 @@ export const AuthService = {
       });
       logger.info("Password changed successfully");
     } catch (error: unknown) {
-      logger.error("Failed to change password", error);
+      reportFormFailure("Failed to change password", error);
       let message = "Erreur lors du changement de mot de passe.";
 
       if (axios.isAxiosError(error)) {
@@ -1255,6 +1256,12 @@ export const AuthService = {
     }
   },
 };
+
+/** A refused form is not a bug: a breadcrumb, never a Sentry event. */
+function reportFormFailure(message: string, error: unknown): void {
+  if (isFormRefusal(error)) logger.warn(message, error);
+  else logger.error(message, error);
+}
 
 /**
  * Wipes the local data of an account the server has DELETED (#933, #935,
