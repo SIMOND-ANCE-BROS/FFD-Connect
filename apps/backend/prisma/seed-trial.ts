@@ -75,6 +75,32 @@ async function main() {
       category: "Latines",
     },
   });
+  // #1328: the demonstration account next to a plain administrator.
+  await prisma.user.create({
+    data: {
+      ...base,
+      email: "demo.e2e@ffd.com",
+      emailNormalized: "demo.e2e@ffd.com",
+      role: "ADMIN",
+      firstName: "Demo",
+      lastName: "Essai",
+      isStoreReview: true,
+    },
+  });
+  const samba = await prisma.track.findFirstOrThrow({
+    where: { sourceKey: "trial-samba-1" },
+    select: { id: true },
+  });
+  for (const n of [1, 2, 3]) {
+    await prisma.trackCorrection.create({
+      data: {
+        trackId: samba.id,
+        reason: "OTHER",
+        proposedTitle: `Titre propose ${n}`,
+        message: "Essai",
+      },
+    });
+  }
   const day = (n: number) => new Date(Date.now() + n * 86_400_000);
   await prisma.competition.create({
     data: {

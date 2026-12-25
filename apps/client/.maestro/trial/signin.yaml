@@ -1,0 +1,25 @@
+appId: fr.ffdanse.connect.beta
+---
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
+- runFlow:
+    { file: type.yaml, env: { FIELD: "login-email-input", VALUE: "${EMAIL}" } }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- pressKey: Enter
+- waitForAnimationToEnd: { timeout: 5000 }
+- tapOn: { id: "login-submit-button", optional: true }
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- tapOn: { text: "Plus tard|Not Now", optional: true }
+- extendedWaitUntil:
+    { visible: { id: "cgu-accept-button" }, timeout: 40000, optional: true }
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
+- extendedWaitUntil:
+    { visible: "J'ai compris.*", timeout: 8000, optional: true }
+- tapOn: { text: "J'ai compris.*", optional: true }
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- extendedWaitUntil: { visible: { id: "tab-settings" }, timeout: 60000 }

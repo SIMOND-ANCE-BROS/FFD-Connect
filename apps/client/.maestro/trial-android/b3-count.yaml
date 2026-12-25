@@ -1,0 +1,29 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: { file: b-login.yaml, env: { EMAIL: "${EMAIL}" } }
+- tapOn: { id: "tab-settings" }
+- scrollUntilVisible:
+    {
+      element: { id: "settings-track-corrections-review" },
+      direction: DOWN,
+      timeout: 60000,
+      speed: 60,
+      centerElement: true,
+    }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "b3-${V}-a-settings"
+- runFlow:
+    when: { true: "${DEMO == '1'}" }
+    commands:
+      - assertNotVisible: { id: "settings-track-corrections-badge" }
+      - assertNotVisible: ".*en attente"
+      - tapOn: { id: "settings-track-corrections-review" }
+      - extendedWaitUntil:
+          { visible: "Aucune proposition en attente.*", timeout: 20000 }
+- runFlow:
+    when: { true: "${DEMO == '0'}" }
+    commands:
+      - assertVisible: "Propositions de correction, 3 en attente"
+      - tapOn: { id: "settings-track-corrections-review" }
+      - extendedWaitUntil: { visible: ".*Titre propose.*", timeout: 20000 }
+- takeScreenshot: "b3-${V}-b-list"

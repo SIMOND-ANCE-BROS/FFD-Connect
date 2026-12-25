@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-journeys-in-beta-3
+  group: ios-journeys-in-beta-4
   cancel-in-progress: true
 
 env:
@@ -94,7 +94,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: push, flows: '' }
+          - { shard: beta, flows: '18-bar 19-scanner 20-demo 21-admin' }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
     timeout-minutes: 120

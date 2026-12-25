@@ -1,0 +1,29 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 90000 }
+- tapOn: { id: "login-email-input" }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "18-a-email"
+- assertVisible: "Champ précédent"
+- assertVisible: "Champ suivant"
+- assertVisible: "Terminé"
+- tapOn: "Champ suivant"
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- inputText: "abc"
+- extendedWaitUntil: { visible: "zzz", timeout: 2000, optional: true }
+- takeScreenshot: "18-b-next"
+- tapOn: "Champ précédent"
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- inputText: "retour"
+- extendedWaitUntil: { visible: "zzz", timeout: 2000, optional: true }
+- takeScreenshot: "18-c-previous"
+- tapOn: "Terminé"
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "18-d-done"
+- assertNotVisible: "Champ suivant"
+- tapOn: { id: "login-email-input" }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- assertVisible: "Terminé"
+- assertNotVisible: "Previous"
+- assertNotVisible: "Next"
+- assertNotVisible: "Done"

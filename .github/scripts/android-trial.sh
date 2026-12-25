@@ -16,6 +16,11 @@ ACT=$(adb install "$GITHUB_WORKSPACE/app.apk" > /dev/null; adb shell cmd package
 echo "activity $ACT, Android $(adb shell getprop ro.build.version.release)"
 adb logcat -G 16M
 fresh
-flow a8-keyboard
+flow b1-bar
+adb shell uiautomator dump /sdcard/bar.xml > /dev/null; adb shell cat /sdcard/bar.xml | grep -oE 'content-desc="[^"]+"|tooltip-text="[^"]+"|hint="[^"]+"' | sort | uniq -c > "$OUT/bar-labels.log"
 fresh
-flow a9-announcement
+flow b2-scanner
+fresh
+flow b3-count -e EMAIL=demo.e2e@ffd.com -e V=demo -e DEMO=1
+fresh
+flow b3-count -e EMAIL=admin.e2e@ffd.com -e V=admin -e DEMO=0

@@ -29,8 +29,6 @@ export function withForegroundGate<P extends object>(
   function ForegroundGate(props: P) {
     const [open, setOpen] = useState(() => !isBackgroundLaunch());
 
-    console.error(`[TRIAL] gate open=${open} state=${AppState.currentState}`);
-
     useEffect(() => {
       if (open) return undefined;
       const sub = AppState.addEventListener("change", (status) => {

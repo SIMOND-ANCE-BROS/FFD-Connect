@@ -1,0 +1,26 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: { file: signin.yaml, env: { EMAIL: "staff.e2e@ffd.com" } }
+- tapOn: { id: "tab-scanner" }
+- extendedWaitUntil:
+    { visible: "Ne pas autoriser|Refuser|Don.t Allow", timeout: 15000 }
+- takeScreenshot: "19-a-prompt"
+- tapOn: "Ne pas autoriser|Refuser|Don.t Allow"
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "19-c-refused"
+- assertVisible: "Accès caméra requis"
+- assertVisible: "Retour"
+- tapOn: { id: "back-button" }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "19-d-left"
+- assertNotVisible: "Accès caméra requis"
+- assertVisible: { id: "tab-settings" }
+- tapOn: { id: "tab-scanner" }
+- extendedWaitUntil: { visible: "Accès caméra requis", timeout: 15000 }
+- takeScreenshot: "19-e-again"
+- tapOn: "Retour"
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- assertNotVisible: "Accès caméra requis"
+- tapOn: { id: "tab-settings" }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "19-f-settings"

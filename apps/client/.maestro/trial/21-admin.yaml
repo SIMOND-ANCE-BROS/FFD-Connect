@@ -1,0 +1,18 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: { file: signin.yaml, env: { EMAIL: "admin.e2e@ffd.com" } }
+- tapOn: { id: "tab-settings" }
+- scrollUntilVisible:
+    {
+      element: { id: "settings-track-corrections-review" },
+      direction: DOWN,
+      timeout: 60000,
+      speed: 60,
+      centerElement: true,
+    }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "21-a-settings"
+- assertVisible: "Propositions de correction, 3 en attente"
+- tapOn: { id: "settings-track-corrections-review" }
+- extendedWaitUntil: { visible: ".*Titre propose.*", timeout: 20000 }
+- takeScreenshot: "21-b-list"

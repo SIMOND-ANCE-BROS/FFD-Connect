@@ -1,0 +1,30 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 90000 }
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-email-input", VALUE: "${EMAIL}" },
+    }
+- hideKeyboard
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- hideKeyboard
+- tapOn: { id: "login-submit-button", optional: true }
+- extendedWaitUntil:
+    { visible: ".*send you notifications.*", timeout: 30000, optional: true }
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil:
+    { visible: { id: "cgu-accept-button" }, timeout: 8000, optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
+- extendedWaitUntil:
+    { visible: ".*device.s location.*", timeout: 10000, optional: true }
+- tapOn: { text: "Don.t allow", optional: true }
+- extendedWaitUntil:
+    { visible: { id: "cgu-accept-button" }, timeout: 5000, optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
+- tapOn: { text: "J'ai compris.*", optional: true }
+- extendedWaitUntil: { visible: { id: "tab-settings" }, timeout: 30000 }
