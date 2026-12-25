@@ -43,17 +43,22 @@ const HTTP_STATUS_BAD_REQUEST = 400;
 const MAX_LINE_ERRORS = 100;
 
 /**
- * Line errors of a rejected file (results import, #652/#690): `{ line,
- * message }` pairs only, primitives only, bounded. Anything else is dropped.
+ * What to correct in a refused input: the lines of a rejected file (results
+ * import, #652/#690) as `{ line, message }` pairs, or the rules a password
+ * misses, as texts. Primitives only, bounded. Anything else is dropped.
  */
-function lineErrorsOf(
+function inputErrorsOf(
   body: unknown,
-): { line: number; message: string }[] | undefined {
+): ({ line: number; message: string } | string)[] | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const errors = (body as { errors?: unknown }).errors;
   if (!Array.isArray(errors)) return undefined;
-  const kept: { line: number; message: string }[] = [];
+  const kept: ({ line: number; message: string } | string)[] = [];
   for (const item of errors.slice(0, MAX_LINE_ERRORS)) {
+    if (typeof item === "string") {
+      kept.push(item.slice(0, 300));
+      continue;
+    }
     if (typeof item !== "object" || item === null) continue;
     const { line, message } = item as { line?: unknown; message?: unknown };
     if (typeof line === "number" && typeof message === "string") {
@@ -143,9 +148,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // replaced by a neutral one.
     const code = errorCodeOf(body);
     const logCode = logCodeOf(exception, body);
-    // A rejected file tells which lines to fix (never logged).
+    // A refused input tells what to fix (never logged).
     const errors =
-      status === HTTP_STATUS_BAD_REQUEST ? lineErrorsOf(body) : undefined;
+      status === HTTP_STATUS_BAD_REQUEST
+        ? redactSecretsDeep(inputErrorsOf(body))
+        : undefined;
 
     // Logging structuré pour le debugging
     const errorResponse = {

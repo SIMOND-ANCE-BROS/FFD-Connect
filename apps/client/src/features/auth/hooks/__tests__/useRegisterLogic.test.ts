@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { acceptCgu } from "../../../legal/cguConsent";
 import * as AuthContext from "../../context/AuthContext";
+import { ReportedError } from "../../services/formRefusal";
 import { useRegisterLogic } from "../useRegisterLogic";
 
 jest.mock("../../context/AuthContext", () => ({
@@ -12,6 +13,14 @@ jest.mock("react-native", () => ({
   Platform: { OS: "ios" },
 }));
 const mockRefreshAuth = jest.fn().mockResolvedValue(undefined);
+const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+jest.mock("../../../../utils/logger", () => ({
+  createLogger: () => ({
+    info: (...a: unknown[]) => mockLog.info(...a) as unknown,
+    warn: (...a: unknown[]) => mockLog.warn(...a) as unknown,
+    error: (...a: unknown[]) => mockLog.error(...a) as unknown,
+  }),
+}));
 jest.mock("../../../../stores/auth.store", () => ({
   useAuthStore: (selector: (s: Record<string, unknown>) => unknown) =>
     selector({ refreshAuth: mockRefreshAuth }),
@@ -129,5 +138,32 @@ describe("useRegisterLogic — parental consent (#61)", () => {
     expect((acceptCgu as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
       mockRefreshAuth.mock.invocationCallOrder[0],
     );
+  });
+
+  it.each([
+    ["already reported by the service", ReportedError, 0],
+    ["raised after the sign-up", Error, 1],
+  ])("shows an error %s, reported once", async (_, ErrorType, errors) => {
+    const text = "Le mot de passe doit contenir au moins une majuscule";
+    register.mockRejectedValueOnce(new ErrorType(text));
+    const { result } = await fill(ADULT_LICENSE);
+
+    await act(async () => result.current.actions.onRegister());
+
+    expect(Alert.alert).toHaveBeenCalledWith("Inscription impossible", text);
+    expect(mockLog.error).toHaveBeenCalledTimes(errors);
+  });
+
+  it("stops an e-mail typo before the server does, in French", async () => {
+    const { result } = await fill(ADULT_LICENSE);
+    await act(async () => result.current.actions.setEmail("lea@example"));
+
+    await act(async () => result.current.actions.onRegister());
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Erreur",
+      "Veuillez entrer une adresse email valide.",
+    );
+    expect(register).not.toHaveBeenCalled();
   });
 });
