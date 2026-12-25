@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { SearchBar } from "../../../components/SearchBar";
@@ -210,95 +211,97 @@ export const ClubSoloTeamsScreen = () => {
         onRequestClose={closeCreateModal}
       >
         <View style={styles.modalOverlay}>
-          <View
-            style={[styles.modalBox, { backgroundColor: theme.surface }]}
-            accessibilityViewIsModal
-            onAccessibilityEscape={closeCreateModal}
-          >
-            <AppText
-              variant="h3"
-              style={[styles.modalTitle, { color: theme.text }]}
-              accessibilityRole="header"
-            >
-              Nouvelle Solo Team
-            </AppText>
-            <AppText
-              variant="caption"
-              style={[styles.fieldLabel, { color: theme.textSecondary }]}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              Nom
-            </AppText>
-            <TextInput
-              accessibilityLabel="Nom de l'équipe"
-              accessibilityHint="Par exemple Étoiles du club"
-              value={newName}
-              onChangeText={setNewName}
-              placeholder="Ex. Étoiles du club"
-              placeholderTextColor={theme.textSecondary}
-              style={[
-                styles.input,
-                { borderColor: theme.border, color: theme.text },
-              ]}
-            />
-            <AppText
-              variant="caption"
-              style={[styles.levelLabel, { color: theme.textSecondary }]}
-            >
-              Niveau
-            </AppText>
+          <DialogKeyboardView>
             <View
-              style={styles.levelRow}
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Niveau"
-              accessibilityHint="Un seul choix possible"
+              style={[styles.modalBox, { backgroundColor: theme.surface }]}
+              accessibilityViewIsModal
+              onAccessibilityEscape={closeCreateModal}
             >
-              {LEVELS.map((l) => {
-                const isSelected = newLevel === l;
-                const chipBg = isSelected
-                  ? theme.primaryFill
-                  : theme.background;
-                const chipTextColor = isSelected ? "#fff" : theme.text;
-                return (
-                  <TouchableOpacity
-                    key={l}
-                    onPress={() => setNewLevel(l)}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`Niveau ${l}`}
-                    accessibilityHint="Choisit le niveau de l'équipe"
-                    accessibilityState={{ checked: isSelected }}
-                    style={[
-                      styles.chip,
-                      { backgroundColor: chipBg, borderColor: theme.border },
-                    ]}
-                  >
-                    <AppText
-                      variant="button"
-                      style={[styles.chipText, { color: chipTextColor }]}
+              <AppText
+                variant="h3"
+                style={[styles.modalTitle, { color: theme.text }]}
+                accessibilityRole="header"
+              >
+                Nouvelle Solo Team
+              </AppText>
+              <AppText
+                variant="caption"
+                style={[styles.fieldLabel, { color: theme.textSecondary }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                Nom
+              </AppText>
+              <TextInput
+                accessibilityLabel="Nom de l'équipe"
+                accessibilityHint="Par exemple Étoiles du club"
+                value={newName}
+                onChangeText={setNewName}
+                placeholder="Ex. Étoiles du club"
+                placeholderTextColor={theme.textSecondary}
+                style={[
+                  styles.input,
+                  { borderColor: theme.border, color: theme.text },
+                ]}
+              />
+              <AppText
+                variant="caption"
+                style={[styles.levelLabel, { color: theme.textSecondary }]}
+              >
+                Niveau
+              </AppText>
+              <View
+                style={styles.levelRow}
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Niveau"
+                accessibilityHint="Un seul choix possible"
+              >
+                {LEVELS.map((l) => {
+                  const isSelected = newLevel === l;
+                  const chipBg = isSelected
+                    ? theme.primaryFill
+                    : theme.background;
+                  const chipTextColor = isSelected ? "#fff" : theme.text;
+                  return (
+                    <TouchableOpacity
+                      key={l}
+                      onPress={() => setNewLevel(l)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Niveau ${l}`}
+                      accessibilityHint="Choisit le niveau de l'équipe"
+                      accessibilityState={{ checked: isSelected }}
+                      style={[
+                        styles.chip,
+                        { backgroundColor: chipBg, borderColor: theme.border },
+                      ]}
                     >
-                      {l}
-                    </AppText>
-                  </TouchableOpacity>
-                );
-              })}
+                      <AppText
+                        variant="button"
+                        style={[styles.chipText, { color: chipTextColor }]}
+                      >
+                        {l}
+                      </AppText>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <View style={styles.modalActions}>
+                <AppButton
+                  variant="secondary"
+                  onPress={closeCreateModal}
+                  title="Annuler"
+                />
+                <AppButton
+                  onPress={() => {
+                    handleCreate().catch(() => {});
+                  }}
+                  title="Créer"
+                  accessibilityLabel="Créer l'équipe"
+                  accessibilityHint="Enregistre la nouvelle équipe"
+                />
+              </View>
             </View>
-            <View style={styles.modalActions}>
-              <AppButton
-                variant="secondary"
-                onPress={closeCreateModal}
-                title="Annuler"
-              />
-              <AppButton
-                onPress={() => {
-                  handleCreate().catch(() => {});
-                }}
-                title="Créer"
-                accessibilityLabel="Créer l'équipe"
-                accessibilityHint="Enregistre la nouvelle équipe"
-              />
-            </View>
-          </View>
+          </DialogKeyboardView>
         </View>
       </Modal>
     </View>

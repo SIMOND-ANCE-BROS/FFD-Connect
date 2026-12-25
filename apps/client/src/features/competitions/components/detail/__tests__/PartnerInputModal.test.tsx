@@ -61,6 +61,22 @@ describe("PartnerInputModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the card above the keyboard, not the backdrop (#1330)", async () => {
+    const { getByTestId } = await render(
+      <PartnerInputModal
+        visible
+        eventLabel="Adultes C Latines"
+        onConfirm={onConfirm}
+        onClose={onClose}
+        theme={theme}
+      />,
+    );
+    const aboveKeyboard = within(getByTestId("dialog-keyboard-view"));
+    expect(aboveKeyboard.getByText("Valider")).toBeTruthy();
+    expect(aboveKeyboard.getByText("Annuler")).toBeTruthy();
+    expect(aboveKeyboard.queryByTestId("partner-input-backdrop")).toBeNull();
+  });
+
   describe("registered partner (#858)", () => {
     it("explains why a couple event needs a partner and where to add one", async () => {
       const onManagePartner = jest.fn();
