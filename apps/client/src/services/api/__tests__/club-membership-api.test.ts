@@ -9,6 +9,7 @@ jest.mock("../../../api/generated", () => ({
   clubMembershipsControllerGetFollowUp: jest.fn(),
   clubMembershipsControllerGetMine: jest.fn(),
   clubMembershipsControllerRecordForMember: jest.fn(),
+  clubMembershipsControllerRemindNotRenewed: jest.fn(),
   clubMembershipsControllerRemoveForMember: jest.fn(),
   clubMembershipsControllerSaveCampaign: jest.fn(),
 }));
@@ -35,6 +36,10 @@ describe("ClubMembershipApi (#647)", () => {
     await ClubMembershipApi.getFollowUp(2026, "PAID", 30);
     await ClubMembershipApi.recordForMember(2026, "m", entry);
     await ClubMembershipApi.chooseMine(2026, choice);
+    await ClubMembershipApi.remindNotRenewed(2026, "r");
+    expect(
+      mocks.clubMembershipsControllerRemindNotRenewed,
+    ).toHaveBeenCalledWith({ path: { season: 2026 }, body: { id: "r" } });
     expect(mocks.clubMembershipsControllerGetCampaign).toHaveBeenCalledWith({
       path: { season: 2026 },
     });

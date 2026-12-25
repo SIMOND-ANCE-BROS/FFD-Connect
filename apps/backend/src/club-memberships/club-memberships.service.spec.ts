@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
 import { DeepMockProxy, mockDeep } from "jest-mock-extended";
+import type { ClubAnnouncementsService } from "../announcements/club-announcements.service";
 import { ClubsService } from "../clubs/clubs.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { ClubMembershipsQueryService } from "./club-memberships.query-service";
@@ -37,6 +38,7 @@ describe("ClubMembershipsService and its query service (#647)", () => {
   let prisma: DeepMockProxy<PrismaClient>;
   let query: ClubMembershipsQueryService;
   let service: ClubMembershipsService;
+  let sendAnnouncement: jest.Mock;
 
   beforeEach(() => {
     prisma = mockDeep<PrismaClient>();
@@ -47,12 +49,60 @@ describe("ClubMembershipsService and its query service (#647)", () => {
     } as unknown as ClubsService;
     const db = prisma as unknown as PrismaService;
     query = new ClubMembershipsQueryService(db, clubs);
-    service = new ClubMembershipsService(db, clubs, query);
+    sendAnnouncement = jest.fn().mockResolvedValue({ recipientCount: 2 });
+    service = new ClubMembershipsService(db, clubs, query, {
+      send: sendAnnouncement,
+    } as unknown as ClubAnnouncementsService);
     const account = { clubId: "c1", clubName: "Club" } as never;
     prisma.user.findUnique.mockResolvedValue(account);
     prisma.user.findUniqueOrThrow.mockResolvedValue(account);
     prisma.user.count.mockResolvedValue(1);
     prisma.clubMembershipCampaign.findUnique.mockResolvedValue(campaign());
+  });
+
+  describe("remindNotRenewed", () => {
+    beforeEach(() => {
+      prisma.announcement.count.mockResolvedValue(0);
+    });
+
+    it("writes to the members without a membership only", async () => {
+      await expect(
+        service.remindNotRenewed("u1", season, "r1"),
+      ).resolves.toEqual({ recipientCount: 2 });
+      expect(sendAnnouncement).toHaveBeenCalledWith(
+        "u1",
+        expect.objectContaining({
+          id: "r1",
+          title: `Votre adhésion ${season}-${season + 1}`,
+        }),
+        expect.objectContaining({
+          where: {
+            clubMemberships: { none: { campaign: { clubId: "c1", season } } },
+          },
+        }),
+      );
+    });
+
+    it("refuses a second reminder within a week", async () => {
+      prisma.announcement.count.mockResolvedValue(1);
+      await expect(
+        service.remindNotRenewed("u1", season, "r2"),
+      ).rejects.toThrow(ConflictException);
+      expect(sendAnnouncement).not.toHaveBeenCalled();
+    });
+
+    it("refuses while the campaign is closed or the season is over", async () => {
+      await expect(
+        service.remindNotRenewed("u1", season - 1, "r3"),
+      ).rejects.toThrow(BadRequestException);
+      prisma.clubMembershipCampaign.findUnique.mockResolvedValue(
+        campaign({ isOpen: false }),
+      );
+      await expect(
+        service.remindNotRenewed("u1", season, "r3"),
+      ).rejects.toThrow(BadRequestException);
+      expect(sendAnnouncement).not.toHaveBeenCalled();
+    });
   });
 
   describe("saveCampaign", () => {

@@ -10,5 +10,6 @@ import { ClubAnnouncementsService } from "./club-announcements.service";
   imports: [PrismaModule, ClubsModule, AnnouncementDeliveryModule],
   controllers: [ClubAnnouncementsController],
   providers: [ClubAnnouncementsService],
+  exports: [ClubAnnouncementsService],
 })
 export class ClubAnnouncementsModule {}

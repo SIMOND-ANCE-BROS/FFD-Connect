@@ -77,9 +77,11 @@ export class ClubAnnouncementsService {
     };
   }
 
+  /** To every member, or only to those also matching `narrowedTo`. */
   async send(
     clubUserId: string,
     { id, title, body }: SendClubAnnouncementDto,
+    narrowedTo?: { where: Prisma.UserWhereInput; noneMessage: string },
   ): Promise<ClubAnnouncementDto> {
     const clubId = await this.clubsService.getClubIdForOrganizer(clubUserId);
     // Before the daily limit: a retry of the last allowed one was sent.
@@ -102,14 +104,17 @@ export class ClubAnnouncementsService {
         select: { name: true },
       }),
       this.prisma.user.findMany({
-        where: await this.audienceWhere(clubUserId),
+        where: {
+          AND: [await this.audienceWhere(clubUserId), narrowedTo?.where ?? {}],
+        },
         select: idOnlySelect,
         take: ANNOUNCEMENT_MAX_RECIPIENTS,
       }),
     ]);
     if (recipients.length === 0) {
       throw new BadRequestException(
-        "Aucun membre de votre club n'utilise encore l'application.",
+        narrowedTo?.noneMessage ??
+          "Aucun membre de votre club n'utilise encore l'application.",
       );
     }
     const row = await this.delivery.deliver({

@@ -21,6 +21,7 @@ import type {
   MembershipFollowUpRowDto,
   MembershipPlanDto,
 } from "../../../services/api/club-membership-api";
+import { uuidV4 } from "../../../services/analytics/usageRecorder";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { announce } from "../../../utils/announce";
 import {
@@ -70,6 +71,8 @@ export const ClubMembershipsScreen = () => {
     isSaving,
     recordForMember,
     removeForMember,
+    remindNotRenewed,
+    isReminding,
   } = useClubMemberships(season, followUp);
 
   const campaign = campaignQuery.data;
@@ -154,6 +157,35 @@ export const ClubMembershipsScreen = () => {
               .then(() => {
                 close();
                 announce("Adhésion retirée");
+              })
+              .catch(showError);
+          },
+        },
+      ],
+    );
+  };
+
+  const notRenewed = counts?.notRenewed ?? 0;
+
+  const confirmReminder = () => {
+    // One id per confirmation: a repeated tap is refused by the server.
+    const id = uuidV4(Math.random);
+    Alert.alert(
+      "Relancer vos membres ?",
+      "Les membres sans adhésion pour cette saison recevront une notification au nom de votre club. Une seule relance par semaine.",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Relancer",
+          onPress: () => {
+            remindNotRenewed(id)
+              .then(({ recipientCount }) => {
+                Alert.alert(
+                  "Relance envoyée",
+                  recipientCount > 1
+                    ? `${recipientCount} membres l'ont reçue.`
+                    : "1 membre l'a reçue.",
+                );
               })
               .catch(showError);
           },
@@ -276,6 +308,18 @@ export const ClubMembershipsScreen = () => {
                 />
               ))}
             </View>
+            {campaign?.isOpen && notRenewed > 0 && (
+              <AppButton
+                variant="outline"
+                size="compact"
+                title="Relancer les non renouvelés"
+                loading={isReminding}
+                disabled={isReminding}
+                onPress={confirmReminder}
+                testID="membership-remind"
+                accessibilityHint="Demande confirmation avant l'envoi"
+              />
+            )}
           </View>
         }
         ListEmptyComponent={

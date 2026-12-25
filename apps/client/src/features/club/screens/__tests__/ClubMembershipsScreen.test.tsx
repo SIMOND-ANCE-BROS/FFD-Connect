@@ -26,6 +26,7 @@ jest.mock("../../../../services/api/club-membership-api", () => ({
     getFollowUp: jest.fn(),
     recordForMember: jest.fn(),
     removeForMember: jest.fn(),
+    remindNotRenewed: jest.fn(),
   },
 }));
 
@@ -118,6 +119,60 @@ describe("ClubMembershipsScreen (#647)", () => {
     await waitFor(() =>
       expect(api.getCampaign).toHaveBeenLastCalledWith(season + 1),
     );
+  });
+
+  it("reminds the members who did not renew, once confirmed", async () => {
+    api.remindNotRenewed.mockResolvedValue({ recipientCount: 1 } as never);
+    const ui = await show();
+    await fireEvent.press(await ui.findByTestId("membership-remind"));
+    expect(api.remindNotRenewed).not.toHaveBeenCalled();
+    await confirm("Relancer");
+    expect(api.remindNotRenewed).toHaveBeenCalledWith(
+      season,
+      expect.any(String),
+    );
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenLastCalledWith(
+        "Relance envoyée",
+        "1 membre l'a reçue.",
+      ),
+    );
+    api.remindNotRenewed.mockResolvedValue({ recipientCount: 4 } as never);
+    await fireEvent.press(ui.getByTestId("membership-remind"));
+    await confirm("Relancer");
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenLastCalledWith(
+        "Relance envoyée",
+        "4 membres l'ont reçue.",
+      ),
+    );
+    api.remindNotRenewed.mockRejectedValue(new Error("Déjà relancés."));
+    await fireEvent.press(ui.getByTestId("membership-remind"));
+    await confirm("Relancer");
+    await waitFor(() =>
+      expect(Alert.alert).toHaveBeenLastCalledWith("Erreur", "Déjà relancés."),
+    );
+  });
+
+  it("offers no reminder while closed or when everyone renewed", async () => {
+    api.getFollowUp.mockResolvedValue(
+      page({
+        counts: { members: 1, paid: 1, pendingPayment: 0, notRenewed: 0 },
+      }),
+    );
+    const ui = await show();
+    await ui.findByText("Test Un");
+    expect(ui.queryByTestId("membership-remind")).toBeNull();
+    api.getFollowUp.mockResolvedValue(page());
+    api.getCampaign.mockResolvedValue({
+      season: season + 1,
+      isOpen: false,
+      plans: [adult],
+    });
+    await fireEvent.press(ui.getByTestId(`membership-season-${season + 1}`));
+    await ui.findByText("Adhésions fermées");
+    await ui.findByText("Non renouvelés (1)");
+    expect(ui.queryByTestId("membership-remind")).toBeNull();
   });
 
   it("adds a plan after the others, refusing a wrong price", async () => {

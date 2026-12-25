@@ -25640,6 +25640,177 @@
         "tags": ["club-memberships"]
       }
     },
+    "/club-memberships/campaigns/{season}/reminders": {
+      "post": {
+        "description": "Message fixe, envoyé comme une annonce du club. Une relance par semaine et par saison ; le club ne sait que combien de membres l'ont reçue.",
+        "operationId": "ClubMembershipsController_remindNotRenewed",
+        "parameters": [
+          {
+            "name": "season",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemindMembersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClubAnnouncementDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Adhésions fermées, personne à relancer ou limite d'annonces atteinte"
+          },
+          "401": {
+            "description": "Non authentifié - Token manquant ou invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 401
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit - Permissions insuffisantes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 403
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Forbidden resource"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Forbidden"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource non trouvée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 404
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Resource not found"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Not Found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Relance trop récente"
+          },
+          "429": {
+            "description": "Trop de requêtes - Rate limit dépassé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 429
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Too many requests"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Too Many Requests"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur interne",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusCode": {
+                      "type": "number",
+                      "example": 500
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Internal Server Error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Relancer les membres sans adhésion pour la saison",
+        "tags": ["club-memberships"]
+      }
+    },
     "/club-memberships/campaigns/{season}/members/{userId}": {
       "put": {
         "operationId": "ClubMembershipsController_recordForMember",
@@ -43507,27 +43678,16 @@
         },
         "required": ["counts", "data", "meta"]
       },
-      "RecordMembershipDto": {
+      "RemindMembersDto": {
         "type": "object",
         "properties": {
-          "planId": {
-            "type": "string"
-          },
-          "paymentMethod": {
+          "id": {
             "type": "string",
-            "enum": ["CASH", "CHECK", "TRANSFER"],
-            "description": "Règlement remis directement au club"
-          },
-          "status": {
-            "description": "PAID = règlement reçu par le club",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ClubMembershipStatus"
-              }
-            ]
+            "format": "uuid",
+            "description": "Choisi par l'appelant : le même envoi répété est refusé"
           }
         },
-        "required": ["planId", "paymentMethod", "status"]
+        "required": ["id"]
       },
       "ClubAnnouncementDto": {
         "type": "object",
@@ -43564,6 +43724,28 @@
           "sentByName",
           "createdAt"
         ]
+      },
+      "RecordMembershipDto": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": ["CASH", "CHECK", "TRANSFER"],
+            "description": "Règlement remis directement au club"
+          },
+          "status": {
+            "description": "PAID = règlement reçu par le club",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClubMembershipStatus"
+              }
+            ]
+          }
+        },
+        "required": ["planId", "paymentMethod", "status"]
       },
       "ClubAnnouncementsPageDto": {
         "type": "object",

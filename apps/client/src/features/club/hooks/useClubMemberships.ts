@@ -70,6 +70,10 @@ export function useClubMemberships(
     onSettled: refresh,
   });
 
+  const remind = useMutation({
+    mutationFn: (id: string) => ClubMembershipApi.remindNotRenewed(season, id),
+  });
+
   return {
     campaign,
     members,
@@ -78,5 +82,7 @@ export function useClubMemberships(
     isSaving: save.isPending,
     recordForMember: record.mutateAsync,
     removeForMember: remove.mutateAsync,
+    remindNotRenewed: remind.mutateAsync,
+    isReminding: remind.isPending,
   };
 }
