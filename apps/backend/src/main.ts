@@ -13,6 +13,7 @@ import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module";
 import { API_GLOBAL_PREFIX } from "./common/api-prefix";
 import { sentryRedactionOptions } from "./common/logger/sentry-redaction";
+import { corsOriginCheck } from "./config/http-cors";
 import { applyTrustProxy } from "./config/trust-proxy";
 import { HEALTH_PREFIX_EXCLUDE } from "./health/health.controller";
 import { UPLOADS_FALLBACK_PREFIX_EXCLUDE } from "./tracks/uploads-fallback.controller";
@@ -128,22 +129,7 @@ async function bootstrap() {
   ];
 
   app.enableCors({
-    origin: (
-      origin: string | undefined,
-      callback: (err: Error | null, allow?: boolean) => void,
-    ) => {
-      // Allow requests with no origin (like mobile apps or Postman)
-      if (!origin) {
-        return callback(null, true);
-      }
-
-      // En développement, autoriser uniquement les origines locales configurées
-      if (allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
+    origin: corsOriginCheck(allowedOrigins),
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,

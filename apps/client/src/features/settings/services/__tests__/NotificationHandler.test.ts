@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-native";
 import { Alert, PermissionsAndroid, Platform } from "react-native";
 import type { MockNotificationMessage } from "../../../../__tests__/mocks/types";
 import {
@@ -251,6 +252,39 @@ describe("NotificationHandler", () => {
     const token = await notificationHandler.requestUserPermission();
 
     expect(token).toBeUndefined();
+  });
+
+  it.each([
+    ["java.io.IOException: TOO_MANY_REGISTRATIONS", 0],
+    ["java.io.IOException: AUTHENTICATION_FAILED", 1],
+  ])("getToken failing with %s creates %i error event", async (msg, events) => {
+    const capture = jest.spyOn(Sentry, "captureException");
+    const instance = mockMessaging();
+    mockMessaging.mockReturnValue(instance);
+    instance.getToken.mockRejectedValue(new Error(msg));
+
+    await expect(notificationHandler.getToken()).resolves.toBeUndefined();
+
+    expect(capture).toHaveBeenCalledTimes(events);
+  });
+
+  it.each([
+    [false, true],
+    [true, undefined],
+  ])("with __DEV__ %s, silences RNFB warnings: %s", (dev, silenced) => {
+    const scope = globalThis as unknown as Record<string, unknown>;
+    const originalDev = scope.__DEV__;
+    delete scope.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS;
+    scope.__DEV__ = dev;
+    try {
+      jest.isolateModules(() => {
+        jest.requireActual("../NotificationHandler");
+      });
+      expect(scope.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS).toBe(silenced);
+    } finally {
+      scope.__DEV__ = originalDev;
+      delete scope.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS;
+    }
   });
 
   it("subscribeToTopic delegates to messaging", async () => {

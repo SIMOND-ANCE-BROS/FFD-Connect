@@ -8,6 +8,21 @@ import { notificationTargetOf } from "./notificationTarget";
 
 const logger = createLogger("NotificationHandler");
 
+// RNFB warns on every call of its namespaced API. In a release those lines are
+// only seen by Sentry, where they push the useful breadcrumbs out.
+if (!__DEV__) {
+  Object.assign(globalThis, {
+    RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS: true,
+  });
+}
+
+/**
+ * Google Play services refuse a new registration once a device holds too many:
+ * nothing the app can do. Seen on test emulators only.
+ */
+const isDeviceRegistrationLimit = (error: unknown): boolean =>
+  error instanceof Error && error.message.includes("TOO_MANY_REGISTRATIONS");
+
 /**
  * Oriente l'application après un tap sur une push système.
  *
@@ -92,7 +107,11 @@ class NotificationHandler {
 
       return token;
     } catch (error) {
-      logger.error("Failed to get FCM token:", error);
+      if (isDeviceRegistrationLimit(error)) {
+        logger.warn("This device cannot register for notifications", error);
+      } else {
+        logger.error("Failed to get FCM token:", error);
+      }
       return undefined;
     }
   }
