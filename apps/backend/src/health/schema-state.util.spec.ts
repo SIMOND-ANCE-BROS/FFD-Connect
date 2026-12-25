@@ -1,6 +1,7 @@
 import {
   type AppliedMigrationRow,
   isSchemaUpToDate,
+  readShippedMigrations,
 } from "./schema-state.util";
 
 const DONE = new Date("2026-01-01T00:00:00Z");
@@ -56,5 +57,13 @@ describe("isSchemaUpToDate", () => {
 
   it("is false when the image ships no migration (unexpected layout)", () => {
     expect(isSchemaUpToDate([], [row("a")])).toBe(false);
+  });
+});
+
+describe("readShippedMigrations", () => {
+  it("lists the migration folders, not the lock file next to them", () => {
+    const names = readShippedMigrations();
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.every((name) => /^\d{14}_\w+$/.test(name))).toBe(true);
   });
 });
