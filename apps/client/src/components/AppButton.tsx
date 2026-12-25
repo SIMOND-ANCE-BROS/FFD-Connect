@@ -246,6 +246,9 @@ const styles = StyleSheet.create({
   text: {
     fontWeight: "500", // Medium
     letterSpacing: 0.5,
+    // A long label or an enlarged text wraps instead of leaving the button.
+    flexShrink: 1,
+    textAlign: "center",
   },
   textWithIcon: {
     marginLeft: 8,
