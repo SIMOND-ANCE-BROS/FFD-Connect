@@ -1,4 +1,10 @@
-import type { Discipline } from "@ffd-connect/shared";
+import {
+  DISCIPLINES,
+  isDanceFamily,
+  normalizeDiscipline,
+  type Discipline,
+} from "@ffd-connect/shared";
+
 export type EditorTab = "GENERAL" | "EVENTS" | "TIMING" | "ORGANISATION";
 export type CompetitionStatus =
   | "DRAFT"
@@ -277,14 +283,15 @@ export function levelsForAgeGroup(ageGroup: string): readonly string[] {
 /** Canonical value of the « 10 danses » discipline (#639), as stored by the API. */
 export const TEN_DANCE_CATEGORY: Discipline = "Ten Dance";
 
+/** Discipline selected when the editor opens. */
+export const DEFAULT_CATEGORY: Discipline = "Latin";
+
 /**
  * Disciplines the club can pick for an event of this kind. « 10 danses » is
  * a majeure-only event without level (backend `program-rules.ts`, #442).
  */
 export function categoryOptionsForKind(kind: EventKind): readonly string[] {
-  return kind === "MAJEURE"
-    ? ["Latine", "Standard", TEN_DANCE_CATEGORY]
-    : ["Latine", "Standard"];
+  return kind === "MAJEURE" ? DISCIPLINES : DISCIPLINES.filter(isDanceFamily);
 }
 
 /**
@@ -293,7 +300,7 @@ export function categoryOptionsForKind(kind: EventKind): readonly string[] {
  * `ageGroupsForEvent`).
  */
 export function coupleAgesForCategory(category: string): string[] {
-  return category === "Latine"
+  return normalizeDiscipline(category) === "Latin"
     ? AGES_COUPLE.filter((age) => age !== "Senior V")
     : [...AGES_COUPLE];
 }

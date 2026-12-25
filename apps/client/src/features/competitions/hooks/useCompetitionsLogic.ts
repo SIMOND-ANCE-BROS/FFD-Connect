@@ -1,4 +1,4 @@
-import type { DanceFamily } from "@ffd-connect/shared";
+import { isDanceFamily, type DanceFamily } from "@ffd-connect/shared";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -446,14 +446,7 @@ export const useCompetitionsLogic = () => {
       if (styleFilter.size > 0) {
         const hasStyle = comp.events?.some((e) => {
           const c = e.category;
-          if (styleFilter.has("Latin") && (c === "Latin" || c === "Ten Dance"))
-            return true;
-          if (
-            styleFilter.has("Standard") &&
-            (c === "Standard" || c === "Ten Dance")
-          )
-            return true;
-          return false;
+          return c === "Ten Dance" || (isDanceFamily(c) && styleFilter.has(c));
         });
         if (!hasStyle) return false;
       }

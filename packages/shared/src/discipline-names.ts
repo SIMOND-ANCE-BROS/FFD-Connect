@@ -18,6 +18,11 @@ export const DANCE_FAMILIES = ['Standard', 'Latin'] as const satisfies readonly 
 
 export type DanceFamily = (typeof DANCE_FAMILIES)[number];
 
+/** Whether a discipline is a single family, i.e. not « Ten Dance ». */
+export function isDanceFamily(value: string | null | undefined): value is DanceFamily {
+  return (DANCE_FAMILIES as readonly (string | null | undefined)[]).includes(value);
+}
+
 /** French label of each discipline. Never a value to store or send. */
 export const DISCIPLINE_LABELS: Readonly<Record<Discipline, string>> = {
   Latin: 'Latines',

@@ -13,6 +13,7 @@ export {
   DISCIPLINE_LABELS,
   formatDiscipline,
   normalizeDiscipline,
+  isDanceFamily,
 } from './discipline-names';
 export type { DanceFamily, Discipline } from './discipline-names';
 export { findDance, mpmForPatch, mpmFromRawBpm, mpmFromTypedTempo } from './dance-tempo';
