@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/react-native";
+import * as Notifications from "expo-notifications";
 import { Alert, PermissionsAndroid, Platform } from "react-native";
 import type { MockNotificationMessage } from "../../../../__tests__/mocks/types";
 import {
@@ -313,46 +314,48 @@ describe("NotificationHandler", () => {
   });
 
   describe("Android notification permission (#1282)", () => {
-    const original = { OS: Platform.OS, Version: Platform.Version };
-    const setPlatform = (OS: string, Version: number | string) => {
+    const originalOS = Platform.OS;
+    const setOS = (OS: string) =>
       Object.defineProperty(Platform, "OS", { value: OS, configurable: true });
-      Object.defineProperty(Platform, "Version", {
-        value: Version,
-        configurable: true,
-      });
-    };
-    let request: jest.SpyInstance;
+    const request = Notifications.requestPermissionsAsync as jest.Mock;
 
     beforeEach(() => {
+      request.mockReset().mockResolvedValue({ status: "denied" });
       const instance = mockMessaging();
       mockMessaging.mockReturnValue(instance);
       instance.requestPermission.mockResolvedValue(
         mockMessaging.AuthorizationStatus.AUTHORIZED,
       );
       instance.getToken.mockResolvedValue("android-token");
-      request = jest
-        .spyOn(PermissionsAndroid, "request")
-        .mockResolvedValue("denied");
     });
 
     afterEach(() => {
-      request.mockRestore();
-      setPlatform(original.OS, original.Version);
+      setOS(originalOS);
     });
 
-    it("asks on Android 13+, and registers the phone whatever the answer", async () => {
-      setPlatform("android", 33);
+    it("asks on Android, and registers the phone whatever the answer", async () => {
+      setOS("android");
 
       await expect(notificationHandler.requestUserPermission()).resolves.toBe(
         "android-token",
       );
-      expect(request).toHaveBeenCalledWith(
-        "android.permission.POST_NOTIFICATIONS",
-      );
+      expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    // A request made outside Expo's queue makes the location and camera ones
+    // disappear until the next app start.
+    it("never asks through React Native (#1320)", async () => {
+      setOS("android");
+      const reactNativeRequest = jest.spyOn(PermissionsAndroid, "request");
+
+      await notificationHandler.requestUserPermission();
+
+      expect(reactNativeRequest).not.toHaveBeenCalled();
+      reactNativeRequest.mockRestore();
     });
 
     it("still registers the phone when asking fails", async () => {
-      setPlatform("android", 34);
+      setOS("android");
       request.mockRejectedValue(new Error("no activity"));
 
       await expect(notificationHandler.requestUserPermission()).resolves.toBe(
@@ -360,11 +363,8 @@ describe("NotificationHandler", () => {
       );
     });
 
-    it.each([
-      ["android", 32],
-      ["ios", "18.6"],
-    ])("does not ask on %s %s", async (os, version) => {
-      setPlatform(os, version);
+    it("leaves the question to Firebase on iOS", async () => {
+      setOS("ios");
 
       await notificationHandler.requestUserPermission();
 
