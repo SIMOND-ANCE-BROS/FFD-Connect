@@ -5,7 +5,10 @@ import {
 } from "@nestjs/common";
 import { ClubRegistrationMode, Prisma, UserRole } from "@prisma/client";
 import { assertClubNotStoreReview } from "../auth/store-review/store-review-protection";
-import { matchClubByName } from "../competitions/competition-organizer";
+import {
+  linkCompetitionsNamedAfterClub,
+  matchClubByName,
+} from "../competitions/competition-organizer";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   adminClubDeletionTargetSelect,
@@ -74,6 +77,7 @@ export class AdminClubsService {
           data: { name, registrationMode },
           select: idOnlySelect,
         });
+        await linkCompetitionsNamedAfterClub(tx, { id: created.id, name });
         await this.audit.record(tx, {
           actorId,
           action: "CLUB_CREATE",
@@ -220,6 +224,10 @@ export class AdminClubsService {
               data: { organizer: newName, organizerClubId: clubId },
             });
           }
+          await linkCompetitionsNamedAfterClub(tx, {
+            id: clubId,
+            name: newName,
+          });
         }
         await this.audit.record(tx, {
           actorId,

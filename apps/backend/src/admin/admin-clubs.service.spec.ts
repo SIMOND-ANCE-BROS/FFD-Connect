@@ -93,6 +93,17 @@ describe("AdminClubsService", () => {
       expect(query.detail).toHaveBeenCalledWith("c-new");
     });
 
+    it("links the competitions already labelled with its name (#625)", async () => {
+      await service.create("admin-1", { name: " Club_Neuf " });
+      expect(prisma.competition.updateMany).toHaveBeenCalledWith({
+        where: {
+          organizerClubId: null,
+          organizer: { equals: "Club\\_Neuf", mode: "insensitive" },
+        },
+        data: { organizerClubId: "c-new" },
+      });
+    });
+
     it("defaults the registration mode when none is given", async () => {
       await service.create("admin-1", { name: "Club Neuf" });
       expect(prisma.club.create).toHaveBeenCalledWith({
@@ -257,7 +268,16 @@ describe("AdminClubsService", () => {
 
       await service.update("admin-1", "c1", { name: "Club Z" });
 
-      expect(prisma.competition.updateMany).toHaveBeenCalledTimes(1);
+      // The label of its linked rows, then the rows named after « Club Z »;
+      // never those of the ambiguous old name.
+      expect(prisma.competition.updateMany).toHaveBeenCalledTimes(2);
+      expect(prisma.competition.updateMany).toHaveBeenCalledWith({
+        where: {
+          organizerClubId: null,
+          organizer: { equals: "Club Z", mode: "insensitive" },
+        },
+        data: { organizerClubId: "c1" },
+      });
       expect(prisma.competition.updateMany).toHaveBeenCalledWith({
         where: { organizerClubId: "c1" },
         data: { organizer: "Club Z" },
