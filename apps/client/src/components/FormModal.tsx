@@ -2,7 +2,6 @@ import React, { useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -70,10 +69,7 @@ export function FormModal({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+      <KeyboardAvoidingView style={styles.overlay} behavior="padding">
         <View
           style={[styles.box, { backgroundColor: theme.surface }]}
           accessibilityViewIsModal
