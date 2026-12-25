@@ -908,6 +908,8 @@ export function DataTable<Row>({
         Boolean(c.required) ||
         Boolean(c.filter?.active) ||
         (c.sortField !== undefined && sort?.by === c.sortField),
+      // Off by default and ticked: moving it out would undo the admin's choice.
+      chosen: prefs.visible[c.key] === true,
     })),
     containerWidth,
     selection ? SELECT_WIDTH : 0,
@@ -922,7 +924,7 @@ export function DataTable<Row>({
     const value = Number.parseFloat(laid);
     if (laid.endsWith('px') && Number.isFinite(value)) return Math.round(value);
     if (laid.endsWith('%') && Number.isFinite(value) && containerWidth > 0) {
-      return Math.round((value / 100) * containerWidth);
+      return Math.round((value / 100) * (fit.tableWidth ?? containerWidth));
     }
     return c.minWidth ?? DEFAULT_MIN_WIDTH;
   };

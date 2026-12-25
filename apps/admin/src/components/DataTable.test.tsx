@@ -284,6 +284,16 @@ describe('DataTable', () => {
       expect(screen.queryByRole('button', { name: /masquée/ })).toBeNull();
     });
 
+    it('keeps a column the admin ticks, even when the screen is too narrow for all (#444)', async () => {
+      mockContainerWidth(280);
+      renderWithProviders(<Harness />);
+      expect(headers()).toEqual(['Nom', 'Email']);
+      await user.click(screen.getByRole('button', { name: 'Colonnes' }));
+      await user.click(screen.getByRole('checkbox', { name: 'Connexion' }));
+      expect(headers()).toEqual(['Détail', 'Nom', 'Connexion']);
+      expect(screen.getByText('01/10/2026')).toBeInTheDocument();
+    });
+
     it('shows the full value of a cut cell on hover', async () => {
       renderWithProviders(<Harness />);
       const cell = screen.getByText('m@x.fr');
