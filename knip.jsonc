@@ -59,7 +59,7 @@
       // @env: react-native-dotenv virtual module. @expo/*: deep imports of
       // expo's own dependencies, versioned by the expo SDK.
       // expo-system-ui: named by expo for the Android system dark mode, not
-      // installed yet: needs a native build and a device check (#1141).
+      // installed: the app follows the dark mode without it (#1141).
       "ignoreDependencies": [
         "@ffd-connect/jest-config",
         "@hey-api/client-axios",

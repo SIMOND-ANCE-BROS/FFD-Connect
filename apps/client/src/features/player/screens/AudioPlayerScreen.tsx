@@ -8,12 +8,13 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  SafeAreaView,
   StatusBar,
   TouchableOpacity,
   View,
   type ViewInstance,
 } from "react-native";
+// Not React Native's own SafeAreaView, which does nothing on Android.
+import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
 import { announce } from "../../../utils/announce";
