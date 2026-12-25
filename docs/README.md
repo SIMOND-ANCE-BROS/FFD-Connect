@@ -29,6 +29,7 @@ voir le [README racine](../README.md).
 - [Quick reference CI/CD](exploitation/ci-cd-minimal.md) — jobs, échecs courants, KPI
 - [Déploiement Azure Container Apps](exploitation/deploiement-azure.md) — flux, smoke test, rollback
 - [Changelog beta automatique](exploitation/changelog-beta.md)
+- [Numéros de version de l’app](exploitation/numeros-de-version.md)
 - [Règlements dans l'app](exploitation/reglements-dans-l-app.md) — d'où vient le texte, ce qui manque, mise à jour annuelle
 - [Isolation des secrets DB](exploitation/isolation-secrets-db.md) — users par env, Key Vault
 - [Migrations Prisma, mesures de la phase 0 (ADR-0025)](exploitation/migrations-adr-0025-phase-0.md) — taille d'image, décomposition d'un réveil, test P3009

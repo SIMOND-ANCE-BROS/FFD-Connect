@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import {
   APP_ENV_LABEL,
@@ -20,7 +21,7 @@ export interface AppIdentity {
   environment: string;
   /** SHA git court, ou "inconnu". */
   code: string;
-  /** Bundle JS en cours : OTA (id + date), intégré au build, ou Metro. */
+  /** Bundle JS en cours : OTA (version + id + date), intégré au build, ou Metro. */
   update: string;
   /** runtimeVersion abrégée : quelles OTA ce binaire peut recevoir. */
   otaCompatibility: string;
@@ -38,7 +39,10 @@ export function getAppIdentity(): AppIdentity {
     const published = Updates.createdAt
       ? ` du ${Updates.createdAt.toLocaleString("fr-FR")}`
       : "";
-    update = `OTA ${Updates.updateId.slice(0, 8)}${published}`;
+    // Sous OTA, expoConfig vient du manifeste de la mise à jour : sa version est
+    // celle de l'OTA, alors que `version` ci-dessous reste celle du binaire.
+    const otaVersion = Constants.expoConfig?.version;
+    update = `OTA ${otaVersion ? `${otaVersion} · ` : ""}${Updates.updateId.slice(0, 8)}${published}`;
   }
   const runtime = Updates.runtimeVersion ?? APP_RUNTIME_VERSION;
 
@@ -51,7 +55,7 @@ export function getAppIdentity(): AppIdentity {
   };
 }
 
-/** Une ligne, pour un ticket : « 1.0.0 (85) · Bêta (TestFlight) · 302fc8c · OTA 01a11091 … ». */
+/** Une ligne, pour un ticket : « 1.0.0 (85) · Bêta (TestFlight) · 302fc8c · OTA 0.2.1 · 01a11091 … ». */
 export function formatAppIdentityInline(id: AppIdentity = getAppIdentity()) {
   return [id.version, id.environment, id.code, id.update].join(" · ");
 }
