@@ -630,6 +630,10 @@ jobs:
       - name: Test log summary (no log text in public logs)
         run: sh .github/scripts/log-summary.test.sh
 
+      # Same rule for staging-data-script.yml: counters only.
+      - name: Test data script report (no log text in public logs)
+        run: sh .github/scripts/data-script-report.test.sh
+
       # An exhausted Expo quota must not look like a failed upload (#1242), and
       # the build id must stay out of the public logs (#511). Stub `eas`.
       - name: Test EAS upload script
