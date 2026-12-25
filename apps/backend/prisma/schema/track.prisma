@@ -49,7 +49,7 @@ model Track {
 
   @@index([submittedById])
   @@index([sourceKey, status])
-  @@index([createdAt]) // back-office : catalogue trié par date d'ajout (défaut)
+  @@index([createdAt, id]) // bibliothèque et back-office : ordre total, un import partage sa date
   @@index([title]) // back-office : tri par titre
   @@index([titleSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)
   @@index([artistSearch(ops: raw("gin_trgm_ops"))], type: Gin) // #566 : ILIKE '%…%' (contient)

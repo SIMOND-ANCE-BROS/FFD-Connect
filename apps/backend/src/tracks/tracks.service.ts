@@ -38,6 +38,12 @@ export interface UpdateTrackOptions {
   skipAudit?: boolean;
 }
 
+/**
+ * The library total changes only with an import or a moderation: kept this
+ * long, since counting reads the whole table on every page.
+ */
+export const LIBRARY_TOTAL_TTL_MS = 60_000;
+
 /** Champs de base récupérés pour toute piste audio. Ne pas exposer status/jobId dans les listes. */
 const TRACK_BASE_SELECT = {
   id: true,
@@ -63,6 +69,7 @@ type TrackBase = Prisma.TrackGetPayload<{ select: typeof TRACK_BASE_SELECT }>;
 @Injectable()
 export class TracksService {
   private readonly logger = new Logger(TracksService.name);
+  private libraryTotal?: { value: Promise<number>; expiresAt: number };
 
   constructor(
     private readonly prisma: PrismaService,
@@ -96,11 +103,11 @@ export class TracksService {
    * Exclut Ambiance et les tracks en cours de traitement.
    */
   async findAll(pagination: PaginationParamsDto = new PaginationParamsDto()) {
-    const { skip, take } = pagination;
+    const { skip = 0, take = 10 } = pagination;
     const where = LIBRARY_TRACK_WHERE;
 
-    const [total, tracks] = await Promise.all([
-      this.prisma.track.count({ where }),
+    const [counted, tracks] = await Promise.all([
+      this.countLibrary(),
       this.prisma.track.findMany({
         where,
         // `id` breaks ties: a bulk import shares its createdAt values, and
@@ -112,7 +119,27 @@ export class TracksService {
       }),
     ]);
 
-    return createPaginatedResponse(tracks, total, skip ?? 0, take ?? 10);
+    // The page read now corrects a count up to a minute old, so `hasMore`
+    // neither loops past the end nor stops before a track.
+    const read = skip + tracks.length;
+    let total = Math.max(counted, read);
+    if (tracks.length < take) {
+      total = tracks.length > 0 ? read : Math.min(counted, skip);
+    }
+    return createPaginatedResponse(tracks, total, skip, take);
+  }
+
+  /** Concurrent pages share one count; a failed one is not kept. */
+  private countLibrary(): Promise<number> {
+    const kept = this.libraryTotal;
+    if (kept && Date.now() < kept.expiresAt) return kept.value;
+    const value = this.prisma.track.count({ where: LIBRARY_TRACK_WHERE });
+    const entry = { value, expiresAt: Date.now() + LIBRARY_TOTAL_TTL_MS };
+    this.libraryTotal = entry;
+    value.catch(() => {
+      if (this.libraryTotal === entry) this.libraryTotal = undefined;
+    });
+    return value;
   }
 
   /**
