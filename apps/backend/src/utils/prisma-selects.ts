@@ -234,6 +234,7 @@ export const licenseClaimantSelect = {
   firstName: true,
   lastName: true,
   category: true,
+  clubId: true,
   clubName: true,
   license: { select: licenseIdSelect },
 } as const;
@@ -1648,6 +1649,7 @@ export const adminClubEditableSelect = {
 /** Back-office club status toggle: current state + store-review protection. */
 export const adminClubStatusSelect = {
   id: true,
+  name: true,
   disabledAt: true,
   isStoreReview: true,
 } as const;

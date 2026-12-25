@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { assessLegalAge } from "../common/birth-date/legal-age.util";
 import { extractBirthDateFromLicenseNumber } from "../common/birth-date/license-birth-date.util";
 import { normalizeDiscipline } from "../common/competition-level";
+import { organizerActorOf } from "../competitions/competition-organizer";
 import { syncUserDisciplines } from "../disciplines/user-disciplines.sync";
 import {
   idOnlySelect,
@@ -91,11 +92,18 @@ export async function linkClaimedLicence(
     });
   }
 
+  const clubName = claimant.clubName ?? licence.clubName;
+  // The club that name designates, so that it sees its member (#625).
+  const { clubId } = await organizerActorOf(tx, {
+    clubId: claimant.clubId,
+    clubName,
+  });
   const category = claimant.category ?? normalizeDiscipline(licence.category);
   await tx.user.update({
     where: { id: userId },
     data: {
-      clubName: claimant.clubName ?? licence.clubName,
+      clubId,
+      clubName,
       category,
       ...(birthDate && { birthDate }),
     },
