@@ -150,7 +150,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const logCode = logCodeOf(exception, body);
     // A refused input tells what to fix (never logged).
     const errors =
-      status === HTTP_STATUS_BAD_REQUEST ? inputErrorsOf(body) : undefined;
+      status === HTTP_STATUS_BAD_REQUEST
+        ? redactSecretsDeep(inputErrorsOf(body))
+        : undefined;
 
     // Logging structuré pour le debugging
     const errorResponse = {

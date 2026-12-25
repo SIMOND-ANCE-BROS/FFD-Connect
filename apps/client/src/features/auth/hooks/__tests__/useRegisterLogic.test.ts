@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { acceptCgu } from "../../../legal/cguConsent";
 import * as AuthContext from "../../context/AuthContext";
-import { HttpError } from "../../../../utils/httpInterceptor";
+import { ReportedError } from "../../services/formRefusal";
 import { useRegisterLogic } from "../useRegisterLogic";
 
 jest.mock("../../context/AuthContext", () => ({
@@ -141,18 +141,29 @@ describe("useRegisterLogic — parental consent (#61)", () => {
   });
 
   it.each([
-    ["a refused form", { code: "FORM_REFUSED" }, 0],
-    ["a failure", {}, 1],
-  ])("shows %s, and reports only failures", async (_, details, errors) => {
+    ["already reported by the service", ReportedError, 0],
+    ["raised after the sign-up", Error, 1],
+  ])("shows an error %s, reported once", async (_, ErrorType, errors) => {
     const text = "Le mot de passe doit contenir au moins une majuscule";
-    register.mockRejectedValueOnce(
-      new HttpError(400, "Form refused", null, text, details),
-    );
+    register.mockRejectedValueOnce(new ErrorType(text));
     const { result } = await fill(ADULT_LICENSE);
 
     await act(async () => result.current.actions.onRegister());
 
     expect(Alert.alert).toHaveBeenCalledWith("Inscription impossible", text);
     expect(mockLog.error).toHaveBeenCalledTimes(errors);
+  });
+
+  it("stops an e-mail typo before the server does, in French", async () => {
+    const { result } = await fill(ADULT_LICENSE);
+    await act(async () => result.current.actions.setEmail("lea@example"));
+
+    await act(async () => result.current.actions.onRegister());
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Erreur",
+      "Veuillez entrer une adresse email valide.",
+    );
+    expect(register).not.toHaveBeenCalled();
   });
 });

@@ -13,7 +13,6 @@ import { TokenStoreUnavailableError } from "../../../../api/tokenStoreErrors";
 import api from "../../../../services/api";
 import { usage } from "../../../../services/analytics/usage";
 import { createLogger } from "../../../../utils/logger";
-import { isExpectedServerRefusal } from "../../../../utils/sentryPrivacy";
 import {
   AuthService,
   DEFAULT_CONFIG,
@@ -470,29 +469,6 @@ describe("AuthService", () => {
       ).rejects.toThrow("Données invalides");
     });
 
-    it.each([
-      ["a refusal written for the user", 400, "Licence expirée", true],
-      ["a malformed request", 400, ["email must be an email"], false],
-      ["a server failure", 500, "Server error", false],
-    ])("marks %s", async (_, status, text, refused) => {
-      (api.post as jest.Mock).mockRejectedValue({
-        isAxiosError: true,
-        response: { status, data: { message: text } },
-        message: "Request failed",
-      });
-
-      const error: unknown = await AuthService.register(
-        "a@b.com",
-        "pw",
-        "LIC-004",
-        "Test",
-        "Jo",
-      ).catch((e: unknown) => e);
-
-      expect(isExpectedServerRefusal(error)).toBe(refused);
-      expect(error).toMatchObject({ statusCode: status });
-    });
-
     it("throws generic axios error message on other status", async () => {
       (api.post as jest.Mock).mockRejectedValue({
         isAxiosError: true,
@@ -725,6 +701,8 @@ describe("AuthService", () => {
     });
 
     it.each([
+      ["register", "Licence expirée", 0],
+      ["register", ["email must be an email"], 1],
       ["resetPassword", "Lien expiré", 0],
       ["resetPassword", ["token must be a string"], 1],
       ["changePassword", "Le mot de passe est identique", 0],
@@ -737,7 +715,9 @@ describe("AuthService", () => {
         }),
       );
 
-      await expect(AuthService[method]("a", "b")).rejects.toThrow();
+      await expect(
+        AuthService[method]("a", "b", "c", "d", "e"),
+      ).rejects.toThrow();
 
       expect(mockLogger.error).toHaveBeenCalledTimes(n);
       expect(mockLogger.warn).toHaveBeenCalledTimes(1 - n);

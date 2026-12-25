@@ -1,5 +1,4 @@
 import axios from "axios";
-import { HttpError } from "../../../utils/httpInterceptor";
 
 /**
  * A 400 whose `message` is one text: a sentence the backend wrote for the user
@@ -15,18 +14,9 @@ export function isFormRefusal(error: unknown): boolean {
 }
 
 /**
- * The error shown to the user in place of the axios one. It keeps the status,
- * and a refusal carries a `code` (see `isExpectedServerRefusal`), so that the
- * caller can tell a refused form from a failure.
+ * A failure AuthService already reported, with the route and status of the
+ * request: only its message is left to show.
  */
-export function formError(cause: unknown, message: string): Error {
-  const status = axios.isAxiosError(cause) ? cause.response?.status : undefined;
-  if (status === undefined) return new Error(message);
-  return new HttpError(
-    status,
-    "Form refused",
-    null,
-    message,
-    isFormRefusal(cause) ? { code: "FORM_REFUSED" } : {},
-  );
+export class ReportedError extends Error {
+  override name = "ReportedError";
 }

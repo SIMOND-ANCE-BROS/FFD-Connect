@@ -25,7 +25,7 @@ import {
   loggedOutConfigOf,
   withoutAccountData,
 } from "./accountData";
-import { formError, isFormRefusal } from "./formRefusal";
+import { isFormRefusal, ReportedError } from "./formRefusal";
 import { clearLicenseSnapshot } from "../../license/utils/licenseSnapshot";
 import { runSessionEndCleanups } from "../../../services/sessionCleanup";
 import { subjectOf } from "../../../utils/jwtSubject";
@@ -624,7 +624,8 @@ export const AuthService = {
         message = error.message;
       }
 
-      throw formError(error, message);
+      reportFormFailure("Registration failed", error);
+      throw new ReportedError(message);
     }
   },
 

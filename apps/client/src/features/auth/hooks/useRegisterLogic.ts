@@ -5,7 +5,6 @@ import { RootStackParamList } from "../../../navigation/types";
 import { analytics } from "../../../services/analytics";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
-import { isExpectedServerRefusal } from "../../../utils/sentryPrivacy";
 import { acceptCgu } from "../../legal/cguConsent";
 import { currentCguSubject } from "../../legal/cguSubject";
 import {
@@ -13,6 +12,7 @@ import {
   looksLikeEmail,
 } from "../../parental-consent/parentalConsent";
 import { useAuthRepository } from "../context/AuthContext";
+import { ReportedError } from "../services/formRefusal";
 
 const logger = createLogger("useRegisterLogic");
 
@@ -54,6 +54,12 @@ export const useRegisterLogic = ({ navigation }: UseRegisterLogicProps) => {
       !firstName.trim()
     ) {
       Alert.alert("Erreur", "Tous les champs sont obligatoires");
+      return;
+    }
+
+    // The server refuses these too, but in English.
+    if (!looksLikeEmail(email.trim())) {
+      Alert.alert("Erreur", "Veuillez entrer une adresse email valide.");
       return;
     }
 
@@ -114,10 +120,7 @@ export const useRegisterLogic = ({ navigation }: UseRegisterLogicProps) => {
       await refreshAuth();
     } catch (e) {
       const error = e as Error;
-      // A refused form (weak password, expired licence) is not a bug.
-      if (isExpectedServerRefusal(error)) {
-        logger.warn("Registration refused", error);
-      } else {
+      if (!(error instanceof ReportedError)) {
         logger.error("Registration failed", error);
       }
       Alert.alert("Inscription impossible", error.message);
