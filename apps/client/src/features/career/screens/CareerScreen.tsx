@@ -14,7 +14,7 @@ import {
   User,
   Users,
 } from "lucide-react-native";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   RefreshControl,
   ScrollView,
@@ -27,7 +27,6 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { NotificationBell } from "../../../components/NotificationBell";
 import { PinnedHeader } from "../../../components/PinnedHeader";
@@ -41,11 +40,15 @@ import type {
   CareerSearchMember,
 } from "../../../services/BackendService";
 import { BackendService } from "../../../services/BackendService";
-import { theme as themeTokens } from "../../../theme";
 import { getPodiumStyle } from "../../../utils/podium";
+import {
+  registrationStatusColor,
+  registrationStatusLabel,
+} from "../utils/registrationStatus";
 import { useCareerLogic } from "../hooks/useCareerLogic";
 import { usePartnerRequests } from "../hooks/usePartnerRequests";
 import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
+import { CareerLoadError, NOT_LOADED } from "../components/CareerLoadError";
 import { ClubMembershipSection } from "../components/ClubMembershipSection";
 import { useMyClubMemberships } from "../hooks/useMyClubMemberships";
 import { formatDiscipline } from "@ffd-connect/shared";
@@ -71,9 +74,6 @@ function formatDate(iso: string): string {
 const rankLabel = (rank: number): string => (rank === 1 ? "1er" : `${rank}e`);
 
 const SEARCH_DEBOUNCE_MS = 350;
-
-/** Instead of "Aucun…" after a failed load: the list is unknown, not empty. */
-const NOT_LOADED = "Non disponible pour le moment.";
 
 export const CareerScreen = ({ navigation }: Props) => {
   const { theme: currentTheme, isDark } = useTheme();
@@ -101,38 +101,43 @@ export const CareerScreen = ({ navigation }: Props) => {
   const [searchResults, setSearchResults] = useState<CareerSearchMember[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
 
-  const runSearch = useCallback(
-    async (q: string) => {
+  // The answer to an older text must not replace the results of the current
+  // one: every change of text takes a new number.
+  const latestSearch = useRef(0);
+
+  useEffect(() => {
+    const thisSearch = ++latestSearch.current;
+    const isLatest = () => latestSearch.current === thisSearch;
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults((shown) => (shown.length > 0 ? [] : shown));
+      setSearchLoading(false);
+      return;
+    }
+    const search = async () => {
       const config = await auth.getAuthConfig();
-      if (!config.authToken || !q.trim() || q.trim().length < 2) {
+      if (!isLatest()) return;
+      if (!config.authToken) {
         setSearchResults([]);
+        setSearchLoading(false);
         return;
       }
       setSearchLoading(true);
+      let found: CareerSearchMember[] = [];
       try {
-        const list = await BackendService.searchCareerMembers(
-          config.authToken,
-          q,
-        );
-        setSearchResults(list);
+        found = await BackendService.searchCareerMembers(config.authToken, q);
       } catch {
-        setSearchResults([]);
+        // Nothing to show: same as no result.
       }
+      if (!isLatest()) return;
+      setSearchResults(found);
       setSearchLoading(false);
-    },
-    [auth],
-  );
-
-  useEffect(() => {
+    };
     const t = setTimeout(() => {
-      if (searchQuery.trim().length < 2) {
-        setSearchResults([]);
-        return;
-      }
-      runSearch(searchQuery).catch(() => {});
+      search().catch(() => {});
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [searchQuery, runSearch]);
+  }, [auth, searchQuery]);
 
   const currentPartnerships = partnerships.filter((p) => p.isCurrent);
   const pastPartnerships = partnerships.filter((p) => !p.isCurrent);
@@ -192,26 +197,12 @@ export const CareerScreen = ({ navigation }: Props) => {
           ) : (
             <>
               {loadError && (
-                <View style={styles.loadError} testID="career-load-error">
-                  <AppText
-                    variant="body"
-                    accessibilityLiveRegion="polite"
-                    style={{ color: currentTheme.textSecondary }}
-                  >
-                    Votre carrière n’a pas pu être chargée.
-                  </AppText>
-                  <AppButton
-                    title="Réessayer"
-                    variant="outline"
-                    size="compact"
-                    onPress={() => {
-                      refresh().catch(() => {});
-                    }}
-                    testID="career-retry"
-                    accessibilityLabel="Réessayer de charger la carrière"
-                    accessibilityHint="Recharge les partenariats, les compétitions et les résultats"
-                  />
-                </View>
+                <CareerLoadError
+                  message="Votre carrière n’a pas pu être chargée."
+                  onRetry={() => {
+                    refresh().catch(() => {});
+                  }}
+                />
               )}
               <ClubMembershipSection
                 theme={currentTheme}
@@ -311,7 +302,7 @@ export const CareerScreen = ({ navigation }: Props) => {
                       accessibilityRole="button"
                       accessibilityLabel={joinA11yLabel([
                         r.competition.title,
-                        `inscription ${statusLabel(r.status).toLowerCase()}`,
+                        `inscription ${registrationStatusLabel(r.status).toLowerCase()}`,
                         r.competition.location,
                         formatDate(r.competition.date),
                         formatDiscipline(r.event.category),
@@ -349,11 +340,15 @@ export const CareerScreen = ({ navigation }: Props) => {
                         <View
                           style={[
                             styles.badge,
-                            { backgroundColor: statusColor(r.status) },
+                            {
+                              backgroundColor: registrationStatusColor(
+                                r.status,
+                              ),
+                            },
                           ]}
                         >
                           <AppText variant="caption" style={styles.badgeText}>
-                            {statusLabel(r.status)}
+                            {registrationStatusLabel(r.status)}
                           </AppText>
                         </View>
                       </View>
@@ -627,19 +622,6 @@ export const CareerScreen = ({ navigation }: Props) => {
 
 // Fills under white captions: deep tones keep them AA in both themes
 // (#4CAF50 was 2.8:1, #FF9800 2.2:1, the greys about 2.7:1).
-function statusColor(status: string): string {
-  if (status === "CONFIRMED") return themeTokens.colors.successDeep;
-  if (status === "PENDING") return themeTokens.colors.warningDeep;
-  return themeTokens.colors.slate600;
-}
-
-function statusLabel(status: string): string {
-  if (status === "CONFIRMED") return "Confirmée";
-  if (status === "PENDING") return "En attente";
-  if (status === "CANCELLED") return "Annulée";
-  return status;
-}
-
 function PartnershipCard({
   item,
   theme,
@@ -777,5 +759,4 @@ const styles = StyleSheet.create({
   subCaption: { marginTop: 4 },
   partnerDate: { marginTop: 2 },
   emptyPartners: { marginBottom: 10 },
-  loadError: { alignItems: "flex-start", gap: 8, marginBottom: 16 },
 });

@@ -1,6 +1,6 @@
 import { normalizeDiscipline } from "@ffd-connect/shared";
 import api from "../../../services/api";
-import { isAgeGroupAllowedForEvent } from "../../../utils/ageGroup";
+import { canEnterEventByAge } from "../../../utils/ageGroup";
 import {
   getCompetitionLevelForCategory,
   practisesDiscipline,
@@ -153,6 +153,8 @@ export const ClubService = {
     filter: {
       category?: string;
       ageGroup?: string;
+      /** Open: every age class it gathers. */
+      ageGroups?: string[];
       level?: string | null;
       eventKind?: string;
     },
@@ -171,13 +173,7 @@ export const ClubService = {
         return false;
       }
     }
-    if (
-      filter.ageGroup != null &&
-      filter.ageGroup !== "" &&
-      !isAgeGroupAllowedForEvent(filter.ageGroup, member.ageGroup)
-    ) {
-      return false;
-    }
+    if (!canEnterEventByAge(filter, member.ageGroup)) return false;
     if (
       filter.eventKind === "CLASSIFICATRICE" &&
       filter.level != null &&

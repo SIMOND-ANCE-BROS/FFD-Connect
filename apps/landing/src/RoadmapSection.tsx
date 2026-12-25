@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleDashed, GitBranch } from 'lucide-react';
+import { Check, GitBranch } from 'lucide-react';
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from './components/ui/accordion';
 import { repository } from './lib/ffd';
 import {
   buildRoadmap,
@@ -11,6 +17,8 @@ import {
 } from './roadmap-logic';
 
 const FETCH_TIMEOUT_MS = 6500;
+
+const groupValue = (group: RoadmapGroup) => String(group.key ?? 'later');
 
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   // Unauthenticated read of the public GitHub API: no token, no backend call.
@@ -94,24 +102,30 @@ export function PublicRoadmap() {
           <p>Chargement de la feuille de route…</p>
         </div>
       ) : (
-        <div className="roadmap-groups">
+        <Accordion
+          type="single"
+          collapsible
+          defaultValue={groupValue(groups[0])}
+          className="home-accordion home-timeline"
+        >
           {groups.map((group) => (
-            <section className="roadmap-group" key={group.key ?? 'later'}>
-              <h3 className="roadmap-group-title">
-                <span>{group.title}</span>
-                {group.due && <span className="roadmap-group-due">{group.due}</span>}
-              </h3>
-              <ul className="roadmap-items">
-                {group.items.map((item) => (
-                  <li key={item.number}>
-                    <CircleDashed size={17} aria-hidden="true" />
-                    <span>{item.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <AccordionItem value={groupValue(group)} key={groupValue(group)}>
+              <AccordionTrigger>
+                <span>
+                  {group.title}
+                  {group.due && <small>{group.due}</small>}
+                </span>
+              </AccordionTrigger>
+              <AccordionContent>
+                <ul>
+                  {group.items.map((item) => (
+                    <li key={item.number}>{item.text}</li>
+                  ))}
+                </ul>
+              </AccordionContent>
+            </AccordionItem>
           ))}
-        </div>
+        </Accordion>
       )}
     </div>
   );

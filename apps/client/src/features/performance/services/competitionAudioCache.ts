@@ -8,7 +8,7 @@
  */
 import { cacheDirectory, getInfoAsync } from "expo-file-system/legacy";
 import type { TrackData } from "../../player/context/PlayerContext";
-import { downloadToFile } from "../../player/services/TrackOfflineService";
+import { downloadToFileStatus } from "../../player/services/TrackOfflineService";
 import { createLogger } from "../../../utils/logger";
 import { stableCacheKey } from "../../../utils/stableHash";
 
@@ -47,7 +47,11 @@ const fileExists = async (uri: string): Promise<boolean> => {
 };
 
 export class TrackDownloadError extends Error {
-  constructor(public readonly track: TrackData) {
+  constructor(
+    public readonly track: TrackData,
+    /** The server answered that it does not have the file: not a network issue. */
+    public readonly missing = false,
+  ) {
     super(`Téléchargement impossible : ${track.title}`);
     this.name = "TrackDownloadError";
   }
@@ -55,7 +59,8 @@ export class TrackDownloadError extends Error {
 
 /**
  * Returns a local `file://` uri for the track, downloading it if needed.
- * Retries once, then throws a TrackDownloadError.
+ * Retries once, then throws a TrackDownloadError (at once when the server
+ * does not have the file).
  */
 export async function cacheTrack(
   track: TrackData,
@@ -72,12 +77,18 @@ export async function cacheTrack(
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      if (await downloadToFile(url, uri)) return uri;
+      const status = await downloadToFileStatus(url, uri);
+      if (status === 200) return uri;
       logger.warn("Track download returned an error status", {
         id: track.id,
         attempt,
+        status,
       });
+      if (status === 404 || status === 410) {
+        throw new TrackDownloadError(track, true);
+      }
     } catch (e) {
+      if (e instanceof TrackDownloadError) throw e;
       logger.warn("Track download failed", { id: track.id, attempt, error: e });
     }
   }

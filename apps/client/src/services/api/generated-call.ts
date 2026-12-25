@@ -12,6 +12,7 @@ const SERVER_EXPLAINED = new Set([400, 403, 404, 409]);
 
 function messageOf({ error, response }: GeneratedResult<unknown>): string {
   if (!response) return ERROR_MESSAGES.NETWORK_ERROR;
+  if (response.status === 429) return ERROR_MESSAGES.TOO_MANY_REQUESTS;
   const message = (error as { message?: unknown } | null | undefined)?.message;
   return SERVER_EXPLAINED.has(response.status) && typeof message === "string"
     ? message

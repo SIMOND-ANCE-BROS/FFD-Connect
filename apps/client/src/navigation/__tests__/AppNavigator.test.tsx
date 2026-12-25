@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 import React from "react";
 import { useTheme } from "../../context/ThemeContext";
 import { useAuthRepository } from "../../features/auth/context/AuthContext";
@@ -331,6 +331,10 @@ jest.mock("../../features/club/screens/ClubSoloTeamsScreen", () => ({
   },
 }));
 
+// Like the real container, which first resolves the launch URL: no state and
+// no onReady until then.
+const mockContainer = { launchUrlResolved: Promise.resolve(), ready: true };
+
 // Mock React Navigation - Complete Replacement
 jest.mock("@react-navigation/native", () => {
   const ReactMock = require("react");
@@ -350,12 +354,13 @@ jest.mock("@react-navigation/native", () => {
       ref?: React.Ref<unknown>;
     }) => {
       ReactMock.useImperativeHandle(ref, () => ({
-        getState: () => ({ routes: [] }),
+        isReady: () => mockContainer.ready,
         getCurrentRoute: () => undefined,
         dispatch: mockDispatch,
       }));
       ReactMock.useEffect(() => {
-        if (onReady) onReady();
+        if (mockContainer.ready) onReady?.();
+        else void mockContainer.launchUrlResolved.then(() => onReady?.());
       }, [onReady]);
       ReactMock.useEffect(() => {
         if (onStateChange) onStateChange();
@@ -711,6 +716,33 @@ describe("AppNavigator", () => {
         payload: { name: "Main", params: { screen: "Career" }, pop: true },
       });
       expect(mockAuthState.setPendingDeepLink).toHaveBeenCalledWith(null);
+    });
+
+    it("waits for the navigation at a launch from a notification", async () => {
+      let resolveUrl = () => {};
+      mockContainer.ready = false;
+      mockContainer.launchUrlResolved = new Promise((resolve) => {
+        resolveUrl = () => {
+          mockContainer.ready = true;
+          resolve();
+        };
+      });
+      mockAuthState.pendingDeepLink = {
+        screen: "ClubCouples",
+        params: undefined,
+      };
+
+      await render(<AppNavigator />);
+      expect(mockDispatch).not.toHaveBeenCalled();
+
+      await act(async () => {
+        resolveUrl();
+        await mockContainer.launchUrlResolved;
+      });
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: "NAVIGATE",
+        payload: { name: "ClubCouples", params: undefined, pop: false },
+      });
     });
 
     it("pushes any other screen", async () => {

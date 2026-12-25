@@ -69,6 +69,22 @@ describe('fitColumns', () => {
     expect(fit.hidden).toEqual(['b']);
   });
 
+  it('keeps a column the admin ticked, at the expense of a more important one (#444)', () => {
+    const columns = [col('a'), col('b', { priority: 1 }), col('c', { priority: 9, chosen: true })];
+    const fit = fitColumns(columns, 200 + EXPANDER_WIDTH);
+    expect(fit.shown).toEqual(['a', 'c']);
+    expect(fit.hidden).toEqual(['b']);
+    expect(fit.tableWidth).toBeNull();
+  });
+
+  it('scrolls rather than squeezing the ticked columns below their minimum (#444)', () => {
+    const chosen = { chosen: true };
+    const fit = fitColumns([col('a', { pinned: true }), col('b', chosen), col('c', chosen)], 256);
+    expect(fit.shown).toEqual(['a', 'b', 'c']);
+    expect(fit.tableWidth).toBe(300);
+    expect(fit.widths.b).toBe('33.33%');
+  });
+
   it('keeps room for a fixed selection column (#558)', () => {
     // 300 px fit three columns, but not once 40 px go to the checkboxes.
     expect(fitColumns([col('a'), col('b'), col('c')], 300).hidden).toEqual([]);

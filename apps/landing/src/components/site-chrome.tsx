@@ -10,7 +10,6 @@ import {
   SheetDescription,
   SheetClose,
 } from './ui/sheet';
-import { MovementLine } from './movement-line';
 import { repository, betaUrl } from '../lib/ffd';
 
 export function Brand() {
@@ -147,14 +146,6 @@ export function SiteFooter() {
               Signaler un problème
             </a>
           </nav>
-        </div>
-        <div className="footer-signature">
-          <p>
-            Le mouvement
-            <br />
-            <em>nous relie.</em>
-          </p>
-          <MovementLine />
         </div>
         <div className="footer-bottom">
           <p>

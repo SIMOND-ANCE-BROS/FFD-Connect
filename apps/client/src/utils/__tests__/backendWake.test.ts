@@ -1,14 +1,12 @@
 /**
  * Tests du wrapper global de fetch qui réveille le Container App backend quand
  * il est endormi (scale-to-zero), et du pré-réveil silencieux au lancement.
- * On mocke `../../config` pour fournir des URLs de wake/health et on pilote un
+ * On mocke `../../config` pour fournir l'URL de /health et on pilote un
  * faux `global.fetch`.
  */
 
 const CONFIG = {
   WAKE_ENABLED: true,
-  WAKE_URL: "https://wake.example/api/wake",
-  WAKE_KEY: "test-key",
   HEALTH_URL: "https://api.example/health",
   STATIC_BASE_URL: "https://api.example",
 };
@@ -16,8 +14,6 @@ const CONFIG = {
 /** Config d'un build dev : réveil désactivé. */
 const CONFIG_DISABLED = {
   WAKE_ENABLED: false,
-  WAKE_URL: "",
-  WAKE_KEY: "",
   HEALTH_URL: "",
   STATIC_BASE_URL: "https://api.example",
 };
@@ -110,9 +106,6 @@ describe("backendWake", () => {
           ? { status: 502, ok: false }
           : { status: 200, ok: true };
       }
-      if (url.startsWith(CONFIG.WAKE_URL)) {
-        return { status: 202, ok: true };
-      }
       if (url === CONFIG.HEALTH_URL) {
         return { status: 200, ok: true };
       }
@@ -131,15 +124,12 @@ describe("backendWake", () => {
     expect(dataCalls).toBe(2); // original + replay
     // Un réveil déclenché par une requête utilisateur affiche l'overlay.
     expect(useWakeStore.getState().visible).toBe(false); // reset en fin de réveil
-    // wake endpoint hit with the shared key header
-    const wakeCall = mockFetch.mock.calls.find((c) =>
-      String(c[0]).startsWith(CONFIG.WAKE_URL),
-    );
-    expect(wakeCall).toBeDefined();
-    expect(wakeCall?.[1]).toMatchObject({
-      method: "POST",
-      headers: { "X-Wake-Key": "test-key" },
-    });
+    // Polling /health is the wake: any request starts the Container App.
+    expect(mockFetch.mock.calls.map((c) => c[0])).toEqual([
+      "https://api.example/data",
+      CONFIG.HEALTH_URL,
+      "https://api.example/data",
+    ]);
   });
 
   it("on a network error it wakes and replays", async () => {
@@ -150,7 +140,6 @@ describe("backendWake", () => {
         if (dataCalls === 1) throw new Error("Network request failed");
         return { status: 200, ok: true };
       }
-      if (url.startsWith(CONFIG.WAKE_URL)) return { status: 202, ok: true };
       if (url === CONFIG.HEALTH_URL) return { status: 200, ok: true };
       return { status: 200, ok: true };
     });
@@ -181,10 +170,10 @@ describe("backendWake", () => {
           if (throws) throw new Error("Network request failed");
           return { status: 503, ok: false };
         }
-        if (url.startsWith(CONFIG.WAKE_URL)) {
+        if (url === CONFIG.HEALTH_URL) {
           // The admin starts (or ends) a support access meanwhile.
           generation += 2;
-          return { status: 202, ok: true };
+          return { status: 200, ok: true };
         }
         return { status: 200, ok: true };
       });
@@ -227,41 +216,6 @@ describe("backendWake", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("wakes without WAKE_URL (Container Apps: polling is the wake)", async () => {
-    let dataCalls = 0;
-    const mockFetch = jest.fn(async (url: string) => {
-      if (url === "https://api.example/data") {
-        dataCalls += 1;
-        return dataCalls === 1
-          ? { status: 502, ok: false }
-          : { status: 200, ok: true };
-      }
-      if (url === CONFIG.HEALTH_URL) return { status: 200, ok: true };
-      return { status: 200, ok: true };
-    });
-    global.fetch = mockFetch as unknown as typeof fetch;
-
-    const { installBackendWake } = loadModule({
-      ...CONFIG,
-      WAKE_URL: "",
-      WAKE_KEY: "",
-    });
-    installBackendWake();
-
-    const res = (await global.fetch(
-      "https://api.example/data",
-    )) as unknown as FakeRes;
-
-    expect(res.status).toBe(200);
-    expect(dataCalls).toBe(2); // original + replay
-    // Aucun POST de réveil : le polling /health a suffi.
-    expect(
-      mockFetch.mock.calls.some(
-        (c) => (c[1] as { method?: string } | undefined)?.method === "POST",
-      ),
-    ).toBe(false);
-  });
-
   it("wakeBackend resolves false when wake is disabled", async () => {
     global.fetch = jest.fn();
     const { wakeBackend, useWakeStore } = loadModule(CONFIG_DISABLED);
@@ -271,7 +225,6 @@ describe("backendWake", () => {
 
   it("wakeBackend shows the overlay and resolves true once healthy", async () => {
     const mockFetch = jest.fn(async (url: string) => {
-      if (url.startsWith(CONFIG.WAKE_URL)) return { status: 202, ok: true };
       if (url === CONFIG.HEALTH_URL) return { status: 200, ok: true };
       return { status: 200, ok: true };
     });
@@ -411,12 +364,8 @@ describe("backendWake", () => {
     const { warmBackend, useWakeStore } = loadModule(CONFIG);
     await warmBackend();
 
-    // Sonde /health uniquement — aucun POST de réveil, aucun overlay.
-    expect(
-      mockFetch.mock.calls.some((c) =>
-        String(c[0]).startsWith(CONFIG.WAKE_URL),
-      ),
-    ).toBe(false);
+    // Sonde /health uniquement — aucun polling de réveil, aucun overlay.
+    expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(useWakeStore.getState().waking).toBe(false);
   });
 
@@ -427,7 +376,6 @@ describe("backendWake", () => {
         if (url === CONFIG.HEALTH_URL && init?.signal) {
           throw new Error("Network request failed");
         }
-        if (url.startsWith(CONFIG.WAKE_URL)) return { status: 202, ok: true };
         if (url === CONFIG.HEALTH_URL) return { status: 200, ok: true };
         return { status: 200, ok: true };
       },
@@ -443,12 +391,8 @@ describe("backendWake", () => {
     await warmBackend();
     unsubscribe();
 
-    // Le réveil a bien été demandé…
-    expect(
-      mockFetch.mock.calls.some((c) =>
-        String(c[0]).startsWith(CONFIG.WAKE_URL),
-      ),
-    ).toBe(true);
+    // Le réveil a bien été attendu (sonde, puis polling)…
+    expect(mockFetch).toHaveBeenCalledTimes(2);
     // …mais l'overlay n'est jamais apparu (réveil silencieux).
     expect(visibleStates.every((v) => v === false)).toBe(true);
     expect(useWakeStore.getState().waking).toBe(false);
@@ -465,7 +409,6 @@ describe("backendWake", () => {
         if (url === CONFIG.HEALTH_URL && init?.signal) {
           throw new Error("Network request failed"); // sonde initiale : endormi
         }
-        if (url.startsWith(CONFIG.WAKE_URL)) return { status: 202, ok: true };
         if (url === CONFIG.HEALTH_URL) return healthPollHeld; // poll retenu
         return { status: 200, ok: true };
       },
@@ -481,15 +424,15 @@ describe("backendWake", () => {
     const second = warmBackend(); // …le second appel rejoint le même réveil
     await flush();
 
-    // Une seule sonde initiale et un seul POST de réveil : pas de doublon.
+    // Une seule sonde initiale et un seul polling de réveil : pas de doublon.
     expect(
       mockFetch.mock.calls.filter(
         (c) => c[0] === CONFIG.HEALTH_URL && c[1]?.signal,
       ).length,
     ).toBe(1);
     expect(
-      mockFetch.mock.calls.filter((c) =>
-        String(c[0]).startsWith(CONFIG.WAKE_URL),
+      mockFetch.mock.calls.filter(
+        (c) => c[0] === CONFIG.HEALTH_URL && !c[1]?.signal,
       ).length,
     ).toBe(1);
 
@@ -516,7 +459,6 @@ describe("backendWake", () => {
         if (url === CONFIG.HEALTH_URL && init?.signal) {
           throw new Error("Network request failed"); // sonde initiale : endormi
         }
-        if (url.startsWith(CONFIG.WAKE_URL)) return { status: 202, ok: true };
         if (url === CONFIG.HEALTH_URL) return healthPollHeld; // poll retenu
         return { status: 200, ok: true };
       },
@@ -561,8 +503,7 @@ describe("backendWake", () => {
     }
 
     function isInfraCall(c: unknown[]): boolean {
-      const url = String(c[0]);
-      return url.startsWith(CONFIG.WAKE_URL) || url === CONFIG.HEALTH_URL;
+      return String(c[0]) === CONFIG.HEALTH_URL;
     }
 
     it.each<[string, NetState]>([
@@ -594,7 +535,7 @@ describe("backendWake", () => {
         );
         unsubscribe();
 
-        // Single attempt, no wake POST, no /health polling, no overlay.
+        // Single attempt, no /health polling, no overlay.
         expect(mockFetch).toHaveBeenCalledTimes(1);
         expect(mockFetch.mock.calls.some(isInfraCall)).toBe(false);
         expect(visibleStates.every((v) => v === false)).toBe(true);
@@ -669,7 +610,7 @@ describe("backendWake", () => {
         if (dataCalls === 1) throw new Error("Network request failed");
         return { status: 200, ok: true };
       }
-      return { status: 200, ok: true }; // wake + /health
+      return { status: 200, ok: true }; // /health
     });
     global.fetch = mockFetch as unknown as typeof fetch;
     const { installBackendWake } = loadModule(CONFIG, {

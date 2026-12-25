@@ -79,6 +79,14 @@ describe("evaluateLocalEligibility", () => {
     ).toEqual({ eligible: false, reason: "WRONG_AGE_GROUP" });
   });
 
+  it("accepts any of the age classes of an Open", () => {
+    const open = { ageGroup: "Youth", ageGroups: ["Youth", "Adulte"] };
+    expect(evaluateLocalEligibility(open, adult)).toEqual({ eligible: true });
+    expect(
+      evaluateLocalEligibility(open, { ...adult, ageGroup: "Senior I" }),
+    ).toEqual({ eligible: false, reason: "WRONG_AGE_GROUP" });
+  });
+
   it("accepts an event without category nor age class", () => {
     expect(evaluateLocalEligibility({}, {})).toEqual({ eligible: true });
   });

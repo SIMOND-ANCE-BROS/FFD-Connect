@@ -72,13 +72,13 @@ export async function getDownloadedSet(
  * concurrents du même fichier (arrêt puis relance immédiate) ne s'écrasent
  * pas. Le `.part` est purgé en cas d'erreur.
  *
- * Retourne true si le fichier est en place, false sur une réponse d'erreur.
+ * Retourne le statut HTTP : 200 = fichier en place, sinon rien n'est écrit.
  * Lève si le réseau échoue.
  */
-export async function downloadToFile(
+export async function downloadToFileStatus(
   remoteUrl: string,
   localUri: string,
-): Promise<boolean> {
+): Promise<number> {
   const partUri = `${localUri}.${Date.now().toString(36)}${Math.random()
     .toString(36)
     .slice(2, 8)}.part`;
@@ -86,15 +86,23 @@ export async function downloadToFile(
     const result = await downloadAsync(remoteUrl, partUri);
     if (result.status !== 200) {
       await deleteAsync(partUri, { idempotent: true });
-      return false;
+      return result.status;
     }
     await deleteAsync(localUri, { idempotent: true });
     await moveAsync({ from: partUri, to: localUri });
-    return true;
+    return result.status;
   } catch (e) {
     await deleteAsync(partUri, { idempotent: true }).catch(() => {});
     throw e;
   }
+}
+
+/** Comme downloadToFileStatus : true si le fichier est en place. */
+export async function downloadToFile(
+  remoteUrl: string,
+  localUri: string,
+): Promise<boolean> {
+  return (await downloadToFileStatus(remoteUrl, localUri)) === 200;
 }
 
 export interface SyncableTrack {

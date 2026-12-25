@@ -373,7 +373,7 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
                       weight="600"
                       style={ocrTextStyle}
                     >
-                      Commentaire de la fédération
+                      Commentaire de l’administrateur
                     </AppText>
                     <AppText
                       variant="body"

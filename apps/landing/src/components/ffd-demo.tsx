@@ -105,13 +105,11 @@ function Segments({
 export function AppDemo({
   view,
   onNavigate,
-  preview = false,
   focusNavigation = false,
 }: {
   view: DemoView;
   focusNavigation?: boolean;
   onNavigate?: (v: DemoView) => void;
-  preview?: boolean;
 }) {
   const [selectedEvent, setSelectedEvent] = useState<(typeof events)[number] | null>(null);
   const licenseBodyId = useId();
@@ -194,8 +192,8 @@ export function AppDemo({
           { label: 'Réglages', Icon: Settings },
         ];
   return (
-    <div className={'phone-shell' + (preview ? ' phone-preview' : '')}>
-      <div className="phone-screen" inert={preview || undefined} aria-hidden={preview || undefined}>
+    <div className="phone-shell">
+      <div className="phone-screen">
         <div className="phone-status" aria-hidden="true">
           <span>9:41</span>
           <span className="phone-camera" />
@@ -342,7 +340,7 @@ export function AppDemo({
           <div
             ref={scroll}
             className="native-scroll"
-            tabIndex={preview ? undefined : 0}
+            tabIndex={0}
             aria-label={'Contenu défilant : ' + title}
           >
             {view === 'competitions' && selectedEvent && (
@@ -641,18 +639,16 @@ export function AppDemo({
         </div>
         <span className="phone-home-indicator" aria-hidden="true" />
       </div>
-      {!preview && (
-        <Dialog open={!!notice} onOpenChange={(open) => !open && setNotice(null)}>
-          <DialogContent className="preview-dialog" showCloseButton={false}>
-            <DialogTitle>{notice?.title}</DialogTitle>
-            <DialogDescription>{notice?.body}</DialogDescription>
-            <DialogClose className="button button-primary">Revenir à l’aperçu</DialogClose>
-            <DialogClose className="preview-dialog-x" aria-label="Fermer">
-              <X size={20} />
-            </DialogClose>
-          </DialogContent>
-        </Dialog>
-      )}
+      <Dialog open={!!notice} onOpenChange={(open) => !open && setNotice(null)}>
+        <DialogContent className="preview-dialog" showCloseButton={false}>
+          <DialogTitle>{notice?.title}</DialogTitle>
+          <DialogDescription>{notice?.body}</DialogDescription>
+          <DialogClose className="button button-primary">Revenir à l’aperçu</DialogClose>
+          <DialogClose className="preview-dialog-x" aria-label="Fermer">
+            <X size={20} />
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

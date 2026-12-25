@@ -46,6 +46,7 @@ import {
   deadlineStorageKey,
   scheduleDeadlineNotification,
 } from "../../../utils/scheduleDeadlineNotification";
+import { eventAgeLabel } from "../../../utils/ageGroup";
 import { formatDiscipline } from "@ffd-connect/shared";
 
 type Tab = "EVENTS" | "TIMING";
@@ -377,6 +378,18 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                     style={styles.eventsList}
                     testID="competition-detail-events-list"
                   >
+                    {eventGroups.length === 0 && showEligibleFilter && (
+                      <AppText
+                        variant="body"
+                        color={currentTheme.textSecondary}
+                        accessibilityLiveRegion="polite"
+                        testID="competition-detail-no-eligible-event"
+                      >
+                        Aucune épreuve de cette compétition ne correspond à
+                        votre profil. Désactivez le filtre pour voir toutes les
+                        épreuves.
+                      </AppText>
+                    )}
                     {eventGroups.map((group) => (
                       <CompetitionEventGroupCard
                         key={group.key}
@@ -441,6 +454,7 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
             return ClubService.checkEligibility(m, {
               category: ev.category,
               ageGroup: ev.ageGroup,
+              ageGroups: ev.ageGroups,
               level: ev.level ?? undefined,
               eventKind: (ev as { eventKind?: string }).eventKind,
             });
@@ -454,7 +468,7 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
       {state.partnerInputEvent && (
         <PartnerInputModal
           visible={!!state.partnerInputEvent}
-          eventLabel={`${formatDiscipline(state.partnerInputEvent.category)} ${state.partnerInputEvent.ageGroup}`}
+          eventLabel={`${formatDiscipline(state.partnerInputEvent.category)} ${eventAgeLabel(state.partnerInputEvent)}`}
           onConfirm={actions.handleConfirmPartnerRegistration}
           onClose={actions.clearPartnerInput}
           partner={currentPartner}

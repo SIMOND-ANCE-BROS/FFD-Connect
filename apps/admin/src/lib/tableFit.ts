@@ -22,6 +22,11 @@ export interface FitColumn {
   priority: number;
   /** Never moved out (identification column, active filter or sort). */
   pinned: boolean;
+  /**
+   * Ticked by the admin (#444): never moved out either, and the table scrolls
+   * rather than squeezing it below its minimum.
+   */
+  chosen?: boolean;
 }
 
 export interface FitResult {
@@ -36,8 +41,9 @@ export interface FitResult {
   /** Width of the `reserved` px (a selection column…), in % (px while unmeasured). */
   reservedWidth: string;
   /**
-   * Width of the table in px once a column was resized by hand (#670), which
-   * may exceed the container (horizontal scroll); null when it fits the screen.
+   * Width of the table in px once a column was resized by hand (#670), or when
+   * the columns the admin ticked need more room (#444): it may exceed the
+   * container (horizontal scroll); null when it fits the screen.
    */
   tableWidth: number | null;
 }
@@ -69,14 +75,14 @@ export function fitColumns(
     const picked = new Set<string>();
     let used = 0;
     for (const c of columns) {
-      if (c.pinned) {
+      if (c.pinned || c.chosen) {
         picked.add(c.key);
         used += c.minWidth;
       }
     }
     const candidates = columns
       .map((c, index) => ({ c, index }))
-      .filter(({ c }) => !c.pinned)
+      .filter(({ c }) => !c.pinned && !c.chosen)
       .sort((a, b) => a.c.priority - b.c.priority || a.index - b.index);
     for (const { c } of candidates) {
       if (used + c.minWidth > budget) continue;
@@ -116,7 +122,7 @@ export function fitColumns(
     widths,
     expanderWidth: hidden.length > 0 ? percent(expander / base) : null,
     reservedWidth: percent(reserved / base),
-    tableWidth: null,
+    tableWidth: base > available && kept.some((c) => c.chosen) ? base : null,
   };
 }
 

@@ -245,6 +245,50 @@ describe("competitionController", () => {
       );
     });
 
+    describe("when the server does not have a file", () => {
+      const missingOnServer = (...ids: string[]) => {
+        const { TrackDownloadError } = jest.requireActual<
+          typeof import("../../services/competitionAudioCache")
+        >("../../services/competitionAudioCache");
+        (cacheTrack as jest.Mock).mockImplementation((track: TrackData) =>
+          ids.includes(track.id)
+            ? Promise.reject(new TrackDownloadError(track, true))
+            : Promise.resolve(`file:///cache/${track.id}.mp3`),
+        );
+      };
+
+      it("plays another track of the same dance", async () => {
+        (loadCompetitionLibrary as jest.Mock).mockResolvedValue({
+          tracks: [SAMBA, t("s2", "Samba"), JIVE],
+          ambiance: [],
+        });
+        setProgram();
+        missingOnServer("s1");
+
+        await expect(engine.startPerformance()).resolves.toBe(true);
+
+        expect(store().playlist.map((i) => i.track)).toEqual([
+          expect.objectContaining({ id: "s2", url: "file:///cache/s2.mp3" }),
+        ]);
+        expect(Alert.alert).not.toHaveBeenCalled();
+      });
+
+      it("never blames the connection when no track can replace it", async () => {
+        missingOnServer("s1");
+
+        await expect(engine.startPerformance()).resolves.toBe(false);
+
+        expect(Alert.alert).toHaveBeenCalledWith(
+          "Chargement impossible",
+          expect.stringContaining("n'est plus disponible"),
+        );
+        expect(Alert.alert).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.stringContaining("connexion"),
+        );
+      });
+    });
+
     it("stops with the TTS alert when an announcement cannot be generated", async () => {
       (Tts.preload as jest.Mock).mockImplementation((text: string) =>
         text === CLOSING_ANNOUNCEMENT

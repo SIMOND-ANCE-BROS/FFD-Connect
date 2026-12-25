@@ -1,12 +1,27 @@
 import messaging, {
   type RemoteMessage,
 } from "@react-native-firebase/messaging";
-import { Alert } from "react-native";
+import { Alert, PermissionsAndroid, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
 import { notificationTargetOf } from "./notificationTarget";
 
 const logger = createLogger("NotificationHandler");
+
+// RNFB warns on every call of its namespaced API. In a release those lines are
+// only seen by Sentry, where they push the useful breadcrumbs out.
+if (!__DEV__) {
+  Object.assign(globalThis, {
+    RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS: true,
+  });
+}
+
+/**
+ * Google Play services refuse a new registration once a device holds too many:
+ * nothing the app can do. Seen on test emulators only.
+ */
+const isDeviceRegistrationLimit = (error: unknown): boolean =>
+  error instanceof Error && error.message.includes("TOO_MANY_REGISTRATIONS");
 
 /**
  * Oriente l'application après un tap sur une push système.
@@ -53,6 +68,19 @@ export const handleBackgroundMessage = (
 
 class NotificationHandler {
   async requestUserPermission() {
+    // RNFB's requestPermission() asks nothing on Android and always answers
+    // AUTHORIZED, while Android 13+ (API 33) hides every notification until the
+    // user agrees (#1282). Whatever the answer, the phone is registered: the
+    // user may still allow notifications later in the system settings.
+    if (Platform.OS === "android" && Number(Platform.Version) >= 33) {
+      try {
+        await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+        );
+      } catch (error) {
+        logger.warn("Could not ask for the notification permission", error);
+      }
+    }
     const authStatus = await messaging().requestPermission();
     const enabled =
       authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
@@ -64,13 +92,26 @@ class NotificationHandler {
     return undefined;
   }
 
+  /** Whether the system lets this app display notifications right now. */
+  async isPermissionGranted(): Promise<boolean> {
+    const status = await messaging().hasPermission();
+    return (
+      status === messaging.AuthorizationStatus.AUTHORIZED ||
+      status === messaging.AuthorizationStatus.PROVISIONAL
+    );
+  }
+
   async getToken() {
     try {
       const token = await messaging().getToken();
 
       return token;
     } catch (error) {
-      logger.error("Failed to get FCM token:", error);
+      if (isDeviceRegistrationLimit(error)) {
+        logger.warn("This device cannot register for notifications", error);
+      } else {
+        logger.error("Failed to get FCM token:", error);
+      }
       return undefined;
     }
   }

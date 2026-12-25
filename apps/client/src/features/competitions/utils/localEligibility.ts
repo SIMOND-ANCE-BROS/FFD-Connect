@@ -1,5 +1,8 @@
 import { normalizeDiscipline } from "@ffd-connect/shared";
-import { isAgeGroupAllowedForEvent } from "../../../utils/ageGroup";
+import {
+  canEnterEventByAge,
+  type EventAgeGroups,
+} from "../../../utils/ageGroup";
 import {
   type CompetitionLevelProfile,
   practisesDiscipline,
@@ -30,7 +33,7 @@ const norm = (s: string | null | undefined) => s?.trim().toLowerCase() ?? "";
  * (Article 9) stay server-side.
  */
 export function evaluateLocalEligibility(
-  event: { category?: string | null; ageGroup?: string | null },
+  event: { category?: string | null } & EventAgeGroups,
   profile: LocalEligibilityProfile,
 ): LocalEligibility {
   if (event.category) {
@@ -47,10 +50,7 @@ export function evaluateLocalEligibility(
   // Tolerant: deduced events use canonical classes (« Senior II »,
   // « Juvénile I », « Espoir »…) while legacy placeholders say « Adult »/
   // « Senior ».
-  if (
-    event.ageGroup &&
-    !isAgeGroupAllowedForEvent(event.ageGroup, profile.ageGroup)
-  ) {
+  if (!canEnterEventByAge(event, profile.ageGroup)) {
     return { eligible: false, reason: "WRONG_AGE_GROUP" };
   }
 

@@ -22,6 +22,7 @@ const noop = (): void => {};
 
 const messaging = () => ({
   requestPermission: () => Promise.resolve(AuthorizationStatus.DENIED),
+  hasPermission: () => Promise.resolve(AuthorizationStatus.DENIED),
   getToken: () => Promise.resolve(""),
   deleteToken: () => Promise.resolve(),
   setBackgroundMessageHandler: noop,

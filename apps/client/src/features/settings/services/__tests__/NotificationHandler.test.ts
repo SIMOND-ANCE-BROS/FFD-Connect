@@ -1,4 +1,5 @@
-import { Alert } from "react-native";
+import * as Sentry from "@sentry/react-native";
+import { Alert, PermissionsAndroid, Platform } from "react-native";
 import type { MockNotificationMessage } from "../../../../__tests__/mocks/types";
 import {
   handleBackgroundMessage,
@@ -253,6 +254,42 @@ describe("NotificationHandler", () => {
     expect(token).toBeUndefined();
   });
 
+  it.each([
+    ["java.io.IOException: TOO_MANY_REGISTRATIONS", 0],
+    ["java.io.IOException: AUTHENTICATION_FAILED", 1],
+  ])("getToken failing with %s creates %i error event", async (msg, events) => {
+    const capture = jest.spyOn(Sentry, "captureException");
+    const breadcrumb = jest.spyOn(Sentry, "addBreadcrumb");
+    const instance = mockMessaging();
+    mockMessaging.mockReturnValue(instance);
+    instance.getToken.mockRejectedValue(new Error(msg));
+
+    await expect(notificationHandler.getToken()).resolves.toBeUndefined();
+
+    expect(capture).toHaveBeenCalledTimes(events);
+    // Never swallowed: the device limit leaves a breadcrumb.
+    expect(breadcrumb).toHaveBeenCalledTimes(1 - events);
+  });
+
+  it.each([
+    [false, true],
+    [true, undefined],
+  ])("with __DEV__ %s, silences RNFB warnings: %s", (dev, silenced) => {
+    const scope = globalThis as unknown as Record<string, unknown>;
+    const originalDev = scope.__DEV__;
+    delete scope.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS;
+    scope.__DEV__ = dev;
+    try {
+      jest.isolateModules(() => {
+        jest.requireActual("../NotificationHandler");
+      });
+      expect(scope.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS).toBe(silenced);
+    } finally {
+      scope.__DEV__ = originalDev;
+      delete scope.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS;
+    }
+  });
+
   it("subscribeToTopic delegates to messaging", async () => {
     const instance = mockMessaging();
     mockMessaging.mockReturnValue(instance);
@@ -272,6 +309,80 @@ describe("NotificationHandler", () => {
 
     expect(instance.unsubscribeFromTopic).toHaveBeenCalledWith(
       "competition-123",
+    );
+  });
+
+  describe("Android notification permission (#1282)", () => {
+    const original = { OS: Platform.OS, Version: Platform.Version };
+    const setPlatform = (OS: string, Version: number | string) => {
+      Object.defineProperty(Platform, "OS", { value: OS, configurable: true });
+      Object.defineProperty(Platform, "Version", {
+        value: Version,
+        configurable: true,
+      });
+    };
+    let request: jest.SpyInstance;
+
+    beforeEach(() => {
+      const instance = mockMessaging();
+      mockMessaging.mockReturnValue(instance);
+      instance.requestPermission.mockResolvedValue(
+        mockMessaging.AuthorizationStatus.AUTHORIZED,
+      );
+      instance.getToken.mockResolvedValue("android-token");
+      request = jest
+        .spyOn(PermissionsAndroid, "request")
+        .mockResolvedValue("denied");
+    });
+
+    afterEach(() => {
+      request.mockRestore();
+      setPlatform(original.OS, original.Version);
+    });
+
+    it("asks on Android 13+, and registers the phone whatever the answer", async () => {
+      setPlatform("android", 33);
+
+      await expect(notificationHandler.requestUserPermission()).resolves.toBe(
+        "android-token",
+      );
+      expect(request).toHaveBeenCalledWith(
+        "android.permission.POST_NOTIFICATIONS",
+      );
+    });
+
+    it("still registers the phone when asking fails", async () => {
+      setPlatform("android", 34);
+      request.mockRejectedValue(new Error("no activity"));
+
+      await expect(notificationHandler.requestUserPermission()).resolves.toBe(
+        "android-token",
+      );
+    });
+
+    it.each([
+      ["android", 32],
+      ["ios", "18.6"],
+    ])("does not ask on %s %s", async (os, version) => {
+      setPlatform(os, version);
+
+      await notificationHandler.requestUserPermission();
+
+      expect(request).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    [1, true],
+    [2, true],
+    [0, false],
+  ])("reads permission status %s as %s", async (status, granted) => {
+    const instance = mockMessaging();
+    mockMessaging.mockReturnValue(instance);
+    instance.hasPermission = jest.fn().mockResolvedValue(status);
+
+    await expect(notificationHandler.isPermissionGranted()).resolves.toBe(
+      granted,
     );
   });
 });

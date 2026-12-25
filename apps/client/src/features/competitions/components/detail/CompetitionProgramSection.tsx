@@ -33,6 +33,20 @@ function htmlToText(html?: string): string {
 }
 
 /**
+ * Nature saved by the club editor: a technical value, not a label. The FFD
+ * import stores a readable type instead, shown as is.
+ */
+const EDITOR_TYPE_LABELS: Record<string, string | undefined> = {
+  COMPETITION: undefined,
+  EVENT: "Événement",
+};
+
+function typeLabel(type?: string): string | undefined {
+  if (!type) return undefined;
+  return type in EDITOR_TYPE_LABELS ? EDITOR_TYPE_LABELS[type] : type;
+}
+
+/**
  * Affiche le programme réel fourni par la FFD (type d'épreuves + description
  * libre + PDF/lien d'inscription). Remplace les anciennes "épreuves"
  * placeholder : la FFD n'expose pas d'épreuves structurées.
@@ -45,6 +59,7 @@ export const CompetitionProgramSection = ({
   circularUrl,
 }: ProgramInfo): React.JSX.Element => {
   const { theme } = useTheme();
+  const label = typeLabel(type);
   const programme = htmlToText(eventsDescription);
   // Links come raw from the FFD data: an unusable one hides its button, and
   // opening never rejects unhandled (FFD-CLIENT-7, #583).
@@ -62,14 +77,14 @@ export const CompetitionProgramSection = ({
         Programme des épreuves
       </AppText>
 
-      {type ? (
+      {label ? (
         <View style={[styles.badge, { backgroundColor: `${theme.primary}1A` }]}>
           <AppText
             variant="caption"
             weight="600"
             style={{ color: theme.primary }}
           >
-            {type}
+            {label}
           </AppText>
         </View>
       ) : null}
@@ -81,7 +96,7 @@ export const CompetitionProgramSection = ({
         >
           {programme}
         </AppText>
-      ) : !type ? (
+      ) : !label ? (
         <AppText
           variant="body"
           style={[styles.description, { color: theme.textSecondary }]}
