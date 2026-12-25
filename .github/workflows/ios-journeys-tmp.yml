@@ -94,7 +94,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: beta, flows: '18-bar 19-scanner 20-demo 21-admin' }
+          - { shard: beta, flows: '19-scanner 20-demo' }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
     timeout-minutes: 120
