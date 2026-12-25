@@ -218,14 +218,15 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
                   variant="caption"
                   style={{ color: theme.textSecondary }}
                 >
-                  Publiez le classement de votre compétition (fichier CSV)
+                  Publiez le classement de votre compétition (export TopTurnier
+                  ou CSV)
                 </AppText>
               </View>
             </View>
             <View style={styles.mt16}>
               <AppButton
                 title="Importer les résultats"
-                accessibilityHint="Ouvre l'import du classement publié au format CSV"
+                accessibilityHint="Ouvre l'import du classement publié"
                 testID="competition-results-import-button"
                 onPress={onImportResults}
                 variant="outline"

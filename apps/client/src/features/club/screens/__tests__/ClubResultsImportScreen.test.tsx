@@ -1,10 +1,14 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
+import { File } from "expo-file-system";
 import React, { PropsWithChildren } from "react";
 import { competitionsControllerImportResults } from "../../../../api/generated/sdk.gen";
 import type { RootStackParamList } from "../../../../navigation/types";
-import { MAX_RESULTS_CSV_LENGTH } from "../../services/resultsImportApi";
+import {
+  MAX_ARCHIVE_BYTES,
+  MAX_RESULTS_CSV_LENGTH,
+} from "../../services/resultsImportApi";
 import { ClubResultsImportScreen } from "../ClubResultsImportScreen";
 
 jest.mock("../../../../context/ThemeContext", () => ({
@@ -26,6 +30,16 @@ jest.mock("../../../../context/ThemeContext", () => ({
 }));
 
 jest.mock("expo-clipboard", () => ({ getStringAsync: jest.fn() }));
+
+jest.mock("expo-file-system", () => ({
+  File: Object.assign(
+    jest.fn((uri: string) => ({ uri })),
+    { pickFileAsync: jest.fn() },
+  ),
+}));
+jest.mock("../../../../api/tokenStore", () => ({
+  getAccessToken: jest.fn().mockResolvedValue("token"),
+}));
 
 // Configure-client side-effect is irrelevant in tests.
 jest.mock("../../../../api/client", () => ({}));
@@ -53,7 +67,7 @@ const report = (dryRun: boolean) => ({
 
 const navigation = { goBack: jest.fn(), navigate: jest.fn() };
 
-const renderScreen = () =>
+const renderArchiveScreen = () =>
   render(
     <ClubResultsImportScreen
       navigation={navigation as unknown as Props["navigation"]}
@@ -64,6 +78,12 @@ const renderScreen = () =>
       }}
     />,
   );
+
+const renderScreen = async () => {
+  const screen = await renderArchiveScreen();
+  await fireEvent.press(screen.getByText("Tableau CSV"));
+  return screen;
+};
 
 describe("ClubResultsImportScreen (#690)", () => {
   beforeEach(() => jest.clearAllMocks());
@@ -242,5 +262,149 @@ describe("ClubResultsImportScreen (#690)", () => {
     const { getByLabelText } = await renderScreen();
     await fireEvent.press(getByLabelText(/retour/i));
     expect(navigation.goBack).toHaveBeenCalled();
+  });
+});
+
+describe("ClubResultsImportScreen, TopTurnier archive (#786)", () => {
+  const pickMock = File.pickFileAsync as jest.Mock;
+  const fetchMock = jest.fn();
+  const realFetch = global.fetch;
+
+  const event = (folder: string, status: string, eventName: string | null) => ({
+    folder,
+    label: `Nat, ${folder}`,
+    status,
+    eventId: null,
+    eventName,
+    exact: null,
+    rows: 6,
+    message: null,
+  });
+  const events = [
+    event("Adults Avancé Latin", "MATCHED", "Latines Adultes Avancé"),
+    event("Kombi", "UNMATCHED", null),
+  ];
+  const answer = (status: number, body: unknown) => ({
+    ok: status < 400,
+    status,
+    json: () => Promise.resolve(body),
+  });
+  const pick = (name: string, size = 2048) =>
+    pickMock.mockResolvedValueOnce({
+      canceled: false,
+      result: { uri: `file:///cache/${name}`, name, size },
+    });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = fetchMock;
+  });
+  afterAll(() => {
+    global.fetch = realFetch;
+  });
+
+  it("checks then imports the picked archive, with what became of each event", async () => {
+    pick("export.zip");
+    fetchMock
+      .mockResolvedValueOnce(answer(200, { ...report(true), events }))
+      .mockResolvedValueOnce(answer(200, { ...report(false), events }));
+    const { getByTestId, findByText, findByTestId, getByText } =
+      await renderArchiveScreen();
+
+    await fireEvent.press(getByTestId("results-import-pick"));
+    expect(await findByText("export.zip")).toBeTruthy();
+    expect(pickMock.mock.calls[0][0].mimeTypes).toContain("application/zip");
+    await fireEvent.press(getByTestId("results-import-check"));
+
+    expect(await findByText("1 épreuve reconnue sur 2")).toBeTruthy();
+    expect(
+      getByText("Nat, Adults Avancé Latin : reconnue, Latines Adultes Avancé"),
+    ).toBeTruthy();
+    expect(getByText("Nat, Kombi : non reconnue, ignorée")).toBeTruthy();
+    await fireEvent.press(getByTestId("results-import-submit"));
+    expect(await findByTestId("results-import-report")).toBeTruthy();
+
+    const [first, second] = fetchMock.mock.calls;
+    expect(first[0]).toMatch(
+      /\/competitions\/comp-1\/results\/import\/topturnier\?dryRun=true$/,
+    );
+    expect(second[0]).toMatch(/dryRun=false$/);
+    expect(first[1]).toMatchObject({
+      method: "POST",
+      headers: { Authorization: "Bearer token" },
+    });
+    expect(File).toHaveBeenCalledWith("file:///cache/export.zip");
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
+  it("asks for a new check when another archive or source is chosen", async () => {
+    pick("a.zip");
+    pick("b.zip");
+    fetchMock.mockResolvedValue(answer(200, { ...report(true), events }));
+    const { getByTestId, findByText, findByTestId, getByText, queryByTestId } =
+      await renderArchiveScreen();
+    const disabled = () =>
+      getByTestId("results-import-submit").props.accessibilityState.disabled;
+
+    await fireEvent.press(getByTestId("results-import-pick"));
+    await findByText("a.zip");
+    await fireEvent.press(getByTestId("results-import-check"));
+    await findByTestId("results-import-preview");
+    expect(disabled()).toBe(false);
+
+    await fireEvent.press(getByTestId("results-import-pick"));
+    await findByText("b.zip");
+    expect(queryByTestId("results-import-preview")).toBeNull();
+    expect(disabled()).toBe(true);
+
+    await fireEvent.press(getByTestId("results-import-check"));
+    await findByTestId("results-import-preview");
+    await fireEvent.press(getByText("Tableau CSV"));
+    expect(queryByTestId("results-import-events")).toBeNull();
+    expect(disabled()).toBe(true);
+  });
+
+  it("keeps the current archive when the picker is closed", async () => {
+    pick("a.zip");
+    pickMock.mockResolvedValueOnce({ canceled: true, result: null });
+    const { getByTestId, findByText, getByText } = await renderArchiveScreen();
+
+    await fireEvent.press(getByTestId("results-import-pick"));
+    await findByText("a.zip");
+    await fireEvent.press(getByTestId("results-import-pick"));
+    await waitFor(() => expect(pickMock).toHaveBeenCalledTimes(2));
+    expect(getByText("a.zip")).toBeTruthy();
+  });
+
+  it("shows a refusal with its events, and keeps the import disabled", async () => {
+    pick("a.zip");
+    fetchMock.mockResolvedValue(
+      answer(400, {
+        message: "Aucune épreuve reconnue",
+        errors: [],
+        events: [events[1]],
+      }),
+    );
+    const { getByTestId, findByText, getByText } = await renderArchiveScreen();
+
+    await fireEvent.press(getByTestId("results-import-pick"));
+    await findByText("a.zip");
+    await fireEvent.press(getByTestId("results-import-check"));
+    expect(await findByText("Aucune épreuve reconnue")).toBeTruthy();
+    expect(getByText("0 épreuve reconnue sur 1")).toBeTruthy();
+    expect(
+      getByTestId("results-import-submit").props.accessibilityState.disabled,
+    ).toBe(true);
+  });
+
+  it("does not send an archive over 10 MB", async () => {
+    pick("gros.zip", MAX_ARCHIVE_BYTES + 1);
+    const { getByTestId, findByText } = await renderArchiveScreen();
+
+    await fireEvent.press(getByTestId("results-import-pick"));
+    await findByText("gros.zip");
+    await fireEvent.press(getByTestId("results-import-check"));
+    expect(await findByText(/dépasse 10 Mo/)).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
