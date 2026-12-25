@@ -31,6 +31,7 @@ describe("buildPartnerNameScrubOps", () => {
     } as never);
     prisma.registration.findMany.mockResolvedValue([]);
     prisma.result.findMany.mockResolvedValue([]);
+    prisma.partnership.findMany.mockResolvedValue([]);
     prisma.registration.updateMany.mockReturnValue(marker("legacyReg"));
     prisma.result.updateMany.mockReturnValue(marker("result"));
   });
@@ -88,6 +89,36 @@ describe("buildPartnerNameScrubOps", () => {
       },
     });
     expect(scrubbed.competitionIds).toEqual(["c9"]);
+  });
+
+  it("clears a name typed by hand by someone who danced with the user", async () => {
+    prisma.partnership.findMany.mockResolvedValue([
+      { user1Id: "deleted", user2Id: "sam" },
+      { user1Id: "lou", user2Id: "deleted" },
+      { user1Id: "sam", user2Id: "deleted" },
+    ] as never);
+    prisma.registration.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: "typed", partnerName: "alex martin" },
+        { id: "someone-else", partnerName: "Noa ROUX" },
+      ] as never);
+    await expect(run()).resolves.toEqual([marker("legacyReg")]);
+    expect(prisma.registration.findMany).toHaveBeenLastCalledWith({
+      where: {
+        userId: { not: "deleted" },
+        partnerUserId: null,
+        partnerName: { not: null },
+        OR: [{ userId: { in: ["sam", "lou"] } }],
+      },
+      select: registrationPartnerNameSelect,
+      take: MAX_PARTNER_SCRUB_ROWS,
+    });
+    expect(prisma.registration.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["typed"] }, partnerUserId: null },
+      data: { partnerName: null },
+    });
   });
 
   it("ignores own registrations without a usable bib", async () => {
