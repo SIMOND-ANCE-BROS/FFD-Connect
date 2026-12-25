@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { useTheme } from "../../../context/ThemeContext";
 import { BackendService } from "../../../services/BackendService";
 import { markLibraryStale } from "../../../stores/librarySync.store";
@@ -178,193 +179,211 @@ export const PasoClashEditorModal = ({
           accessibilityLabel="Fermer l'éditeur"
           accessibilityHint="Ferme l'éditeur des appels sans enregistrer"
         />
-        <View
-          testID="paso-editor-card"
-          style={[styles.card, { backgroundColor: theme.surface }]}
-        >
-          <AppText variant="h3" color={theme.text} style={styles.title}>
-            {isPropose ? "Proposer les appels" : "Appels du paso doble"}
-          </AppText>
-          <AppText variant="caption" color={theme.textSecondary}>
-            Écoute le morceau et pose un point à chaque appel (2 ou{" "}
-            {PASO_MAX_CLASHES} selon la coupe).
-            {isPropose
-              ? " Ta proposition sera validée par un administrateur."
-              : ""}{" "}
-            Position actuelle : {formatTime(position)} / {formatTime(duration)}
-          </AppText>
-          {droppedStoredCount > 0 ? (
-            <AppText
-              variant="caption"
-              color={theme.warningText}
-              style={styles.notice}
-              testID="paso-truncated-notice"
-            >
-              Cette piste comptait {clashTimecodes?.length ?? 0} appels : seuls
-              les {PASO_MAX_CLASHES} premiers sont conservés et seront
-              enregistrés.
-            </AppText>
-          ) : null}
-
-          {/* Transport minimal */}
-          <View style={styles.transport}>
-            <TouchableOpacity
-              onPress={() => onSeek(Math.max(0, position - 2))}
-              accessibilityRole="button"
-              accessibilityLabel="Reculer de 2 secondes"
-              accessibilityHint="Recule la lecture de 2 secondes"
-              style={[styles.seekBtn, { borderColor: theme.border }]}
-            >
-              <AppText variant="caption" color={theme.text}>
-                −2s
-              </AppText>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={onTogglePlay}
-              accessibilityRole="button"
-              accessibilityLabel={isPlaying ? "Pause" : "Lecture"}
-              accessibilityHint="Bascule lecture / pause du morceau"
-              style={[styles.playBtn, { backgroundColor: theme.primaryFill }]}
-            >
-              {isPlaying ? (
-                <Pause size={20} color="#fff" />
-              ) : (
-                <Play size={20} color="#fff" />
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => onSeek(Math.min(duration, position + 2))}
-              accessibilityRole="button"
-              accessibilityLabel="Avancer de 2 secondes"
-              accessibilityHint="Avance la lecture de 2 secondes"
-              style={[styles.seekBtn, { borderColor: theme.border }]}
-            >
-              <AppText variant="caption" color={theme.text}>
-                +2s
-              </AppText>
-            </TouchableOpacity>
-          </View>
-
-          <TouchableOpacity
-            onPress={addPoint}
-            accessibilityRole="button"
-            accessibilityLabel="Poser un point à la position actuelle"
-            accessibilityHint="Ajoute un appel au timecode courant"
-            testID="paso-add-point"
-            style={[styles.addRow, { backgroundColor: `${theme.warning}22` }]}
+        <DialogKeyboardView placement="bottom">
+          <View
+            testID="paso-editor-card"
+            style={[styles.card, { backgroundColor: theme.surface }]}
           >
-            <Plus size={18} color={theme.warningText} />
-            <AppText
-              variant="body"
-              color={theme.warningText}
-              style={styles.addText}
-            >
-              Poser un appel à {formatTime(position)}
-            </AppText>
-          </TouchableOpacity>
-
-          <ScrollView style={styles.list} testID="paso-points-list">
-            {points.length === 0 ? (
-              <AppText
-                variant="caption"
-                color={theme.textSecondary}
-                align="center"
-                style={styles.empty}
-              >
-                Aucun appel. Pose un point ou utilise le calcul auto.
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <AppText variant="h3" color={theme.text} style={styles.title}>
+                {isPropose ? "Proposer les appels" : "Appels du paso doble"}
               </AppText>
-            ) : (
-              points.map((t, i) => (
-                <View
-                  key={`${t}-${i}`}
-                  style={[styles.pointRow, { borderBottomColor: theme.border }]}
+              <AppText variant="caption" color={theme.textSecondary}>
+                Écoute le morceau et pose un point à chaque appel (2 ou{" "}
+                {PASO_MAX_CLASHES} selon la coupe).
+                {isPropose
+                  ? " Ta proposition sera validée par un administrateur."
+                  : ""}{" "}
+                Position actuelle : {formatTime(position)} /{" "}
+                {formatTime(duration)}
+              </AppText>
+              {droppedStoredCount > 0 ? (
+                <AppText
+                  variant="caption"
+                  color={theme.warningText}
+                  style={styles.notice}
+                  testID="paso-truncated-notice"
                 >
-                  <AppText variant="body" color={theme.text}>
-                    Appel {i + 1} — {formatTime(t)}
+                  Cette piste comptait {clashTimecodes?.length ?? 0} appels :
+                  seuls les {PASO_MAX_CLASHES} premiers sont conservés et seront
+                  enregistrés.
+                </AppText>
+              ) : null}
+
+              {/* Transport minimal */}
+              <View style={styles.transport}>
+                <TouchableOpacity
+                  onPress={() => onSeek(Math.max(0, position - 2))}
+                  accessibilityRole="button"
+                  accessibilityLabel="Reculer de 2 secondes"
+                  accessibilityHint="Recule la lecture de 2 secondes"
+                  style={[styles.seekBtn, { borderColor: theme.border }]}
+                >
+                  <AppText variant="caption" color={theme.text}>
+                    −2s
                   </AppText>
-                  <TouchableOpacity
-                    onPress={() => removePoint(t)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Supprimer l'appel ${i + 1}`}
-                    accessibilityHint="Retire cet appel de la liste"
-                    testID={`paso-remove-point-${i}`}
-                    // Bare 18pt icon: extend the touch area to 44pt.
-                    hitSlop={13}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={onTogglePlay}
+                  accessibilityRole="button"
+                  accessibilityLabel={isPlaying ? "Pause" : "Lecture"}
+                  accessibilityHint="Bascule lecture / pause du morceau"
+                  style={[
+                    styles.playBtn,
+                    { backgroundColor: theme.primaryFill },
+                  ]}
+                >
+                  {isPlaying ? (
+                    <Pause size={20} color="#fff" />
+                  ) : (
+                    <Play size={20} color="#fff" />
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => onSeek(Math.min(duration, position + 2))}
+                  accessibilityRole="button"
+                  accessibilityLabel="Avancer de 2 secondes"
+                  accessibilityHint="Avance la lecture de 2 secondes"
+                  style={[styles.seekBtn, { borderColor: theme.border }]}
+                >
+                  <AppText variant="caption" color={theme.text}>
+                    +2s
+                  </AppText>
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity
+                onPress={addPoint}
+                accessibilityRole="button"
+                accessibilityLabel="Poser un point à la position actuelle"
+                accessibilityHint="Ajoute un appel au timecode courant"
+                testID="paso-add-point"
+                style={[
+                  styles.addRow,
+                  { backgroundColor: `${theme.warning}22` },
+                ]}
+              >
+                <Plus size={18} color={theme.warningText} />
+                <AppText
+                  variant="body"
+                  color={theme.warningText}
+                  style={styles.addText}
+                >
+                  Poser un appel à {formatTime(position)}
+                </AppText>
+              </TouchableOpacity>
+
+              <ScrollView
+                style={styles.list}
+                nestedScrollEnabled
+                testID="paso-points-list"
+              >
+                {points.length === 0 ? (
+                  <AppText
+                    variant="caption"
+                    color={theme.textSecondary}
+                    align="center"
+                    style={styles.empty}
                   >
-                    <Trash2 size={18} color="#e74c3c" />
-                  </TouchableOpacity>
-                </View>
-              ))
-            )}
-          </ScrollView>
+                    Aucun appel. Pose un point ou utilise le calcul auto.
+                  </AppText>
+                ) : (
+                  points.map((t, i) => (
+                    <View
+                      key={`${t}-${i}`}
+                      style={[
+                        styles.pointRow,
+                        { borderBottomColor: theme.border },
+                      ]}
+                    >
+                      <AppText variant="body" color={theme.text}>
+                        Appel {i + 1} — {formatTime(t)}
+                      </AppText>
+                      <TouchableOpacity
+                        onPress={() => removePoint(t)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Supprimer l'appel ${i + 1}`}
+                        accessibilityHint="Retire cet appel de la liste"
+                        testID={`paso-remove-point-${i}`}
+                        // Bare 18pt icon: extend the touch area to 44pt.
+                        hitSlop={13}
+                      >
+                        <Trash2 size={18} color="#e74c3c" />
+                      </TouchableOpacity>
+                    </View>
+                  ))
+                )}
+              </ScrollView>
 
-          <TouchableOpacity
-            onPress={autoCompute}
-            accessibilityRole="button"
-            accessibilityLabel="Calcul automatique des appels"
-            accessibilityHint="Remplit les appels avec une estimation calée sur les phrases musicales du morceau"
-            testID="paso-auto-compute"
-            style={styles.autoRow}
-          >
-            <Wand2 size={16} color={theme.primary} />
-            <AppText
-              variant="caption"
-              color={theme.primary}
-              style={styles.addText}
-            >
-              Calcul auto (estimation)
-            </AppText>
-          </TouchableOpacity>
+              <TouchableOpacity
+                onPress={autoCompute}
+                accessibilityRole="button"
+                accessibilityLabel="Calcul automatique des appels"
+                accessibilityHint="Remplit les appels avec une estimation calée sur les phrases musicales du morceau"
+                testID="paso-auto-compute"
+                style={styles.autoRow}
+              >
+                <Wand2 size={16} color={theme.primary} />
+                <AppText
+                  variant="caption"
+                  color={theme.primary}
+                  style={styles.addText}
+                >
+                  Calcul auto (estimation)
+                </AppText>
+              </TouchableOpacity>
 
-          {isPropose && (
-            <TextInput
-              accessibilityLabel="Commentaire pour les administrateurs"
-              accessibilityHint="Ajoute des précisions à ta proposition (facultatif)"
-              testID="paso-propose-comment"
-              value={comment}
-              onChangeText={setComment}
-              multiline
-              maxLength={MESSAGE_MAX_LENGTH}
-              placeholder="Commentaire (facultatif)"
-              placeholderTextColor={theme.textSecondary}
-              style={[
-                styles.comment,
-                { color: theme.text, borderColor: theme.border },
-              ]}
-            />
-          )}
+              {isPropose && (
+                <TextInput
+                  accessibilityLabel="Commentaire pour les administrateurs"
+                  accessibilityHint="Ajoute des précisions à ta proposition (facultatif)"
+                  testID="paso-propose-comment"
+                  value={comment}
+                  onChangeText={setComment}
+                  multiline
+                  maxLength={MESSAGE_MAX_LENGTH}
+                  placeholder="Commentaire (facultatif)"
+                  placeholderTextColor={theme.textSecondary}
+                  style={[
+                    styles.comment,
+                    { color: theme.text, borderColor: theme.border },
+                  ]}
+                />
+              )}
 
-          <View style={styles.actions}>
-            <AppButton
-              title="Annuler"
-              variant="secondary"
-              onPress={onClose}
-              disabled={saving}
-            />
-            <View style={styles.spacer} />
-            {isPropose ? (
-              <AppButton
-                title={saving ? "Envoi…" : "Proposer"}
-                onPress={() => {
-                  handlePropose().catch(() => {});
-                }}
-                disabled={saving}
-                testID="paso-propose"
-                accessibilityLabel="Envoyer la proposition d'appels"
-                accessibilityHint="Envoie les appels placés aux administrateurs pour validation"
-              />
-            ) : (
-              <AppButton
-                title={saving ? "Sauvegarde…" : "Enregistrer"}
-                onPress={() => {
-                  handleSave().catch(() => {});
-                }}
-                disabled={saving}
-                testID="paso-save"
-              />
-            )}
+              <View style={styles.actions}>
+                <AppButton
+                  title="Annuler"
+                  variant="secondary"
+                  onPress={onClose}
+                  disabled={saving}
+                />
+                <View style={styles.spacer} />
+                {isPropose ? (
+                  <AppButton
+                    title={saving ? "Envoi…" : "Proposer"}
+                    onPress={() => {
+                      handlePropose().catch(() => {});
+                    }}
+                    disabled={saving}
+                    testID="paso-propose"
+                    accessibilityLabel="Envoyer la proposition d'appels"
+                    accessibilityHint="Envoie les appels placés aux administrateurs pour validation"
+                  />
+                ) : (
+                  <AppButton
+                    title={saving ? "Sauvegarde…" : "Enregistrer"}
+                    onPress={() => {
+                      handleSave().catch(() => {});
+                    }}
+                    disabled={saving}
+                    testID="paso-save"
+                  />
+                )}
+              </View>
+            </ScrollView>
           </View>
-        </View>
+        </DialogKeyboardView>
       </View>
     </Modal>
   );
