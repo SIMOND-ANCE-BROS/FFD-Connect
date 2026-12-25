@@ -42,6 +42,7 @@ voir le [README racine](../README.md).
 - [Accessibilité de l'app](exploitation/accessibilite.md) — ce qui est vérifié, ce qui manque avant un audit RGAA
 - [Mesure d'usage de l'app](exploitation/mesure-usage.md) — ce qui est mesuré, tableau de bord du back-office, position RGPD
 - [Tests de charge k6](exploitation/tests-de-charge.md) — scénarios, données dédiées, limiteur de débit, lancement local / staging, coût
+- [Double calcul des classements](exploitation/skating-double-calcul.md) — comparer le moteur Skating System aux résultats publiés, bilan
 
 ## 🧪 Tests
 
