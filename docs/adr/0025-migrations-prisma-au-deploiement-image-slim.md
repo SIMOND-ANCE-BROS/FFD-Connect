@@ -6,7 +6,7 @@
 
 Décision : Gabin, 2026-10-16. Démarrage par la phase 0 sur staging ; résultats dans [Mesures de la phase 0](../exploitation/migrations-adr-0025-phase-0.md).
 
-**Avancement** : phase 0 terminée (2026-10-16). **Phase 1 terminée** sur staging, en **option A** (Gabin, 2026-10-18 ; voir [Phase 1 : option A](#phase-1--option-a-2026-10-18)). **Phase 2 livrée** le 2026-12-25 : elle prend effet au premier déploiement staging qui la contient ; runbook : [Migrations par job Container Apps](../exploitation/migrations-job-adr-0025.md).
+**Avancement** : phase 0 terminée (2026-10-16). **Phase 1 terminée** sur staging, en **option A** (Gabin, 2026-10-18 ; voir [Phase 1 : option A](#phase-1--option-a-2026-10-18)). **Phase 2 en place** sur staging depuis le 2026-12-25. **Phase 3 livrée** le même jour (voir [Phase 3 : ce qui change par rapport au plan](#phase-3--ce-qui-change-par-rapport-au-plan-2026-12-25)) : elle prend effet au déploiement staging suivant. Reste la phase 4 (prod, #215) ; runbook : [Migrations par job Container Apps](../exploitation/migrations-job-adr-0025.md).
 
 ## Context
 
@@ -113,6 +113,12 @@ Décision de Gabin : la phase 1 **réutilise l'image de l'app**, qui contient en
 - Lignes de l'entrypoint horodatées (recommandation 2 de la phase 0).
 
 Implémentation : `infra/terraform/migrate-job.tf`, étape « Run DB migrations (job, ADR-0025) » de `deploy-backend.yml` (staging seulement). Le job prod est paramétré (`migrate_jobs`) mais ne sera créé qu'en phase 4.
+
+### Phase 3 : ce qui change par rapport au plan (2026-12-25)
+
+- **`prisma` reste une dépendance de `apps/backend`**, au lieu de passer en `devDependencies`. La CLI et `typescript` sont des pairs optionnels de `@prisma/client` : dès qu'ils sont installés quelque part dans le workspace, le lockfile les rattache au client et `pnpm deploy --prod` les livre quand même (vérifié ; un `override` pnpm ne sait pas retirer un pair). `scripts/split-prisma-cli.mjs`, lancé par le `Dockerfile`, sépare donc le bundle en deux : la CLI et ses dépendances vont dans la cible `migrate`, et ce qu'elle est seule à utiliser quitte l'image de l'app. Les versions restent celles du lockfile, contrôlées par la CI dans les deux images.
+- **Gain mesuré** : 172 Mio de `node_modules` en moins, mais seulement **16 Mo compressés** (227 → 211 Mo, soit 7 %), et non les 50 Mo estimés en phase 0. Une bonne partie (cartes de source, déclarations de types) était déjà retirée par #1176. L'image `migrate` pèse 129 Mo, dont environ 65 Mo de base partagée.
+- **Prod** : l'image ne sait plus migrer et `backend-migrate-prod` n'existe pas encore. `deploy-backend.yml` **refuse donc tout déploiement en prod** tant que la phase 4 n'est pas faite, plutôt que de servir du code neuf sur un schéma ancien.
 
 **Évolution possible, hors périmètre** : séparer les privilèges DB, avec un rôle de migration (DDL) réservé au job et un rôle applicatif réduit au DML. Ce découpage n'est possible qu'une fois les migrations sorties de l'app. Il ajoute un secret par environnement, d'où une décision séparée. De même, les seeds staging pourraient passer dans le job.
 

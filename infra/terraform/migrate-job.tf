@@ -72,7 +72,7 @@ resource "azurerm_role_assignment" "migrate_db_url_reader" {
   principal_id         = azurerm_user_assigned_identity.migrate[each.key].principal_id
 }
 
-# AcrPull — pull the backend image of the deploy being migrated.
+# AcrPull — pull the migration image of the deploy (ffd-connect-backend-migrate).
 resource "azurerm_role_assignment" "migrate_acr_pull" {
   for_each = var.migrate_jobs
 
@@ -129,9 +129,9 @@ resource "azurerm_container_app_job" "migrate" {
       memory = "1Gi"
 
       # Documentation of what an execution runs; deploy-backend.yml passes the
-      # same command in its override. WORKDIR of the backend image is
-      # /app/apps/backend, so the relative --schema matches the entrypoint.
-      command = ["/app/apps/backend/node_modules/.bin/prisma"]
+      # same command in its override. WORKDIR of the migration image is
+      # /app, which holds prisma/schema.
+      command = ["node", "/app/node_modules/prisma/build/index.js"]
       args    = ["migrate", "deploy", "--schema=./prisma/schema"]
 
       # No env here on purpose: DATABASE_URL is injected only by the
