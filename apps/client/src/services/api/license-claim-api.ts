@@ -6,7 +6,7 @@ import {
 } from "../../api/generated";
 import { getAccessToken } from "../../api/tokenStore";
 import { BACKEND_URL } from "../../config";
-import { appendPhoto } from "./appendPhoto";
+import { appendFile } from "./appendFile";
 import { type GeneratedResult, runWithBody } from "./generated-call";
 
 export type { LicenseClaimDto };
@@ -23,7 +23,7 @@ async function postProof(
 ): Promise<GeneratedResult<LicenseClaimDto>> {
   const form = new FormData();
   form.append("licenseNumber", licenseNumber);
-  await appendPhoto(form, "document", photoUri, FILE_NAME);
+  await appendFile(form, "document", photoUri, FILE_NAME);
   const token = await getAccessToken();
   const response = await fetch(`${BACKEND_URL}/licenses/claim`, {
     method: "POST",

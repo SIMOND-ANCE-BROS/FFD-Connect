@@ -40,7 +40,7 @@ describe("resultsImportApi (#690)", () => {
 
     await expect(
       importCompetitionResults("comp-1", "csv", { dryRun: true }),
-    ).resolves.toEqual({ ok: true, report });
+    ).resolves.toEqual({ ok: true, report, events: [] });
     expect(postMock).toHaveBeenCalledWith({
       path: { id: "comp-1" },
       query: { dryRun: true },
@@ -75,6 +75,7 @@ describe("resultsImportApi (#690)", () => {
       ok: false,
       kind: "invalid",
       message: "Le fichier contient 2 ligne(s) en erreur",
+      events: [],
       errors: [
         { line: 3, message: "classement invalide" },
         { line: 7, message: "épreuve inconnue" },
