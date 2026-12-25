@@ -122,23 +122,10 @@ export const HEALTH_URL: string = STATIC_BASE_URL
   : "";
 
 /**
- * Réveil à la demande du backend (Container App en minReplicas=0 hors usage).
- * Sur Container Apps, TOUTE requête HTTP réveille l'app : le polling /health
- * suffit. WAKE_URL (Azure Function héritée de l'époque VM) est un coup de
- * pouce optionnel — le réveil fonctionne sans elle.
- * - EXPO_PUBLIC_WAKE_URL : endpoint optionnel qui force le démarrage.
- * - EXPO_PUBLIC_WAKE_KEY : clé partagée simple envoyée en header `X-Wake-Key`.
- */
-export const WAKE_URL: string =
-  (process.env.EXPO_PUBLIC_WAKE_URL as string | undefined) ?? "";
-export const WAKE_KEY: string =
-  (process.env.EXPO_PUBLIC_WAKE_KEY as string | undefined) ?? "";
-
-/**
  * Active le mécanisme de réveil (wrapper fetch, pré-réveil, réveil axios).
+ * Sur Container Apps (minReplicas=0), TOUTE requête HTTP réveille l'app : le
+ * polling de /health suffit.
  * Désactivé en dev : le backend est local, pas de scale-to-zero à réveiller.
- * Ne dépend PAS de WAKE_URL — supprimer la Function Azure ne doit pas
- * désactiver silencieusement l'UX de réveil.
  */
 export const WAKE_ENABLED: boolean =
   (typeof __DEV__ === "undefined" || !__DEV__) && HEALTH_URL !== "";

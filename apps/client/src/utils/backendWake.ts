@@ -1,13 +1,7 @@
 import { AppState } from "react-native";
 import { getSessionGeneration } from "../api/tokenStore";
 import { isSessionChanged, SessionChangedError } from "../api/tokenStoreErrors";
-import {
-  HEALTH_URL,
-  STATIC_BASE_URL,
-  WAKE_ENABLED,
-  WAKE_KEY,
-  WAKE_URL,
-} from "../config";
+import { HEALTH_URL, STATIC_BASE_URL, WAKE_ENABLED } from "../config";
 import { useWakeStore } from "../stores/wake.store";
 import { isDeviceOffline } from "./connectivity";
 import { createLogger } from "./logger";
@@ -63,7 +57,6 @@ let gaveUpAt: number | null = null;
 /** Indique si une requête cible le backend (et n'est pas l'infra de réveil). */
 function isBackendRequest(url: string): boolean {
   if (!STATIC_BASE_URL || !url.startsWith(STATIC_BASE_URL)) return false;
-  if (WAKE_URL && url.startsWith(WAKE_URL)) return false;
   if (HEALTH_URL && url.startsWith(HEALTH_URL)) return false;
   return true;
 }
@@ -120,18 +113,6 @@ async function ensureBackendAwake(opts?: {
     }, 1000);
 
     try {
-      if (WAKE_URL) {
-        try {
-          await doFetch(WAKE_URL, {
-            method: "POST",
-            headers: WAKE_KEY ? { "X-Wake-Key": WAKE_KEY } : undefined,
-          });
-          logger.info("Wake requested");
-        } catch (e) {
-          logger.warn("Wake request failed (continuing to poll)", e);
-        }
-      }
-
       const deadline = Date.now() + WAKE_MAX_WAIT_MS;
       while (Date.now() < deadline) {
         try {
