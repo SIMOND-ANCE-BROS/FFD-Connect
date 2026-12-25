@@ -15,20 +15,11 @@ adb logcat -c
 ACT=$(adb install "$GITHUB_WORKSPACE/app.apk" > /dev/null; adb shell cmd package resolve-activity --brief "$APP" | tail -1 | cut -d/ -f2)
 echo "activity $ACT, Android $(adb shell getprop ro.build.version.release)"
 adb logcat -G 16M
-for v in asked granted restart; do
-  fresh
-  if [ "$v" = granted ]; then
-    adb shell am force-stop "$APP"; adb shell pm clear "$APP" > /dev/null
-    adb shell pm grant "$APP" android.permission.POST_NOTIFICATIONS
-    for g in FINE COARSE; do adb shell pm grant "$APP" android.permission.ACCESS_${g}_LOCATION; done
-    start
-  fi
-  flow a3-login -e V=$v
-  if [ "$v" = restart ]; then adb shell am force-stop "$APP"; for g in FINE COARSE; do adb shell pm grant "$APP" android.permission.ACCESS_${g}_LOCATION; done; start; fi
-  adb logcat -c
-  flow a3-scanner -e V=$v
-  adb logcat -d > "$OUT/logcat-$v.log"
-  adb shell dumpsys package "$APP" | grep -A1 "permission.CAMERA: " | tee "camera-$v.log"
-  adb shell run-as "$APP" ls shared_prefs 2>&1 | tail -3
-  adb shell dumpsys activity activities | grep -iE "GrantPerm|topResumed" | tee -a "camera-$v.log"
-done
+first() { # name, notifications answer, location answer
+  fresh; adb logcat -c
+  flow a6-first -e "V=$1" -e "ANSWER=$2" -e "ANSWER2=$3"
+  adb logcat -d > "$OUT/logcat-$1.log"
+  adb shell dumpsys package "$APP" | grep -E "permission.(CAMERA|POST_NOTIFICATIONS|ACCESS_FINE_LOCATION): " | tee "camera-$1.log"
+}
+first accept "Allow" "While using the app"
+first refuse "Don.t allow" "Don.t allow"

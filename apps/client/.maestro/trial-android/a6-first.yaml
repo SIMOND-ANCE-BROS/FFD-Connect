@@ -1,0 +1,38 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 90000 }
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-email-input", VALUE: "staff.e2e@ffd.com" },
+    }
+- hideKeyboard
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- hideKeyboard
+- tapOn: { id: "login-submit-button", optional: true }
+- extendedWaitUntil: { visible: ".*send you notifications.*", timeout: 30000 }
+- takeScreenshot: "${V}-1-notifications"
+- tapOn: "${ANSWER}"
+- runFlow:
+    when: { visible: { id: "cgu-accept-button" } }
+    commands:
+      - tapOn: { id: "cgu-accept-button" }
+- extendedWaitUntil:
+    { visible: ".*device.s location.*", timeout: 30000, optional: true }
+- takeScreenshot: "${V}-2-location"
+- tapOn: { text: "${ANSWER2}", optional: true }
+- extendedWaitUntil:
+    { visible: { id: "cgu-accept-button" }, timeout: 8000, optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
+- tapOn: { text: "J'ai compris.*", optional: true }
+- extendedWaitUntil: { visible: { id: "tab-scanner" }, timeout: 30000 }
+- tapOn: { id: "tab-scanner" }
+- extendedWaitUntil: { visible: ".*take pictures.*", timeout: 20000 }
+- takeScreenshot: "${V}-3-camera"
+- tapOn: "While using the app"
+- extendedWaitUntil: { visible: "zzz", timeout: 6000, optional: true }
+- takeScreenshot: "${V}-4-scanner"
