@@ -1,4 +1,4 @@
-import { Controller, INestApplication, Post } from "@nestjs/common";
+import { Controller, INestApplication, Logger, Post } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import * as Sentry from "@sentry/nestjs";
 import type { PinoLogger } from "nestjs-pino";
@@ -29,6 +29,7 @@ describe("corsOriginCheck", () => {
       controllers: [ProbeController],
     }).compile();
     app = module.createNestApplication();
+    app.setGlobalPrefix("api/v1");
     app.enableCors({ origin: corsOriginCheck([ALLOWED]), credentials: true });
     const logger = { warn: jest.fn(), error: jest.fn() };
     app.useGlobalFilters(
@@ -40,7 +41,7 @@ describe("corsOriginCheck", () => {
   afterAll(() => app.close());
   beforeEach(() => jest.clearAllMocks());
 
-  it.each(["/probe", "/"])(
+  it.each(["/api/v1/probe", "/"])(
     "refuses an unknown origin on %s with a 403, unreported",
     async (path) => {
       const response = await request(app.getHttpServer())
@@ -56,7 +57,7 @@ describe("corsOriginCheck", () => {
 
   it("refuses the preflight of an unknown origin", async () => {
     const response = await request(app.getHttpServer())
-      .options("/probe")
+      .options("/api/v1/probe")
       .set("Origin", "https://evil.example.test")
       .set("Access-Control-Request-Method", "POST");
 
@@ -64,9 +65,22 @@ describe("corsOriginCheck", () => {
     expect(response.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
+  it("logs the refused origin, bounded", async () => {
+    const warn = jest.spyOn(Logger.prototype, "warn").mockReturnValue();
+
+    await request(app.getHttpServer())
+      .post("/api/v1/probe")
+      .set("Origin", `https://${"a".repeat(500)}.test`);
+
+    const line = String(warn.mock.calls[0]?.[0]);
+    expect(line).toContain("https://aaa");
+    expect(line.length).toBeLessThan(130);
+    warn.mockRestore();
+  });
+
   it("lets an allowed origin through", async () => {
     const response = await request(app.getHttpServer())
-      .post("/probe")
+      .post("/api/v1/probe")
       .set("Origin", ALLOWED);
 
     expect(response.status).toBe(201);
@@ -74,6 +88,6 @@ describe("corsOriginCheck", () => {
   });
 
   it("lets a request without an origin through", async () => {
-    await request(app.getHttpServer()).post("/probe").expect(201);
+    await request(app.getHttpServer()).post("/api/v1/probe").expect(201);
   });
 });

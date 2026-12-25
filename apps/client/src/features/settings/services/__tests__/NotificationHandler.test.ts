@@ -259,6 +259,7 @@ describe("NotificationHandler", () => {
     ["java.io.IOException: AUTHENTICATION_FAILED", 1],
   ])("getToken failing with %s creates %i error event", async (msg, events) => {
     const capture = jest.spyOn(Sentry, "captureException");
+    const breadcrumb = jest.spyOn(Sentry, "addBreadcrumb");
     const instance = mockMessaging();
     mockMessaging.mockReturnValue(instance);
     instance.getToken.mockRejectedValue(new Error(msg));
@@ -266,6 +267,8 @@ describe("NotificationHandler", () => {
     await expect(notificationHandler.getToken()).resolves.toBeUndefined();
 
     expect(capture).toHaveBeenCalledTimes(events);
+    // Never swallowed: the device limit leaves a breadcrumb.
+    expect(breadcrumb).toHaveBeenCalledTimes(1 - events);
   });
 
   it.each([
