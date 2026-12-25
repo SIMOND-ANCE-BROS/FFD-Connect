@@ -57,4 +57,17 @@ describe("DialogKeyboardView (#1330)", () => {
       "box-none",
     );
   });
+
+  it("keeps a bottom sheet full width, at the bottom", async () => {
+    const { getByTestId } = await render(
+      <DialogKeyboardView placement="bottom">
+        <Text>sheet</Text>
+      </DialogKeyboardView>,
+    );
+    const style = StyleSheet.flatten(
+      getByTestId("dialog-keyboard-view").props.style,
+    );
+    expect(style.justifyContent).toBe("flex-end");
+    expect(style.alignItems).toBeUndefined();
+  });
 });
