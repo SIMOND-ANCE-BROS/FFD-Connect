@@ -451,6 +451,41 @@ describe("Admin (integration, real DB)", () => {
     return club;
   };
 
+  it("links to a new or renamed club the competitions waiting under its name (#625)", async () => {
+    const admin = await create({ role: UserRole.ADMIN });
+    const names = [`Club Futur ${randomUUID()}`, `Club Cible ${randomUUID()}`];
+    const [first, second, other] = await Promise.all(
+      [names[0].toUpperCase(), names[1], `${names[0]} bis`].map((organizer) =>
+        prisma.competition.create({
+          data: {
+            title: "Compétition inventée",
+            date: new Date(),
+            location: "Ville inventée",
+            organizer,
+          },
+        }),
+      ),
+    );
+    const linkOf = async (id: string) =>
+      (await prisma.competition.findUniqueOrThrow({ where: { id } }))
+        .organizerClubId;
+    try {
+      const created = await clubs.create(admin.id, { name: names[0] });
+      createdClubIds.push(created.id);
+      expect(await linkOf(first.id)).toBe(created.id);
+      expect(await linkOf(second.id)).toBeNull();
+      expect(await linkOf(other.id)).toBeNull();
+
+      const renamed = await newClub();
+      await clubs.update(admin.id, renamed.id, { name: names[1] });
+      expect(await linkOf(second.id)).toBe(renamed.id);
+    } finally {
+      await prisma.competition.deleteMany({
+        where: { id: { in: [first.id, second.id, other.id] } },
+      });
+    }
+  });
+
   it("creates a club with its audit row, and a duplicate name in another case is a 409", async () => {
     const admin = await create({ role: UserRole.ADMIN });
     const name = `Club Neuf ${randomUUID()}`;

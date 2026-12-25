@@ -91,6 +91,23 @@ export async function resolveOrganizerClubId(
   return findClubIdByName(db, competition.organizer);
 }
 
+/**
+ * Links to `club` the unlinked competitions whose label is its name (#625).
+ * Call it in the transaction that gives the club this name (creation or
+ * rename), once the name is known to be unique up to case: nothing else ever
+ * links a competition synchronised before its club existed. Grants nothing
+ * new, the label fallback already resolves these rows to the same club.
+ */
+export async function linkCompetitionsNamedAfterClub(
+  tx: Pick<Prisma.TransactionClient, "competition">,
+  club: { id: string; name: string },
+): Promise<void> {
+  await tx.competition.updateMany({
+    where: { organizerClubId: null, organizer: sameClubName(club.name) },
+    data: { organizerClubId: club.id },
+  });
+}
+
 /** Outcome of resolving a legacy club account (no `clubId`) by its name. */
 export type LegacyClubResolution = ClubNameMatch | { kind: "disabled" };
 
