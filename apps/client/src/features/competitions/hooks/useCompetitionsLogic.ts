@@ -1,3 +1,4 @@
+import type { DanceFamily } from "@ffd-connect/shared";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -50,7 +51,7 @@ export type CompetitionDatePeriod =
   | "SIX_MONTHS";
 
 /** Style de danse d'une épreuve (filtre). */
-export type CompetitionStyle = "Latin" | "Standard";
+export type CompetitionStyle = DanceFamily;
 /** Discipline d'une épreuve (filtre) : couple, solo, ou solo team. */
 export type CompetitionDiscipline = "COUPLE" | "SOLO" | "SOLO_TEAM";
 

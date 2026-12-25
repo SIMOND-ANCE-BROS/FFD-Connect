@@ -1,3 +1,4 @@
+import { DANCE_FAMILIES } from "@ffd-connect/shared";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -8,8 +9,6 @@ export type DanceOrder = Record<Category, readonly string[]>;
 
 /** Official (FFD / WDSF) order: the default when nothing is saved. */
 export const OFFICIAL_DANCE_ORDER: DanceOrder = DANCES;
-
-const CATEGORIES: readonly Category[] = ["Standard", "Latin"];
 
 /**
  * Turns any saved list into a full permutation of the category's dances:
@@ -51,7 +50,7 @@ export const isOfficialOrder = (
   order: DanceOrder,
   category?: Category,
 ): boolean =>
-  (category ? [category] : CATEGORIES).every((c) => {
+  (category ? [category] : DANCE_FAMILIES).every((c) => {
     const resolved = resolveCategoryOrder(c, order[c]);
     return resolved.every((d, i) => d === DANCES[c][i]);
   });
