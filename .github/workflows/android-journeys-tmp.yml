@@ -92,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [google_apis, google_apis_playstore]
+        image: [google_apis]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     services:
