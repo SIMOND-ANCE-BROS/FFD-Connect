@@ -19,7 +19,10 @@ import {
   legacyCompetitionLevelMirror,
   mirrorLegacyCompetitionLevel,
 } from "../common/competition-level";
-import { linkCompetitionsNamedAfterClub } from "../competitions/competition-organizer";
+import {
+  linkCompetitionsNamedAfterClub,
+  linkUsersNamedAfterClub,
+} from "../competitions/competition-organizer";
 import {
   syncUserDisciplines,
   touchesDisciplineFields,
@@ -275,6 +278,7 @@ export class AdminUserAccountsService {
       select: adminClubOptionSelect,
     });
     await linkCompetitionsNamedAfterClub(tx, created);
+    await linkUsersNamedAfterClub(tx, created.name);
     return created;
   }
 

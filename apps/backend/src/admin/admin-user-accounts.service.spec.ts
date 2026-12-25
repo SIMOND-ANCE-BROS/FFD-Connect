@@ -57,6 +57,7 @@ describe("AdminUserAccountsService", () => {
     prisma.$queryRaw.mockResolvedValue([] as never);
     prisma.club.findUnique.mockResolvedValue(null);
     prisma.club.findFirst.mockResolvedValue(null);
+    prisma.club.findMany.mockResolvedValue([{ id: "c-new" }] as never);
     prisma.club.create.mockResolvedValue({
       id: "c-new",
       name: "Club Neuf",
