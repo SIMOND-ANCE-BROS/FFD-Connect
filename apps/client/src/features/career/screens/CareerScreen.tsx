@@ -40,7 +40,7 @@ import type {
   CareerSearchMember,
 } from "../../../services/BackendService";
 import { BackendService } from "../../../services/BackendService";
-import { getPodiumStyle } from "../../../utils/podium";
+import { getPodiumStyle, rankLabel } from "../../../utils/podium";
 import {
   registrationStatusColor,
   registrationStatusLabel,
@@ -71,8 +71,6 @@ function formatDate(iso: string): string {
 }
 
 /** French ordinal: « 1er », then « 2e », « 3e »… */
-const rankLabel = (rank: number): string => (rank === 1 ? "1er" : `${rank}e`);
-
 const SEARCH_DEBOUNCE_MS = 350;
 
 export const CareerScreen = ({ navigation }: Props) => {

@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppText } from "../../../../components/AppText";
 import { AppTheme } from "../../../../context/ThemeContext";
+import type { A11yFocusTarget } from "../../../../utils/a11yFocus";
 import type { LayoutItem } from "../../hooks/useClubCompetitionEditorLogic";
 import { announce } from "../../../../utils/announce";
 import { styles } from "./layout-canvas.styles";
@@ -37,6 +38,8 @@ interface DraggableLayoutItemProps {
   zoomScale: number;
   onPositionChange: (id: string, x: number, y: number) => void;
   onBlockPress: (item: LayoutItem) => void;
+  /** Lets the canvas give the screen reader focus back to this block. */
+  registerRef?: (id: string, node: A11yFocusTarget | null) => void;
   onQuickEdit: (item: LayoutItem) => void;
 }
 
@@ -49,6 +52,7 @@ export function DraggableLayoutItem({
   zoomScale,
   onPositionChange,
   onBlockPress,
+  registerRef,
   onQuickEdit,
 }: DraggableLayoutItemProps) {
   const translateX = useSharedValue(0);
@@ -62,6 +66,10 @@ export function DraggableLayoutItem({
     [item, onPositionChange],
   );
 
+  const setRef = useCallback(
+    (node: A11yFocusTarget | null) => registerRef?.(item.id, node),
+    [registerRef, item.id],
+  );
   const firePress = useCallback(() => onBlockPress(item), [onBlockPress, item]);
   const fireQuickEdit = useCallback(
     () => onQuickEdit(item),
@@ -254,6 +262,7 @@ export function DraggableLayoutItem({
   return (
     <GestureDetector gesture={gestures}>
       <Animated.View
+        ref={setRef}
         style={[styles.draggableItem, itemDynamicStyle, animatedStyle]}
         testID={`layout-item-${item.id}`}
         accessible

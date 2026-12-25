@@ -73,7 +73,12 @@ export const CompetitionProgramSection = ({
 
   return (
     <View style={[styles.card, { backgroundColor: theme.surface }]}>
-      <AppText variant="h3" weight="bold" style={styles.heading}>
+      <AppText
+        variant="h3"
+        weight="bold"
+        style={styles.heading}
+        accessibilityRole="header"
+      >
         Programme des épreuves
       </AppText>
 

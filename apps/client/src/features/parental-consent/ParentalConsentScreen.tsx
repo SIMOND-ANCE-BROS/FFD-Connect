@@ -121,6 +121,7 @@ export const ParentalConsentScreen = ({
                   color={theme.text}
                   style={styles.flex}
                   testID="parental-consent-title"
+                  accessibilityRole="header"
                 >
                   {consentCopy(consent).title}
                 </AppText>
