@@ -25,12 +25,11 @@ const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const APP_CONFIG = 'apps/client/app.config.js';
 const JSON_VERSION = /("version": ")[^"]+(")/;
 
-/** Tous les endroits qui portent la version, les mêmes que release-please. */
+/** Tous les endroits qui portent la version. */
 const FILES = [
   [APP_CONFIG, /(version: ")[^"]+(", \/\/ x-release-please-version)/],
   ['apps/client/package.json', JSON_VERSION],
   ['package.json', JSON_VERSION],
-  ['.release-please-manifest.json', /("\.": ")[^"]+(")/],
 ];
 
 export function nextVersion(current, change) {

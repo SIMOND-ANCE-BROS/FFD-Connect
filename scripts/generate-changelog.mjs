@@ -2,8 +2,7 @@
 /**
  * Génère un changelog orienté BETA TESTEURS à partir des commits conventionnels.
  *
- * Source de vérité = les messages de commit (`feat:`, `fix:`, `perf:`, ...),
- * les mêmes que release-please consomme pour la CHANGELOG.md / Release de prod.
+ * Source de vérité = les messages de commit (`feat:`, `fix:`, `perf:`, ...).
  * On ne garde ici que les types UTILES aux testeurs (pas le bruit chore/test/ci).
  *
  * Usage :
