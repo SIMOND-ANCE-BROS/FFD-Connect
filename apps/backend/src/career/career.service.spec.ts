@@ -14,6 +14,7 @@ const mockCareerQueryService = {
   getPartnershipsForUser: jest.fn(),
   getRegistrationsWithCompetition: jest.fn(),
   getResultsForUser: jest.fn(),
+  getSelectionPath: jest.fn(),
 };
 
 describe("CareerService", () => {
@@ -240,6 +241,37 @@ describe("CareerService", () => {
       expect(result).toHaveProperty("partnerships");
       expect(result).toHaveProperty("registrations");
       expect(result).toHaveProperty("results");
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // getOwnCareer (#6)
+  // ---------------------------------------------------------------------------
+  describe("selection path", () => {
+    beforeEach(() => {
+      mockCareerQueryService.getPartnershipsForUser.mockResolvedValue([]);
+      mockCareerQueryService.getRegistrationsWithCompetition.mockResolvedValue(
+        [],
+      );
+      mockCareerQueryService.getResultsForUser.mockResolvedValue([]);
+      mockCareerQueryService.getSelectionPath.mockResolvedValue({
+        season: "2026-2027",
+        rulesYear: 2025,
+        tracks: [],
+      });
+    });
+
+    it("is part of the dancer's own career", async () => {
+      const career = await service.getOwnCareer("u1");
+      expect(career.selection.season).toBe("2026-2027");
+      expect(career.results).toEqual([]);
+    });
+
+    it("is never part of another dancer's career", async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: "u1" } as never);
+      const career = await service.getCareerForUser("u1");
+      expect(career).not.toHaveProperty("selection");
+      expect(mockCareerQueryService.getSelectionPath).not.toHaveBeenCalled();
     });
   });
 

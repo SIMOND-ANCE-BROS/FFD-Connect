@@ -22,6 +22,7 @@ import {
   CareerResponse,
   CareerSearchMember,
   CareerService,
+  OwnCareerResponse,
 } from "./career.service";
 import {
   StoreReviewOwnData,
@@ -45,7 +46,7 @@ export class CareerController {
   @ApiOperation({
     summary: "Ma carrière",
     description:
-      "Retourne les partenariats, inscriptions aux compétitions et résultats du licencié connecté.",
+      "Retourne les partenariats, inscriptions aux compétitions et résultats du licencié connecté, et son parcours vers le championnat de France (jamais montré aux autres).",
   })
   @ApiResponse({
     status: 200,
@@ -108,6 +109,49 @@ export class CareerController {
             },
           },
         },
+        selection: {
+          type: "object",
+          properties: {
+            season: { type: "string", example: "2026-2027" },
+            rulesYear: { type: "number", example: 2025 },
+            tracks: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  discipline: { type: "string", enum: ["Latin", "Standard"] },
+                  ageGroup: { type: "string" },
+                  regional: {
+                    type: "string",
+                    enum: ["PLAYED", "REGISTERED", "NONE"],
+                  },
+                  cups: {
+                    type: "object",
+                    nullable: true,
+                    properties: {
+                      counted: { type: "number" },
+                      latest: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            id: { type: "string" },
+                            title: { type: "string" },
+                            date: { type: "string", format: "date-time" },
+                            step: {
+                              type: "string",
+                              enum: ["PLAYED", "REGISTERED", "NONE"],
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         results: {
           type: "array",
           items: {
@@ -143,8 +187,8 @@ export class CareerController {
     status: 401,
     description: "Non autorisé",
   })
-  getMyCareer(@Request() req: RequestWithUser): Promise<CareerResponse> {
-    return this.careerService.getMyCareer(req.user.userId);
+  getMyCareer(@Request() req: RequestWithUser): Promise<OwnCareerResponse> {
+    return this.careerService.getOwnCareer(req.user.userId);
   }
 
   @StoreReviewRead(simulatedEmptyList)

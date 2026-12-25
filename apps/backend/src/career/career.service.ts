@@ -4,7 +4,13 @@ import { withActiveRole } from "../auth/roles";
 import { PrismaService } from "../prisma/prisma.service";
 import { CareerQueryService } from "./career-query.service";
 
-export type { CareerResponse, CareerSearchMember } from "./career.types";
+import type { OwnCareerResponse } from "./career.types";
+
+export type {
+  CareerResponse,
+  CareerSearchMember,
+  OwnCareerResponse,
+} from "./career.types";
 
 @Injectable()
 export class CareerService {
@@ -79,5 +85,17 @@ export class CareerService {
     ]);
 
     return { partnerships, registrations, results };
+  }
+
+  /**
+   * Sa propre carrière, avec le parcours vers le championnat de France (#6).
+   * Ce parcours n'est jamais ajouté à la carrière d'un autre licencié.
+   */
+  async getOwnCareer(userId: string): Promise<OwnCareerResponse> {
+    const [career, selection] = await Promise.all([
+      this.getMyCareer(userId),
+      this.careerQueryService.getSelectionPath(userId),
+    ]);
+    return { ...career, selection };
   }
 }
