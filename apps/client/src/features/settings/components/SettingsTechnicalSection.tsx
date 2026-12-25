@@ -2,7 +2,7 @@ import { ChevronRight, Info, MessageSquare } from "lucide-react-native";
 import React, { type RefObject } from "react";
 import { TouchableOpacity, View, type ViewInstance } from "react-native";
 import { AppText } from "../../../components/AppText";
-import { APP_VERSION_LABEL } from "../../../config";
+import { getAppIdentity } from "../../../utils/appIdentity";
 import { AppTheme } from "../../../context/ThemeContext";
 import { styles } from "./settings.styles";
 
@@ -89,7 +89,7 @@ export const SettingsTechnicalSection: React.FC<
         variant="caption"
         style={[styles.versionText, { color: theme.textSecondary }]}
       >
-        FFD Connect {APP_VERSION_LABEL}
+        FFD Connect {getAppIdentity().running}
       </AppText>
     </View>
   </>
