@@ -1,0 +1,132 @@
+name: Staging load test
+
+# One k6 campaign against STAGING (#488), never production. Manual only, and
+# only with Gabin's explicit approval: testers may see a slow app meanwhile.
+# Creates fictitious accounts with a password drawn for the run, measures, then
+# deletes them whatever happens. About 25 minutes; the runner is free on a
+# public repository, the replicas cost less than 1 EUR.
+# Runbook: docs/exploitation/tests-de-charge.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      purge_only:
+        description: 'Only delete leftover load-test data'
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Shared with the other user of the migration job.
+concurrency:
+  group: staging-data-script
+  cancel-in-progress: false
+
+jobs:
+  load:
+    name: ${{ inputs.purge_only && 'Purge' || 'Campaign' }}
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CONTAINER_APP: backend-staging
+      MIGRATE_JOB: backend-migrate-staging
+      RESOURCE_GROUP: ${{ secrets.STAGING_RESOURCE_GROUP }}
+      BASE_URL: https://api-staging.ffd.gabin-simond.fr
+      K6_ALLOW_STAGING: 'yes'
+      # 60 sessions: every signed-in request is limited per account.
+      LOAD_LICENSEE_COUNT: '60'
+      LOAD_SCANNER_COUNT: '10'
+      SESSIONS: '60'
+      # grafana/k6 2.3.0
+      K6_IMAGE: grafana/k6@sha256:2dd4756ec6e14e62778916e1eb850108e4b499304c02df56760fa0bdb0fba0b8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Bundle the data script
+        working-directory: apps/backend
+        run: |
+          pnpm exec esbuild test/load/seed-load-test.ts --bundle --platform=node \
+            --target=node22 --minify --packages=external --outfile="$RUNNER_TEMP/load-data.js"
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "LOAD_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Azure login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Create the fictitious data
+        id: seed
+        if: ${{ !inputs.purge_only }}
+        run: .github/scripts/staging-load-data.sh "$RUNNER_TEMP/load-data.js" seed
+
+      - name: Campaign
+        if: ${{ !inputs.purge_only }}
+        run: |
+          set -uo pipefail
+          replicas="$RUNNER_TEMP/replicas.txt"
+          ( while :; do
+              n=$(az containerapp replica list -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+                --query 'length(@)' -o tsv 2>/dev/null || echo '?')
+              echo "$(date -u +%H:%M:%S) $n" >> "$replicas"
+              sleep 10
+            done ) &
+          sampler=$!
+
+          failed=0
+          k6() {
+            echo "::group::$1 ($(date -u +%H:%M:%S))"
+            docker run --rm -v "$PWD/apps/backend/test/load:/load:ro" \
+              -e BASE_URL -e K6_ALLOW_STAGING -e LOAD_PASSWORD -e SESSIONS \
+              -e LOAD_LICENSEE_COUNT -e LOAD_SCANNER_COUNT \
+              "$K6_IMAGE" run --quiet "${@:2}" "/load/$1" || failed=1
+            echo '::endgroup::'
+          }
+          k6 wake.js
+          k6 app-launch.js -e PEAK_RATE=10 -e RAMP=30s -e HOLD=90s
+          k6 checkin-burst.js -e PEAK_RATE=20 -e HOLD=60s
+          k6 library.js -e VUS=50 -e RAMP=20s -e HOLD=60s
+          k6 app-launch.js -e PEAK_RATE=25 -e RAMP=30s -e HOLD=60s
+
+          kill "$sampler"
+          echo 'Replicas over time:'
+          awk '$2 != last { print; last = $2 }' "$replicas"
+          exit "$failed"
+
+      - name: Azure metrics
+        if: ${{ always() && steps.seed.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          app=$(az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" --query id -o tsv)
+          db=$(az resource list -g "$RESOURCE_GROUP" \
+            --resource-type Microsoft.DBforPostgreSQL/flexibleServers --query '[0].id' -o tsv)
+          show() {
+            echo "$2"
+            az monitor metrics list --resource "$1" --metric "$2" --aggregation Maximum \
+              --offset 40m --interval PT1M \
+              --query 'value[0].timeseries[0].data[].[timeStamp, maximum]' -o tsv 2>/dev/null \
+              || echo '  unavailable'
+          }
+          show "$app" Replicas
+          show "$app" UsageNanoCores
+          show "$app" WorkingSetBytes
+          show "$db" active_connections
+          show "$db" cpu_percent
+
+      - name: Delete the fictitious data
+        if: ${{ always() && (inputs.purge_only || steps.seed.outcome != 'skipped') }}
+        run: .github/scripts/staging-load-data.sh "$RUNNER_TEMP/load-data.js" purge

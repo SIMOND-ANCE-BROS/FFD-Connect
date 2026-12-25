@@ -99,7 +99,7 @@ export function waitForBackend(maxSeconds) {
 
 /**
  * POST /auth/login. Returns `{ access, refresh, userId }` or null. Login is
- * limited to 5/min per client IP: pass a distinct X-Forwarded-For per account
+ * limited to 20/min per client IP: pass a distinct X-Forwarded-For per account
  * in setup() when SPOOF_IPS is on.
  */
 export function login(email, extraHeaders) {
@@ -138,13 +138,13 @@ export function refresh(session) {
   };
 }
 
-/** Spacing of setup() logins sharing one real IP: 5 logins/min per IP. */
-const SHARED_IP_LOGIN_SPACING_S = 13;
+/** Spacing of setup() logins sharing one real IP: 20 logins/min per IP. */
+const SHARED_IP_LOGIN_SPACING_S = 3.5;
 
 /**
  * Logs in a list of accounts from setup(): one fake IP per account when
  * SPOOF_IPS is on; otherwise (staging, SHARED_IP) every login comes from the
- * runner's own IP, so they are spaced to stay under 5 logins/min.
+ * runner's own IP, so they are spaced to stay under 20 logins/min.
  */
 export function loginAll(emails, slotOffset) {
   const sessions = [];
