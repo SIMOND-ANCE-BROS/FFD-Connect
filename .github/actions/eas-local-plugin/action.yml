@@ -1,0 +1,49 @@
+name: EAS local build plugin (locked)
+description: >-
+  Install the plugin that `eas build --local` runs from this directory's
+  package-lock.json, and point eas-cli at it (EAS_LOCAL_BUILD_PLUGIN_PATH).
+  Without it eas-cli runs `npx eas-cli-local-build-plugin@<version>`, whose
+  transitive dependencies are resolved at run time, unlocked, in a job that
+  holds the signing credentials (#511). Call it after expo/expo-github-action
+  and BEFORE the build: it fails without consuming a remote build number.
+
+# No nested local action here: promote-beta calls this one from
+# ./.workflow-actions/ (#532). Bash 3.2 compatible (/bin/bash on macOS).
+
+runs:
+  using: composite
+  steps:
+    - name: Install the locked local build plugin
+      shell: bash
+      env:
+        SOURCE: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        # Outside the workspace: `eas build` must see a clean tree, and the
+        # repository's own npm/pnpm settings must not apply.
+        DIR="$RUNNER_TEMP/eas-local-plugin"
+        rm -rf "$DIR"
+        mkdir -p "$DIR"
+        cp "$SOURCE/package.json" "$SOURCE/package-lock.json" "$DIR/"
+        cd "$DIR"
+        # npm ci checks every tarball against the lockfile's integrity hash.
+        # No install scripts: node-pty ships its prebuilt binaries, and
+        # dtrace-provider is optional.
+        npm ci --ignore-scripts --no-audit --no-fund
+
+        # eas-cli and the plugin speak a private protocol: same version as
+        # eas-cli's own @expo/eas-build-job, the one npx would have fetched.
+        PINNED=$(node -p 'require("./node_modules/eas-cli-local-build-plugin/package.json").version')
+        EXPECTED=$(EAS_BIN=$(command -v eas) node -p '
+          const { realpathSync } = require("node:fs");
+          const { createRequire } = require("node:module");
+          createRequire(realpathSync(process.env.EAS_BIN))("@expo/eas-build-job/package.json").version
+        ' 2> /dev/null || true)
+        if [ -z "$EXPECTED" ]; then
+          echo "::warning::version attendue du plugin de build local illisible dans eas-cli : contrôle non fait (plugin $PINNED)"
+        elif [ "$PINNED" != "$EXPECTED" ]; then
+          echo "::error::plugin de build local $PINNED, mais eas-cli attend $EXPECTED : mettre à jour .github/actions/eas-local-plugin (docs/exploitation/ci-cd.md, « Version d'eas-cli »)"
+          exit 1
+        fi
+        echo "EAS_LOCAL_BUILD_PLUGIN_PATH=$DIR/node_modules/.bin/eas-cli-local-build-plugin" >> "$GITHUB_ENV"
+        echo "Local build plugin $PINNED installed from the lockfile."
