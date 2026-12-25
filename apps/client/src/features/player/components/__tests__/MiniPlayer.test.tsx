@@ -1,5 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
+import { Platform } from "react-native";
 import { MiniPlayer } from "../MiniPlayer";
 
 const mockTogglePlayback = jest.fn().mockResolvedValue(undefined);
@@ -158,5 +159,33 @@ describe("MiniPlayer", () => {
       <MiniPlayer currentRouteName="Login" />,
     );
     expect(queryByText("Track Title")).toBeNull();
+  });
+
+  describe("over a modal screen (#1315)", () => {
+    const os = Platform.OS;
+    afterEach(() => {
+      Platform.OS = os;
+    });
+
+    it.each(["AudioPlayer", "Scanner"])(
+      "gives way to %s on Android, and comes back",
+      async (route) => {
+        Platform.OS = "android";
+        const { queryByText, rerender } = await render(
+          <MiniPlayer currentRouteName={route} />,
+        );
+        expect(queryByText("Track Title")).toBeNull();
+        await rerender(<MiniPlayer currentRouteName="Home" />);
+        expect(queryByText("Track Title")).toBeTruthy();
+      },
+    );
+
+    it("stays in place on iOS, where the modal covers it", async () => {
+      Platform.OS = "ios";
+      const { queryByText } = await render(
+        <MiniPlayer currentRouteName="AudioPlayer" />,
+      );
+      expect(queryByText("Track Title")).toBeTruthy();
+    });
   });
 });
