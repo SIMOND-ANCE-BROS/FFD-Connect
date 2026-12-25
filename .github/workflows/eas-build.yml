@@ -1086,6 +1086,19 @@ jobs:
           fi
           echo "Aucun tag beta $PLATFORM sur ${HEAD_SHA:0:7} : build autorisé."
 
+      # Une version = une bêta (docs/exploitation/numeros-de-version.md) : un
+      # build ou une OTA ne reprend pas un numéro déjà livré depuis un autre
+      # commit. Script du commit du WORKFLOW, comme le générateur de notes :
+      # une correction rapide part d'un staging qui peut être plus ancien.
+      - name: Refuse a version already shipped to the beta
+        if: inputs.action == 'build' || inputs.action == 'ota'
+        run: |
+          set -euo pipefail
+          git cat-file -e "$GITHUB_SHA^{commit}" 2> /dev/null \
+            || git fetch --quiet --no-tags --depth=1 origin "$GITHUB_SHA"
+          git show "$GITHUB_SHA:scripts/bump-version.mjs" > "$RUNNER_TEMP/bump-version.mjs"
+          node "$RUNNER_TEMP/bump-version.mjs" --check
+
       # Build iOS sur runner : Xcode ÉPINGLÉ, pour qu'un changement du Xcode par
       # défaut de l'image ne change pas le binaire en silence. 27.x apporte le
       # SDK iOS 27, exigé par App Store Connect à partir d'avril 2027 (#1178).
