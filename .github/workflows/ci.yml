@@ -635,6 +635,10 @@ jobs:
       - name: Test data script report (no log text in public logs)
         run: sh .github/scripts/data-script-report.test.sh
 
+      # release.yml only runs on master: check its tagging rules here (#1324).
+      - name: Test release tag script
+        run: bash .github/scripts/release-tag.test.sh
+
       # An exhausted Expo quota must not look like a failed upload (#1242), and
       # the build id must stay out of the public logs (#511). Stub `eas`.
       - name: Test EAS upload script

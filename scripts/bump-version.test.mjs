@@ -13,12 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { nextVersion } from './bump-version.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./bump-version.mjs', import.meta.url));
-const FILES = [
-  'apps/client/app.config.js',
-  'apps/client/package.json',
-  'package.json',
-  '.release-please-manifest.json',
-];
+const FILES = ['apps/client/app.config.js', 'apps/client/package.json', 'package.json'];
 
 function repo(t, version) {
   const cwd = mkdtempSync(join(tmpdir(), 'bump-version-'));
@@ -29,13 +24,20 @@ function repo(t, version) {
     `module.exports = {\n  version: "${version}", // x-release-please-version\n};\n`,
     pkg,
     pkg,
-    `{\n  ".": "${version}"\n}\n`,
   ];
   FILES.forEach((file, i) => writeFileSync(join(cwd, file), contents[i]));
   const git = (...args) =>
     execFileSync(
       'git',
-      ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
+      [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      ],
       { cwd, encoding: 'utf8' },
     );
   git('init', '-q');

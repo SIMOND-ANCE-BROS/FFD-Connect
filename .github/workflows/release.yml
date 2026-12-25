@@ -1,23 +1,34 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Release
 
+# Tague la version de l'app à chaque promotion sur master (#1324). La version
+# n'est jamais calculée ici : elle vient d'apps/client/app.config.js, que seul
+# `pnpm version:bump` modifie, sur develop.
 on:
   push:
     branches: [master]
 
 permissions:
   contents: write
-  pull-requests: write
+  pull-requests: read
+
+concurrency:
+  group: release
 
 jobs:
   release:
-    name: Release Please
+    name: Tag & release
     runs-on: ubuntu-24.04
     timeout-minutes: 5
 
     steps:
-      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v4
-        id: release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag vX.Y.Z & GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/scripts/release-tag.sh
