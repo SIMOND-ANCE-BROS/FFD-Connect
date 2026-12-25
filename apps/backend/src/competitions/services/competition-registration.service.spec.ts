@@ -11,6 +11,7 @@ import { ClubsHelloAssoService } from "../../clubs/clubs-helloasso.service";
 import { RegistrationNotificationService } from "./registration-notification.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import { createMockPrismaService } from "../__mocks__/types";
+import { FederationEntriesService } from "../federation-link/federation-entries.service";
 import { CompetitionCacheService } from "./competition-cache.service";
 import {
   CompetitionRegistrationService,
@@ -36,6 +37,11 @@ const mockNotificationService = {
   notifyOnConfirm: jest.fn().mockResolvedValue(undefined),
 };
 
+const mockFederationEntries = {
+  submit: jest.fn().mockResolvedValue(null),
+  isLinked: jest.fn().mockResolvedValue(false),
+};
+
 describe("CompetitionRegistrationService", () => {
   let service: CompetitionRegistrationService;
 
@@ -53,6 +59,7 @@ describe("CompetitionRegistrationService", () => {
           provide: RegistrationNotificationService,
           useValue: mockNotificationService,
         },
+        { provide: FederationEntriesService, useValue: mockFederationEntries },
       ],
     }).compile();
 
@@ -63,6 +70,66 @@ describe("CompetitionRegistrationService", () => {
     mockClubsService.getRegistrationModeForUser.mockResolvedValue(
       ClubRegistrationMode.CLUB_AND_MEMBERS_PENDING,
     );
+  });
+
+  describe("with a linked extranet (#1346)", () => {
+    const event = {
+      id: "e1",
+      competitionId: "c1",
+      competition: { title: "Comp", organizer: "Club" },
+      category: "Latin",
+      ageGroup: "Adult",
+    };
+
+    it("records the extranet's answer, not the club's mode", async () => {
+      mockPrismaService.event.findUnique.mockResolvedValue(event);
+      mockPrismaService.registration.findFirst.mockResolvedValue(null);
+      mockPrismaService.registration.create.mockResolvedValue({ id: "r1" });
+      mockFederationEntries.submit.mockResolvedValueOnce({
+        status: RegistrationStatus.CONFIRMED,
+        bibNumber: 11,
+      });
+      await service.register("e1", "u1", "Partner");
+      expect(mockFederationEntries.submit).toHaveBeenCalledWith("c1", {
+        eventId: "e1",
+        userId: "u1",
+        wanted: true,
+        partnerUserId: null,
+        partnerName: "Partner",
+      });
+      expect(mockPrismaService.registration.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          status: RegistrationStatus.CONFIRMED,
+          bibNumber: 11,
+        }),
+      });
+    });
+
+    it("records nothing when the extranet refuses", async () => {
+      mockPrismaService.event.findUnique.mockResolvedValue(event);
+      mockPrismaService.registration.findFirst.mockResolvedValue(null);
+      mockFederationEntries.submit.mockRejectedValueOnce(
+        new BadRequestException("Les inscriptions sont closes."),
+      );
+      await expect(service.register("e1", "u1", "Partner")).rejects.toThrow(
+        "Les inscriptions sont closes.",
+      );
+      expect(mockPrismaService.registration.create).not.toHaveBeenCalled();
+    });
+
+    it("keeps a registration the extranet refuses to withdraw", async () => {
+      mockPrismaService.registration.findFirst.mockResolvedValue({
+        id: "r1",
+        event,
+      });
+      mockFederationEntries.submit.mockRejectedValueOnce(
+        new BadRequestException("Trop tard."),
+      );
+      await expect(service.unregister("e1", "u1")).rejects.toThrow(
+        "Trop tard.",
+      );
+      expect(mockPrismaService.registration.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("register", () => {

@@ -522,6 +522,24 @@ export const registrationBibUserSelect = {
   partnerUserId: true,
 } as const;
 
+/** Compétition reliée à l'extranet d'essai (#1346) : identifiant, programme. */
+export const federationCompetitionSelect = {
+  id: true,
+  ffdId: true,
+  eventsDescription: true,
+} as const;
+
+/** Inscription rapprochée de celles de l'extranet d'essai (#1346). */
+export const federationRegistrationSelect = {
+  id: true,
+  eventId: true,
+  userId: true,
+  partnerUserId: true,
+  status: true,
+  bibNumber: true,
+  createdAt: true,
+} as const;
+
 /** « Résultats disponibles » (#652) : titre et réservation de l'envoi. */
 export const competitionResultsNotificationSelect = {
   id: true,

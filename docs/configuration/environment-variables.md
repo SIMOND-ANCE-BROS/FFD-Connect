@@ -78,6 +78,7 @@ Intégration avec l'API de la Fédération Française de Danse (compétitions).
 | `FFD_API_BASE_URL`   | —      | URL de base de l'API FFD.                 |
 | `FFD_API_PATH`       | —      | Chemin de l'endpoint (actions fédérales). |
 | `FFD_API_PASSWORD`   | —      | Extranet d'essai seulement (voir après).  |
+| `FFD_LINK_SECRET`    | —      | Extranet d'essai seulement (voir après).  |
 | `FFD_DANCE_FAMILIES` | —      | Familles de danses à récupérer.           |
 | `FFD_EVENT_CATEGORY` | —      | Catégorie d'événements à filtrer.         |
 | `FFD_ITEMS_PER_PAGE` | `100`  | Nombre d'éléments par page.               |
@@ -87,6 +88,22 @@ inventées, dossier `extranet/` du dépôt danceresults) au lieu de celui de la 
 dont l'API publique ne demande rien. Il part en `Authorization: Basic`, vers
 l'origine de `FFD_API_BASE_URL` seulement. À n'utiliser que sur une base de test :
 les compétitions inventées s'y mêleraient sinon aux vraies.
+
+`FFD_LINK_SECRET` (32 caractères au moins), avec `FFD_API_PASSWORD`, relie l'app à
+cet extranet (#1346) :
+
+- une inscription ou un retrait dans l'app part d'abord dans l'extranet, qui
+  décide ; son refus est affiché tel quel et rien n'est enregistré ;
+- l'extranet prévient par `POST /api/v1/federation/changes`, avec ce secret en
+  `Authorization: Bearer`. L'avis ne contient aucune donnée : l'app vient lire le
+  calendrier, les inscriptions ou les résultats. Rien n'est relevé à intervalle
+  régulier, le serveur dort donc quand personne ne s'en sert ;
+- seules les inscriptions des danseurs qui ont un compte sont recopiées.
+
+Sans ce secret, la route répond 404 et rien ne change. Le lien refuse toute adresse
+en `ffdanse.fr` : écrire chez la fédération demande son accord écrit. Ne jamais le
+poser sur la bêta ni en production. L'app construite pour l'essai porte
+`EXPO_PUBLIC_TRIAL_LINK=1`, qui adapte le message affiché sur les compétitions.
 
 ## Observabilité
 

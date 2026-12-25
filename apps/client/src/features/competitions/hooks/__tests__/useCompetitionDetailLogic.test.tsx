@@ -737,6 +737,28 @@ describe("useCompetitionDetailLogic", () => {
       });
     });
 
+    it("says why the server refuses a registration", async () => {
+      const refused = new AxiosError("Request failed", "ERR_BAD_REQUEST");
+      refused.response = {
+        status: 400,
+        data: { message: "Les inscriptions sont closes." },
+      } as AxiosError["response"];
+      mockRegisterForEvent.mockRejectedValueOnce(refused);
+      const { result } = await setup();
+
+      await act(async () => {
+        // eslint-disable-next-line @typescript-eslint/await-thenable
+        await result.current.actions.handleRegister(soloEvent());
+      });
+
+      await waitFor(() =>
+        expect(Alert.alert).toHaveBeenCalledWith(
+          "Erreur",
+          "Les inscriptions sont closes.",
+        ),
+      );
+    });
+
     it("queues on a network error instead of failing", async () => {
       mockRegisterForEvent.mockRejectedValueOnce(
         new AxiosError("Network Error", "ERR_NETWORK"),

@@ -16,7 +16,7 @@ import {
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { BetaNotice } from "../../../components/BetaNotice";
-import { BETA_NOTICES } from "../../../constants/betaNotices";
+import { COMPETITIONS_NOTICE } from "../../../constants/betaNotices";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { FluidSegmentedTab } from "../../../components/FluidSegmentedTab";
@@ -242,8 +242,8 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
           {/* Beta: informative only, not connected to the federation
               registrations yet. */}
           <BetaNotice
-            title={BETA_NOTICES.competitions.title}
-            message={BETA_NOTICES.competitions.message}
+            title={COMPETITIONS_NOTICE.title}
+            message={COMPETITIONS_NOTICE.message}
             style={styles.betaNotice}
             testID="competition-detail-beta-notice"
           />

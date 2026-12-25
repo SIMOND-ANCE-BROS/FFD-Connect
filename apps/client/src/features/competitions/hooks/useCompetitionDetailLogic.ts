@@ -44,6 +44,7 @@ import {
   submitRegistrationAction,
   type RegistrationAction,
   type SubmitOutcome,
+  refusalMessageOf,
 } from "../services/registrationQueue";
 
 const logger = createLogger("useCompetitionDetailLogic");
@@ -338,7 +339,10 @@ export const useCompetitionDetailLogic = (
         );
         return;
       }
-      Alert.alert("Erreur", ERROR_MESSAGES.REGISTRATION_FAILED);
+      Alert.alert(
+        "Erreur",
+        refusalMessageOf(err) ?? ERROR_MESSAGES.REGISTRATION_FAILED,
+      );
     },
     onSettled: (_data, _error, _variables, context) => {
       if (!isSameSession(context?.sessionGeneration)) return;
@@ -400,14 +404,17 @@ export const useCompetitionDetailLogic = (
       }
       return { previousRegistrations, sessionGeneration };
     },
-    onError: (_err, _variables, context) => {
+    onError: (err, _variables, context) => {
       // Session over since (#892): see registerMutation.
       if (!isSameSession(context?.sessionGeneration)) return;
       queryClient.setQueryData(
         ["myRegistrations"],
         context?.previousRegistrations,
       );
-      Alert.alert("Erreur", ERROR_MESSAGES.UNREGISTRATION_FAILED);
+      Alert.alert(
+        "Erreur",
+        refusalMessageOf(err) ?? ERROR_MESSAGES.UNREGISTRATION_FAILED,
+      );
     },
     onSettled: (_data, _error, _variables, context) => {
       if (!isSameSession(context?.sessionGeneration)) return;
