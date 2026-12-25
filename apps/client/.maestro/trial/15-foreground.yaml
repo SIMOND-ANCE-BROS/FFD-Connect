@@ -1,0 +1,17 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: session.yaml
+- tapOn: { id: "tab-competitions" }
+- extendedWaitUntil: { visible: "Trophée Rappel.*", timeout: 20000 }
+- takeScreenshot: "15-a-before"
+- pressKey: home
+- runScript: { file: call.js, env: { TARGET: "/sql?do=rename" } }
+- extendedWaitUntil: { visible: "zzz", timeout: 70000, optional: true }
+- runScript: { file: call.js, env: { TARGET: "/sql?do=mark" } }
+- launchApp: { stopApp: false }
+- extendedWaitUntil:
+    { visible: "Trophée Renommé.*", timeout: 30000, optional: true }
+- takeScreenshot: "15-b-back"
+- extendedWaitUntil: { visible: "zzz", timeout: 10000, optional: true }
+- runScript: { file: call.js, env: { TARGET: "/sql?do=count" } }
+- assertVisible: "Trophée Renommé.*"

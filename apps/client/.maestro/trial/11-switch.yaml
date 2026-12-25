@@ -1,0 +1,36 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: session.yaml
+- runFlow: { file: prepare.yaml, env: { N: "11-A" } }
+- runScript: { file: call.js, env: { TARGET: "/state?n=11-A-before" } }
+- tapOn: { id: "tab-settings" }
+- scrollUntilVisible:
+    {
+      element: { id: "settings-logout-button" },
+      direction: DOWN,
+      timeout: 40000,
+      speed: 80,
+    }
+- tapOn: { id: "settings-logout-button" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: { point: "50%,54%" }
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 20000 }
+- takeScreenshot: "11-b-out"
+- runScript: { file: call.js, env: { TARGET: "/state?n=11-A-after-logout" } }
+- tapOn: { id: "login-email-input" }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- eraseText: 30
+- runFlow:
+    {
+      file: login.yaml,
+      env: { EMAIL: "visage.e2e@ffd.com", SHOT: "11-c-login-b" },
+    }
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil: { visible: "Favoris", timeout: 20000 }
+- tapOn: "Favoris"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "11-d-B-favoris"
+- tapOn: { id: "tab-settings" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "11-e-B-settings"
+- runScript: { file: call.js, env: { TARGET: "/state?n=11-B" } }

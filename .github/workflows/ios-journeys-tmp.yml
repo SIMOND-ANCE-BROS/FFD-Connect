@@ -1,0 +1,230 @@
+# TEMPORARY (#1178): runs the app's journeys on an iOS 27 simulator against a
+# local backend with fictitious accounts. Never merged; no secret involved.
+name: iOS journeys (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-v55m5p]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-journeys-in-beta
+  cancel-in-progress: true
+
+env:
+  EXPO_PUBLIC_APP_ENV: beta
+  EXPO_PUBLIC_API_URL: http://localhost:3000/api/v1
+  EXPO_PUBLIC_DISABLE_SENTRY: '1'
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+
+jobs:
+  build:
+    name: Build the simulator app
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - id: key
+        run: |
+          H=$(git ls-tree -r HEAD apps/client packages patches pnpm-lock.yaml | grep -v '\.maestro/' | shasum -a 256 | cut -c1-16)
+          echo "key=sim-app-v1-$H" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sim-app.tgz
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          pnpm install --frozen-lockfile
+          cd apps/client
+          python3 - <<'PY'
+          import plistlib
+          plistlib.dump({
+              "API_KEY": "A" + "Iza" + "x" * 35,
+              "GCM_SENDER_ID": "123456789012",
+              "GOOGLE_APP_ID": "1:123456789012:ios:abcdef0123456789",
+              "PROJECT_ID": "placeholder",
+              "BUNDLE_ID": "fr.ffdanse.connect.beta",
+              "PLIST_VERSION": "1",
+          }, open("firebase/GoogleService-Info.beta.plist", "wb"))
+          PY
+          npx expo prebuild --platform ios
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Build
+        working-directory: apps/client/ios
+        # Ad hoc signed: the keychain needs the entitlements, even on a simulator.
+        run: |
+          WS=$(ls -d *.xcworkspace); SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -nE 'error:|fatal error|BUILD FAILED' "$RUNNER_TEMP/xcodebuild.log" | head -60; tail -40 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          cd "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator
+          tar czf "$GITHUB_WORKSPACE/sim-app.tgz" ./*.app
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sim-app.tgz
+          key: ${{ steps.key.outputs.key }}
+
+  journeys:
+    name: Journeys ${{ matrix.shard }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shard: programme, flows: '09-voice 10-missing' }
+          - { shard: switch, flows: '11-switch 15-foreground' }
+          - { shard: delete, flows: '12-delete 13-delete-face' }
+          - { shard: misc, flows: '14-misc' }
+    # iOS 27 simulators overload the 3-core runner (load > 200): older system.
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/ffd
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+      PORT: '3000'
+      NODE_ENV: development
+      JWT_SECRET: simulator-journeys-only-not-a-real-secret
+      WDSF_API_KEY: simulated
+      WDSF_API_V2_URL: http://127.0.0.1:4000
+      APP: fr.ffdanse.connect.beta
+      MAESTRO_CLI_NO_ANALYTICS: 'true'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sim-app.tgz
+          key: ${{ needs.build.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Backend
+        run: |
+          set -euo pipefail
+          sudo mdutil -a -i off > /dev/null || true # Spotlight starves the runner
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+          for _ in 1 2 3; do
+            brew install postgresql@15 redis ffmpeg > "$RUNNER_TEMP/brew.log" 2>&1 && break
+            tail -5 "$RUNNER_TEMP/brew.log"; sleep 10
+          done
+          brew services start postgresql@15; brew services start redis
+          export PATH="$(brew --prefix postgresql@15)/bin:$PATH"
+          for _ in $(seq 30); do pg_isready && break; sleep 1; done
+          createuser -s postgres || true; createdb -U postgres ffd
+          pnpm install --frozen-lockfile
+          pnpm --filter @ffd-connect/shared build
+          cd apps/backend
+          pnpm exec prisma migrate deploy
+          pnpm build
+          pnpm seed:e2e && pnpm exec tsx prisma/seed-trial.ts
+          mkdir -p uploads; i=0
+          for d in valse-lente tango valse-viennoise slow-fox quickstep samba cha-cha-cha rumba paso-doble jive; do
+            i=$((i + 1))
+            ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((200 + i * 40)):beep_factor=4:duration=150" -b:a 96k "uploads/trial-$d.mp3"
+          done
+          for n in 1 2 ok; do cp uploads/trial-samba.mp3 "uploads/trial-samba-$n.mp3"; done
+          for d in samba rumba valse; do cp "uploads/trial-samba.mp3" "uploads/e2e-$d.mp3"; done
+      - name: Simulator
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          c = [x["udid"] for r, l in sorted(d.items()) if "iOS-18" in r for x in l if x["name"].startswith("iPhone") and "Pro" in x["name"]]
+          print(c[-1])')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/out"
+          (xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b > /dev/null
+           xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array fr-FR
+           xcrun simctl spawn "$UDID" defaults write -g AppleLocale fr_FR
+           xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"
+           xcrun simctl bootstatus "$UDID" -b) > "$RUNNER_TEMP/sim.log" 2>&1 &
+      - name: Install Maestro
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=${JAVA_HOME_21_arm64:-${JAVA_HOME_17_arm64:-$JAVA_HOME}}" >> "$GITHUB_ENV"
+      - name: Journeys
+        run: |
+          set +e
+          set -uo pipefail
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          tar xzf sim-app.tgz -C "$RUNNER_TEMP"
+          BUNDLE=$(ls -d "$RUNNER_TEMP"/*.app | head -1)
+          xcrun simctl install "$UDID" "$BUNDLE"
+          # A page with fictitious text stands for the licence certificate.
+          ffmpeg -loglevel error -y -f lavfi -i color=white:s=1240x1754:d=1 -frames:v 1 "$RUNNER_TEMP/attestation.jpg"
+          xcrun simctl addmedia "$UDID" "$RUNNER_TEMP/attestation.jpg"
+          python3 -u .github/scripts/trial-helper.py > "$OUT/helper.log" 2>&1 &
+          for _ in $(seq 100); do curl -sf 'http://127.0.0.1:4000/group' > /dev/null && break; sleep 1; done
+          maestro --version
+          cp -R apps/client/.maestro "$RUNNER_TEMP/flows"
+          find "$RUNNER_TEMP/flows" -name '*.yaml' -exec sed -i '' 's/^appId: fr.ffdanse.connect$/appId: fr.ffdanse.connect.beta/' {} +
+          cd "$OUT"
+          for _ in 1 2 3 4 5; do xcrun simctl launch "$UDID" "$APP" && break; sleep 15; done
+          sleep 45; xcrun simctl terminate "$UDID" "$APP"
+          run() {
+            attempt "$@"
+            # Only the harness gives a second chance, never the app.
+            if grep -qE 'failed to launch|encountered processing the command|driver not ready|Unreachable|isScreenStatic' "$OUT/$2.log"; then sleep 20; attempt "$@"; fi
+          }
+          attempt() {
+            # A fresh install before each journey: Maestro's own clearState
+            # reinstalls a truncated copy when the runner is slow.
+            xcrun simctl terminate "$UDID" "$APP" 2>/dev/null; xcrun simctl uninstall "$UDID" "$APP"
+            xcrun simctl keychain "$UDID" reset
+            xcrun simctl install "$UDID" "$BUNDLE"; sleep 5
+            for _ in 1 2 3 4 5; do xcrun simctl launch "$UDID" "$APP" > /dev/null && break; sleep 10; done; sleep 10
+            perl -e 'alarm shift; exec @ARGV' 1500 maestro test --no-reinstall-driver --debug-output "$OUT/debug/$2" "$1" > "$OUT/$2.log" 2>&1
+            local rc=$?
+            [ "$rc" -eq 0 ] && echo "PASS $2" || { echo "FAIL $2 ($rc)"; grep -E 'FAILED|Assertion|not found|Error' "$OUT/$2.log" | grep -v Warning | head -4; }
+            xcrun simctl io "$UDID" screenshot "$OUT/end-$2.png" > /dev/null 2>&1
+            curl -sf http://localhost:3000/health > /dev/null || curl -s 'http://127.0.0.1:4000/backend?do=start' > /dev/null
+          }
+          sysctl hw.ncpu hw.memsize; uptime
+          # A freshly booted simulator indexes for minutes and starves the app.
+          for _ in $(seq 30); do
+            L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 6 ] && break; sleep 10
+          done
+          uptime
+          for f in ${{ matrix.flows }}; do run "$RUNNER_TEMP/flows/trial/$f.yaml" "$f"; uptime; done
+          ps -Ao %cpu,%mem,comm -r | head -15
+          xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'eventMessage CONTAINS "Terminating app" OR eventMessage CONTAINS "Unhandled JS"' > "$OUT/crash.log" || true
+          cp ~/Library/Logs/DiagnosticReports/FFD*.ips "$OUT/" 2>/dev/null || true
+          mkdir -p "$OUT/shots"
+          find "$OUT" "$HOME/.maestro/tests" -name '*.png' -not -path '*/shots/*' -exec cp -n {} "$OUT/shots/" ';' 2>/dev/null
+          find "$OUT" -name '*.png' -exec sips -Z 1100 {} > /dev/null 2>&1 \;
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-journeys-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/out/*.log
+            ${{ runner.temp }}/out/shots
+          if-no-files-found: ignore
+          include-hidden-files: true

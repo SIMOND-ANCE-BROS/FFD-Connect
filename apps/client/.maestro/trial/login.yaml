@@ -1,0 +1,19 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
+- runFlow:
+    { file: type.yaml, env: { FIELD: "login-email-input", VALUE: "${EMAIL}" } }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- pressKey: Enter
+- waitForAnimationToEnd: { timeout: 5000 }
+- tapOn: { id: "login-submit-button", optional: true }
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- tapOn: { text: "Plus tard|Not Now", optional: true }
+- extendedWaitUntil:
+    { visible: { id: "cgu-accept-button" }, timeout: 40000, optional: true }
+- takeScreenshot: ${SHOT}
+- runFlow: home.yaml

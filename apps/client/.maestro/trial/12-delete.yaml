@@ -1,0 +1,11 @@
+appId: fr.ffdanse.connect.beta
+---
+- launchApp
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- runFlow:
+    { file: login.yaml, env: { EMAIL: "preuve.e2e@ffd.com", SHOT: "12-login" } }
+- runFlow: { file: prepare.yaml, env: { N: "12" } }
+- runScript: { file: call.js, env: { TARGET: "/state?n=12-before" } }
+- runFlow: { file: delete.yaml, env: { N: "12" } }
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- runScript: { file: call.js, env: { TARGET: "/state?n=12-after" } }

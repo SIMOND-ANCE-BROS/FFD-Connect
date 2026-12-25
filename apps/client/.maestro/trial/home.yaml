@@ -1,0 +1,14 @@
+appId: fr.ffdanse.connect.beta
+---
+# Whatever may cover the home screen after a first sign-in.
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- runFlow:
+    when: { visible: { id: "cgu-accept-button" } }
+    commands:
+      - tapOn: { id: "cgu-accept-button" }
+      - waitForAnimationToEnd: { timeout: 5000 }
+- extendedWaitUntil:
+    { visible: "J'ai compris.*", timeout: 8000, optional: true }
+- tapOn: { text: "J'ai compris.*", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- extendedWaitUntil: { visible: { id: "tab-career" }, timeout: 60000 }

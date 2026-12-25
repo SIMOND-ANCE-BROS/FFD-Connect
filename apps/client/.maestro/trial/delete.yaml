@@ -1,0 +1,25 @@
+appId: fr.ffdanse.connect.beta
+---
+- scrollUntilVisible:
+    {
+      element: "Supprimer mon compte.*",
+      direction: DOWN,
+      timeout: 40000,
+      speed: 80,
+    }
+- tapOn: "Supprimer mon compte.*"
+- extendedWaitUntil: { visible: "Continuer", timeout: 15000 }
+- tapOn: "Continuer"
+- extendedWaitUntil:
+    { visible: { id: "delete-account-password-input" }, timeout: 15000 }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "delete-account-password-input", VALUE: "TestE2e123!" },
+    }
+- tapOn: { id: "delete-account-confirm-button" }
+- extendedWaitUntil:
+    { visible: "Compte supprimé.*", timeout: 40000, optional: true }
+- takeScreenshot: "${N}-deleted"
+- tapOn: { text: "OK", optional: true }
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 40000 }

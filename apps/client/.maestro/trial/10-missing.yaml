@@ -1,0 +1,72 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: session.yaml
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil:
+    { visible: { id: "library-performance-button" }, timeout: 20000 }
+- tapOn: { id: "library-performance-button" }
+- extendedWaitUntil:
+    { visible: { id: "performance-setup-scroll" }, timeout: 20000 }
+- scrollUntilVisible:
+    {
+      element: { id: "performance-setup-announcements-switch" },
+      direction: DOWN,
+      timeout: 40000,
+      optional: true,
+    }
+- tapOn: { text: "Annonces vocales", index: 1, optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: "10-a-no-voice"
+- runScript:
+    {
+      file: call.js,
+      env:
+        {
+          TARGET: "/files?do=drop&names=trial-samba-1,trial-samba-2,trial-samba,e2e-samba",
+        },
+    }
+- scrollUntilVisible:
+    {
+      element: { id: "performance-setup-start-button" },
+      direction: DOWN,
+      timeout: 40000,
+    }
+- tapOn: { id: "performance-setup-start-button" }
+- extendedWaitUntil:
+    { visible: { id: "performance-player-phase" }, timeout: 60000 }
+- extendedWaitUntil: { visible: "zzz", timeout: 12000, optional: true }
+- takeScreenshot: "10-b-started"
+- runFlow: session.yaml
+- runScript:
+    { file: call.js, env: { TARGET: "/files?do=drop&names=trial-samba-ok" } }
+- runScript: { file: call.js, env: { TARGET: "/cache?do=clear" } }
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil:
+    { visible: { id: "library-performance-button" }, timeout: 20000 }
+- tapOn: { id: "library-performance-button" }
+- extendedWaitUntil:
+    { visible: { id: "performance-setup-scroll" }, timeout: 20000 }
+- scrollUntilVisible:
+    {
+      element: { id: "performance-setup-announcements-switch" },
+      direction: DOWN,
+      timeout: 40000,
+      optional: true,
+    }
+- tapOn: { text: "Annonces vocales", index: 1, optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- scrollUntilVisible:
+    {
+      element: { id: "performance-setup-start-button" },
+      direction: DOWN,
+      timeout: 40000,
+    }
+- tapOn: { id: "performance-setup-start-button" }
+- extendedWaitUntil:
+    {
+      visible: ".*(indisponible|disponible|introuvable|musique).*",
+      timeout: 40000,
+      optional: true,
+    }
+- extendedWaitUntil: { visible: "zzz", timeout: 6000, optional: true }
+- takeScreenshot: "10-c-no-replacement"

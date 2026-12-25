@@ -1,0 +1,51 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: session.yaml
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil:
+    { visible: { id: "library-filter-button" }, timeout: 20000 }
+- tapOn: { id: "library-filter-button" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "14-a-filters"
+- tapOn: { text: "Appliquer.*|Fermer.*|Voir.*", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- runFlow:
+    { file: type.yaml, env: { FIELD: "library-search", VALUE: "Essai Samba" } }
+- pressKey: Enter
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: { text: "Essai Samba.*", index: 1, optional: true }
+- runFlow:
+    when: { notVisible: { id: "audio-player-play-button" } }
+    commands:
+      - tapOn: { text: "Essai Samba.*" }
+- extendedWaitUntil:
+    { visible: { id: "audio-player-play-button" }, timeout: 15000 }
+- assertNotVisible: { id: "paso-propose-clashes-button" }
+- takeScreenshot: "14-b-samba"
+- tapOn: { id: "player-propose-correction-button", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "14-c-signaler-samba"
+- runFlow: session.yaml
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil: { visible: { id: "library-search" }, timeout: 20000 }
+- runFlow:
+    { file: type.yaml, env: { FIELD: "library-search", VALUE: "Essai Paso" } }
+- pressKey: Enter
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: { text: "Essai Paso.*", index: 1, optional: true }
+- runFlow:
+    when: { notVisible: { id: "audio-player-play-button" } }
+    commands:
+      - tapOn: { text: "Essai Paso.*" }
+- extendedWaitUntil:
+    { visible: { id: "audio-player-play-button" }, timeout: 15000 }
+- takeScreenshot: "14-d-paso"
+- tapOn: { id: "paso-propose-clashes-button" }
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: { id: "paso-add-point", optional: true }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: "14-e-clashs"
+- tapOn: { id: "paso-propose" }
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- takeScreenshot: "14-f-propose"
+- runScript: { file: call.js, env: { TARGET: "/sql?do=corrections" } }

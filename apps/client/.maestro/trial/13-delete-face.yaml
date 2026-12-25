@@ -1,0 +1,55 @@
+appId: fr.ffdanse.connect.beta
+---
+- runScript: { file: call.js, env: { TARGET: "/face?do=enroll" } }
+- launchApp
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "login-email-input", VALUE: "visage2.e2e@ffd.com" },
+    }
+- runFlow:
+    {
+      file: type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- pressKey: Enter
+- extendedWaitUntil:
+    { visible: "Autoriser|Allow", timeout: 20000, optional: true }
+- tapOn: { text: "Autoriser|Allow", optional: true }
+- extendedWaitUntil:
+    { visible: "Activer|J'accepte les conditions", timeout: 40000 }
+- takeScreenshot: "13-a-after-login"
+- tapOn: { id: "cgu-accept-button", optional: true }
+- extendedWaitUntil: { visible: "Activer", timeout: 10000, optional: true }
+- takeScreenshot: "13-b-after-cgu"
+- tapOn: { text: "Activer", optional: true }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "13-c-prompt"
+- tapOn: { text: "OK|Autoriser|Allow", optional: true }
+- runScript: { file: call.js, env: { TARGET: "/face?do=match" } }
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
+- takeScreenshot: "13-d-enabled"
+# Still on the scan sheet: the first match was sent before it listened.
+- runScript: { file: call.js, env: { TARGET: "/face?do=match" } }
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
+- runFlow: home.yaml
+- extendedWaitUntil: { visible: { id: "tab-settings" }, timeout: 20000 }
+- tapOn: { id: "tab-settings" }
+- scrollUntilVisible:
+    {
+      element: { id: "settings-biometrics-switch" },
+      direction: DOWN,
+      optional: true,
+    }
+- takeScreenshot: "13-e-settings"
+- runFlow: { file: delete.yaml, env: { N: "13" } }
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "13-z-relaunch"
+- assertNotVisible: { id: "login-biometric-button" }
+- runScript: { file: call.js, env: { TARGET: "/state?n=13-after" } }
