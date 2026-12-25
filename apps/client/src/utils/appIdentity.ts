@@ -4,6 +4,7 @@ import {
   APP_ENV_LABEL,
   APP_GIT_SHA,
   APP_RUNTIME_VERSION,
+  APP_VERSION,
   APP_VERSION_LABEL,
   envLabel,
 } from "../config";
@@ -15,7 +16,12 @@ import {
  * des retours envoyés depuis l'app.
  */
 export interface AppIdentity {
-  /** « 1.0.0 (85) » */
+  /**
+   * Ce que l'utilisateur appelle « la version » : celle de l'OTA quand elle
+   * diffère de celle du binaire (« 0.1.0 »), sinon `version`.
+   */
+  running: string;
+  /** Binaire installé : « 1.0.0 (85) » */
   version: string;
   /** Variante, lue sur le canal OTA réel (repli : variable build-time). */
   environment: string;
@@ -30,6 +36,8 @@ export interface AppIdentity {
 const SHORT = 7;
 
 export function getAppIdentity(): AppIdentity {
+  const version = APP_VERSION_LABEL || "inconnue";
+  let running = version;
   let update: string;
   if (!Updates.isEnabled) {
     update = "dev (Metro, pas d'OTA)";
@@ -42,12 +50,14 @@ export function getAppIdentity(): AppIdentity {
     // Sous OTA, expoConfig vient du manifeste de la mise à jour : sa version est
     // celle de l'OTA, alors que `version` ci-dessous reste celle du binaire.
     const otaVersion = Constants.expoConfig?.version;
+    if (otaVersion && otaVersion !== APP_VERSION) running = otaVersion;
     update = `OTA ${otaVersion ? `${otaVersion} · ` : ""}${Updates.updateId.slice(0, 8)}${published}`;
   }
   const runtime = Updates.runtimeVersion ?? APP_RUNTIME_VERSION;
 
   return {
-    version: APP_VERSION_LABEL || "inconnue",
+    running,
+    version,
     environment: Updates.channel ? envLabel(Updates.channel) : APP_ENV_LABEL,
     code: APP_GIT_SHA ? APP_GIT_SHA.slice(0, SHORT) : "inconnu",
     update,

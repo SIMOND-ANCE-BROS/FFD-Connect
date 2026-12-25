@@ -325,7 +325,8 @@ export const useSettingsLogic = ({
       : "(non configuré)";
 
     const lines = [
-      `FFD Connect ${id.version}`,
+      `FFD Connect ${id.running}`,
+      ...(id.running === id.version ? [] : [`App installée : ${id.version}`]),
       `Environnement : ${id.environment}`,
       `Code : ${id.code}`,
       `Mise à jour : ${id.update}`,
