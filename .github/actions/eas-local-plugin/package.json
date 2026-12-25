@@ -1,0 +1,12 @@
+{
+  "name": "eas-local-build-plugin",
+  "private": true,
+  "description": "Locked dependency tree of the plugin run by `eas build --local` (#511). Bump with EAS_CLI_VERSION: docs/exploitation/ci-cd.md, « Version d'eas-cli ».",
+  "dependencies": {
+    "eas-cli-local-build-plugin": "24.9.0"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "ws": "^8.23.0"
+  }
+}
