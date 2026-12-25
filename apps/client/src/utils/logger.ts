@@ -5,8 +5,9 @@
  *
  * Release builds (#589): the logger stays on with a WARN floor (debug/info
  * off). `warn` leaves a Sentry breadcrumb (context for a later event, never an
- * event itself); `error` captures to Sentry, except expected HTTP 4xx (a
- * breadcrumb, #585) and an unreadable token store (nothing, #582). What goes
+ * event itself); `error` captures to Sentry, except expected HTTP 4xx and
+ * requests made without network (a breadcrumb, #585, #1332) and an unreadable
+ * token store (nothing, #582). What goes
  * to Sentry is scrubbed of personal data first (`logScrub`). The console is
  * only written in development: in release the Sentry console integration
  * would turn it into unscrubbed breadcrumbs.
@@ -16,11 +17,13 @@ import {
   isSessionChanged,
   isTokenStoreUnavailable,
 } from "../api/tokenStoreErrors";
+import { isDeviceOffline } from "./connectivity";
 import { scrubLogData, scrubText } from "./logScrub";
 import {
   getHttpErrorInfo,
   httpFingerprint,
   isExpectedHttpStatus,
+  type HttpErrorInfo,
 } from "./httpErrorInfo";
 
 export enum LogLevel {
@@ -208,26 +211,50 @@ class Logger {
     // later real error without creating a Sentry issue of its own.
     if (http && isExpectedHttpStatus(http.status)) {
       if (consoleOn) console.warn(...logData, error ?? "");
-      try {
-        Sentry.addBreadcrumb({
-          category: "http",
-          level: "warning",
-          message: scrubText(formattedMessage),
-          data: {
-            status: http.status,
-            method: http.method,
-            route: http.route,
-          },
-        });
-      } catch {
-        /* ignore */
-      }
+      this.httpBreadcrumb(formattedMessage, http);
       return;
     }
     if (consoleOn) {
       console.error(...logData, error ?? "");
       if (error?.stack) console.error("Stack:", error.stack);
     }
+    // No answer at all: a phone without network is not a bug (#1332), an
+    // unreachable server is.
+    if (http && http.status === undefined) {
+      void isDeviceOffline().then((offline) => {
+        if (offline) this.httpBreadcrumb(formattedMessage, http);
+        else this.capture(formattedMessage, message, error, data, http);
+      });
+      return;
+    }
+    this.capture(formattedMessage, message, error, data, http);
+  }
+
+  /** Expected HTTP outcome: context for a later event, never an event. */
+  private httpBreadcrumb(formattedMessage: string, http: HttpErrorInfo): void {
+    try {
+      Sentry.addBreadcrumb({
+        category: "http",
+        level: "warning",
+        message: scrubText(formattedMessage),
+        data: {
+          status: http.status ?? "network",
+          method: http.method,
+          route: http.route,
+        },
+      });
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private capture(
+    formattedMessage: string,
+    message: string,
+    error: Error | undefined,
+    data: unknown,
+    http: HttpErrorInfo | null,
+  ): void {
     try {
       if (error) {
         Sentry.captureException(error, {
