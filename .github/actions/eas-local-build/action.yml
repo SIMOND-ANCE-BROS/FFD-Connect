@@ -113,6 +113,10 @@ runs:
       with:
         app-env: ${{ inputs.profile }}
 
+    # Plugin run by `eas build --local`, from a lockfile instead of npx (#511).
+    - name: Locked local build plugin
+      uses: ./.github/actions/eas-local-plugin
+
     - name: eas build --local
       id: build
       shell: bash

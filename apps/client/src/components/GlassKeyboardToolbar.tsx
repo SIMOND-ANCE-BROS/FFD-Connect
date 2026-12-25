@@ -6,6 +6,7 @@ import {
   type KeyboardToolbarProps,
 } from "react-native-keyboard-controller";
 import { useTheme } from "../context/ThemeContext";
+import { KeyboardToolbarButton } from "./KeyboardToolbarButton";
 
 /**
  * Barre clavier "verre" alignée iOS 26 (Liquid Glass approximé).
@@ -40,6 +41,7 @@ export const GlassKeyboardToolbar = () => {
       opacity="00"
       theme={toolbarTheme}
       doneText="Terminé"
+      button={KeyboardToolbarButton}
       blur={
         <BlurView
           tint={

@@ -72,6 +72,7 @@ describe("Payment checkout + HelloAsso webhook (integration, real DB)", () => {
     competitionId = (
       await f.competition({
         organizer: club.name,
+        organizerClubId: club.id,
         layout: [
           // Pre-#428 element: no capacity → one place, sold whole as before.
           { id: "table-1", label: "Table 1", priceCents: SEAT_PRICE_CENTS },

@@ -445,40 +445,14 @@ describe("ClubsHelloAssoService", () => {
       expect(prisma.club.findMany).not.toHaveBeenCalled();
     });
 
-    it("falls back to the one club the label names on an unlinked competition", async () => {
+    it("never resolves an unlinked competition by its label (#625)", async () => {
       prisma.competition.findUnique.mockResolvedValue({
-        organizer: "  test club ",
         organizerClubId: null,
       } as never);
-      prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
-      prisma.club.findUnique.mockResolvedValue(connectedClub as never);
-      await expect(
-        service.getHelloAssoCredentialsForCompetition("comp-1"),
-      ).resolves.toEqual({
-        clientId: "id",
-        clientSecret: "s",
-        organizationSlug: "slug",
-      });
-      expect(prisma.club.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { name: { equals: "test club", mode: "insensitive" } },
-          take: 2,
-        }),
-      );
-    });
-
-    it("never picks one of two clubs whose names only differ by case (#408)", async () => {
-      prisma.competition.findUnique.mockResolvedValue({
-        organizer: "Club X",
-        organizerClubId: null,
-      } as never);
-      prisma.club.findMany.mockResolvedValue([
-        { id: "club-x" },
-        { id: "club-x-lower" },
-      ] as never);
       await expect(
         service.getHelloAssoCredentialsForCompetition("comp-1"),
       ).resolves.toBeNull();
+      expect(prisma.club.findMany).not.toHaveBeenCalled();
       expect(prisma.club.findUnique).not.toHaveBeenCalled();
     });
   });

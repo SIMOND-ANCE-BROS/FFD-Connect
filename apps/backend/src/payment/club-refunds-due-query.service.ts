@@ -9,12 +9,11 @@ import { createPaginatedResponse } from "../common/utils/pagination.util";
 import {
   organizedByClubWhere,
   organizerActorOf,
-  organizerMatcher,
   type OrganizerClubActor,
 } from "../competitions/competition-organizer";
 import { PrismaService } from "../prisma/prisma.service";
 import {
-  competitionIdOrganizerSelect,
+  idOnlySelect,
   seatBookingRefundDueSelect,
   userRolesClubNameSelect,
 } from "../utils/prisma-selects";
@@ -45,10 +44,8 @@ export const MAX_COMPETITIONS_WITH_REFUNDS = 200;
  * our records follow what HelloAsso confirms.
  *
  * "Organised by the caller's club" is the rule of the organiser rights
- * (#408, CompetitionAccessService, via `organizerMatcher`): the
- * `organizerClubId` link; an unlinked competition only when its label
- * designates exactly the caller's club — a homonym label grants nobody, so a
- * club never sees another club's dancers.
+ * (#408, CompetitionAccessService): the `organizerClubId` link, never a club
+ * name, so a club never sees another club's dancers.
  */
 @Injectable()
 export class ClubRefundsDueQueryService {
@@ -83,7 +80,7 @@ export class ClubRefundsDueQueryService {
     return createPaginatedResponse(rows.map(toDto), total, skip, take);
   }
 
-  /** The requester as a club actor (its club id and names), CLUB role only. */
+  /** The requester as a club actor (its club id), CLUB role only. */
   private async clubActorOf(userId: string): Promise<OrganizerClubActor> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -98,28 +95,25 @@ export class ClubRefundsDueQueryService {
 
   /**
    * Ids of the competitions organised by the actor's club that have a refund
-   * owed: candidates from `organizedByClubWhere` (a superset), filtered by
-   * `organizerMatcher`.
+   * owed.
    */
   private async competitionsWithRefundsOwed(
     actor: OrganizerClubActor,
   ): Promise<string[]> {
     const organizedBy = organizedByClubWhere(actor);
     if (!organizedBy) return [];
-    const candidates = await this.prisma.competition.findMany({
+    const competitions = await this.prisma.competition.findMany({
       where: {
         AND: [
           organizedBy,
           { seatBookings: { some: { refundOwedAt: { not: null } } } },
         ],
       },
-      select: competitionIdOrganizerSelect,
+      select: idOnlySelect,
       orderBy: { date: "desc" },
       take: MAX_COMPETITIONS_WITH_REFUNDS,
     });
-    if (candidates.length === 0) return [];
-    const isMine = await organizerMatcher(this.prisma, candidates, actor);
-    return candidates.filter(isMine).map((c) => c.id);
+    return competitions.map((c) => c.id);
   }
 }
 

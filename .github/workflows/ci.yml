@@ -611,6 +611,7 @@ jobs:
           pnpm testflight:distribute:test
           pnpm play:distribute:test
           pnpm tester-notes:test
+          pnpm version:bump:test
           # distribute-beta (eas-build.yml) runs both scripts with plain `node`
           # (native type stripping, no tsx, no pnpm install): keep them
           # strippable — builtins only, no enum / parameter properties. Without

@@ -1,6 +1,6 @@
 {
   "name": "ffd-connect",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Application mobile et API pour la gestion des compétitions de danse FFD",
   "packageManager": "pnpm@10.30.0",
   "scripts": {
@@ -20,6 +20,8 @@
     "changelog:testflight": "node scripts/generate-changelog.mjs --format testflight",
     "changelog:testers": "node scripts/generate-changelog.mjs --format testers",
     "tester-notes:test": "node --test scripts/tester-notes.test.mjs",
+    "version:bump": "node scripts/bump-version.mjs",
+    "version:bump:test": "node --test scripts/bump-version.test.mjs",
     "docs:export": "pnpm --filter backend run docs:export && cp apps/backend/swagger.json apps/docs/public/swagger.json && prettier --write apps/backend/swagger.json apps/docs/public/swagger.json",
     "start:dev": "pnpm exec tsx scripts/start-dev.ts",
     "start:dev:separate": "SEPARATE_TERMINALS=true pnpm exec tsx scripts/start-dev.ts",

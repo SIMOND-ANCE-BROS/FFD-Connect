@@ -79,13 +79,9 @@ describe("Club refunds due (#516, integration, real DB)", () => {
       organizer: clubA.name,
       organizerClubId: homonym.id,
     });
-    // Unlinked, label ambiguous between club A and its homonym: nobody's.
+    // Unlinked, whatever the label: nobody's (#625).
     const compAmbiguous = await f.competition({ organizer: clubA.name });
-    // Unlinked, label naming exactly one club (case-insensitive): club B's.
-    // Surrounding spaces are not trimmed by the shared organiser rule (#625).
-    const compB = await f.competition({
-      organizer: clubB.name.toUpperCase(),
-    });
+    const compB = await f.competition({ organizer: clubB.name });
 
     const booking = (
       competitionId: string,
@@ -190,10 +186,10 @@ describe("Club refunds due (#516, integration, real DB)", () => {
     expect(intentIdsOf(res.body)).toEqual([["905"]]);
   });
 
-  it("falls back to an unambiguous label for an unlinked competition", async () => {
+  it("never shows an unlinked competition to the club its label names (#625)", async () => {
     const res = await get(clubBToken).expect(200);
 
-    expect(intentIdsOf(res.body)).toEqual([["904"]]);
+    expect(intentIdsOf(res.body)).toEqual([]);
   });
 
   it("refuses a non-club account (403)", async () => {

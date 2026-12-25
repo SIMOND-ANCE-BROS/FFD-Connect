@@ -13,10 +13,7 @@ import {
   competitionOrganizerSelect,
   userClubRefSelect,
 } from "../utils/prisma-selects";
-import {
-  findClubIdByName,
-  resolveOrganizerClubId,
-} from "../competitions/competition-organizer";
+import { findClubIdByName } from "../competitions/competition-organizer";
 import { PrismaService } from "../prisma/prisma.service";
 import { ClubsService } from "./clubs.service";
 import type { ConnectHelloAssoDto } from "./dto/connect-helloasso.dto";
@@ -146,8 +143,7 @@ export class ClubsHelloAssoService {
 
   /**
    * Récupère les identifiants HelloAsso du club organisateur d'une compétition
-   * (`organizerClubId`, repli sur le libellé tant que la ligne n'est pas reliée,
-   * jamais sur un nom ambigu — #408). Utilisé par le flux de paiement.
+   * (`organizerClubId`, jamais un nom de club — #408). Utilisé par le flux de paiement.
    */
   async getHelloAssoCredentialsForCompetition(competitionId: string): Promise<{
     clientId: string;
@@ -159,7 +155,7 @@ export class ClubsHelloAssoService {
       select: competitionOrganizerSelect,
     });
     if (!competition) return null;
-    const clubId = await resolveOrganizerClubId(this.prisma, competition);
+    const clubId = competition.organizerClubId;
     if (!clubId) return null;
 
     const club = await this.prisma.club.findUnique({

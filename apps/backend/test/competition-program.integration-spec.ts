@@ -44,6 +44,7 @@ describe("Competition programme (integration, real DB)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let f: ReturnType<typeof createFactories>;
+  let clubAId: string;
   let clubAToken: string;
   let clubBToken: string;
   let licenseeId: string;
@@ -110,6 +111,7 @@ describe("Competition programme (integration, real DB)", () => {
     f = createFactories(prisma, suffix, built.jwt);
 
     const clubA = await f.club({ name: `Club A ${suffix}` });
+    clubAId = clubA.id;
     const clubB = await f.club({ name: `Club B ${suffix}` });
     clubAToken = (
       await f.user(UserRole.CLUB, { clubId: clubA.id, clubName: clubA.name })
@@ -121,6 +123,7 @@ describe("Competition programme (integration, real DB)", () => {
     competitionId = (
       await f.competition({
         organizer: clubA.name,
+        organizerClubId: clubA.id,
         competitionType: CompetitionType.PROXIMITE,
         date: new Date("2026-06-13T00:00:00.000Z"),
       })
@@ -277,6 +280,7 @@ describe("Competition programme (integration, real DB)", () => {
   it("protects a saved FFD programme from the épreuves deduction", async () => {
     const ffd = await f.competition({
       organizer: `Club A ${suffix}`,
+      organizerClubId: clubAId,
       ffdId: `/api/competitions/${suffix}`,
       eventsSource: EventsSource.GENERIC,
     });

@@ -637,15 +637,14 @@ export const seatBookingExportSelect = {
 
 /**
  * HelloAsso payment notification (#39): what the organizer club is told about
- * a confirmed booking, and how to find that club (`organizerClubId`, label
- * fallback, #408). Never the payer's identity nor the external payment
+ * a confirmed booking, and that club (`organizerClubId`, #408). Never the payer's identity nor the external payment
  * reference.
  */
 export const seatBookingPaymentNotificationSelect = {
   id: true,
   seatLabel: true,
   competition: {
-    select: { id: true, title: true, organizer: true, organizerClubId: true },
+    select: { id: true, title: true, organizerClubId: true },
   },
 } as const;
 
@@ -719,7 +718,7 @@ export const seatBookingRefundAlertSelect = {
   seatIndex: true, // never the free-text seatLabel, typed by the buyer
   expectedAmountCents: true,
   competition: {
-    select: { id: true, title: true, organizer: true, organizerClubId: true },
+    select: { id: true, title: true, organizerClubId: true },
   },
 } as const;
 
@@ -965,16 +964,6 @@ export const adminSeatBookingRefundDueSelect = {
       organizerClub: { select: { id: true, name: true } },
     },
   },
-} as const;
-
-/**
- * Compétitions candidates d'un club organisateur (#516) : id, club relié et
- * libellé de repli (#408, cf. organizerMatcher).
- */
-export const competitionIdOrganizerSelect = {
-  id: true,
-  organizer: true,
-  organizerClubId: true,
 } as const;
 
 /**
@@ -1692,12 +1681,8 @@ export const userRolesClubNameSelect = {
   club: { select: { disabledAt: true, name: true } },
 } as const;
 
-/**
- * Competition ownership check / organising-club resolution (#408): the club
- * link, and the label used as fallback while the row is unlinked.
- */
+/** Competition ownership check / organising club: the club link (#408). */
 export const competitionOrganizerSelect = {
-  organizer: true,
   organizerClubId: true,
 } as const;
 
@@ -1707,6 +1692,7 @@ export const competitionOrganizerSelect = {
  */
 export const competitionOrganizerBackfillSelect = {
   id: true,
+  organizer: true,
   ...competitionOrganizerSelect,
 } as const;
 

@@ -49,7 +49,6 @@ const EXPECTED_ALLOWLIST = [
   // Parental consent state of the reviewer's own account (#61).
   "GET parental-consent/me",
   "GET track-corrections/mine",
-  "GET track-corrections/pending-count",
   "GET tracks",
   "GET tracks/:id",
   "GET tracks/ambiance",
@@ -158,6 +157,7 @@ describe("Store-review read allowlist (integration, real DB)", () => {
         date: new Date(Date.now() + 86_400_000),
         location: "Lyon",
         organizer: club.name,
+        organizerClubId: club.id,
         events: {
           create: {
             category: "Latin",
@@ -252,7 +252,6 @@ describe("Store-review read allowlist (integration, real DB)", () => {
     "/notifications/preferences",
     "/parental-consent/me",
     "/track-corrections/mine",
-    "/track-corrections/pending-count",
     "/tracks",
     `/tracks/${ids.track}`,
     "/tracks/ambiance",
@@ -283,6 +282,16 @@ describe("Store-review read allowlist (integration, real DB)", () => {
       expect(text).not.toContain("1990-05-17");
     },
   );
+
+  it("announces no pending track correction, like the empty queue it gets", async () => {
+    const get = (path: string) =>
+      request(app.getHttpServer())
+        .get(`/api/v1/track-corrections${path}`)
+        .set("Authorization", auth);
+
+    expect((await get("/pending-count")).body).toMatchObject({ count: 0 });
+    expect((await get("")).body).toMatchObject({ data: [] });
+  });
 
   it("non-allowlisted paginated /users/members is an empty page", async () => {
     const res = await request(app.getHttpServer())
