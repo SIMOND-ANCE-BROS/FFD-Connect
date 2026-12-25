@@ -153,7 +153,7 @@ describe("CompetitionQueryService (integration with real DB)", () => {
     pendingLicenseeId = pendingLicensee.id;
 
     // ── Competitions ──
-    // comp1 organized by our club (organizer field = club name)
+    // comp1 organized by our club (linked by id)
     const [c1, c2, c3] = await Promise.all([
       prisma.competition.create({
         data: {
@@ -161,6 +161,7 @@ describe("CompetitionQueryService (integration with real DB)", () => {
           date: new Date("2025-06-01"),
           location: "Lyon",
           organizer: organizerClubName,
+          organizerClubId,
           status: "UPCOMING",
         },
       }),
@@ -729,20 +730,20 @@ describe("CompetitionQueryService (integration with real DB)", () => {
       expect(result.find((c) => c.id === comp1Id)).toHaveProperty("layout");
     });
 
-    it("matches the organizer whatever its case", async () => {
-      const upper = await prisma.competition.create({
+    it("does not list an unlinked competition labelled with the club's name (#625)", async () => {
+      const unlinked = await prisma.competition.create({
         data: {
-          title: `Query Upper ${suffix}`,
+          title: `Query Unlinked ${suffix}`,
           date: new Date("2025-09-01"),
           location: "Nice",
-          organizer: organizerClubName.toUpperCase(),
+          organizer: organizerClubName,
         },
       });
       try {
         const result = await queryService.findOrganizedByClub(clubOrgUserId);
-        expect(result.map((c) => c.id)).toContain(upper.id);
+        expect(result.map((c) => c.id)).not.toContain(unlinked.id);
       } finally {
-        await prisma.competition.delete({ where: { id: upper.id } });
+        await prisma.competition.delete({ where: { id: unlinked.id } });
       }
     });
 

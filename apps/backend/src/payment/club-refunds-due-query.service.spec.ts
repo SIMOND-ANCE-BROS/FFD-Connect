@@ -3,7 +3,7 @@ import { PrismaClient, UserRole } from "@prisma/client";
 import { DeepMockProxy, mockDeep } from "jest-mock-extended";
 import { PrismaService } from "../prisma/prisma.service";
 import {
-  competitionIdOrganizerSelect,
+  idOnlySelect,
   seatBookingRefundDueSelect,
   userRolesClubNameSelect,
 } from "../utils/prisma-selects";
@@ -40,30 +40,13 @@ describe("ClubRefundsDueQueryService (#516)", () => {
     user: { id: "u-1", firstName: "Jeanne", lastName: "Martin" },
   };
 
-  const linked = (id: string, clubId: string) => ({
-    id,
-    organizer: "Club A",
-    organizerClubId: clubId,
-  });
-  const unlinked = (id: string, organizer: string | null) => ({
-    id,
-    organizer,
-    organizerClubId: null,
-  });
-
   beforeEach(() => {
     prisma = mockDeep<PrismaClient>();
     service = new ClubRefundsDueQueryService(
       prisma as unknown as PrismaService,
     );
     prisma.user.findUnique.mockResolvedValue(clubManager as never);
-    prisma.competition.findMany.mockResolvedValue([
-      linked("comp-1", "club-a"),
-    ] as never);
-    // Labels of unlinked competitions: "Club A" names exactly one club.
-    prisma.club.findMany.mockResolvedValue([
-      { id: "club-a", name: "Club A" },
-    ] as never);
+    prisma.competition.findMany.mockResolvedValue([{ id: "comp-1" }] as never);
     prisma.seatBooking.findMany.mockResolvedValue([row] as never);
     prisma.seatBooking.count.mockResolvedValue(1);
   });
@@ -85,19 +68,11 @@ describe("ClubRefundsDueQueryService (#516)", () => {
     expect(prisma.competition.findMany).toHaveBeenCalledWith({
       where: {
         AND: [
-          {
-            OR: [
-              { organizerClubId: "club-a" },
-              {
-                organizerClubId: null,
-                organizer: { equals: "Club A", mode: "insensitive" },
-              },
-            ],
-          },
+          { organizerClubId: "club-a" },
           { seatBookings: { some: { refundOwedAt: { not: null } } } },
         ],
       },
-      select: competitionIdOrganizerSelect,
+      select: idOnlySelect,
       orderBy: { date: "desc" },
       take: MAX_COMPETITIONS_WITH_REFUNDS,
     });
@@ -129,37 +104,8 @@ describe("ClubRefundsDueQueryService (#516)", () => {
     });
   });
 
-  it("includes an unlinked competition whose label designates exactly the caller's club", async () => {
-    prisma.competition.findMany.mockResolvedValue([
-      linked("comp-1", "club-a"),
-      unlinked("comp-3", " club a "),
-    ] as never);
-
-    await service.listForClubManager("user-1");
-
-    expect(listedCompetitionIds()).toEqual(["comp-1", "comp-3"]);
-  });
-
-  it("never shows a homonym club's competitions (linked to another club)", async () => {
-    // Club B is also named "Club A": linked by id, it is not the caller's.
-    prisma.competition.findMany.mockResolvedValue([
-      linked("comp-1", "club-a"),
-      linked("comp-b", "club-b"),
-    ] as never);
-
-    await service.listForClubManager("user-1");
-
-    expect(listedCompetitionIds()).toEqual(["comp-1"]);
-  });
-
-  it("skips an unlinked competition whose label is ambiguous between homonym clubs", async () => {
-    prisma.competition.findMany.mockResolvedValue([
-      unlinked("comp-x", "Club A"),
-    ] as never);
-    prisma.club.findMany.mockResolvedValue([
-      { id: "club-a", name: "Club A" },
-      { id: "club-b", name: "club a" },
-    ] as never);
+  it("shows nothing when no competition of the club has a refund owed", async () => {
+    prisma.competition.findMany.mockResolvedValue([]);
 
     const page = await service.listForClubManager("user-1", 0, 20);
 
@@ -179,20 +125,16 @@ describe("ClubRefundsDueQueryService (#516)", () => {
     } as never);
     // No club carries that name: the account stays without club id.
     prisma.club.findMany.mockResolvedValue([]);
-    prisma.competition.findMany.mockResolvedValue([
-      unlinked("comp-3", "club a"),
-      unlinked("comp-4", "Club A Bis"),
-    ] as never);
 
     const page = await service.listForClubManager("user-1");
 
-    // Without a club id it organises nothing, even an exact label.
+    // Without a club id it organises nothing.
     expect(prisma.competition.findMany).not.toHaveBeenCalled();
     expect(prisma.seatBooking.findMany).not.toHaveBeenCalled();
     expect(page.data).toEqual([]);
   });
 
-  it("resolves a legacy account to its club and never matches a linked row on its label (#625)", async () => {
+  it("lists the competitions of the club a legacy account resolves to (#625)", async () => {
     prisma.user.findUnique.mockResolvedValue({
       ...clubManager,
       clubId: null,
@@ -202,13 +144,13 @@ describe("ClubRefundsDueQueryService (#516)", () => {
     // Name resolution: the one club named "Club A" is club-7.
     prisma.club.findMany.mockResolvedValueOnce([{ id: "club-7" }] as never);
     prisma.club.findFirst.mockResolvedValue({ id: "club-7" } as never);
-    prisma.competition.findMany.mockResolvedValue([
-      { id: "comp-5", organizer: "Club A", organizerClubId: "club-other" },
-      { id: "comp-6", organizer: "Autre", organizerClubId: "club-7" },
-    ] as never);
+    prisma.competition.findMany.mockResolvedValue([{ id: "comp-6" }] as never);
 
     await service.listForClubManager("user-1");
 
+    expect(prisma.competition.findMany.mock.calls[0][0]?.where).toMatchObject({
+      AND: [{ organizerClubId: "club-7" }, {}],
+    });
     expect(listedCompetitionIds()).toEqual(["comp-6"]);
   });
 

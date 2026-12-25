@@ -430,8 +430,8 @@ export class CompetitionSyncService {
    * Organising club link (#408) for the FFD organiser name: the ONE club with
    * that name (case ignored). When several clubs share it (case only), the
    * current link is kept if it still designates one of them — never a guess;
-   * otherwise (no club, organiser changed to an ambiguous name) no link, and
-   * reads fall back to the label.
+   * otherwise (no club, organiser changed to an ambiguous name) no link:
+   * the competition is nobody's until a club takes that name (#625).
    */
   private async organizerClubIdFor(
     ffdId: string,

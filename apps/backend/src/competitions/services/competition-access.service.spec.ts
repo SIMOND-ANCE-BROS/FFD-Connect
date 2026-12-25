@@ -29,9 +29,9 @@ describe("CompetitionAccessService", () => {
   beforeEach(() => {
     jest.resetAllMocks();
     prisma.competition.findUnique.mockResolvedValue({
-      organizer: "  dance club PARIS ",
+      organizerClubId: "club-1",
     });
-    // Unlinked label resolves to the one club of that name (club-1).
+    // Legacy-account resolution: the one club of that name (club-1).
     prisma.club.findMany.mockResolvedValue([
       { id: "club-1", name: "Dance Club Paris" },
     ]);
@@ -88,7 +88,7 @@ describe("CompetitionAccessService", () => {
       });
     });
 
-    it("matches on the linked club name when clubName is empty", async () => {
+    it("needs no club name on a linked account", async () => {
       prisma.user.findUnique.mockResolvedValue(clubUser({ clubName: null }));
 
       await expect(
@@ -119,7 +119,9 @@ describe("CompetitionAccessService", () => {
     });
 
     it("refuses a CLUB account when the competition has no organizer", async () => {
-      prisma.competition.findUnique.mockResolvedValue({ organizer: null });
+      prisma.competition.findUnique.mockResolvedValue({
+        organizerClubId: null,
+      });
       prisma.user.findUnique.mockResolvedValue(
         clubUser({ clubName: "", club: null }),
       );
@@ -235,7 +237,9 @@ describe("CompetitionAccessService", () => {
     });
 
     it("refuses a competition without organizer", async () => {
-      prisma.competition.findUnique.mockResolvedValue({ organizer: null });
+      prisma.competition.findUnique.mockResolvedValue({
+        organizerClubId: null,
+      });
       prisma.user.findUnique.mockResolvedValue(clubUser());
 
       await expect(
@@ -252,29 +256,16 @@ describe("CompetitionAccessService", () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    describe("unlinked competition seen by a linked account (#408)", () => {
-      it("refuses every homonym club when the label is ambiguous", async () => {
-        prisma.club.findMany.mockResolvedValue([
-          { id: "club-1", name: "Dance Club Paris" },
-          { id: "club-2", name: "dance club paris" },
-        ]);
-        prisma.user.findUnique.mockResolvedValue(clubUser());
-
-        await expect(
-          service.assertCanManageCompetition("comp-1", club),
-        ).rejects.toThrow(ForbiddenException);
+    it("refuses an unlinked competition, even labelled with the club's name (#625)", async () => {
+      prisma.competition.findUnique.mockResolvedValue({
+        organizer: "Dance Club Paris",
+        organizerClubId: null,
       });
+      prisma.user.findUnique.mockResolvedValue(clubUser());
 
-      it("refuses an account whose club is not the one the label names", async () => {
-        prisma.club.findMany.mockResolvedValue([
-          { id: "club-9", name: "Dance Club Paris" },
-        ]);
-        prisma.user.findUnique.mockResolvedValue(clubUser());
-
-        await expect(
-          service.assertCanManageCompetition("comp-1", club),
-        ).rejects.toThrow(ForbiddenException);
-      });
+      await expect(
+        service.assertCanManageCompetition("comp-1", club),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     describe("linked competition (organizerClubId, #408)", () => {

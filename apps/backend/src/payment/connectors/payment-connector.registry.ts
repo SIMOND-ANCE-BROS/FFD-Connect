@@ -1,6 +1,5 @@
 import { Injectable } from "@nestjs/common";
 import type { PaymentProvider } from "@prisma/client";
-import { resolveOrganizerClubId } from "../../competitions/competition-organizer";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   clubPaymentProviderSelect,
@@ -56,7 +55,7 @@ export class PaymentConnectorRegistry {
       select: competitionOrganizerSelect,
     });
     if (!competition) return DEFAULT_PAYMENT_PROVIDER;
-    const clubId = await resolveOrganizerClubId(this.prisma, competition);
+    const clubId = competition.organizerClubId;
     if (!clubId) return DEFAULT_PAYMENT_PROVIDER;
     const club = await this.prisma.club.findUnique({
       where: { id: clubId },

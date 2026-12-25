@@ -77,23 +77,6 @@ describe("PaymentConnectorRegistry (#388)", () => {
     });
   });
 
-  it("resolves an unlinked competition's club by its label (#408)", async () => {
-    prisma.competition.findUnique.mockResolvedValue({
-      organizerClubId: null,
-      organizer: "Club A",
-    } as never);
-    prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
-    prisma.club.findUnique.mockResolvedValue({
-      paymentProvider: "HELLOASSO",
-    } as never);
-
-    await expect(registry.forCompetition("comp-1")).resolves.toBe(helloAsso);
-    expect(prisma.club.findUnique).toHaveBeenCalledWith({
-      where: { id: "club-1" },
-      select: clubPaymentProviderSelect,
-    });
-  });
-
   it("has no connector when the club chose a provider this release does not know", async () => {
     prisma.competition.findUnique.mockResolvedValue({
       organizerClubId: "club-1",

@@ -5,6 +5,8 @@
  * and two clubs whose names only differ by case are never confused. Also runs
  * the re-runnable backfill against real rows.
  */
+import { readFileSync } from "fs";
+import { join } from "path";
 import { ConflictException, ForbiddenException } from "@nestjs/common";
 import { TestingModule } from "@nestjs/testing";
 import { BookingStatus, UserRole } from "@prisma/client";
@@ -24,6 +26,18 @@ import {
   dropClubNameCaseIndex,
   restoreClubNameCaseIndex,
 } from "./setup/club-name-case-index";
+
+/** The data statement of the migration that links the labelled rows (#625). */
+function linkStatement(): string {
+  const sql = readFileSync(
+    join(
+      __dirname,
+      "../prisma/schema/migrations/20261225150000_link_competition_organizer_clubs/migration.sql",
+    ),
+    "utf8",
+  );
+  return sql.slice(sql.indexOf('UPDATE "Competition"'));
+}
 
 describe("Competition organising club by id (#408, integration, real DB)", () => {
   const suffix = `org-club-${Date.now()}`;
@@ -428,7 +442,7 @@ describe("Competition organising club by id (#408, integration, real DB)", () =>
       expect(await query.findOrganizedByClub(legacyTwin.id)).toEqual([]);
     });
 
-    it("refuses a club with a similar name, and accepts whitespace/case variants of the exact label", async () => {
+    it("grants nobody an unlinked competition until the migration links it to the one club of its label", async () => {
       const club = await f.club({ name: `Club Zêta ${suffix}` });
       const similar = await f.club({ name: `Club Zêta 2 ${suffix}` });
       const { user: manager } = await f.user(UserRole.CLUB, {
@@ -446,6 +460,17 @@ describe("Competition organising club by id (#408, integration, real DB)", () =>
 
       await expect(
         access.assertCanManageCompetition(padded.id, clubActor(manager.id)),
+      ).rejects.toThrow(ForbiddenException);
+      // Accents are significant: "Zeta" is another name, never "Zêta".
+      const unaccented = await f.competition({
+        title: `Compétition Zeta ${suffix}`,
+        organizer: `Club Zeta ${suffix}`,
+      });
+
+      await prisma.$executeRawUnsafe(linkStatement());
+
+      await expect(
+        access.assertCanManageCompetition(padded.id, clubActor(manager.id)),
       ).resolves.toBeUndefined();
       await expect(
         access.assertCanManageCompetition(
@@ -453,11 +478,6 @@ describe("Competition organising club by id (#408, integration, real DB)", () =>
           clubActor(similarManager.id),
         ),
       ).rejects.toThrow(ForbiddenException);
-      // Accents are significant: "Zeta" is another name, never "Zêta".
-      const unaccented = await f.competition({
-        title: `Compétition Zeta ${suffix}`,
-        organizer: `Club Zeta ${suffix}`,
-      });
       await expect(
         access.assertCanManageCompetition(unaccented.id, clubActor(manager.id)),
       ).rejects.toThrow(ForbiddenException);
@@ -553,19 +573,20 @@ describe("Competition organising club by id (#408, integration, real DB)", () =>
         name: `Club_Réel 100% ${suffix}`,
         ...credentials("reel"),
       });
-      const unlinked = await f.competition({
+      const linked = await f.competition({
         title: `Compétition réelle ${suffix}`,
-        organizer: `club_réel 100% ${suffix}`,
+        organizer: club.name,
+        organizerClubId: club.id,
       });
       const { user: legacy } = await f.user(UserRole.CLUB, {
         clubName: club.name,
       });
 
       await expect(
-        helloAsso.getHelloAssoCredentialsForCompetition(unlinked.id),
+        helloAsso.getHelloAssoCredentialsForCompetition(linked.id),
       ).resolves.toMatchObject({ organizationSlug: "reel" });
       await expect(
-        access.assertCanManageCompetition(unlinked.id, clubActor(legacy.id)),
+        access.assertCanManageCompetition(linked.id, clubActor(legacy.id)),
       ).resolves.toBeUndefined();
     });
   });
