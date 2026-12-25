@@ -5,7 +5,25 @@
 
 import { Prisma, TrackCorrectionStatus } from "@prisma/client";
 
-/** Niveaux de compétition par discipline (source de vérité, #239). */
+/**
+ * Disciplines d'un danseur, avec ses niveaux (`UserDiscipline`, #1024). À
+ * joindre à tout select qui lit `category` ou un niveau, puis à lire via
+ * `resolveDisciplineProfile` (src/common/competition-level), qui se replie sur
+ * les anciennes colonnes et retire ces lignes de la réponse.
+ */
+export const userDisciplineRowsSelect = {
+  disciplines: {
+    select: {
+      passportLevel: true,
+      competitionLevel: true,
+      primary: true,
+      discipline: { select: { code: true } },
+    },
+    take: 100,
+  },
+} as const satisfies Prisma.UserSelect;
+
+/** Niveaux de compétition par discipline (anciennes colonnes, #239). */
 export const competitionLevelsPerDisciplineSelect = {
   competitionLevelLatin: true,
   competitionLevelStandard: true,
@@ -21,6 +39,7 @@ export const competitionLevelsPerDisciplineSelect = {
 export const competitionLevelsSelect = {
   ...competitionLevelsPerDisciplineSelect,
   competitionLevel: true,
+  ...userDisciplineRowsSelect,
 } as const;
 
 /** Reprise des niveaux par discipline depuis l'ancien niveau unique (#239). */
@@ -123,6 +142,7 @@ export const userDisciplineSelect = {
   category: true,
   competitionLevelLatin: true,
   competitionLevelStandard: true,
+  ...userDisciplineRowsSelect,
 } as const;
 
 /** Licence + profil de discipline de son titulaire (carte de licence, #552). */
@@ -1388,7 +1408,10 @@ export const adminUserStatusSelect = {
   isStoreReview: true,
 } as const;
 
-/** Back-office: the editable fields of a user, for the audit diff. */
+/**
+ * Back-office: the editable fields of a user, for the audit diff. Reads the
+ * legacy columns on purpose: they are what the update writes (dual write).
+ */
 export const adminUserEditableSelect = {
   id: true,
   firstName: true,
@@ -1484,6 +1507,7 @@ export const refreshTokenRotationSelect = {
       ageGroup: true,
       passportLevelLatin: true,
       passportLevelStandard: true,
+      ...userDisciplineRowsSelect,
       license: { select: licenseNumberSelect },
     },
   },
