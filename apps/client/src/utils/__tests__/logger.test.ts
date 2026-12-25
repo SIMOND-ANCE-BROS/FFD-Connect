@@ -1,3 +1,4 @@
+import NetInfo from "@react-native-community/netinfo";
 import * as Sentry from "@sentry/react-native";
 
 import {
@@ -5,6 +6,9 @@ import {
   TokenStoreUnavailableError,
 } from "../../api/tokenStoreErrors";
 import { createLogger, logger, LogLevel } from "../logger";
+
+/** The offline check is asynchronous. */
+const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("logger", () => {
   let warnSpy: jest.SpyInstance;
@@ -106,8 +110,9 @@ describe("logger", () => {
       },
     );
 
-    it("captures a network error with a 'network' fingerprint", () => {
+    it("captures a network error while the phone is online", async () => {
       logger.error("API Error", axiosError(undefined));
+      await flush();
 
       expect(Sentry.captureException).toHaveBeenCalledWith(
         expect.any(Error),
@@ -115,6 +120,45 @@ describe("logger", () => {
           fingerprint: ["http-error", "network", "GET", "/tracks/:id"],
         }),
       );
+    });
+
+    it.each([
+      ["axios", () => axiosError(undefined)],
+      [
+        "HttpError",
+        () =>
+          Object.assign(new Error("Erreur de connexion"), {
+            name: "HttpError",
+            statusCode: 0,
+          }),
+      ],
+    ])(
+      "leaves a breadcrumb when the phone is offline (%s)",
+      async (_, make) => {
+        (NetInfo.fetch as jest.Mock).mockResolvedValueOnce({
+          isConnected: false,
+        });
+        logger.error("API Error", make());
+        await flush();
+
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+        expect(Sentry.addBreadcrumb).toHaveBeenCalledWith(
+          expect.objectContaining({
+            category: "http",
+            data: expect.objectContaining({ status: "network" }),
+          }),
+        );
+      },
+    );
+
+    it("still captures a server error while the phone is offline", () => {
+      (NetInfo.fetch as jest.Mock).mockResolvedValueOnce({
+        isConnected: false,
+      });
+      logger.error("API Error", axiosError(500));
+      expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+      (NetInfo.fetch as jest.Mock).mockReset();
+      (NetInfo.fetch as jest.Mock).mockResolvedValue({ isConnected: true });
     });
 
     it("captures non-HTTP errors without a custom fingerprint", () => {
