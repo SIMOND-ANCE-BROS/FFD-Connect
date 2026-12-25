@@ -14,7 +14,6 @@ import { hasRole, rolesOf, withActiveRole } from "../auth/roles";
 import { wrongPasswordRefusal } from "../auth/wrong-password";
 import { userRolesClubSelect } from "../utils/prisma-selects";
 import { clubMembersScopeOf } from "../competitions/competition-organizer";
-import * as bcrypt from "bcrypt";
 import { computeSoloAgeGroup, getReferenceYear } from "../common/age-group";
 import { withDerivedCompetitionLevel } from "../common/competition-level";
 import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
@@ -52,6 +51,7 @@ import { resolveWdsfFederation, wdsfNameMatches } from "../wdsf/wdsf.utils";
 import { AccountDeletionService } from "./account-deletion.service";
 import { HEALTH_DATA_ACCESS_ROUTES } from "../health-data-access/dto/health-data-access-log.dto";
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
+import { verifyPassword } from "../utils/password-hash";
 
 /** Champs de base récupérés pour tout utilisateur. */
 const USER_BASE_SELECT = {
@@ -877,7 +877,7 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException("Utilisateur introuvable");
     }
-    const passwordValid = await bcrypt.compare(password, user.password);
+    const passwordValid = await verifyPassword(password, user.password);
     if (!passwordValid) {
       throw wrongPasswordRefusal("Mot de passe incorrect");
     }
