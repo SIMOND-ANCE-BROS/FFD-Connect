@@ -15,11 +15,7 @@ adb logcat -c
 ACT=$(adb install "$GITHUB_WORKSPACE/app.apk" > /dev/null; adb shell cmd package resolve-activity --brief "$APP" | tail -1 | cut -d/ -f2)
 echo "activity $ACT, Android $(adb shell getprop ro.build.version.release)"
 adb logcat -G 16M
-first() { # name, notifications answer, location answer
-  fresh; adb logcat -c
-  flow a6-first -e "V=$1" -e "ANSWER=$2" -e "ANSWER2=$3"
-  adb logcat -d > "$OUT/logcat-$1.log"
-  adb shell dumpsys package "$APP" | grep -E "permission.(CAMERA|POST_NOTIFICATIONS|ACCESS_FINE_LOCATION): " | tee "camera-$1.log"
-}
-first accept "Allow" "While using the app"
-first refuse "Don.t allow" "Don.t allow"
+fresh
+flow a6-first -e V=tb -e "ANSWER=Allow" -e "ANSWER2=While using the app"
+flow a7-library
+python3 "$GITHUB_WORKSPACE/.github/scripts/talkback-trial.py" 2>&1 | tee "$OUT/talkback.log"

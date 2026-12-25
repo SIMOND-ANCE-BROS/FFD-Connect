@@ -1,0 +1,5 @@
+appId: fr.ffdanse.connect.beta
+---
+- back
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "a7-after-back"
