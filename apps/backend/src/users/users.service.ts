@@ -188,6 +188,7 @@ const EXPORT_LIST_LIMITS = {
   licenseRenewalRequests: 100,
   soloTeamMemberships: 100,
   clubMemberships: 100,
+  disciplines: 100,
   seatBookings: 500,
   submittedTracks: 500,
   // Worst case for ONE device: revoked refresh tokens are kept until they
@@ -544,6 +545,8 @@ export class UsersService {
    *   modèle de route, statut, date) ;
    * - sessions de connexion (refresh tokens) : métadonnées seulement (création,
    *   expiration, révocation), jamais le hash du token ;
+   * - disciplines et niveaux (#1024) : les lignes `UserDiscipline` et les
+   *   anciennes colonnes, telles que stockées ;
    * - journal d'audit admin (`AdminAuditLog`, actions effectuées PAR
    *   l'utilisateur en tant qu'admin) : EXCLU. C'est un journal de traçabilité
    *   de l'activité d'administration, dont les lignes (`before`/`after`)
@@ -708,6 +711,7 @@ export class UsersService {
             licenseRenewalRequests: true,
             soloTeamMemberships: true,
             clubMemberships: true,
+            disciplines: true,
             seatBookings: true,
             submittedTracks: true,
             refreshTokens: true,

@@ -11,9 +11,16 @@ import {
   normalizeDiscipline,
   practisedDiscipline,
   practisesDiscipline,
+  resolveDisciplineProfile,
   toCompetitionLevel,
   withDerivedCompetitionLevel,
+  type CompetitionLevelProfile,
+  type UserDisciplineRow,
 } from "./index";
+import {
+  deriveUserDisciplines,
+  type LegacyDisciplineProfile,
+} from "../../disciplines/user-disciplines.sync";
 
 describe("practisedDiscipline (#552)", () => {
   it("a declared single discipline wins over everything else", () => {
@@ -428,5 +435,136 @@ describe("legacyCompetitionLevelMirror (#239 rollback mirror)", () => {
         competitionLevelStandard: null,
       }),
     ).toBeNull();
+  });
+});
+
+describe("UserDiscipline rows (#1024)", () => {
+  const row = (
+    code: string,
+    values: Partial<Omit<UserDisciplineRow, "discipline">> = {},
+  ): UserDisciplineRow => ({
+    passportLevel: null,
+    competitionLevel: null,
+    primary: false,
+    ...values,
+    discipline: { code },
+  });
+
+  /** The columns of a dancer no longer say anything: only the rows count. */
+  const emptyColumns = {
+    category: null,
+    passportLevelLatin: null,
+    passportLevelStandard: null,
+    competitionLevelLatin: null,
+    competitionLevelStandard: null,
+    competitionLevel: null,
+  };
+
+  describe("resolveDisciplineProfile", () => {
+    it("reads levels and declared discipline from the rows, not from stale columns", () => {
+      expect(
+        resolveDisciplineProfile({
+          id: "u1",
+          category: "Standard",
+          passportLevelLatin: "BLANC",
+          passportLevelStandard: "ROUGE",
+          competitionLevelLatin: "Débutant",
+          competitionLevelStandard: "Débutant",
+          disciplines: [
+            row("LATIN", {
+              passportLevel: "BLEU",
+              competitionLevel: "Avancé",
+              primary: true,
+            }),
+          ],
+        }),
+      ).toEqual({
+        id: "u1",
+        category: "Latin",
+        passportLevelLatin: "BLEU",
+        passportLevelStandard: null,
+        competitionLevelLatin: "Avancé",
+        competitionLevelStandard: null,
+      });
+    });
+
+    it.each([
+      ["no rows selected", undefined],
+      ["no row stored", []],
+      ["rows of another domain only", [row("HIP_HOP", { primary: true })]],
+    ])("keeps the columns: %s", (_case, disciplines) => {
+      const columns = { category: "Latin", competitionLevelLatin: "Avancé" };
+      expect(resolveDisciplineProfile({ ...columns, disciplines })).toEqual(
+        columns,
+      );
+    });
+
+    it("keeps an unknown category when no row is primary", () => {
+      expect(
+        resolveDisciplineProfile({
+          category: "Adulte",
+          disciplines: [row("LATIN", { competitionLevel: "Avancé" })],
+        }),
+      ).toEqual({ category: "Adulte" });
+    });
+  });
+
+  // Whatever the profile, reading the rows gives what the columns gave.
+  const profiles: LegacyDisciplineProfile[] = [
+    { category: "Latin" },
+    { category: "Standard", competitionLevelStandard: "Avancé" },
+    { category: "Latin", competitionLevelStandard: "International" },
+    { category: "Ten Dance" },
+    { category: "Ten Dance", competitionLevelLatin: "Avancé" },
+    {
+      category: "Ten Dance",
+      competitionLevelLatin: "Avancé",
+      competitionLevelStandard: "Débutant",
+    },
+    { category: null, competitionLevelLatin: "Intermédiaire" },
+    { category: null },
+    { category: "Ten Dance", competitionLevel: "Avancé" },
+  ];
+
+  it.each(profiles.map((p) => [JSON.stringify(p), p] as const))(
+    "gives the same level rules as the columns for %s",
+    (_label, profile) => {
+      const fromRows: CompetitionLevelProfile = {
+        ...emptyColumns,
+        disciplines: deriveUserDisciplines(profile).map(({ code, ...values }) =>
+          row(code, values),
+        ),
+      };
+      for (const event of ["Latin", "Standard", "Ten Dance", "Solo Team"]) {
+        expect(getCompetitionLevelForCategory(fromRows, event)).toBe(
+          getCompetitionLevelForCategory(profile, event),
+        );
+        expect(practisesDiscipline(fromRows, event)).toBe(
+          practisesDiscipline(profile, event),
+        );
+      }
+      expect(practisedDiscipline(fromRows, "Latin")).toBe(
+        practisedDiscipline(profile, "Latin"),
+      );
+      expect(getHighestCompetitionLevel(fromRows)).toBe(
+        getHighestCompetitionLevel(profile),
+      );
+    },
+  );
+
+  it("serves the resolved levels without the rows", () => {
+    expect(
+      withDerivedCompetitionLevel({
+        ...emptyColumns,
+        disciplines: [
+          row("STANDARD", { competitionLevel: "Avancé", primary: true }),
+        ],
+      }),
+    ).toEqual({
+      ...emptyColumns,
+      category: "Standard",
+      competitionLevelStandard: "Avancé",
+      competitionLevel: "Avancé",
+    });
   });
 });

@@ -42,9 +42,10 @@ export function computeSoloTeamLevel(
  * per-discipline levels (older app versions only read it, #239).
  */
 function withDerivedMemberLevels<
-  M extends { user: CompetitionLevelProfile },
+  U extends CompetitionLevelProfile,
+  M extends { user: U },
   T extends { members: M[] },
->(team: T): T {
+>(team: T) {
   return {
     ...team,
     members: team.members.map((m) => ({

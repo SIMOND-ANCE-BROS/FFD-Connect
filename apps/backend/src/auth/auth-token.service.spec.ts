@@ -252,6 +252,40 @@ describe("AuthTokenService", () => {
       expect(result.user.roles).toEqual([UserRole.LICENSEE, UserRole.CLUB]);
     });
 
+    it("serves the discipline and Passeport colours of the stored rows (#1024)", async () => {
+      mockPrismaService.refreshToken.findUnique.mockResolvedValue({
+        id: "tok-1",
+        revoked: false,
+        expiresAt: new Date(Date.now() + 86400000),
+        user: {
+          id: "u1",
+          email: "u@test.com",
+          role: UserRole.LICENSEE,
+          category: null,
+          passportLevelLatin: null,
+          passportLevelStandard: null,
+          disciplines: [
+            {
+              passportLevel: "BLEU",
+              competitionLevel: null,
+              primary: true,
+              discipline: { code: "LATIN" },
+            },
+          ],
+        },
+      });
+      mockJwtService.sign.mockReturnValue("new-access");
+
+      const { user } = await service.refreshAccessToken("old-refresh-plain");
+
+      expect(user).toMatchObject({
+        category: "Latin",
+        passportLevelLatin: "BLEU",
+        passportLevelStandard: null,
+      });
+      expect(user).not.toHaveProperty("disciplines");
+    });
+
     it("records lastLoginAt in the rotation transaction", async () => {
       mockPrismaService.refreshToken.findUnique.mockResolvedValue({
         id: "tok-1",

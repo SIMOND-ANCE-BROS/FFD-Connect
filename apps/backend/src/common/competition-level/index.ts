@@ -15,7 +15,9 @@ export {
   mirrorLegacyCompetitionLevel,
   practisedDiscipline,
   practisesDiscipline,
+  resolveDisciplineProfile,
   toCompetitionLevel,
   withDerivedCompetitionLevel,
   type CompetitionLevelProfile,
+  type UserDisciplineRow,
 } from "./competition-level.util";
