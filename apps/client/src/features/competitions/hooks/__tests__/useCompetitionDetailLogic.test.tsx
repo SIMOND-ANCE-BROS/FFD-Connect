@@ -759,6 +759,28 @@ describe("useCompetitionDetailLogic", () => {
       );
     });
 
+    it("says why the server refuses a withdrawal", async () => {
+      const refused = new AxiosError("Request failed", "ERR_BAD_REQUEST");
+      refused.response = {
+        status: 409,
+        data: { message: "Trop tard pour se retirer." },
+      } as AxiosError["response"];
+      mockUnregisterFromEvent.mockRejectedValueOnce(refused);
+      const { result } = await setup();
+
+      await act(async () => {
+        // eslint-disable-next-line @typescript-eslint/await-thenable
+        await result.current.actions.handleUnregister(soloEvent());
+      });
+
+      await waitFor(() =>
+        expect(Alert.alert).toHaveBeenCalledWith(
+          "Erreur",
+          "Trop tard pour se retirer.",
+        ),
+      );
+    });
+
     it("queues on a network error instead of failing", async () => {
       mockRegisterForEvent.mockRejectedValueOnce(
         new AxiosError("Network Error", "ERR_NETWORK"),
