@@ -35,6 +35,10 @@ import { CompetitionEventsDeductionService } from "./services/competition-events
 import { CompetitionSyncService } from "./services/competition-sync.service";
 import { ffdSyncQueueOptions } from "./sync-queue.config";
 import { SyncProcessor } from "./sync.processor";
+import { FfdApiClient } from "./services/ffd-api.client";
+import { WorkshopQueryService } from "./workshops/workshop-query.service";
+import { WorkshopSyncService } from "./workshops/workshop-sync.service";
+import { WorkshopsController } from "./workshops/workshops.controller";
 
 @Module({
   imports: [
@@ -56,6 +60,7 @@ import { SyncProcessor } from "./sync.processor";
     AdminTopTurnierController,
     AdminCompetitionsController,
     FederationLinkController,
+    WorkshopsController,
   ],
   providers: [
     CompetitionAccessService,
@@ -75,6 +80,9 @@ import { SyncProcessor } from "./sync.processor";
     ResultsNotificationScheduler,
     CompetitionCacheService,
     CompetitionSyncService,
+    FfdApiClient,
+    WorkshopQueryService,
+    WorkshopSyncService,
     CompetitionEventsDeductionService,
     FederationLinkClient,
     FederationEntriesService,

@@ -45,6 +45,7 @@ import { RootStackParamList } from "../../../navigation/types";
 import type { WdsfPeriod } from "../../../services/api/wdsf-events-api";
 import { useWakeStore } from "../../../stores/wake.store";
 import { WdsfEventsList } from "../components/WdsfEventsList";
+import { WorkshopsList } from "../components/WorkshopsList";
 import { Competition } from "../context/CompetitionContext";
 import {
   CompetitionDatePeriod,
@@ -104,8 +105,8 @@ function formatDistance(km: number): string {
   return `~${Math.round(km)} km`;
 }
 
-/** French federation competitions, or the WDSF international calendar. */
-type CompetitionSource = "FRANCE" | "WDSF";
+/** French competitions, the WDSF international calendar, or the workshops. */
+type CompetitionSource = "FRANCE" | "WDSF" | "WORKSHOPS";
 
 const SOURCE_OPTIONS: {
   label: string;
@@ -121,6 +122,11 @@ const SOURCE_OPTIONS: {
     label: "WDSF",
     value: "WDSF",
     accessibilityLabel: "WDSF, compétitions internationales",
+  },
+  {
+    label: "Stages",
+    value: "WORKSHOPS",
+    accessibilityLabel: "Stages du calendrier de la fédération",
   },
 ];
 
@@ -176,7 +182,8 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   const [source, setSource] = useState<CompetitionSource>("FRANCE");
   const [wdsfPeriod, setWdsfPeriod] = useState<WdsfPeriod>("upcoming");
   const [wdsfSearch, setWdsfSearch] = useState("");
-  const isWdsf = source === "WDSF";
+  const [workshopSearch, setWorkshopSearch] = useState("");
+  const isFrance = source === "FRANCE";
 
   // Feuille de filtres avancés (discipline + style + distance + période)
   const [filterVisible, setFilterVisible] = useState(false);
@@ -589,7 +596,10 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         testID="competitions-source"
         activeValue={source}
         onChange={(val: string) =>
-          setSource(val === "WDSF" ? "WDSF" : "FRANCE")
+          setSource(
+            SOURCE_OPTIONS.find(({ value }) => value === val)?.value ??
+              "FRANCE",
+          )
         }
         options={SOURCE_OPTIONS}
       />
@@ -615,6 +625,15 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         />
       </View>
     </>
+  );
+
+  const workshopFilters = (
+    <SearchBar
+      value={workshopSearch}
+      onChangeText={setWorkshopSearch}
+      placeholder="Rechercher un stage, une ville…"
+      testID="workshops-search"
+    />
   );
 
   const pinnedFilters = (
@@ -652,14 +671,18 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
       <StatusBar barStyle={theme.dark ? "light-content" : "dark-content"} />
 
       <View style={styles.container}>
-        {isWdsf ? (
+        {source === "WDSF" ? (
           <WdsfEventsList
             period={wdsfPeriod}
             search={wdsfSearch}
             topInset={headerH}
             onOpen={(eventId) => navigation.navigate("WdsfEvent", { eventId })}
           />
-        ) : (
+        ) : null}
+        {source === "WORKSHOPS" ? (
+          <WorkshopsList search={workshopSearch} topInset={headerH} />
+        ) : null}
+        {isFrance ? (
           <>
             {/* Single full-screen loader; hidden while the wake overlay (which
             has its own spinner) is up, so only one spinner is ever on screen. */}
@@ -762,7 +785,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
               }
             />
           </>
-        )}
+        ) : null}
 
         {/* En-tête verre FIXE (titre + cloche + recherche + filtres épinglés) ;
             la liste défile dessous. */}
@@ -774,7 +797,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           right={
             <View style={styles.headerActions}>
               {/* The advanced filters only apply to the French list. */}
-              {isWdsf ? null : (
+              {isFrance ? (
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -802,7 +825,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
                     size={20}
                   />
                 </TouchableOpacity>
-              )}
+              ) : null}
               {!state.isGuest && (
                 <NotificationBell
                   theme={theme}
@@ -815,7 +838,9 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           }
         >
           {sourceTabs}
-          {isWdsf ? wdsfFilters : pinnedFilters}
+          {source === "WDSF" ? wdsfFilters : null}
+          {source === "WORKSHOPS" ? workshopFilters : null}
+          {isFrance ? pinnedFilters : null}
         </PinnedHeader>
       </View>
 

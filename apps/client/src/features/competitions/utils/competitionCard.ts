@@ -83,6 +83,29 @@ export function formatParisDate(dateIso: string): string {
   });
 }
 
+/** "5 mars 2027" or "Du 5 au 7 mars 2027", on the Paris calendar. */
+export function formatParisRange(startIso: string, endIso?: string | null) {
+  const format = (iso: string, options: Intl.DateTimeFormatOptions) =>
+    new Date(iso).toLocaleDateString("fr-FR", {
+      timeZone: PARIS_TZ,
+      ...options,
+    });
+  const full = { day: "numeric", month: "long", year: "numeric" } as const;
+  const start = format(startIso, full);
+  const end = endIso ? format(endIso, full) : start;
+  if (start === end) return start;
+  const [, startMonth, startYear] = start.split(" ");
+  const [, endMonth, endYear] = end.split(" ");
+  let from: Intl.DateTimeFormatOptions = full;
+  if (startYear === endYear) {
+    from =
+      startMonth === endMonth
+        ? { day: "numeric" }
+        : { day: "numeric", month: "long" };
+  }
+  return `Du ${format(startIso, from)} au ${end}`;
+}
+
 /**
  * Statut effectif d'une compétition, dérivé de sa DATE et non du `status`
  * stocké — qui peut être périmé (le backend laisse parfois un événement déjà

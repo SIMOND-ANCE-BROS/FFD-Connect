@@ -47,6 +47,16 @@ jest.mock("../../components/WdsfEventsList", () => {
   };
 });
 
+// The workshops have their own tests (WorkshopsList.test.tsx).
+jest.mock("../../components/WorkshopsList", () => {
+  const MockReact = require("react");
+  const { Text } = require("react-native");
+  return {
+    WorkshopsList: ({ search }: { search: string }) =>
+      MockReact.createElement(Text, { testID: "workshops" }, search),
+  };
+});
+
 // Mock FluidSegmentedTab
 jest.mock("../../../../components/FluidSegmentedTab", () => {
   const MockReact = require("react");
@@ -186,6 +196,30 @@ describe("CompetitionsScreen", () => {
 
     await fireEvent.press(screen.getByText("FFD"));
     expect(screen.queryByTestId("wdsf-list")).toBeNull();
+    expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
+  });
+
+  it("switches to the workshops, apart from the competitions (#1344)", async () => {
+    (useCompetitionsLogic as jest.Mock).mockReturnValue({
+      state: mockState,
+      actions: mockActions,
+    });
+    const screen = await render(
+      <CompetitionsScreen
+        {...(createTestProps() as unknown as React.ComponentProps<
+          typeof CompetitionsScreen
+        >)}
+      />,
+    );
+    await fireEvent.press(screen.getByText("Stages"));
+    expect(screen.queryByTestId("competitions-filter-button")).toBeNull();
+    expect(screen.queryByTestId("competitions-search")).toBeNull();
+    await fireEvent.changeText(screen.getByTestId("workshops-search"), "lyon");
+    expect(screen.getByTestId("workshops")).toHaveTextContent("lyon");
+    expect(mockActions.setSearchQuery).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText("FFD"));
+    expect(screen.queryByTestId("workshops")).toBeNull();
     expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
   });
 

@@ -32637,6 +32637,30 @@
         "tags": ["admin"]
       }
     },
+    "/workshops": {
+      "get": {
+        "description": "Endpoint public. Titre, dates, ville, organisateur et lien, du plus proche au plus lointain, 100 au plus. Ni inscription, ni résultat, aucune donnée personnelle.",
+        "operationId": "WorkshopsController_findUpcoming",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stages à venir du calendrier fédéral",
+        "tags": ["workshops"]
+      }
+    },
     "/disciplines": {
       "get": {
         "description": "Domaines (familles de danses de la fédération) dans l'ordre d'affichage, chacun avec ses capacités et ses disciplines actives. Public, sans authentification ; à garder en cache (Cache-Control : 1 h).",
@@ -45832,6 +45856,51 @@
           "eventCount",
           "eventsWithResults",
           "resultsStatus"
+        ]
+      },
+      "WorkshopDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "example": "Stage de danses latines"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null : stage d'un seul jour"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "example": "Lyon"
+          },
+          "organizer": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Page de l'organisateur"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "startsAt",
+          "endsAt",
+          "city",
+          "organizer",
+          "url"
         ]
       },
       "DanceCatalogItemDto": {

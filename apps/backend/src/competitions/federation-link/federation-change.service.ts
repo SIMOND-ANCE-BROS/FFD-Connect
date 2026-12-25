@@ -6,6 +6,7 @@ import {
   FEDERATION_ACTOR,
 } from "../services/competition-results-import.service";
 import { CompetitionSyncService } from "../services/competition-sync.service";
+import { WorkshopSyncService } from "../workshops/workshop-sync.service";
 import { FederationChangeDto, ffdIdOf } from "./federation-change";
 import { FederationEntriesService } from "./federation-entries.service";
 import { FederationLinkClient } from "./federation-link.client";
@@ -21,11 +22,17 @@ export class FederationChangeService {
     private readonly sync: CompetitionSyncService,
     private readonly entries: FederationEntriesService,
     private readonly results: CompetitionResultsImportService,
+    private readonly workshops: WorkshopSyncService,
   ) {}
 
   async follow({ competition, what }: FederationChangeDto): Promise<void> {
     if (!this.link.isEnabled()) return;
     const known = await this.localId(competition);
+    if (!known) {
+      // The calendar also announces its workshops, which are no competition.
+      await this.workshops.sync();
+      if (await this.workshops.isWorkshop(ffdIdOf(competition))) return;
+    }
     if (what === "calendrier" || !known) {
       await this.sync.syncCompetition(ffdIdOf(competition));
     }
