@@ -1,0 +1,21 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 90000 }
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-email-input", VALUE: "staff.e2e@ffd.com" },
+    }
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- hideKeyboard
+- tapOn: { id: "login-submit-button", optional: true }
+- tapOn: { text: "Allow|Autoriser", optional: true }
+- extendedWaitUntil:
+    { visible: { id: "cgu-accept-button" }, timeout: 20000, optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
+- tapOn: { text: "J'ai compris.*", optional: true }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }

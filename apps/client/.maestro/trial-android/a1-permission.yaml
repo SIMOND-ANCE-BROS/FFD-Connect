@@ -1,0 +1,25 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 90000 }
+- takeScreenshot: "a1-a-login"
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-email-input", VALUE: "test.e2e@ffd.com" },
+    }
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- hideKeyboard
+- tapOn: { id: "login-submit-button", optional: true }
+- extendedWaitUntil:
+    {
+      visible: ".*send you notifications.*|.*envoyer des notifications.*",
+      timeout: 60000,
+    }
+- takeScreenshot: "a1-b-asked"
+- tapOn: { text: "Allow|Autoriser" }
+- runFlow: ../trial/home.yaml
+- takeScreenshot: "a1-c-home"

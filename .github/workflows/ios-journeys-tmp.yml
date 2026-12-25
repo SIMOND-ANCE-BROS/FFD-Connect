@@ -5,6 +5,9 @@ name: iOS journeys (temporary)
 on:
   push:
     branches: [claude/project-thread-v55m5p]
+    paths:
+      - apps/client/.maestro/trial/**
+      - .github/scripts/trial-helper.py
 
 permissions:
   contents: read

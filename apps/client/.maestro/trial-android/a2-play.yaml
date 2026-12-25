@@ -1,0 +1,20 @@
+appId: fr.ffdanse.connect.beta
+---
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil: { visible: { id: "library-search" }, timeout: 20000 }
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "library-search", VALUE: "Essai Samba" },
+    }
+- hideKeyboard
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: { text: "Essai Samba.*", index: 1, optional: true }
+- runFlow:
+    when: { notVisible: { id: "audio-player-play-button" } }
+    commands:
+      - tapOn: { text: "Essai Samba.*" }
+- extendedWaitUntil:
+    { visible: { id: "audio-player-play-button" }, timeout: 20000 }
+- extendedWaitUntil: { visible: "zzz", timeout: 8000, optional: true }
+- takeScreenshot: "a2-a-player"
