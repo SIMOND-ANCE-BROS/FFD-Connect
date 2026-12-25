@@ -5,6 +5,7 @@ import {
   Animated,
   Image,
   PanResponder,
+  Platform,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -12,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
+import type { RootStackParamList } from "../../../navigation/types";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { useProgress } from "../../../utils/TrackPlayerWrapper";
 import { usePlayer } from "../context/PlayerContext";
@@ -20,6 +22,17 @@ const SWIPE_THRESHOLD = 50;
 const TAB_BAR_HEIGHT = 70;
 const TAB_BAR_MIN_PADDING = 20;
 const MINI_PLAYER_BOTTOM_GAP = 12;
+
+/**
+ * Screens presented as modals (AppNavigator). iOS draws them in front of the
+ * mini player; Android keeps them in the same window, behind it.
+ */
+const MODAL_ROUTES: readonly string[] = [
+  "AudioPlayer",
+  "Scanner",
+  "ClubCompetitionEditor",
+  "ClubMemberEditor",
+] satisfies (keyof RootStackParamList)[];
 
 export const MiniPlayer = ({
   currentRouteName,
@@ -76,6 +89,13 @@ export const MiniPlayer = ({
   // Visibility logic
   if (!currentTrack) return null;
   if (currentRouteName === "Login") return null;
+  if (
+    Platform.OS === "android" &&
+    currentRouteName !== undefined &&
+    MODAL_ROUTES.includes(currentRouteName)
+  ) {
+    return null;
+  }
 
   const bottomOffset =
     (insets.bottom || TAB_BAR_MIN_PADDING) +
