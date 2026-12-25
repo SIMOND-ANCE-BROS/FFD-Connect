@@ -15,6 +15,22 @@ export interface DependencyHealth {
 }
 
 /**
+ * Whether every migration shipped with the running image is applied.
+ * "behind" also covers a migration left in a failed state; "unknown" means the
+ * check itself could not run.
+ */
+export type SchemaState = "ok" | "behind" | "unknown";
+
+export interface DatabaseHealth extends DependencyHealth {
+  /**
+   * Absent when the database does not answer. Informative only: it never
+   * changes the overall status, the deployment smoke test requires "ok"
+   * (ADR-0025).
+   */
+  schema?: SchemaState;
+}
+
+/**
  * Memory as reported by `GET /health`.
  *
  * Every field is named after what it is measured against, because the previous
@@ -51,7 +67,7 @@ export interface HealthStatus {
   version: string;
   timestamp: string;
   uptime: number;
-  database: DependencyHealth;
+  database: DatabaseHealth;
   redis: DependencyHealth;
   queues: Record<string, QueueHealth>;
   memory: MemoryHealth;

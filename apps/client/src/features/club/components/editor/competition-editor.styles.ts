@@ -133,6 +133,7 @@ export const styles = StyleSheet.create({
   mb16: { marginBottom: 16 },
   mb8: { marginBottom: 8 },
   fullWidth: { width: "100%" as const },
+  maxH100pct: { maxHeight: "100%" as const },
   maxH80pct: { maxHeight: "80%" as const },
   borderBox: { borderWidth: 1, borderRadius: 8, padding: 8 },
   actionBtns: { flexDirection: "row", gap: 10, marginTop: 20 },

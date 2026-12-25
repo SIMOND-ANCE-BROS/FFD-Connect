@@ -120,6 +120,7 @@ describe("AuthService.register", () => {
     prisma.$transaction.mockImplementation(
       async (fn: (tx: unknown) => Promise<unknown>) => {
         const tx = {
+          club: { findMany: jest.fn().mockResolvedValue([]) },
           user: {
             create: userCreate.mockResolvedValue({
               id: "user-1",
@@ -171,6 +172,7 @@ describe("AuthService.register", () => {
     prisma.$transaction.mockImplementation(
       async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
+          club: { findMany: jest.fn().mockResolvedValue([]) },
           user: {
             create: jest.fn().mockResolvedValue({
               id: "user-1",
@@ -249,6 +251,7 @@ describe("AuthService.register", () => {
     prisma.$transaction.mockImplementation(
       (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
+          club: { findMany: jest.fn().mockResolvedValue([]) },
           user: { create: jest.fn().mockRejectedValue(err) },
           license: { updateMany: jest.fn(), create: jest.fn() },
           retiredLicenseNumber: { updateMany: jest.fn() },
@@ -388,6 +391,7 @@ describe("AuthService.register", () => {
       prisma.$transaction.mockImplementation(
         async (fn: (tx: unknown) => Promise<unknown>) =>
           fn({
+            club: { findMany: jest.fn().mockResolvedValue([]) },
             user: {
               create: jest.fn().mockResolvedValue({
                 id: "user-1",
@@ -456,6 +460,7 @@ describe("AuthService.register", () => {
           passportLevelStandard: null,
         });
         const tx = {
+          club: { findMany: jest.fn().mockResolvedValue([]) },
           user: { create: createMock },
           license: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
           retiredLicenseNumber: {
@@ -511,6 +516,7 @@ describe("AuthService.register", () => {
       prisma.$transaction.mockImplementation(
         async (fn: (tx: unknown) => Promise<unknown>) =>
           fn({
+            club: { findMany: jest.fn().mockResolvedValue([]) },
             user: { create: createMock },
             license: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
             retiredLicenseNumber: {
@@ -569,6 +575,7 @@ describe("AuthService.register", () => {
       prisma.$transaction.mockImplementation(
         async (fn: (tx: unknown) => Promise<unknown>) =>
           fn({
+            club: { findMany: jest.fn().mockResolvedValue([]) },
             user: { create: createMock },
             license: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
             retiredLicenseNumber: {
@@ -619,6 +626,7 @@ describe("AuthService.register", () => {
       prisma.$transaction.mockImplementation(
         async (fn: (tx: unknown) => Promise<unknown>) =>
           fn({
+            club: { findMany: jest.fn().mockResolvedValue([]) },
             user: { create: createMock },
             license: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
             retiredLicenseNumber: {
@@ -691,6 +699,7 @@ describe("AuthService.register", () => {
     /** Runs the transaction callback against a fake tx and exposes its mocks. */
     const mockTransaction = (licenseCreate: jest.Mock) => {
       const tx = {
+        club: { findMany: jest.fn().mockResolvedValue([]) },
         user: { create: jest.fn().mockResolvedValue(createdUser) },
         license: {
           create: licenseCreate,
@@ -941,6 +950,10 @@ describe("AuthService.register", () => {
 
     const mockLinkTransaction = (licenseUpdate: jest.Mock) => {
       const tx = {
+        club: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+        },
         user: { create: jest.fn().mockResolvedValue(newUser) },
         license: { updateMany: licenseUpdate },
         retiredLicenseNumber: {
@@ -986,6 +999,21 @@ describe("AuthService.register", () => {
       });
     });
 
+    it("links the new account to the active club the licence names (#625)", async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.license.findUnique.mockResolvedValue(validLicense);
+      const tx = mockLinkTransaction(jest.fn().mockResolvedValue({ count: 1 }));
+      tx.club.findMany.mockResolvedValue([{ id: "club-1" }]);
+      tx.club.findFirst.mockResolvedValue({ id: "club-1" });
+
+      await register();
+
+      expect(tx.user.create.mock.calls[0][0].data).toMatchObject({
+        clubId: "club-1",
+        clubName: validLicense.clubName,
+      });
+    });
+
     it("answers 409 when a concurrent registration linked the licence first", async () => {
       prisma.user.findUnique.mockResolvedValue(null);
       prisma.license.findUnique.mockResolvedValue(validLicense);
@@ -1027,6 +1055,7 @@ describe("AuthService.register", () => {
 
     const mockLinkTransaction = () => {
       const tx = {
+        club: { findMany: jest.fn().mockResolvedValue([]) },
         user: { create: jest.fn().mockResolvedValue(newUser) },
         license: {
           create: jest.fn().mockResolvedValue({ id: "lic-new" }),

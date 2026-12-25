@@ -187,6 +187,8 @@ describe("Admin routes (e2e) — role matrix", () => {
       fn(prisma)) as never);
     prisma.club.findFirst.mockResolvedValueOnce(null);
     prisma.club.create.mockResolvedValue({ id: "c-new" } as never);
+    // The new club, read back to link the accounts already carrying its name.
+    prisma.club.findMany.mockResolvedValueOnce([{ id: "c-new" }] as never);
     prisma.adminAuditLog.create.mockResolvedValue({} as never);
     const detailSpy = jest
       .spyOn(AdminClubsQueryService.prototype, "detail")

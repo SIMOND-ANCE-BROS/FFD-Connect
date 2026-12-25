@@ -79,6 +79,25 @@ export async function linkCompetitionsNamedAfterClub(
   });
 }
 
+/**
+ * Links to `club` the accounts that carry its name without a `clubId` (#625):
+ * a licence only names a club, so whoever joined before the club existed here,
+ * or while it was disabled, has no link yet. Same transaction and same
+ * precondition as `linkCompetitionsNamedAfterClub`. A disabled club gets
+ * nobody, as when an admin attaches a user; it is caught up on reactivation.
+ */
+export async function linkUsersNamedAfterClub(
+  tx: Pick<Prisma.TransactionClient, "club" | "user">,
+  name: string,
+): Promise<void> {
+  const club = await resolveActiveClubByName(tx, name);
+  if (club.kind !== "match") return;
+  await tx.user.updateMany({
+    where: { clubId: null, clubName: sameClubName(name.trim()) },
+    data: { clubId: club.clubId },
+  });
+}
+
 /** Outcome of resolving a legacy club account (no `clubId`) by its name. */
 export type LegacyClubResolution = ClubNameMatch | { kind: "disabled" };
 

@@ -16,6 +16,7 @@ import {
   normalizeDiscipline,
   resolveDisciplineProfile,
 } from "../common/competition-level";
+import { organizerActorOf } from "../competitions/competition-organizer";
 import { syncUserDisciplines } from "../disciplines/user-disciplines.sync";
 import { assessLegalAge } from "../common/birth-date/legal-age.util";
 import { betaAutoLicence } from "../licenses/beta-license-placeholder";
@@ -48,6 +49,7 @@ import { PasswordValidator } from "./password-validator";
 import { IMPERSONATION_TOKEN_EXPIRY_MINUTES } from "./impersonation-session";
 import { hasRole, rolesOf } from "./roles";
 import { PRIVACY_POLICY_VERSION } from "../privacy-policy/privacy-policy-version";
+import { hashPassword, verifyPassword } from "../utils/password-hash";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -192,7 +194,7 @@ export class AuthService {
       }
     }
 
-    if (user && (await bcrypt.compare(pass, user.password))) {
+    if (user && (await verifyPassword(pass, user.password))) {
       // Status only after the password: a stranger learns nothing about the
       // account, its owner learns why they cannot get in.
       if (accountBlockReason(user)) {
@@ -207,7 +209,7 @@ export class AuthService {
       if (currentRounds < BCRYPT_ROUNDS) {
         const oldHash = user.password;
         try {
-          const newHash = await bcrypt.hash(pass, BCRYPT_ROUNDS);
+          const newHash = await hashPassword(pass, BCRYPT_ROUNDS);
           // The upgraded hash is the same password: login accepts it too.
           verifiedPasswordHashes.push(hashToken(newHash));
           // Only while the stored hash is still the one verified: a password
@@ -325,7 +327,7 @@ export class AuthService {
     }
 
     // 7. Hash password
-    const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const hashedPassword = await hashPassword(password, BCRYPT_ROUNDS);
 
     // 7b. Derive the birth date from the federal licence number (#60). The
     // number is the authoritative source — it comes from the FFD, not from the
@@ -350,6 +352,15 @@ export class AuthService {
             lastName: lastName.trim(),
             role: "LICENSEE",
             clubName: linkNow ? license.clubName : null,
+            // The club its licence names, so that it sees its member (#625).
+            clubId: linkNow
+              ? (
+                  await organizerActorOf(tx, {
+                    clubId: null,
+                    clubName: license.clubName,
+                  })
+                ).clubId
+              : null,
             // Declared discipline only when the licence carries a real one:
             // a placeholder (beta licences) or unknown value leaves the profile
             // empty (= unknown) rather than declaring "Ten Dance" (#555).

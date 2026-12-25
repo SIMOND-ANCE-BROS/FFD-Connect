@@ -1,3 +1,6 @@
+import * as fs from "fs";
+import * as path from "path";
+
 /** A row of `_prisma_migrations`, reduced to what decides the boot path. */
 export interface AppliedMigrationRow {
   migration_name: string;
@@ -22,4 +25,17 @@ export function isSchemaUpToDate(
   if (active.some((row) => row.finished_at === null)) return false;
   const finished = new Set(active.map((row) => row.migration_name));
   return shipped.every((name) => finished.has(name));
+}
+
+/**
+ * Names of the migrations shipped with the running code, read from disk (the
+ * process runs from the backend directory, in the image as in development).
+ */
+export function readShippedMigrations(): string[] {
+  return fs
+    .readdirSync(path.resolve("prisma/schema/migrations"), {
+      withFileTypes: true,
+    })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
 }

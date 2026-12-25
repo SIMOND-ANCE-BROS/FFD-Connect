@@ -1,0 +1,51 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 90000 }
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-email-input", VALUE: "club.e2e@ffd.com" },
+    }
+- hideKeyboard
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- hideKeyboard
+- tapOn: { id: "login-submit-button", optional: true }
+- extendedWaitUntil:
+    { visible: ".*send you notifications.*", timeout: 30000, optional: true }
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil:
+    { visible: { id: "cgu-accept-button" }, timeout: 15000, optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
+- extendedWaitUntil:
+    { visible: "J'ai compris.*", timeout: 6000, optional: true }
+- tapOn: { text: "J'ai compris.*", optional: true }
+- extendedWaitUntil: { visible: { id: "tab-club" }, timeout: 30000 }
+- tapOn: { id: "tab-club" }
+- scrollUntilVisible:
+    {
+      element: { id: "club-dashboard-announcements-row" },
+      direction: DOWN,
+      timeout: 40000,
+      speed: 60,
+      centerElement: true,
+    }
+- tapOn: { id: "club-dashboard-announcements-row" }
+- extendedWaitUntil: { visible: { id: "announcement-write" }, timeout: 30000 }
+- tapOn: { id: "announcement-write" }
+- extendedWaitUntil: { visible: { id: "announcement-title" }, timeout: 15000 }
+- takeScreenshot: "a9-a-form"
+- tapOn: { id: "announcement-title" }
+- inputText: "Essai"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "a9-b-title"
+- tapOn: { id: "announcement-body" }
+- inputText: "Message invente"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "a9-c-body"
+- tapOn: { id: "send-announcement-modal-submit" }
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
+- takeScreenshot: "a9-d-sent"

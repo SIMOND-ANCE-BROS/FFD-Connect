@@ -58,6 +58,7 @@ describe("AdminClubsService", () => {
     beforeEach(() => {
       prisma.club.findFirst.mockResolvedValue(null);
       prisma.club.create.mockResolvedValue({ id: "c-new" } as never);
+      prisma.club.findMany.mockResolvedValue([{ id: "c-new" }] as never);
     });
 
     it("creates the club, audits CLUB_CREATE and returns the detail", async () => {
@@ -101,6 +102,21 @@ describe("AdminClubsService", () => {
           organizer: { equals: "Club\\_Neuf", mode: "insensitive" },
         },
         data: { organizerClubId: "c-new" },
+      });
+    });
+
+    it("links the accounts already carrying its name (#625)", async () => {
+      // Name free, then the new club read back as active.
+      prisma.club.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: "c-new" } as never);
+      await service.create("admin-1", { name: " Club_Neuf " });
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: {
+          clubId: null,
+          clubName: { equals: "Club\\_Neuf", mode: "insensitive" },
+        },
+        data: { clubId: "c-new" },
       });
     });
 
@@ -467,8 +483,10 @@ describe("AdminClubsService", () => {
     });
 
     it("reactivates without touching sessions", async () => {
+      prisma.club.findMany.mockResolvedValue([{ id: "c1" }] as never);
       prisma.club.findUnique.mockResolvedValue({
         id: "c1",
+        name: "Club A",
         disabledAt: new Date(),
       } as never);
       await service.setStatus("admin-1", "c1", true);
