@@ -1,0 +1,44 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 90000 }
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-email-input", VALUE: "test.e2e@ffd.com" },
+    }
+- hideKeyboard
+- runFlow:
+    {
+      file: ../trial/type.yaml,
+      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
+    }
+- hideKeyboard
+- tapOn: { id: "login-submit-button", optional: true }
+- extendedWaitUntil:
+    { visible: ".*send you notifications.*", timeout: 30000, optional: true }
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil:
+    { visible: { id: "cgu-accept-button" }, timeout: 15000, optional: true }
+- tapOn: { id: "cgu-accept-button", optional: true }
+- extendedWaitUntil:
+    { visible: "J'ai compris.*", timeout: 6000, optional: true }
+- tapOn: { text: "J'ai compris.*", optional: true }
+- tapOn: { id: "tab-competitions" }
+- extendedWaitUntil:
+    { visible: ".*device.s location.*", timeout: 8000, optional: true }
+- tapOn: { text: "While using the app", optional: true }
+- extendedWaitUntil: { visible: "Trophée Rappel.*", timeout: 30000 }
+- tapOn: "Trophée Rappel.*"
+- scrollUntilVisible:
+    { element: "S'inscrire.*", direction: DOWN, timeout: 40000, speed: 60 }
+- takeScreenshot: "a8-a-event"
+- tapOn: "S'inscrire.*"
+- extendedWaitUntil: { visible: "Inscription en couple", timeout: 15000 }
+- takeScreenshot: "a8-b-dialog"
+- tapOn: "Nom du partenaire"
+- inputText: "Camille Essai"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "a8-c-keyboard"
+- tapOn: "Valider"
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
+- takeScreenshot: "a8-d-after-validate"

@@ -16,6 +16,4 @@ ACT=$(adb install "$GITHUB_WORKSPACE/app.apk" > /dev/null; adb shell cmd package
 echo "activity $ACT, Android $(adb shell getprop ro.build.version.release)"
 adb logcat -G 16M
 fresh
-flow a6-first -e V=tb -e "ANSWER=Allow" -e "ANSWER2=While using the app"
-flow a7-library
-python3 "$GITHUB_WORKSPACE/.github/scripts/talkback-trial.py" 2>&1 | tee "$OUT/talkback.log"
+flow a8-keyboard

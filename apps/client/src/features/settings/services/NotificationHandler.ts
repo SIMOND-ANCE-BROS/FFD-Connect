@@ -61,6 +61,7 @@ const openFromPush = (remoteMessage: RemoteMessage): void => {
 export const handleBackgroundMessage = (
   remoteMessage: RemoteMessage,
 ): Promise<void> => {
+  console.error("[TRIAL] background handler ran");
   logger.info(
     `Background message received (id=${remoteMessage.messageId ?? "unknown"})`,
   );

@@ -8,6 +8,7 @@ on:
     paths:
       - apps/client/.maestro/trial/**
       - .github/scripts/trial-helper.py
+      - .github/scripts/push-trial.sh
 
 permissions:
   contents: read
@@ -93,9 +94,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: switch, flows: '16-modal' }
-          - { shard: delete, flows: '13-delete-face' }
-          - { shard: misc, flows: '14-misc' }
+          - { shard: keyboard, flows: '17-keyboard' }
+          - { shard: push, flows: '' }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
     timeout-minutes: 120
@@ -188,6 +188,7 @@ jobs:
           cp -R apps/client/.maestro "$RUNNER_TEMP/flows"
           find "$RUNNER_TEMP/flows" -name '*.yaml' -exec sed -i '' 's/^appId: fr.ffdanse.connect$/appId: fr.ffdanse.connect.beta/' {} +
           cd "$OUT"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           for _ in 1 2 3 4 5; do xcrun simctl launch "$UDID" "$APP" && break; sleep 15; done
           sleep 45; xcrun simctl terminate "$UDID" "$APP"
           run() {
@@ -214,6 +215,7 @@ jobs:
             L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 6 ] && break; sleep 10
           done
           uptime
+          if [ '${{ matrix.shard }}' = push ]; then bash "$GITHUB_WORKSPACE/.github/scripts/push-trial.sh" 2>&1 | tee "$OUT/push.log"; fi
           for f in ${{ matrix.flows }}; do run "$RUNNER_TEMP/flows/trial/$f.yaml" "$f"; uptime; done
           ps -Ao %cpu,%mem,comm -r | head -15
           xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'eventMessage CONTAINS "Terminating app" OR eventMessage CONTAINS "Unhandled JS"' > "$OUT/crash.log" || true

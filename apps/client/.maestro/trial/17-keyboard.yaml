@@ -1,0 +1,19 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: session.yaml
+- tapOn: { id: "tab-competitions" }
+- extendedWaitUntil: { visible: "Trophée Rappel.*", timeout: 30000 }
+- tapOn: "Trophée Rappel.*"
+- scrollUntilVisible:
+    { element: "S'inscrire.*", direction: DOWN, timeout: 40000, speed: 60 }
+- takeScreenshot: "17-a-event"
+- tapOn: "S'inscrire.*"
+- extendedWaitUntil: { visible: "Inscription en couple", timeout: 15000 }
+- takeScreenshot: "17-b-dialog"
+- tapOn: "Nom du partenaire"
+- inputText: "Camille Essai"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "17-c-keyboard"
+- tapOn: "Valider"
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
+- takeScreenshot: "17-d-after-validate"

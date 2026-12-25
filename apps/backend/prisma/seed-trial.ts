@@ -75,6 +75,16 @@ async function main() {
       location: "Lyon",
       status: "UPCOMING",
       registrationDeadline: day(20),
+      events: {
+        create: [
+          {
+            category: "Latin",
+            ageGroup: "Adultes",
+            eventType: "COUPLE",
+            eventKind: "CLASSIFICATRICE",
+          },
+        ],
+      },
     },
   });
   for (const [style, bpm] of DANCES) {

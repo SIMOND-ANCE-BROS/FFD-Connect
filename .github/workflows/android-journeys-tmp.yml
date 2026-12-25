@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-journeys-in-beta-3
+  group: android-journeys-in-beta-4
   cancel-in-progress: true
 
 env:
