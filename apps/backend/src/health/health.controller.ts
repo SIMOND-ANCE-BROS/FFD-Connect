@@ -55,7 +55,22 @@ export class HealthController {
         version: { type: "string", example: "a1b2c3d" },
         timestamp: { type: "string", example: "2026-02-11T12:00:00.000Z" },
         uptime: { type: "number", example: 3600 },
-        database: { type: "object" },
+        database: {
+          type: "object",
+          properties: {
+            status: { type: "string", enum: ["ok", "error"] },
+            responseTime: { type: "number", example: 3 },
+            error: { type: "string" },
+            // Read by the deployment smoke test, which requires "ok".
+            schema: {
+              type: "string",
+              enum: ["ok", "behind", "unknown"],
+              description:
+                "ok = toutes les migrations livrées avec cette version sont " +
+                "appliquées ; behind = il en manque ou l'une a échoué",
+            },
+          },
+        },
         redis: { type: "object" },
         queues: { type: "object" },
         memory: {

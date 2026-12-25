@@ -21,7 +21,7 @@ require("../src/app.module");
 require("@nestjs/platform-express");
 require("compression");
 require("helmet");
-require("./check-boot-migrations.utils");
+require("../src/health/schema-state.util");
 
 flushCompileCache();
 // Some SDKs leave handles open once loaded.

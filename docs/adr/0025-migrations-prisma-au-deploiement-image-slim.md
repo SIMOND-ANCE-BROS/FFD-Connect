@@ -6,7 +6,7 @@
 
 Décision : Gabin, 2026-10-16. Démarrage par la phase 0 sur staging ; résultats dans [Mesures de la phase 0](../exploitation/migrations-adr-0025-phase-0.md).
 
-**Avancement** : phase 0 terminée (2026-10-16). **Phase 1 en cours** sur staging, en **option A** (Gabin, 2026-10-18 ; voir [Phase 1 : option A](#phase-1--option-a-2026-10-18)) ; runbook : [Migrations par job Container Apps](../exploitation/migrations-job-adr-0025.md).
+**Avancement** : phase 0 terminée (2026-10-16). **Phase 1 terminée** sur staging, en **option A** (Gabin, 2026-10-18 ; voir [Phase 1 : option A](#phase-1--option-a-2026-10-18)). **Phase 2 livrée** le 2026-12-25 : elle prend effet au premier déploiement staging qui la contient ; runbook : [Migrations par job Container Apps](../exploitation/migrations-job-adr-0025.md).
 
 ## Context
 

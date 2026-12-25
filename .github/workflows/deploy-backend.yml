@@ -307,14 +307,14 @@ jobs:
             --max-inactive-revisions "$MAX_INACTIVE_REVISIONS" \
             --output none
 
-      # ADR-0025 phase 1 (option A): migrate the DB with a Container Apps Job
+      # ADR-0025 phase 2: migrate the DB with a Container Apps Job
       # BEFORE switching the app (infra/terraform/migrate-job.tf). The job
       # runs `prisma migrate deploy` from the image being deployed (the app
       # image still ships the Prisma CLI). On failure the deploy STOPS here:
       # no revision switch, the app keeps serving its current image, and the
-      # rollback step does not apply. The entrypoint still migrates at boot in
-      # phase 1 (belt and braces), so a missing job (Terraform not applied
-      # yet) only warns. Runbook: docs/exploitation/migrations-job-adr-0025.md.
+      # rollback step does not apply. Nothing else migrates staging: the app runs
+      # with MIGRATE_ON_BOOT=false (deploy step below), so a missing job stops
+      # the deploy too. Runbook: docs/exploitation/migrations-job-adr-0025.md.
       #
       # The execution is started with a FULL container override (az rest, not
       # `az containerapp job start --args`, whose parser takes the
@@ -349,9 +349,8 @@ jobs:
           if ! JOB_ID=$(az containerapp job show -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" \
             --query id -o tsv 2>"$RUNNER_TEMP/job.err"); then
             if grep -q "ResourceNotFound" "$RUNNER_TEMP/job.err"; then
-              echo "::warning::Migration job $MIGRATE_JOB not found (terraform apply pending?) - skipped. The entrypoint still migrates at boot (ADR-0025 phase 1)."
-              echo "Migration job skipped: $MIGRATE_JOB does not exist yet." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
+              echo "::error::Migration job $MIGRATE_JOB not found (terraform apply pending?) - deploy stopped before the revision switch: the container no longer migrates at boot (ADR-0025 phase 2)."
+              exit 1
             fi
             cat "$RUNNER_TEMP/job.err"
             echo "::error::Cannot read migration job $MIGRATE_JOB - deploy stopped before the revision switch"
@@ -439,7 +438,7 @@ jobs:
           # Counts and error codes only (public repo, #774).
           sh .github/scripts/log-summary.sh docs/exploitation/migrations-job-adr-0025.md < "$LOG_FILE"
           if [ "$STATUS" != "Succeeded" ]; then
-            echo "::error::DB migration $STATUS - app NOT switched to $DEPLOY_SHA. A failed migration may be half-applied and blocks every boot (P3009). Read the full logs locally and follow docs/exploitation/migrations-job-adr-0025.md"
+            echo "::error::DB migration $STATUS - app NOT switched to $DEPLOY_SHA. A failed migration may be half-applied and blocks the next migrations (P3009). Read the full logs locally and follow docs/exploitation/migrations-job-adr-0025.md"
             exit 1
           fi
 
@@ -456,11 +455,14 @@ jobs:
           echo "Deploying image: $IMAGE"
           # Also stamp APP_VERSION so /health reports the deployed SHA — the
           # smoke test below verifies version == DEPLOY_SHA.
+          # MIGRATE_ON_BOOT=false (ADR-0025 phase 2): the job above has migrated
+          # the database, the container must not. Way back: set it to true
+          # (`az containerapp update --set-env-vars MIGRATE_ON_BOOT=true`, and here).
           az containerapp update \
             --name "$CONTAINER_APP" \
             --resource-group "$RESOURCE_GROUP" \
             --image "$IMAGE" \
-            --set-env-vars "APP_VERSION=${DEPLOY_SHA}"
+            --set-env-vars "APP_VERSION=${DEPLOY_SHA}" "MIGRATE_ON_BOOT=false"
           echo "Container app updated — new revision created"
 
       - name: Smoke test (health + DB + Redis + functional)
@@ -514,6 +516,14 @@ jobs:
             exit 1
           fi
 
+          # 3b. The schema must match the code (ADR-0025 phase 2): nothing
+          # applies a missing migration at boot any more.
+          SCHEMA=$(echo "$BODY" | jq -r '.database.schema // "missing"')
+          if [ "$SCHEMA" != "ok" ]; then
+            echo "::error::Database schema is '$SCHEMA', expected 'ok' - see docs/exploitation/migrations-job-adr-0025.md"
+            exit 1
+          fi
+
           # 4. Verify Redis is connected
           REDIS_STATUS=$(echo "$BODY" | jq -r '.redis.status')
           if [ "$REDIS_STATUS" != "ok" ]; then
@@ -529,7 +539,7 @@ jobs:
             echo "::error::Deployed build mismatch — serving '$VERSION', expected '$DEPLOY_SHA'"
             exit 1
           fi
-          echo "Smoke test passed: status=$STATUS db=$DB_STATUS redis=$REDIS_STATUS version=$VERSION"
+          echo "Smoke test passed: status=$STATUS db=$DB_STATUS schema=$SCHEMA redis=$REDIS_STATUS version=$VERSION"
 
       - name: Post-deploy log check
         if: success()
@@ -590,8 +600,7 @@ jobs:
           KEEP_TAGS="$DEPLOY_SHA" \
             sh .github/scripts/acr-purge.sh "$ACR_NAME" 15 ffd-connect-backend
 
-      # NOTE: Migrations run inside docker-entrypoint.sh (not as a separate step).
-      # If a migration ran before the health check failed, the DB schema is now
+      # NOTE: the migration job has already run (step above), so the DB schema is
       # ahead of the rolled-back revision. All migrations MUST be backwards-compatible
       # (additive only: add columns/tables, never remove) to ensure rollback safety.
       - name: Auto-rollback on health check failure
