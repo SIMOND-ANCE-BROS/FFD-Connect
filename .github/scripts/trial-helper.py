@@ -145,8 +145,12 @@ def sql(q):
     return psql("select reason, \"proposedClashTimecodes\", status from \"TrackCorrection\"")
 
 
+def size(q):
+    return simctl("ui", UDID, "content_size", q["v"])
+
+
 def handle(path, q):
-    if path in ("/files", "/cache", "/state", "/sql"):
+    if path in ("/size", "/files", "/cache", "/state", "/sql"):
         return globals()[path[1:]](q)
     if path == "/group":
         return GROUPS

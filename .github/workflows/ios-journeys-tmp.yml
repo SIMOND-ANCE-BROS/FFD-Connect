@@ -93,8 +93,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: switch, flows: '11-switch' }
-          - { shard: delete, flows: '12-delete' }
+          - { shard: switch, flows: '16-modal' }
+          - { shard: delete, flows: '13-delete-face' }
           - { shard: misc, flows: '14-misc' }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15

@@ -1,0 +1,17 @@
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: { id: "tab-settings" }, timeout: 60000 }
+- tapOn: { id: "tab-settings" }
+- scrollUntilVisible:
+    {
+      element: "Supprimer mon compte.*",
+      direction: DOWN,
+      timeout: 60000,
+      speed: 60,
+    }
+- tapOn: "Supprimer mon compte.*"
+- extendedWaitUntil: { visible: "Continuer|CONTINUER", timeout: 15000 }
+- tapOn: "Continuer|CONTINUER"
+- extendedWaitUntil:
+    { visible: { id: "delete-account-password-input" }, timeout: 15000 }
+- takeScreenshot: "${N}-modal"

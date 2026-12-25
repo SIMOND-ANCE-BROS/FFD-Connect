@@ -1,0 +1,5 @@
+appId: fr.ffdanse.connect.beta
+---
+- tapOn: { id: "audio-player-back-button" }
+- extendedWaitUntil: { visible: "zzz", timeout: 3000, optional: true }
+- takeScreenshot: "a2-b-mini-back"

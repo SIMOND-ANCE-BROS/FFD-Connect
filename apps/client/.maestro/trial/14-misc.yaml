@@ -42,7 +42,6 @@ appId: fr.ffdanse.connect.beta
 - takeScreenshot: "14-d-paso"
 - tapOn: { id: "paso-propose-clashes-button" }
 - waitForAnimationToEnd: { timeout: 3000 }
-- tapOn: { id: "paso-add-point", optional: true }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: "14-e-clashs"
 - tapOn: { id: "paso-propose" }
