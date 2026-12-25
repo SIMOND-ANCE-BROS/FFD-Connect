@@ -33,9 +33,7 @@ jobs:
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment:
-      name: staging
-      deployment: false
+    environment: staging
     permissions:
       contents: read
       id-token: write
