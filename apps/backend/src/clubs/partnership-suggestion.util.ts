@@ -1,4 +1,9 @@
 import {
+  DISCIPLINES,
+  isDanceFamily,
+  type DanceFamily,
+} from "@ffd-connect/shared";
+import {
   computeCoupleAgeGroup,
   getReferenceYear,
   type CompetitionLevel,
@@ -53,7 +58,7 @@ function suggestLevelForDiscipline(
   allowedLevels: CompetitionLevel[],
   u1: PartnershipUserInput,
   u2: PartnershipUserInput,
-  discipline: "Latin" | "Standard",
+  discipline: DanceFamily,
 ): CompetitionLevel | null {
   if (allowedLevels.length === 0) return null;
   const o1 = levelOrder(getCompetitionLevelForCategory(u1, discipline));
@@ -130,7 +135,7 @@ export function computePartnershipSuggestion(
     categories.push("Ten Dance");
   }
   const suggestedCategories = (
-    categories.length > 0 ? categories : ["Latin", "Standard"]
+    categories.length > 0 ? categories : DISCIPLINES.filter(isDanceFamily)
   ).map((c) => disciplineLabel(c));
 
   return {
