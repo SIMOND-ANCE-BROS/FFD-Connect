@@ -11,7 +11,12 @@ sleep 5
 mark() { echo "=== $1 $(date +%H:%M:%S)"; echo "=== $1 $(date +%H:%M:%S)" >> push-device.log; }
 echo '{"aps":{"content-available":1},"gcm.message_id":"trial-1","kind":"trial"}' > silent.json
 echo '{"aps":{"alert":{"title":"Essai","body":"Notification visible"}},"gcm.message_id":"trial-2"}' > alert.json
-mark "normal launch"; xcrun simctl launch "$UDID" "$APP"; sleep 40; pid
+BUNDLE=$(ls -d "$RUNNER_TEMP"/*.app | head -1)
+xcrun simctl uninstall "$UDID" "$APP"
+for _ in $(seq 6); do xcrun simctl install "$UDID" "$BUNDLE" && break; sleep 20; done
+sleep 10; mark "normal launch"
+for _ in $(seq 8); do xcrun simctl launch "$UDID" "$APP" && break; sleep 20; done
+sleep 60; pid
 mark "silent push, app in background"
 xcrun simctl launch "$UDID" com.apple.Preferences > /dev/null; sleep 8
 xcrun simctl push "$UDID" "$APP" silent.json; sleep 30; pid

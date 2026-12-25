@@ -67,6 +67,14 @@ async function main() {
       },
     });
   }
+  await prisma.user.update({
+    where: { email: "test.e2e@ffd.com" },
+    data: {
+      ageGroup: "Adultes",
+      birthDate: new Date("1995-05-05"),
+      category: "Latines",
+    },
+  });
   const day = (n: number) => new Date(Date.now() + n * 86_400_000);
   await prisma.competition.create({
     data: {

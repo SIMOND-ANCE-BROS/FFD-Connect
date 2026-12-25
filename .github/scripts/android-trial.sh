@@ -17,3 +17,4 @@ echo "activity $ACT, Android $(adb shell getprop ro.build.version.release)"
 adb logcat -G 16M
 fresh
 flow a8-keyboard
+# second pass: eligible dancer
