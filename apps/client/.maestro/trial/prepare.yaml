@@ -34,7 +34,7 @@ appId: fr.ffdanse.connect.beta
 - tapOn: { text: "Autoriser|Allow", optional: true }
 - extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
 - takeScreenshot: "${N}-2-competition"
-- swipe: { start: "2%,50%", end: "90%,50%" }
+- tapOn: { point: "4%,12%" }
 - waitForAnimationToEnd: { timeout: 3000 }
 - tapOn: { id: "tab-settings" }
 - extendedWaitUntil: { visible: "Modifier ma photo", timeout: 20000 }

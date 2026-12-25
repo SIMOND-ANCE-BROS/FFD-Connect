@@ -7,6 +7,7 @@ appId: fr.ffdanse.connect.beta
       file: ../trial/type.yaml,
       env: { FIELD: "login-email-input", VALUE: "test.e2e@ffd.com" },
     }
+- hideKeyboard
 - runFlow:
     {
       file: ../trial/type.yaml,

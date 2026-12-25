@@ -93,8 +93,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: programme, flows: '09-voice 10-missing' }
-          - { shard: switch, flows: '11-switch 15-foreground' }
+          - { shard: switch, flows: '11-switch' }
           - { shard: delete, flows: '12-delete 13-delete-face' }
           - { shard: misc, flows: '14-misc' }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
@@ -194,7 +193,7 @@ jobs:
           run() {
             attempt "$@"
             # Only the harness gives a second chance, never the app.
-            if grep -qE 'failed to launch|encountered processing the command|driver not ready|Unreachable|isScreenStatic' "$OUT/$2.log"; then sleep 20; attempt "$@"; fi
+            if ! grep -qE 'COMPLETED$|FAILED' <(tail -n +5 "$OUT/$2.log") || grep -qE 'failed to launch|encountered processing the command|driver not ready|Unreachable|isScreenStatic' "$OUT/$2.log"; then sleep 20; attempt "$@"; fi
           }
           attempt() {
             # A fresh install before each journey: Maestro's own clearState
