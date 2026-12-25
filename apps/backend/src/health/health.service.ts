@@ -10,12 +10,19 @@ import {
   resolveMemoryLimit,
   toPercent,
 } from "./container-memory.util";
+import {
+  type AppliedMigrationRow,
+  isSchemaUpToDate,
+  readShippedMigrations,
+} from "./schema-state.util";
 import type {
+  DatabaseHealth,
   DependencyHealth,
   HealthStatus,
   MemoryHealth,
   Metrics,
   QueueHealth,
+  SchemaState,
 } from "./health.types";
 
 // Seuil pour détecter une queue en mauvaise santé.
@@ -66,6 +73,11 @@ export class HealthService {
    * `/health` must not do a filesystem read per probe.
    */
   private memoryLimit?: MemoryLimit;
+  /**
+   * Set once the schema has been seen up to date: migrations are only ever
+   * added, so the running code cannot fall behind again.
+   */
+  private schemaUpToDate = false;
   private readonly redisTimeoutMs: number;
 
   constructor(
@@ -140,16 +152,38 @@ export class HealthService {
     };
   }
 
-  private async checkDatabase(): Promise<DependencyHealth> {
+  private async checkDatabase(): Promise<DatabaseHealth> {
     const startTime = Date.now();
     try {
       await this.prisma.$queryRaw`SELECT 1`;
-      return { status: "ok", responseTime: Date.now() - startTime };
+      const responseTime = Date.now() - startTime;
+      return { status: "ok", responseTime, schema: await this.checkSchema() };
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : "Database connection failed";
       this.logger.error("Database health check failed", error);
       return { status: "error", error: errorMessage };
+    }
+  }
+
+  /**
+   * Catches an image serving without its migrations, now that the container no
+   * longer applies them itself at boot (ADR-0025 phase 2).
+   */
+  private async checkSchema(): Promise<SchemaState> {
+    if (this.schemaUpToDate) return "ok";
+    try {
+      const rows = await this.prisma.$queryRaw<AppliedMigrationRow[]>`
+        SELECT migration_name, finished_at, rolled_back_at
+        FROM _prisma_migrations`;
+      this.schemaUpToDate = isSchemaUpToDate(readShippedMigrations(), rows);
+      if (!this.schemaUpToDate) {
+        this.logger.error("Database schema is behind the running code");
+      }
+      return this.schemaUpToDate ? "ok" : "behind";
+    } catch (error: unknown) {
+      this.logger.warn("Schema state check failed", error);
+      return "unknown";
     }
   }
 
