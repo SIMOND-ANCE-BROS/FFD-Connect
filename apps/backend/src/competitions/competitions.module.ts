@@ -10,6 +10,10 @@ import { RedisModule } from "../redis/redis.module";
 import { AdminCompetitionsController } from "./admin-competitions.controller";
 import { AdminTopTurnierController } from "./admin-topturnier.controller";
 import { CompetitionsController } from "./competitions.controller";
+import { FederationChangeService } from "./federation-link/federation-change.service";
+import { FederationEntriesService } from "./federation-link/federation-entries.service";
+import { FederationLinkClient } from "./federation-link/federation-link.client";
+import { FederationLinkController } from "./federation-link/federation-link.controller";
 import { LiveGateway } from "./live.gateway";
 import { CompetitionAccessService } from "./services/competition-access.service";
 import { CompetitionCacheService } from "./services/competition-cache.service";
@@ -51,6 +55,7 @@ import { SyncProcessor } from "./sync.processor";
     CompetitionsController,
     AdminTopTurnierController,
     AdminCompetitionsController,
+    FederationLinkController,
   ],
   providers: [
     CompetitionAccessService,
@@ -71,6 +76,9 @@ import { SyncProcessor } from "./sync.processor";
     CompetitionCacheService,
     CompetitionSyncService,
     CompetitionEventsDeductionService,
+    FederationLinkClient,
+    FederationEntriesService,
+    FederationChangeService,
     LiveGateway,
     SyncProcessor,
   ],

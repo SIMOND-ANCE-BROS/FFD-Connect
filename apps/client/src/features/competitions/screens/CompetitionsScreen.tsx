@@ -27,7 +27,11 @@ import {
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { BetaNotice } from "../../../components/BetaNotice";
-import { BETA_NOTICES } from "../../../constants/betaNotices";
+import { TRIAL_LINK } from "../../../config";
+import {
+  BETA_NOTICES,
+  COMPETITIONS_NOTICE,
+} from "../../../constants/betaNotices";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { NotificationBell } from "../../../components/NotificationBell";
 import { FluidSegmentedTab } from "../../../components/FluidSegmentedTab";
@@ -709,8 +713,8 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
                 // Beta: competitions are informative only, the app is not
                 // connected to the federation registrations yet.
                 <BetaNotice
-                  title={BETA_NOTICES.competitions.title}
-                  message={BETA_NOTICES.competitions.message}
+                  title={COMPETITIONS_NOTICE.title}
+                  message={COMPETITIONS_NOTICE.message}
                   style={styles.betaNotice}
                   testID="competitions-beta-notice"
                 />
@@ -737,7 +741,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
                     >
                       {emptyState.subtitle}
                     </AppText>
-                    {scope === "FOR_ME" && role !== "CLUB" ? (
+                    {scope === "FOR_ME" && role !== "CLUB" && !TRIAL_LINK ? (
                       <AppText
                         variant="caption"
                         align="center"

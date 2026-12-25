@@ -21,6 +21,7 @@ import {
   CreateCompetitionDto,
   UpdateCompetitionDto,
 } from "../dto/competition-management.dto";
+import { FEDERATION_CHANGE_JOB } from "../federation-link/federation-change";
 import type { NewCompetitionOrganizer } from "./competition-access.service";
 import { CompetitionCacheService } from "./competition-cache.service";
 import { COMPETITION_BASE_SELECT } from "./competition-query.service";
@@ -63,7 +64,7 @@ export class CompetitionManagementService {
       "waiting",
       "delayed",
     ]);
-    if (existing.length > 0) {
+    if (existing.some((job) => job.name !== FEDERATION_CHANGE_JOB)) {
       throw new ConflictException(
         "A sync is already in progress. Try again later.",
       );

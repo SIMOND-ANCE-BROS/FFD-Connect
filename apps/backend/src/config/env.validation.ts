@@ -12,6 +12,7 @@ import {
   Matches,
   Max,
   MinLength,
+  ValidateIf,
 } from "class-validator";
 
 /**
@@ -85,6 +86,12 @@ class EnvironmentVariables {
   @IsString()
   @IsOptional()
   FFD_API_PASSWORD?: string;
+
+  // Relie l'app à l'extranet d'essai (#1346) ; vide : aucun lien.
+  @ValidateIf((env: EnvironmentVariables) => Boolean(env.FFD_LINK_SECRET))
+  @IsString()
+  @MinLength(32)
+  FFD_LINK_SECRET?: string;
 
   @IsString()
   @IsOptional()

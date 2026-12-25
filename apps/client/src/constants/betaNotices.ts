@@ -11,6 +11,8 @@
  * User-facing copy is in French. Never suggest that the app is official or
  * endorsed by the federation.
  */
+import { TRIAL_LINK } from "../config";
+
 export interface BetaNoticeCopy {
   title: string;
   message: string;
@@ -41,6 +43,17 @@ export const BETA_NOTICES = {
   competitionsEmptyHint:
     "Vos inscriptions faites auprès de la FFD n'apparaissent pas encore dans l'app.",
 } as const satisfies Record<string, BetaNoticeCopy | string>;
+
+/** Competitions notice of an app built for the trial extranet (#1346). */
+export const TRIAL_LINK_NOTICE = {
+  title: "Essai, données inventées",
+  message:
+    "L'app est reliée à un extranet d'essai : vos inscriptions y partent toutes seules. Rien n'est transmis à la FFD.",
+} as const satisfies BetaNoticeCopy;
+
+export const COMPETITIONS_NOTICE: BetaNoticeCopy = TRIAL_LINK
+  ? TRIAL_LINK_NOTICE
+  : BETA_NOTICES.competitions;
 
 /**
  * Notices about the origin of a competition's events (épreuves), shown on the

@@ -91,7 +91,7 @@ export class CompetitionSyncService {
   }
 
   private async processCompetitionsSync(
-    items: FFDCompetitionItem[],
+    items: Pick<FFDCompetitionItem, "@id">[],
   ): Promise<{ synced: number; failed: number }> {
     let syncedCount = 0;
     let failedCount = 0;
@@ -144,6 +144,13 @@ export class CompetitionSyncService {
     }
 
     return { synced: syncedCount, failed: failedCount };
+  }
+
+  /** One competition, when the linked extranet says it has changed (#1346). */
+  async syncCompetition(ffdId: string): Promise<void> {
+    const { failed } = await this.processCompetitionsSync([{ "@id": ffdId }]);
+    if (failed > 0) throw new Error(`Failed to sync ${ffdId}`);
+    await this.cacheService.invalidateAll();
   }
 
   private async syncSingleCompetition(
