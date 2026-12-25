@@ -1,10 +1,11 @@
 import React from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet } from "react-native";
+import { KeyboardAvoidingView, StyleSheet } from "react-native";
 
 /**
  * Lays a dialog card (centred) or a bottom sheet (`placement="bottom"`) in the
- * space left above the iOS keyboard, so that its buttons stay reachable while a
- * field has the focus.
+ * space left above the keyboard, so that its buttons stay reachable while a
+ * field has the focus. Android needs it too: the app draws edge to edge, so the
+ * system no longer shrinks the window when the keyboard opens.
  *
  * Goes inside the full-screen overlay, around the card only: the dimmed
  * background keeps covering the screen behind the keyboard, and touches beside
@@ -19,7 +20,7 @@ export function DialogKeyboardView({
 }) {
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
       pointerEvents="box-none"
       style={[styles.fill, styles[placement]]}
       testID="dialog-keyboard-view"
