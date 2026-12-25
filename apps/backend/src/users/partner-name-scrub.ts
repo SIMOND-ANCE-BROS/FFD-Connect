@@ -28,6 +28,9 @@ export const MAX_PARTNER_SCRUB_ROWS = 1000;
  *    épreuve, même dossard qu'une inscription de la personne — puis confirmée
  *    par le nom ; `partnerName` → null. Les inscriptions liées par
  *    `partnerUserId` sont traitées par AccountDeletionService.
+ *    Sans dossard commun (nom saisi à la main), seules les inscriptions des
+ *    personnes avec qui elle a formé un couple (`Partnership`, même terminé)
+ *    sont retenues : un homonyme inconnu d'elle n'est pas touché.
  * 2. Résultat de couple rattaché au partenaire (l'import crée une ligne par
  *    couple, au nom du premier membre reconnu) : retrouvé par épreuve +
  *    dossard, ou par l'inscription du partenaire qui la nomme ; seule la
@@ -51,7 +54,7 @@ export interface PartnerNameScrub {
 /** Prisma delegates the scrub reads and writes (PrismaService or a script client). */
 export type PartnerNameScrubPrisma = Pick<
   PrismaClient,
-  "user" | "registration" | "result"
+  "user" | "registration" | "result" | "partnership"
 >;
 
 /** Where the cap warning goes (Nest Logger, or console in a script). */
@@ -70,7 +73,7 @@ export async function buildPartnerNameScrubOps(
   });
   if (!user) return { ops: [], competitionIds: [] };
 
-  const [own, asPartner] = await Promise.all([
+  const [own, asPartner, partnerships] = await Promise.all([
     prisma.registration.findMany({
       where: { userId },
       select: registrationEventBibSelect,
@@ -81,20 +84,35 @@ export async function buildPartnerNameScrubOps(
       select: registrationEventHolderSelect,
       take: MAX_PARTNER_SCRUB_ROWS,
     }),
+    prisma.partnership.findMany({
+      where: { OR: [{ user1Id: userId }, { user2Id: userId }] },
+      select: { user1Id: true, user2Id: true },
+      take: MAX_PARTNER_SCRUB_ROWS,
+    }),
   ]);
+  const partnerIds = [
+    ...new Set(
+      partnerships.map((p) => (p.user1Id === userId ? p.user2Id : p.user1Id)),
+    ),
+  ];
   const couples = own.flatMap((r) =>
     isUsableBib(r.bibNumber) ? [{ eventId: r.eventId, bib: r.bibNumber }] : [],
   );
 
   const legacyPartnerRegistrations =
-    couples.length === 0
+    couples.length + partnerIds.length === 0
       ? []
       : await prisma.registration.findMany({
           where: {
             userId: { not: userId },
             partnerUserId: null,
             partnerName: { not: null },
-            OR: couples.map((c) => ({ eventId: c.eventId, bibNumber: c.bib })),
+            OR: [
+              ...couples.map((c) => ({ eventId: c.eventId, bibNumber: c.bib })),
+              ...(partnerIds.length > 0
+                ? [{ userId: { in: partnerIds } }]
+                : []),
+            ],
           },
           select: registrationPartnerNameSelect,
           take: MAX_PARTNER_SCRUB_ROWS,
@@ -122,9 +140,13 @@ export async function buildPartnerNameScrubOps(
   });
 
   if (
-    [own, asPartner, legacyPartnerRegistrations, coupleResults].some(
-      (rows) => rows.length === MAX_PARTNER_SCRUB_ROWS,
-    )
+    [
+      own,
+      asPartner,
+      partnerships,
+      legacyPartnerRegistrations,
+      coupleResults,
+    ].some((rows) => rows.length === MAX_PARTNER_SCRUB_ROWS)
   ) {
     // No user identifier in the log.
     logger.warn(

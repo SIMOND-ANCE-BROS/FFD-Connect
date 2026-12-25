@@ -147,6 +147,43 @@ describe("Account deletion — partner name copies (integration, real DB)", () =
     };
   };
 
+  it("clears a name typed by hand by a dance partner, not a namesake's", async () => {
+    const alex = await user("Alex", "MARTIN");
+    const sam = await user("Sam", "PETIT");
+    const stranger = await user("Lou", "BLANC");
+    const club = await prisma.club.create({
+      data: { name: `Partner names ${randomUUID()}` },
+    });
+    const event = await coupleEvent();
+    const typed = (userId: string) =>
+      prisma.registration.create({
+        data: { eventId: event.id, userId, partnerName: "Alex MARTIN" },
+      });
+    try {
+      await prisma.partnership.create({
+        data: { clubId: club.id, user1Id: sam.id, user2Id: alex.id },
+      });
+      const fromPartner = await typed(sam.id);
+      const fromStranger = await typed(stranger.id);
+
+      await deletion.deleteAccount(alex.id);
+
+      const rows = await prisma.registration.findMany({
+        where: { id: { in: [fromPartner.id, fromStranger.id] } },
+        select: { id: true, partnerName: true },
+      });
+      expect(rows).toHaveLength(2);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { id: fromPartner.id, partnerName: null },
+          { id: fromStranger.id, partnerName: "Alex MARTIN" },
+        ]),
+      );
+    } finally {
+      await prisma.club.delete({ where: { id: club.id } });
+    }
+  });
+
   it("scrubs the legacy partner registration and the partner's couple result, keeping the ranking", async () => {
     const c = await legacyCouple();
 
