@@ -12,7 +12,10 @@ import { Prisma, UserRole } from "@prisma/client";
 import { User } from "@prisma/client";
 import * as bcrypt from "bcrypt";
 import { extractBirthDateFromLicenseNumber } from "../common/birth-date/license-birth-date.util";
-import { normalizeDiscipline } from "../common/competition-level";
+import {
+  normalizeDiscipline,
+  resolveDisciplineProfile,
+} from "../common/competition-level";
 import { syncUserDisciplines } from "../disciplines/user-disciplines.sync";
 import { assessLegalAge } from "../common/birth-date/legal-age.util";
 import { betaAutoLicence } from "../licenses/beta-license-placeholder";
@@ -25,6 +28,7 @@ import {
   idOnlySelect,
   licenseClaimSelect,
   licenseIdSelect,
+  userDisciplineRowsSelect,
 } from "../utils/prisma-selects";
 import {
   ACCOUNT_DISABLED_MESSAGE,
@@ -134,6 +138,7 @@ export class AuthService {
       nationalRanking: true,
       passportLevelLatin: true,
       passportLevelStandard: true,
+      ...userDisciplineRowsSelect,
       license: {
         select: {
           id: true,
@@ -230,7 +235,7 @@ export class AuthService {
       // drops an extra CLUB role of a disabled club. login() builds its
       // response field by field, so it does not reach the client.
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { password, ...result } = user;
+      const { password, ...result } = resolveDisciplineProfile(user);
       return { ...result, verifiedPasswordHashes } as Omit<User, "password"> & {
         verifiedPasswordHashes: string[];
       };

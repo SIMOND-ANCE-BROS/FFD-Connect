@@ -1671,6 +1671,7 @@ describe("UsersService", () => {
         partnershipsAsUser1: 0,
         partnershipsAsUser2: 0,
         clubMemberships: 0,
+        disciplines: 0,
         partnerRequestsSent: 0,
         partnerRequestsReceived: 0,
         notifications: 0,

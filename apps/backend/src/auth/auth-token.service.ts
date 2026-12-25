@@ -2,6 +2,7 @@ import { Injectable, Logger, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { Prisma } from "@prisma/client";
 import * as crypto from "crypto";
+import { resolveDisciplineProfile } from "../common/competition-level";
 import { PrismaService } from "../prisma/prisma.service";
 import { hashToken } from "../utils/token-hash.util";
 import {
@@ -154,6 +155,7 @@ export class AuthTokenService {
     }
 
     const user = tokenRecord.user;
+    const disciplineProfile = resolveDisciplineProfile(user);
 
     // A disabled account's session is over, whatever the token says. Fast
     // path only: the decisive check runs again under the user row lock.
@@ -253,10 +255,10 @@ export class AuthTokenService {
         clubId: user.clubId,
         clubName: user.clubName,
         licenseNumber: user.license?.number,
-        category: user.category ?? null,
+        category: disciplineProfile.category ?? null,
         ageGroup: user.ageGroup ?? null,
-        passportLevelLatin: user.passportLevelLatin ?? null,
-        passportLevelStandard: user.passportLevelStandard ?? null,
+        passportLevelLatin: disciplineProfile.passportLevelLatin ?? null,
+        passportLevelStandard: disciplineProfile.passportLevelStandard ?? null,
       },
     };
   }

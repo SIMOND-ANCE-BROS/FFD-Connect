@@ -88,10 +88,10 @@ model Dance {
 /// #1023). Remplacera `User.category` et les colonnes `…Latin` /
 /// `…Standard`.
 ///
-/// Étape 2 de la migration : DOUBLE ÉCRITURE. Toute écriture des anciennes
-/// colonnes recalcule ces lignes dans la même transaction
-/// (`src/disciplines/user-disciplines.sync.ts`) ; la lecture reste sur les
-/// anciennes colonnes jusqu'à #1024.
+/// Étape 3 de la migration (#1024) : ces lignes sont LUES, avec repli sur les
+/// anciennes colonnes (`resolveDisciplineProfile`). L'écriture reste DOUBLE :
+/// toute écriture des anciennes colonnes recalcule ces lignes dans la même
+/// transaction (`src/disciplines/user-disciplines.sync.ts`), jusqu'à #1029.
 model UserDiscipline {
   id               String         @id @default(uuid())
   userId           String
