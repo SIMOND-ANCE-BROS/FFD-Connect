@@ -71,6 +71,9 @@ const dances = [
 ];
 const cadences = [50, 30, 25, 60, 43, 29, 32, 58, 28, 50];
 
+/** Radix builds element ids from tab values: a space would make `aria-controls` invalid. */
+const tabValue = (label: string) => label.replace(/\s+/g, '-');
+
 function Segments({
   value,
   onChange,
@@ -85,16 +88,23 @@ function Segments({
   children?: ReactNode;
 }) {
   return (
-    <Tabs value={value} onValueChange={onChange} className="native-segments">
+    <Tabs
+      value={tabValue(value)}
+      onValueChange={(next) => {
+        const option = options.find((v) => tabValue(v) === next);
+        if (option !== undefined) onChange(option);
+      }}
+      className="native-segments"
+    >
       <TabsList aria-label={label}>
         {options.map((v) => (
-          <TabsTrigger key={v} value={v}>
+          <TabsTrigger key={v} value={tabValue(v)}>
             {v}
           </TabsTrigger>
         ))}
       </TabsList>
       {options.map((v) => (
-        <TabsContent value={v} key={v}>
+        <TabsContent value={tabValue(v)} key={v}>
           {children}
         </TabsContent>
       ))}

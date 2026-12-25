@@ -1,6 +1,5 @@
 # Assets
 
-- `public/ffd-logo.svg`: existing project logo from SIMOND-ANCE-BROS/FFD-Connect, develop, apps/landing/public. Retained for this requested redesign.
 - `public/dm-sans.ttf`: DM Sans variable font, Google Fonts, SIL Open Font License. Source: https://github.com/google/fonts/tree/main/ofl/dmsans
 
 The interactive module screens use fictional data and are an illustrative website demonstration. They are not screenshots of the current mobile application.
