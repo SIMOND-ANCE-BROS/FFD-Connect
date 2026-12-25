@@ -547,6 +547,38 @@ describe("AuthService", () => {
     });
   });
 
+  it("validateUser reads the discipline of the stored rows (#1024)", async () => {
+    mockPrismaService.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      email: "test@example.com",
+      password: "hashed-with-12-rounds",
+      role: "LICENSEE",
+      category: null,
+      passportLevelLatin: null,
+      passportLevelStandard: null,
+      license: null,
+      disciplines: [
+        {
+          passportLevel: "VERT",
+          competitionLevel: null,
+          primary: true,
+          discipline: { code: "STANDARD" },
+        },
+      ],
+    });
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    (bcrypt.getRounds as jest.Mock).mockReturnValue(12);
+
+    const result = await service.validateUser("test@example.com", "password");
+
+    expect(result).toMatchObject({
+      category: "Standard",
+      passportLevelLatin: null,
+      passportLevelStandard: "VERT",
+    });
+    expect(result).not.toHaveProperty("disciplines");
+  });
+
   describe("validateUser — rehash bcrypt transparent", () => {
     it("should rehash password with 12 rounds when existing hash has fewer rounds", async () => {
       const mockUser = {

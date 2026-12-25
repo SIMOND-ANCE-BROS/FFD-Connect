@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import {
   Modal,
   Platform,
+  ScrollView,
   TextInput,
   TouchableOpacity,
   View,
@@ -20,6 +21,7 @@ const ScaleDecorator = ScaleDecoratorBase as React.FC<{
 }>;
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
+import { DialogKeyboardView } from "../../../../components/DialogKeyboardView";
 import { FluidSegmentedTab } from "../../../../components/FluidSegmentedTab";
 import { AppTheme } from "../../../../context/ThemeContext";
 import { ScheduleItem } from "../../hooks/useClubCompetitionEditorLogic";
@@ -300,156 +302,166 @@ export function CompetitionTimingTab({
         onRequestClose={() => setShowTimingModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View
-            accessibilityViewIsModal
-            style={[styles.modalContent, { backgroundColor: theme.surface }]}
-          >
-            <AppText
-              variant="h3"
-              style={[styles.mb16, { color: theme.text }]}
-              accessibilityRole="header"
+          <DialogKeyboardView placement="bottom">
+            <View
+              accessibilityViewIsModal
+              style={[
+                styles.modalContent,
+                styles.maxH100pct,
+                { backgroundColor: theme.surface },
+              ]}
             >
-              {editingTimingId ? "Modifier le créneau" : "Ajouter un créneau"}
-            </AppText>
-
-            <View style={styles.rowInput}>
-              <View style={[styles.inputGroup, styles.flex1MR8]}>
+              <ScrollView keyboardShouldPersistTaps="handled">
                 <AppText
-                  variant="caption"
-                  color={theme.textSecondary}
-                  {...HIDDEN_CAPTION}
+                  variant="h3"
+                  style={[styles.mb16, { color: theme.text }]}
+                  accessibilityRole="header"
                 >
-                  Heure
+                  {editingTimingId
+                    ? "Modifier le créneau"
+                    : "Ajouter un créneau"}
                 </AppText>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={`Heure, ${newTimeText}`}
-                  accessibilityHint="Ouvre le sélecteur d'heure"
-                  testID="timing-time-button"
-                  onPress={() => setShowTimePicker(true)}
-                  style={[
-                    styles.inputContainer,
-                    {
-                      backgroundColor: theme.background,
-                      borderColor: theme.border,
-                    },
-                  ]}
-                >
-                  <Clock
-                    size={20}
+
+                <View style={styles.rowInput}>
+                  <View style={[styles.inputGroup, styles.flex1MR8]}>
+                    <AppText
+                      variant="caption"
+                      color={theme.textSecondary}
+                      {...HIDDEN_CAPTION}
+                    >
+                      Heure
+                    </AppText>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Heure, ${newTimeText}`}
+                      accessibilityHint="Ouvre le sélecteur d'heure"
+                      testID="timing-time-button"
+                      onPress={() => setShowTimePicker(true)}
+                      style={[
+                        styles.inputContainer,
+                        {
+                          backgroundColor: theme.background,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <Clock
+                        size={20}
+                        color={theme.textSecondary}
+                        style={styles.inputIcon}
+                      />
+                      <AppText variant="body" style={{ color: theme.text }}>
+                        {newTimeText}
+                      </AppText>
+                    </TouchableOpacity>
+                    {showTimePicker && (
+                      <DateTimePicker
+                        value={newTime}
+                        mode="time"
+                        display={Platform.OS === "ios" ? "spinner" : "default"}
+                        onChange={onTimeChange}
+                        is24Hour={true}
+                      />
+                    )}
+                  </View>
+
+                  <View style={[styles.inputGroup, styles.w100]}>
+                    <AppText
+                      variant="caption"
+                      color={theme.textSecondary}
+                      {...HIDDEN_CAPTION}
+                    >
+                      Durée (min)
+                    </AppText>
+                    <View
+                      style={[
+                        styles.inputContainer,
+                        {
+                          backgroundColor: theme.background,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <TextInput
+                        accessibilityLabel="Durée du créneau en minutes"
+                        accessibilityHint="Saisissez la durée"
+                        style={[
+                          styles.input,
+                          styles.textCenter,
+                          { color: theme.text },
+                        ]}
+                        keyboardType="numeric"
+                        value={newTimingDuration}
+                        onChangeText={setNewTimingDuration}
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <AppText
+                    variant="caption"
                     color={theme.textSecondary}
-                    style={styles.inputIcon}
-                  />
-                  <AppText variant="body" style={{ color: theme.text }}>
-                    {newTimeText}
+                    accessibilityRole="header"
+                  >
+                    Type
                   </AppText>
-                </TouchableOpacity>
-                {showTimePicker && (
-                  <DateTimePicker
-                    value={newTime}
-                    mode="time"
-                    display={Platform.OS === "ios" ? "spinner" : "default"}
-                    onChange={onTimeChange}
-                    is24Hour={true}
-                  />
-                )}
-              </View>
-
-              <View style={[styles.inputGroup, styles.w100]}>
-                <AppText
-                  variant="caption"
-                  color={theme.textSecondary}
-                  {...HIDDEN_CAPTION}
-                >
-                  Durée (min)
-                </AppText>
-                <View
-                  style={[
-                    styles.inputContainer,
-                    {
-                      backgroundColor: theme.background,
-                      borderColor: theme.border,
-                    },
-                  ]}
-                >
-                  <TextInput
-                    accessibilityLabel="Durée du créneau en minutes"
-                    accessibilityHint="Saisissez la durée"
-                    style={[
-                      styles.input,
-                      styles.textCenter,
-                      { color: theme.text },
+                  <FluidSegmentedTab
+                    activeValue={newTimingType}
+                    onChange={(v: string) =>
+                      setNewTimingType(
+                        v as "ROUND" | "BREAK" | "CEREMONY" | "OTHER",
+                      )
+                    }
+                    options={[
+                      { label: "Tour", value: "ROUND" },
+                      { label: "Pause", value: "BREAK" },
+                      { label: "Cérémonie", value: "CEREMONY" },
                     ]}
-                    keyboardType="numeric"
-                    value={newTimingDuration}
-                    onChangeText={setNewTimingDuration}
                   />
                 </View>
-              </View>
-            </View>
 
-            <View style={styles.inputGroup}>
-              <AppText
-                variant="caption"
-                color={theme.textSecondary}
-                accessibilityRole="header"
-              >
-                Type
-              </AppText>
-              <FluidSegmentedTab
-                activeValue={newTimingType}
-                onChange={(v: string) =>
-                  setNewTimingType(
-                    v as "ROUND" | "BREAK" | "CEREMONY" | "OTHER",
-                  )
-                }
-                options={[
-                  { label: "Tour", value: "ROUND" },
-                  { label: "Pause", value: "BREAK" },
-                  { label: "Cérémonie", value: "CEREMONY" },
-                ]}
-              />
-            </View>
+                <View style={styles.inputGroup}>
+                  <AppText
+                    variant="caption"
+                    color={theme.textSecondary}
+                    {...HIDDEN_CAPTION}
+                  >
+                    Titre
+                  </AppText>
+                  <TextInput
+                    accessibilityLabel="Titre du créneau"
+                    accessibilityHint="Saisissez le titre du créneau"
+                    testID="timing-title-input"
+                    style={[
+                      styles.input,
+                      styles.borderBox,
+                      { color: theme.text, borderColor: theme.border },
+                    ]}
+                    placeholder="Ex: Finale Latine Adulte"
+                    placeholderTextColor={theme.textSecondary}
+                    value={newTimingTitle}
+                    onChangeText={setNewTimingTitle}
+                  />
+                </View>
 
-            <View style={styles.inputGroup}>
-              <AppText
-                variant="caption"
-                color={theme.textSecondary}
-                {...HIDDEN_CAPTION}
-              >
-                Titre
-              </AppText>
-              <TextInput
-                accessibilityLabel="Titre du créneau"
-                accessibilityHint="Saisissez le titre du créneau"
-                testID="timing-title-input"
-                style={[
-                  styles.input,
-                  styles.borderBox,
-                  { color: theme.text, borderColor: theme.border },
-                ]}
-                placeholder="Ex: Finale Latine Adulte"
-                placeholderTextColor={theme.textSecondary}
-                value={newTimingTitle}
-                onChangeText={setNewTimingTitle}
-              />
+                <View style={styles.actionBtns}>
+                  <AppButton
+                    title="Annuler"
+                    variant="secondary"
+                    onPress={() => setShowTimingModal(false)}
+                    style={styles.flex1}
+                  />
+                  <AppButton
+                    title="Sauvegarder"
+                    variant="primary"
+                    onPress={saveTiming}
+                    style={styles.flex1}
+                  />
+                </View>
+              </ScrollView>
             </View>
-
-            <View style={styles.actionBtns}>
-              <AppButton
-                title="Annuler"
-                variant="secondary"
-                onPress={() => setShowTimingModal(false)}
-                style={styles.flex1}
-              />
-              <AppButton
-                title="Sauvegarder"
-                variant="primary"
-                onPress={saveTiming}
-                style={styles.flex1}
-              />
-            </View>
-          </View>
+          </DialogKeyboardView>
         </View>
       </Modal>
     </>

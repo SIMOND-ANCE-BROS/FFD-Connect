@@ -83,6 +83,8 @@ Branches cascade: `develop` (default, target of feature PRs) → `staging` → `
 
 Backend deploys (`deploy-backend.yml`) are single-revision with a smoke test (`/health` must report `version` == deployed SHA) and automatic rollback — which is why **DB migrations must stay backwards-compatible (additive only)**. Mobile builds ship via EAS (`apps/client/eas.json`): `preview` (internal, staging API), `beta` (TestFlight, staging API), `production`. Promotion to `master` and `eas submit` always require explicit user approval.
 
+**App version** (#1323, `docs/exploitation/numeros-de-version.md`): betas are `0.x`, `1.0.0` is reserved for the first official release. Run `pnpm version:bump` on `develop` before each beta promotion (new minor if it ships a `feat`, else patch), never edit the version by hand. `eas-build.yml` refuses a beta whose version already shipped from another commit.
+
 ## Runtime & costs (Azure scale-to-zero)
 
 The backend runs on Azure Container Apps with `minReplicas=0` (see `docs/exploitation/deploiement-azure.md`). Current state (#681): the beta runs on `backend-staging` only; `backend-prod` is **Stopped** (no users, `master` frozen) and the warm-hours workflow is manual-only (a warm replica bills at the active rate, ~45 EUR/month). Restarting prod = Azure REST `.../containerApps/backend-prod/start` **and** deploying an image tag that still exists in ACR. Consequences everyone must know:

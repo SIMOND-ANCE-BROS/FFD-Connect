@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { useTheme } from "../../../context/ThemeContext";
 import {
   ClubService,
@@ -110,152 +111,159 @@ export const HelloAssoModal = ({
           accessibilityLabel="Fermer"
           accessibilityHint="Ferme la fenêtre de connexion HelloAsso"
         />
-        <View
-          testID="helloasso-card"
-          style={[styles.modal, { backgroundColor: currentTheme.surface }]}
-        >
-          <View style={styles.header}>
-            <AppText
-              variant="h2"
-              color={currentTheme.text}
-              accessibilityRole="header"
-            >
-              Connecter HelloAsso
-            </AppText>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Fermer"
-              accessibilityHint="Ferme la fenêtre de connexion HelloAsso"
-              onPress={handleClose}
-              style={styles.closeButton}
-            >
-              <Text
-                style={[
-                  styles.closeButtonText,
-                  { color: currentTheme.textSecondary },
-                ]}
-              >
-                ✕
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
+        <DialogKeyboardView>
+          <View
+            testID="helloasso-card"
+            style={[styles.modal, { backgroundColor: currentTheme.surface }]}
           >
-            <Text style={[styles.hint, { color: currentTheme.textSecondary }]}>
-              Saisissez les identifiants de l’application HelloAsso de votre
-              club (créée sur helloasso.com). Les paiements des places pour vos
-              compétitions utiliseront ce compte.
-            </Text>
-
-            <View style={styles.inputContainer}>
-              <Text
-                style={[styles.label, { color: currentTheme.text }]}
-                // Caption duplicated by the input's own label.
-                accessibilityElementsHidden
-                importantForAccessibility="no"
+            <View style={styles.header}>
+              <AppText
+                variant="h2"
+                color={currentTheme.text}
+                accessibilityRole="header"
               >
-                Client ID
-              </Text>
-              <TextInput
-                accessibilityLabel="Client ID HelloAsso"
-                style={[
-                  styles.input,
-                  {
-                    color: currentTheme.text,
-                    borderColor: currentTheme.border,
-                  },
-                ]}
-                placeholder="Client ID"
-                placeholderTextColor={currentTheme.textSecondary}
-                value={clientId}
-                onChangeText={setClientId}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text
-                style={[styles.label, { color: currentTheme.text }]}
-                // Caption duplicated by the input's own label.
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                Client Secret
-              </Text>
-              <TextInput
-                accessibilityLabel="Client Secret HelloAsso"
-                style={[
-                  styles.input,
-                  {
-                    color: currentTheme.text,
-                    borderColor: currentTheme.border,
-                  },
-                ]}
-                placeholder="Client Secret"
-                placeholderTextColor={currentTheme.textSecondary}
-                value={clientSecret}
-                onChangeText={setClientSecret}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text
-                style={[styles.label, { color: currentTheme.text }]}
-                // Caption duplicated by the input's own label.
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                Slug de l’organisation
-              </Text>
-              <TextInput
-                accessibilityLabel="Slug organisation HelloAsso"
-                style={[
-                  styles.input,
-                  {
-                    color: currentTheme.text,
-                    borderColor: currentTheme.border,
-                  },
-                ]}
-                placeholder="ex: mon-club-danse"
-                placeholderTextColor={currentTheme.textSecondary}
-                value={organizationSlug}
-                onChangeText={setOrganizationSlug}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              <Text
-                style={[styles.slugHint, { color: currentTheme.textSecondary }]}
-              >
-                Visible dans l’URL de votre compte HelloAsso
-              </Text>
-            </View>
-
-            <View style={styles.actions}>
-              <AppButton
-                title="Annuler"
+                Connecter HelloAsso
+              </AppText>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Fermer"
+                accessibilityHint="Ferme la fenêtre de connexion HelloAsso"
                 onPress={handleClose}
-                variant="secondary"
-                style={styles.button}
-              />
-              <AppButton
-                title={loading ? "Connexion…" : "Connecter"}
-                onPress={() => {
-                  handleSubmit().catch(() => {});
-                }}
-                disabled={loading}
-                style={styles.button}
-              />
+                style={styles.closeButton}
+              >
+                <Text
+                  style={[
+                    styles.closeButtonText,
+                    { color: currentTheme.textSecondary },
+                  ]}
+                >
+                  ✕
+                </Text>
+              </TouchableOpacity>
             </View>
-          </ScrollView>
-        </View>
+
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text
+                style={[styles.hint, { color: currentTheme.textSecondary }]}
+              >
+                Saisissez les identifiants de l’application HelloAsso de votre
+                club (créée sur helloasso.com). Les paiements des places pour
+                vos compétitions utiliseront ce compte.
+              </Text>
+
+              <View style={styles.inputContainer}>
+                <Text
+                  style={[styles.label, { color: currentTheme.text }]}
+                  // Caption duplicated by the input's own label.
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  Client ID
+                </Text>
+                <TextInput
+                  accessibilityLabel="Client ID HelloAsso"
+                  style={[
+                    styles.input,
+                    {
+                      color: currentTheme.text,
+                      borderColor: currentTheme.border,
+                    },
+                  ]}
+                  placeholder="Client ID"
+                  placeholderTextColor={currentTheme.textSecondary}
+                  value={clientId}
+                  onChangeText={setClientId}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+
+              <View style={styles.inputContainer}>
+                <Text
+                  style={[styles.label, { color: currentTheme.text }]}
+                  // Caption duplicated by the input's own label.
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  Client Secret
+                </Text>
+                <TextInput
+                  accessibilityLabel="Client Secret HelloAsso"
+                  style={[
+                    styles.input,
+                    {
+                      color: currentTheme.text,
+                      borderColor: currentTheme.border,
+                    },
+                  ]}
+                  placeholder="Client Secret"
+                  placeholderTextColor={currentTheme.textSecondary}
+                  value={clientSecret}
+                  onChangeText={setClientSecret}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+
+              <View style={styles.inputContainer}>
+                <Text
+                  style={[styles.label, { color: currentTheme.text }]}
+                  // Caption duplicated by the input's own label.
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  Slug de l’organisation
+                </Text>
+                <TextInput
+                  accessibilityLabel="Slug organisation HelloAsso"
+                  style={[
+                    styles.input,
+                    {
+                      color: currentTheme.text,
+                      borderColor: currentTheme.border,
+                    },
+                  ]}
+                  placeholder="ex: mon-club-danse"
+                  placeholderTextColor={currentTheme.textSecondary}
+                  value={organizationSlug}
+                  onChangeText={setOrganizationSlug}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <Text
+                  style={[
+                    styles.slugHint,
+                    { color: currentTheme.textSecondary },
+                  ]}
+                >
+                  Visible dans l’URL de votre compte HelloAsso
+                </Text>
+              </View>
+
+              <View style={styles.actions}>
+                <AppButton
+                  title="Annuler"
+                  onPress={handleClose}
+                  variant="secondary"
+                  style={styles.button}
+                />
+                <AppButton
+                  title={loading ? "Connexion…" : "Connecter"}
+                  onPress={() => {
+                    handleSubmit().catch(() => {});
+                  }}
+                  disabled={loading}
+                  style={styles.button}
+                />
+              </View>
+            </ScrollView>
+          </View>
+        </DialogKeyboardView>
       </View>
     </Modal>
   );

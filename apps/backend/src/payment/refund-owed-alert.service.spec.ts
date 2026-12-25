@@ -17,12 +17,10 @@ describe("RefundOwedAlertService (#428)", () => {
     id: "booking-1",
     seatIndex: 4,
     expectedAmountCents: 1550,
-    // Unlinked (#408): resolved through the label fallback.
     competition: {
       id: "comp-1",
       title: "Open de Lyon",
-      organizer: " Club A ",
-      organizerClubId: null,
+      organizerClubId: "club-a",
     },
   };
 
@@ -114,11 +112,11 @@ describe("RefundOwedAlertService (#428)", () => {
   it.each([
     ["the booking is gone", "no_organizer", () => null],
     [
-      "the competition has no organiser",
+      "the competition is linked to no club (#625)",
       "no_organizer",
       () => ({
         ...booking,
-        competition: { ...booking.competition, organizer: null },
+        competition: { ...booking.competition, organizerClubId: null },
       }),
     ],
   ])("reports to Sentry when %s", async (_label, reason, value) => {
@@ -156,15 +154,6 @@ describe("RefundOwedAlertService (#428)", () => {
     expect(sendToUsers).toHaveBeenCalled();
   });
 
-  it("reports to Sentry when the organising club is unknown", async () => {
-    prisma.club.findMany.mockResolvedValue([]);
-
-    await service.alertClub("booking-1", 1);
-
-    expect(prisma.club.findUnique).not.toHaveBeenCalled();
-    expectUnalerted("club_not_found");
-  });
-
   it("reports to Sentry when the linked club is gone", async () => {
     prisma.seatBooking.findUnique.mockResolvedValue({
       ...booking,
@@ -174,18 +163,6 @@ describe("RefundOwedAlertService (#428)", () => {
 
     await service.alertClub("booking-1", 1);
 
-    expectUnalerted("club_not_found");
-  });
-
-  it("never guesses between two clubs differing only by case (#408)", async () => {
-    prisma.club.findMany.mockResolvedValue([
-      { id: "club-a" },
-      { id: "club-a-lower" },
-    ] as never);
-
-    await service.alertClub("booking-1", 1);
-
-    expect(prisma.club.findUnique).not.toHaveBeenCalled();
     expectUnalerted("club_not_found");
   });
 

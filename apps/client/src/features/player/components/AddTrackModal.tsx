@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { AppText } from "../../../components/AppText";
+import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { useTheme } from "../../../context/ThemeContext";
 import { useMotionEnabled } from "../../../hooks/useReducedMotion";
 import { announce } from "../../../utils/announce";
@@ -244,246 +245,257 @@ export const AddTrackModal = ({
             pointerEvents="none"
           />
         </Pressable>
-        <Animated.View
-          onAccessibilityEscape={onClose}
-          style={[
-            styles.container,
-            { backgroundColor: currentTheme.surface },
-            {
-              transform: [{ translateY: cardTranslateY }, { scale: cardScale }],
-            },
-          ]}
-        >
-          <View
-            style={[styles.header, { borderBottomColor: currentTheme.border }]}
+        <DialogKeyboardView>
+          <Animated.View
+            onAccessibilityEscape={onClose}
+            style={[
+              styles.container,
+              { backgroundColor: currentTheme.surface },
+              {
+                transform: [
+                  { translateY: cardTranslateY },
+                  { scale: cardScale },
+                ],
+              },
+            ]}
           >
-            <AppText
-              variant="body"
-              style={[styles.headerTitle, { color: currentTheme.text }]}
-              accessibilityRole="header"
-            >
-              Modifier la musique
-            </AppText>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Fermer"
-              accessibilityHint="Ferme la fenêtre sans enregistrer"
-              onPress={onClose}
-              hitSlop={12}
-              style={styles.closeButton}
+            <View
+              style={[
+                styles.header,
+                { borderBottomColor: currentTheme.border },
+              ]}
             >
               <AppText
                 variant="body"
-                style={[styles.closeText, { color: currentTheme.text }]}
-              >
-                ×
-              </AppText>
-            </TouchableOpacity>
-          </View>
-
-          {saving ? (
-            <View style={styles.loadingContent}>
-              <ActivityIndicator size="large" color={currentTheme.primary} />
-              <AppText
-                variant="body"
-                style={[styles.loadingText, { color: currentTheme.text }]}
-              >
-                Enregistrement...
-              </AppText>
-            </View>
-          ) : (
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-            >
-              <AppText
-                variant="caption"
-                style={[styles.label, { color: currentTheme.textSecondary }]}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                Titre
-              </AppText>
-              <TextInput
-                accessibilityLabel="Titre de la musique"
-                accessibilityHint="Modifiez le titre de la musique"
-                style={[
-                  styles.input,
-                  isDark ? styles.bgDarkInput : styles.bgLightInput,
-                  {
-                    color: currentTheme.text,
-                    borderColor: currentTheme.border,
-                  },
-                ]}
-                testID="add-track-title-input"
-                value={title}
-                onChangeText={(t) => {
-                  editedTitleRef.current = true;
-                  setTitle(t);
-                }}
-              />
-
-              <AppText
-                variant="caption"
-                style={[styles.label, { color: currentTheme.textSecondary }]}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                Artiste
-              </AppText>
-              <TextInput
-                accessibilityLabel="Nom de l'artiste"
-                accessibilityHint="Modifiez le nom de l'artiste"
-                style={[
-                  styles.input,
-                  isDark ? styles.bgDarkInput : styles.bgLightInput,
-                  {
-                    color: currentTheme.text,
-                    borderColor: currentTheme.border,
-                  },
-                ]}
-                testID="add-track-artist-input"
-                value={artist}
-                onChangeText={(t) => {
-                  editedArtistRef.current = true;
-                  setArtist(t);
-                }}
-              />
-
-              <AppText
-                variant="caption"
-                style={[styles.label, { color: currentTheme.textSecondary }]}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                {unit.label} ({unit.name})
-              </AppText>
-              <TextInput
-                accessibilityLabel={`Cadence en ${unit.label} (${unit.name})`}
-                accessibilityHint={`Modifiez la cadence en ${unit.label}`}
-                style={[
-                  styles.input,
-                  isDark ? styles.bgDarkInput : styles.bgLightInput,
-                  {
-                    color: currentTheme.text,
-                    borderColor: currentTheme.border,
-                  },
-                ]}
-                value={bpm}
-                onChangeText={(t) => {
-                  editedBpmRef.current = true;
-                  setBpm(t);
-                }}
-                keyboardType="numeric"
-                testID="add-track-bpm-input"
-              />
-
-              <AppText
-                variant="caption"
-                style={[styles.label, { color: currentTheme.textSecondary }]}
+                style={[styles.headerTitle, { color: currentTheme.text }]}
                 accessibilityRole="header"
               >
-                Danse
+                Modifier la musique
               </AppText>
-              {danceGroups.length === 0 && <DancesUnavailable />}
-              {danceGroups.map((group) => (
-                <View key={group.code}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Fermer"
+                accessibilityHint="Ferme la fenêtre sans enregistrer"
+                onPress={onClose}
+                hitSlop={12}
+                style={styles.closeButton}
+              >
+                <AppText
+                  variant="body"
+                  style={[styles.closeText, { color: currentTheme.text }]}
+                >
+                  ×
+                </AppText>
+              </TouchableOpacity>
+            </View>
+
+            {saving ? (
+              <View style={styles.loadingContent}>
+                <ActivityIndicator size="large" color={currentTheme.primary} />
+                <AppText
+                  variant="body"
+                  style={[styles.loadingText, { color: currentTheme.text }]}
+                >
+                  Enregistrement...
+                </AppText>
+              </View>
+            ) : (
+              <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+              >
+                <AppText
+                  variant="caption"
+                  style={[styles.label, { color: currentTheme.textSecondary }]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  Titre
+                </AppText>
+                <TextInput
+                  accessibilityLabel="Titre de la musique"
+                  accessibilityHint="Modifiez le titre de la musique"
+                  style={[
+                    styles.input,
+                    isDark ? styles.bgDarkInput : styles.bgLightInput,
+                    {
+                      color: currentTheme.text,
+                      borderColor: currentTheme.border,
+                    },
+                  ]}
+                  testID="add-track-title-input"
+                  value={title}
+                  onChangeText={(t) => {
+                    editedTitleRef.current = true;
+                    setTitle(t);
+                  }}
+                />
+
+                <AppText
+                  variant="caption"
+                  style={[styles.label, { color: currentTheme.textSecondary }]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  Artiste
+                </AppText>
+                <TextInput
+                  accessibilityLabel="Nom de l'artiste"
+                  accessibilityHint="Modifiez le nom de l'artiste"
+                  style={[
+                    styles.input,
+                    isDark ? styles.bgDarkInput : styles.bgLightInput,
+                    {
+                      color: currentTheme.text,
+                      borderColor: currentTheme.border,
+                    },
+                  ]}
+                  testID="add-track-artist-input"
+                  value={artist}
+                  onChangeText={(t) => {
+                    editedArtistRef.current = true;
+                    setArtist(t);
+                  }}
+                />
+
+                <AppText
+                  variant="caption"
+                  style={[styles.label, { color: currentTheme.textSecondary }]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  {unit.label} ({unit.name})
+                </AppText>
+                <TextInput
+                  accessibilityLabel={`Cadence en ${unit.label} (${unit.name})`}
+                  accessibilityHint={`Modifiez la cadence en ${unit.label}`}
+                  style={[
+                    styles.input,
+                    isDark ? styles.bgDarkInput : styles.bgLightInput,
+                    {
+                      color: currentTheme.text,
+                      borderColor: currentTheme.border,
+                    },
+                  ]}
+                  value={bpm}
+                  onChangeText={(t) => {
+                    editedBpmRef.current = true;
+                    setBpm(t);
+                  }}
+                  keyboardType="numeric"
+                  testID="add-track-bpm-input"
+                />
+
+                <AppText
+                  variant="caption"
+                  style={[styles.label, { color: currentTheme.textSecondary }]}
+                  accessibilityRole="header"
+                >
+                  Danse
+                </AppText>
+                {danceGroups.length === 0 && <DancesUnavailable />}
+                {danceGroups.map((group) => (
+                  <View key={group.code}>
+                    <AppText
+                      variant="caption"
+                      style={[
+                        styles.groupLabel,
+                        { color: currentTheme.textSecondary },
+                      ]}
+                    >
+                      {group.label}
+                    </AppText>
+                    <View style={styles.styleGrid}>
+                      {group.dances.map(({ code, label: s }) => (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={s}
+                          accessibilityHint="Choisit cette danse et recalcule la cadence"
+                          accessibilityState={{ selected: selectedStyle === s }}
+                          testID={`add-track-dance-${s}`}
+                          // 44pt target: the pill itself is ~31pt high.
+                          hitSlop={{ top: 7, bottom: 7 }}
+                          key={code}
+                          style={[
+                            styles.styleChip,
+                            isDark ? styles.bgDarkChip : styles.bgLightChip,
+                            { borderColor: currentTheme.border },
+                            selectedStyle === s && {
+                              backgroundColor: currentTheme.primaryFill,
+                              borderColor: currentTheme.primaryFill,
+                            },
+                          ]}
+                          onPress={() => {
+                            editedStyleRef.current = true;
+                            setSelectedStyle(s);
+                            applyAutoMpm(s);
+                          }}
+                        >
+                          <AppText
+                            variant="caption"
+                            style={[
+                              styles.styleChipText,
+                              { color: currentTheme.textSecondary },
+                              selectedStyle === s && [
+                                styles.textChipActive,
+                                { color: currentTheme.onPrimary },
+                              ],
+                            ]}
+                          >
+                            {s}
+                          </AppText>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                ))}
+
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Enregistrer les modifications"
+                  accessibilityHint="Enregistre le titre, l'artiste, la danse et le MPM"
+                  style={[
+                    styles.button,
+                    { backgroundColor: currentTheme.primaryFill },
+                  ]}
+                  onPress={() => {
+                    handleSave().catch(() => {});
+                  }}
+                  testID="add-track-save-button"
+                >
                   <AppText
-                    variant="caption"
+                    variant="body"
                     style={[
-                      styles.groupLabel,
-                      { color: currentTheme.textSecondary },
+                      styles.buttonText,
+                      { color: currentTheme.onPrimary },
                     ]}
                   >
-                    {group.label}
+                    Enregistrer les modifications
                   </AppText>
-                  <View style={styles.styleGrid}>
-                    {group.dances.map(({ code, label: s }) => (
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={s}
-                        accessibilityHint="Choisit cette danse et recalcule la cadence"
-                        accessibilityState={{ selected: selectedStyle === s }}
-                        testID={`add-track-dance-${s}`}
-                        // 44pt target: the pill itself is ~31pt high.
-                        hitSlop={{ top: 7, bottom: 7 }}
-                        key={code}
-                        style={[
-                          styles.styleChip,
-                          isDark ? styles.bgDarkChip : styles.bgLightChip,
-                          { borderColor: currentTheme.border },
-                          selectedStyle === s && {
-                            backgroundColor: currentTheme.primaryFill,
-                            borderColor: currentTheme.primaryFill,
-                          },
-                        ]}
-                        onPress={() => {
-                          editedStyleRef.current = true;
-                          setSelectedStyle(s);
-                          applyAutoMpm(s);
-                        }}
-                      >
-                        <AppText
-                          variant="caption"
-                          style={[
-                            styles.styleChipText,
-                            { color: currentTheme.textSecondary },
-                            selectedStyle === s && [
-                              styles.textChipActive,
-                              { color: currentTheme.onPrimary },
-                            ],
-                          ]}
-                        >
-                          {s}
-                        </AppText>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              ))}
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Enregistrer les modifications"
-                accessibilityHint="Enregistre le titre, l'artiste, la danse et le MPM"
-                style={[
-                  styles.button,
-                  { backgroundColor: currentTheme.primaryFill },
-                ]}
-                onPress={() => {
-                  handleSave().catch(() => {});
-                }}
-                testID="add-track-save-button"
-              >
-                <AppText
-                  variant="body"
-                  style={[styles.buttonText, { color: currentTheme.onPrimary }]}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Supprimer la musique"
+                  accessibilityHint="Retire la musique de la bibliothèque pour tout le monde, après confirmation"
+                  style={[styles.button, styles.deleteButton]}
+                  onPress={handleDelete}
+                  testID="add-track-delete-button"
                 >
-                  Enregistrer les modifications
-                </AppText>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Supprimer la musique"
-                accessibilityHint="Retire la musique de la bibliothèque pour tout le monde, après confirmation"
-                style={[styles.button, styles.deleteButton]}
-                onPress={handleDelete}
-                testID="add-track-delete-button"
-              >
-                <AppText
-                  variant="body"
-                  style={[styles.buttonText, styles.deleteButtonText]}
-                >
-                  Supprimer la musique
-                </AppText>
-              </TouchableOpacity>
-            </ScrollView>
-          )}
-        </Animated.View>
+                  <AppText
+                    variant="body"
+                    style={[styles.buttonText, styles.deleteButtonText]}
+                  >
+                    Supprimer la musique
+                  </AppText>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+          </Animated.View>
+        </DialogKeyboardView>
       </Animated.View>
     </Modal>
   );
@@ -497,6 +509,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   container: {
+    width: "100%",
     borderRadius: 15,
     maxHeight: "80%",
     overflow: "hidden",

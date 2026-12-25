@@ -22,9 +22,9 @@ import {
 } from "../dto/competition-list-query.dto";
 import {
   clubMembersScopeOf,
+  isOrganizedBy,
   organizedByClubWhere,
   organizerActorOf,
-  organizerMatcher,
 } from "../competition-organizer";
 import {
   enrichCompetitionsForUser,
@@ -361,7 +361,6 @@ export class CompetitionQueryService {
   private async enrichCompetitionsForOrganizer<
     T extends {
       id: string;
-      organizer?: string | null;
       organizerClubId?: string | null;
     },
   >(
@@ -406,16 +405,11 @@ export class CompetitionQueryService {
       return acc;
     }, {});
 
-    // Same rule as the edit rights (#408): an ambiguous unlinked label is
-    // nobody's.
-    const isMine = await organizerMatcher(
-      this.prisma,
-      competitions,
-      await organizerActorOf(this.prisma, account),
-    );
+    // Same rule as the edit rights (#408).
+    const actor = await organizerActorOf(this.prisma, account);
     return competitions.map((comp) => ({
       ...comp,
-      isOrganizedByMyClub: isMine(comp),
+      isOrganizedByMyClub: isOrganizedBy(comp, actor),
       clubMembersRegisteredCount: countByCompetitionId[comp.id] ?? 0,
     }));
   }
@@ -486,9 +480,7 @@ export class CompetitionQueryService {
 
   /**
    * Competitions organized by the caller's club (#441), most recent first:
-   * linked to the caller's club (`organizerClubId`, #408), or — while a row is
-   * unlinked, or for a legacy account without `clubId` — whose `organizer`
-   * label equals the club's name, ignoring case. Includes `layout` so
+   * linked to the caller's club (`organizerClubId`, #408). Includes `layout` so
    * the editor opened from this list doesn't wipe the seat plan on save.
    * Empty for an account without an active CLUB role or without a club.
    */
@@ -503,16 +495,11 @@ export class CompetitionQueryService {
     const where = organizedByClubWhere(actor);
     if (!where) return [];
 
-    // Candidates, then the same rule as the edit rights (#408): an unlinked
-    // row whose label is shared by homonym clubs is dropped. Unlinked rows
-    // are transitional, so the page may hold fewer than the limit.
-    const candidates = await this.prisma.competition.findMany({
+    return this.prisma.competition.findMany({
       where,
       select: COMPETITION_BASE_SELECT,
       orderBy: { date: "desc" },
       take: CLUB_COMPETITIONS_LIMIT,
     });
-    const isMine = await organizerMatcher(this.prisma, candidates, actor);
-    return candidates.filter(isMine);
   }
 }

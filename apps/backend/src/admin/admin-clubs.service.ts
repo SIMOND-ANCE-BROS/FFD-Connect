@@ -7,6 +7,7 @@ import { ClubRegistrationMode, Prisma, UserRole } from "@prisma/client";
 import { assertClubNotStoreReview } from "../auth/store-review/store-review-protection";
 import {
   linkCompetitionsNamedAfterClub,
+  linkUsersNamedAfterClub,
   matchClubByName,
 } from "../competitions/competition-organizer";
 import { PrismaService } from "../prisma/prisma.service";
@@ -78,6 +79,7 @@ export class AdminClubsService {
           select: idOnlySelect,
         });
         await linkCompetitionsNamedAfterClub(tx, { id: created.id, name });
+        await linkUsersNamedAfterClub(tx, name);
         await this.audit.record(tx, {
           actorId,
           action: "CLUB_CREATE",
@@ -104,7 +106,8 @@ export class AdminClubsService {
    * Club.name is copied into User.clubName, License.clubName and the
    * Competition.organizer label: a rename rewrites every copy in the same
    * transaction. Users of another club are never touched; legacy members
-   * without clubId are matched on the old name (case-insensitive). The
+   * without clubId are matched on the old name (case-insensitive), unless a
+   * homonym club shares it, then linked to the club. The
    * competitions rewritten are the club's (organizerClubId, #408); unlinked
    * ones carrying its old name are relabelled AND linked to it, only when no
    * homonym club shares that name (otherwise left untouched).
@@ -198,7 +201,10 @@ export class AdminClubsService {
             where: {
               OR: [
                 { clubId },
-                { clubId: null, clubName: sameClubName(current.name) },
+                // A homonym's members may be among them: left to the admin.
+                ...(ownsUnlinkedByName
+                  ? [{ clubId: null, clubName: sameClubName(current.name) }]
+                  : []),
               ],
             },
             data: { clubName: newName },
@@ -228,6 +234,7 @@ export class AdminClubsService {
             id: clubId,
             name: newName,
           });
+          await linkUsersNamedAfterClub(tx, newName);
         }
         await this.audit.record(tx, {
           actorId,
@@ -292,6 +299,8 @@ export class AdminClubsService {
         data: { disabledAt: active ? null : new Date() },
         select: { id: true },
       });
+      // Members who joined while it was disabled (#625).
+      if (active) await linkUsersNamedAfterClub(tx, current.name);
       if (!active) {
         await tx.refreshToken.updateMany({
           where: { revoked: false, user: { clubId, role: UserRole.CLUB } },

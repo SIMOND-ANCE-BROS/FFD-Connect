@@ -14,6 +14,7 @@ import {
 import QRCode from "react-native-qrcode-svg";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
+import { DialogKeyboardView } from "../../../../components/DialogKeyboardView";
 import { AppTheme } from "../../../../context/ThemeContext";
 import { VolunteerTokenResponse } from "../../../license/services/CheckinService";
 import { LayoutItem } from "../../hooks/useClubCompetitionEditorLogic";
@@ -355,350 +356,368 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
         onRequestClose={() => setShowLayoutModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View
-            accessibilityViewIsModal
-            style={[
-              styles.modalContent,
-              { backgroundColor: theme.surface },
-              styles.maxH80pct,
-            ]}
-          >
-            <AppText
-              variant="h3"
-              style={[styles.modalTitle, { color: theme.text }]}
-              accessibilityRole="header"
+          <DialogKeyboardView placement="bottom">
+            <View
+              accessibilityViewIsModal
+              style={[
+                styles.modalContent,
+                { backgroundColor: theme.surface },
+                styles.maxH80pct,
+              ]}
             >
-              {editingLayoutItem ? "Modifier l'élément" : "Ajouter un élément"}
-            </AppText>
+              <ScrollView keyboardShouldPersistTaps="handled">
+                <AppText
+                  variant="h3"
+                  style={[styles.modalTitle, { color: theme.text }]}
+                  accessibilityRole="header"
+                >
+                  {editingLayoutItem
+                    ? "Modifier l'élément"
+                    : "Ajouter un élément"}
+                </AppText>
 
-            <View style={styles.inputGroup}>
-              <AppText
-                variant="caption"
-                color={theme.textSecondary}
-                accessibilityRole="header"
-              >
-                Type d'élément
-              </AppText>
-              <View style={styles.tagRowMT8}>
-                {["TABLE", "GRADIN", "OTHER"].map((type) => {
-                  const isSelected = newLayoutType === type;
-                  const layoutTypeTextColor = {
-                    color: isSelected ? "#FFF" : theme.primary,
-                  };
-                  return (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        LAYOUT_TYPE_LABELS[type as "TABLE" | "GRADIN" | "OTHER"]
-                      }
-                      accessibilityHint="Choisit ce type d'élément"
-                      accessibilityState={{ selected: isSelected }}
-                      key={type}
-                      onPress={() =>
-                        setNewLayoutType(type as "TABLE" | "GRADIN" | "OTHER")
-                      }
+                <View style={styles.inputGroup}>
+                  <AppText
+                    variant="caption"
+                    color={theme.textSecondary}
+                    accessibilityRole="header"
+                  >
+                    Type d'élément
+                  </AppText>
+                  <View style={styles.tagRowMT8}>
+                    {["TABLE", "GRADIN", "OTHER"].map((type) => {
+                      const isSelected = newLayoutType === type;
+                      const layoutTypeTextColor = {
+                        color: isSelected ? "#FFF" : theme.primary,
+                      };
+                      return (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            LAYOUT_TYPE_LABELS[
+                              type as "TABLE" | "GRADIN" | "OTHER"
+                            ]
+                          }
+                          accessibilityHint="Choisit ce type d'élément"
+                          accessibilityState={{ selected: isSelected }}
+                          key={type}
+                          onPress={() =>
+                            setNewLayoutType(
+                              type as "TABLE" | "GRADIN" | "OTHER",
+                            )
+                          }
+                          style={[
+                            styles.layoutTypeChip,
+                            {
+                              backgroundColor: isSelected
+                                ? theme.primaryFill
+                                : `${theme.primary}10`,
+                              borderColor: theme.primary,
+                            },
+                          ]}
+                        >
+                          <AppText
+                            variant="caption"
+                            style={layoutTypeTextColor}
+                          >
+                            {type === "TABLE"
+                              ? "Table"
+                              : type === "GRADIN"
+                                ? "Gradin"
+                                : "Autre"}
+                          </AppText>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={[styles.inputGroup, styles.mt16]}>
+                  <AppText
+                    variant="caption"
+                    color={theme.textSecondary}
+                    {...HIDDEN_CAPTION}
+                  >
+                    Nom / Numéro
+                  </AppText>
+                  <TextInput
+                    accessibilityLabel="Nom de l'élément"
+                    accessibilityHint="Saisissez le nom ou le numéro de la table ou du gradin"
+                    style={[
+                      styles.input,
+                      styles.borderBox,
+                      { color: theme.text, borderColor: theme.border },
+                    ]}
+                    placeholder="Ex: Table 1 ou Gradin Nord"
+                    placeholderTextColor={theme.textSecondary}
+                    value={newLayoutLabel}
+                    onChangeText={setNewLayoutLabel}
+                  />
+                </View>
+
+                {/* Tarif d'une place (#405) : tables et gradins seulement. */}
+                {newLayoutType !== "OTHER" && (
+                  <View style={[styles.inputGroup, styles.mt16]}>
+                    <AppText
+                      variant="caption"
+                      color={theme.textSecondary}
+                      {...HIDDEN_CAPTION}
+                    >
+                      Tarif d'une place (€) — laisser vide si non payante en
+                      ligne
+                    </AppText>
+                    <TextInput
+                      testID="layout-price-input"
+                      accessibilityLabel="Tarif d'une place en euros"
+                      accessibilityHint="Montant payé en ligne pour une place de cet élément ; vide pour ne pas vendre en ligne"
                       style={[
-                        styles.layoutTypeChip,
-                        {
-                          backgroundColor: isSelected
-                            ? theme.primaryFill
-                            : `${theme.primary}10`,
-                          borderColor: theme.primary,
-                        },
+                        styles.input,
+                        styles.borderBox,
+                        { color: theme.text, borderColor: theme.border },
                       ]}
-                    >
-                      <AppText variant="caption" style={layoutTypeTextColor}>
-                        {type === "TABLE"
-                          ? "Table"
-                          : type === "GRADIN"
-                            ? "Gradin"
-                            : "Autre"}
+                      placeholder="Ex : 15 ou 15,50"
+                      placeholderTextColor={theme.textSecondary}
+                      keyboardType="decimal-pad"
+                      value={newLayoutPrice}
+                      onChangeText={setNewLayoutPrice}
+                    />
+                  </View>
+                )}
+
+                {/* Gradin : colonnes × lignes = nombre de places */}
+                {newLayoutType === "GRADIN" && (
+                  <View style={styles.rowInput}>
+                    <View style={[styles.inputGroup, styles.flex1MR8]}>
+                      <AppText
+                        variant="caption"
+                        color={theme.textSecondary}
+                        {...HIDDEN_CAPTION}
+                      >
+                        Colonnes
                       </AppText>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
+                      <TextInput
+                        accessibilityLabel="Nombre de colonnes"
+                        accessibilityHint="Nombre de places par rang"
+                        style={[styles.ticketingInput, { color: theme.text }]}
+                        keyboardType="numeric"
+                        placeholder="4"
+                        placeholderTextColor={theme.textSecondary}
+                        value={newLayoutCols}
+                        onChangeText={setNewLayoutCols}
+                      />
+                    </View>
+                    <View style={[styles.inputGroup, styles.flex1]}>
+                      <AppText
+                        variant="caption"
+                        color={theme.textSecondary}
+                        {...HIDDEN_CAPTION}
+                      >
+                        Lignes (rangs)
+                      </AppText>
+                      <TextInput
+                        accessibilityLabel="Nombre de lignes"
+                        accessibilityHint="Nombre de rangs du gradin"
+                        style={[styles.ticketingInput, { color: theme.text }]}
+                        keyboardType="numeric"
+                        placeholder="3"
+                        placeholderTextColor={theme.textSecondary}
+                        value={newLayoutRows}
+                        onChangeText={setNewLayoutRows}
+                      />
+                    </View>
+                  </View>
+                )}
+                {newLayoutType === "GRADIN" && (
+                  <AppText
+                    variant="caption"
+                    style={[styles.negMt8Mb8, { color: theme.textSecondary }]}
+                  >
+                    {(parseInt(newLayoutRows, 10) || 0) *
+                      (parseInt(newLayoutCols, 10) || 0)}{" "}
+                    places
+                  </AppText>
+                )}
 
-            <View style={[styles.inputGroup, styles.mt16]}>
-              <AppText
-                variant="caption"
-                color={theme.textSecondary}
-                {...HIDDEN_CAPTION}
-              >
-                Nom / Numéro
-              </AppText>
-              <TextInput
-                accessibilityLabel="Nom de l'élément"
-                accessibilityHint="Saisissez le nom ou le numéro de la table ou du gradin"
-                style={[
-                  styles.input,
-                  styles.borderBox,
-                  { color: theme.text, borderColor: theme.border },
-                ]}
-                placeholder="Ex: Table 1 ou Gradin Nord"
-                placeholderTextColor={theme.textSecondary}
-                value={newLayoutLabel}
-                onChangeText={setNewLayoutLabel}
-              />
-            </View>
+                {/* Table : nombre de places */}
+                {newLayoutType === "TABLE" && (
+                  <View style={[styles.inputGroup, styles.mt16]}>
+                    <AppText
+                      variant="caption"
+                      color={theme.textSecondary}
+                      {...HIDDEN_CAPTION}
+                    >
+                      Nombre de places
+                    </AppText>
+                    <TextInput
+                      accessibilityLabel="Nombre de places à la table"
+                      accessibilityHint="Nombre de places autour de la table"
+                      style={[styles.ticketingInput, { color: theme.text }]}
+                      placeholder="8"
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textSecondary}
+                      value={newLayoutCapacity}
+                      onChangeText={setNewLayoutCapacity}
+                    />
+                  </View>
+                )}
 
-            {/* Tarif d'une place (#405) : tables et gradins seulement. */}
-            {newLayoutType !== "OTHER" && (
-              <View style={[styles.inputGroup, styles.mt16]}>
-                <AppText
-                  variant="caption"
-                  color={theme.textSecondary}
-                  {...HIDDEN_CAPTION}
-                >
-                  Tarif d'une place (€) — laisser vide si non payante en ligne
-                </AppText>
-                <TextInput
-                  testID="layout-price-input"
-                  accessibilityLabel="Tarif d'une place en euros"
-                  accessibilityHint="Montant payé en ligne pour une place de cet élément ; vide pour ne pas vendre en ligne"
-                  style={[
-                    styles.input,
-                    styles.borderBox,
-                    { color: theme.text, borderColor: theme.border },
-                  ]}
-                  placeholder="Ex : 15 ou 15,50"
-                  placeholderTextColor={theme.textSecondary}
-                  keyboardType="decimal-pad"
-                  value={newLayoutPrice}
-                  onChangeText={setNewLayoutPrice}
-                />
-              </View>
-            )}
+                {/* Autre : capacité */}
+                {newLayoutType === "OTHER" && (
+                  <View style={[styles.inputGroup, styles.mt16]}>
+                    <AppText
+                      variant="caption"
+                      color={theme.textSecondary}
+                      {...HIDDEN_CAPTION}
+                    >
+                      Capacité (places)
+                    </AppText>
+                    <TextInput
+                      accessibilityLabel="Capacité"
+                      accessibilityHint="Nombre de places de l'élément"
+                      style={[styles.ticketingInput, { color: theme.text }]}
+                      placeholder="8"
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textSecondary}
+                      value={newLayoutCapacity}
+                      onChangeText={setNewLayoutCapacity}
+                    />
+                  </View>
+                )}
 
-            {/* Gradin : colonnes × lignes = nombre de places */}
-            {newLayoutType === "GRADIN" && (
-              <View style={styles.rowInput}>
-                <View style={[styles.inputGroup, styles.flex1MR8]}>
+                <View style={[styles.inputGroup, styles.mt16]}>
                   <AppText
                     variant="caption"
                     color={theme.textSecondary}
                     {...HIDDEN_CAPTION}
                   >
-                    Colonnes
+                    Rotation (°)
                   </AppText>
                   <TextInput
-                    accessibilityLabel="Nombre de colonnes"
-                    accessibilityHint="Nombre de places par rang"
+                    accessibilityLabel="Rotation de l'élément en degrés"
+                    accessibilityHint="Angle de rotation sur le plan, en degrés"
                     style={[styles.ticketingInput, { color: theme.text }]}
                     keyboardType="numeric"
-                    placeholder="4"
+                    placeholder="0"
                     placeholderTextColor={theme.textSecondary}
-                    value={newLayoutCols}
-                    onChangeText={setNewLayoutCols}
+                    value={newLayoutRotation}
+                    onChangeText={setNewLayoutRotation}
                   />
                 </View>
-                <View style={[styles.inputGroup, styles.flex1]}>
-                  <AppText
-                    variant="caption"
-                    color={theme.textSecondary}
-                    {...HIDDEN_CAPTION}
-                  >
-                    Lignes (rangs)
-                  </AppText>
-                  <TextInput
-                    accessibilityLabel="Nombre de lignes"
-                    accessibilityHint="Nombre de rangs du gradin"
-                    style={[styles.ticketingInput, { color: theme.text }]}
-                    keyboardType="numeric"
-                    placeholder="3"
-                    placeholderTextColor={theme.textSecondary}
-                    value={newLayoutRows}
-                    onChangeText={setNewLayoutRows}
+
+                {/* Position et taille : uniquement en édition */}
+                {editingLayoutItem && (
+                  <>
+                    <View style={styles.rowInput}>
+                      <View style={[styles.inputGroup, styles.flex1MR8]}>
+                        <AppText
+                          variant="caption"
+                          color={theme.textSecondary}
+                          {...HIDDEN_CAPTION}
+                        >
+                          Position X (%)
+                        </AppText>
+                        <TextInput
+                          accessibilityLabel="Position X"
+                          accessibilityHint="Position horizontale sur le plan, en pourcentage"
+                          style={[styles.ticketingInput, { color: theme.text }]}
+                          keyboardType="numeric"
+                          value={newLayoutX.toString()}
+                          onChangeText={(v) =>
+                            setNewLayoutX(parseInt(v, 10) || 0)
+                          }
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, styles.flex1]}>
+                        <AppText
+                          variant="caption"
+                          color={theme.textSecondary}
+                          {...HIDDEN_CAPTION}
+                        >
+                          Position Y (%)
+                        </AppText>
+                        <TextInput
+                          accessibilityLabel="Position Y"
+                          accessibilityHint="Position verticale sur le plan, en pourcentage"
+                          style={[styles.ticketingInput, { color: theme.text }]}
+                          keyboardType="numeric"
+                          value={newLayoutY.toString()}
+                          onChangeText={(v) =>
+                            setNewLayoutY(parseInt(v, 10) || 0)
+                          }
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.rowInput}>
+                      <View style={[styles.inputGroup, styles.flex1MR8]}>
+                        <AppText
+                          variant="caption"
+                          color={theme.textSecondary}
+                          {...HIDDEN_CAPTION}
+                        >
+                          Largeur (%)
+                        </AppText>
+                        <TextInput
+                          accessibilityLabel="Largeur"
+                          accessibilityHint="Largeur sur le plan, en pourcentage"
+                          style={[styles.ticketingInput, { color: theme.text }]}
+                          keyboardType="numeric"
+                          value={newLayoutWidth.toString()}
+                          onChangeText={(v) =>
+                            setNewLayoutWidth(parseInt(v, 10) || 0)
+                          }
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, styles.flex1]}>
+                        <AppText
+                          variant="caption"
+                          color={theme.textSecondary}
+                          {...HIDDEN_CAPTION}
+                        >
+                          Hauteur (%)
+                        </AppText>
+                        <TextInput
+                          accessibilityLabel="Hauteur"
+                          accessibilityHint="Hauteur sur le plan, en pourcentage"
+                          style={[styles.ticketingInput, { color: theme.text }]}
+                          keyboardType="numeric"
+                          value={newLayoutHeight.toString()}
+                          onChangeText={(v) =>
+                            setNewLayoutHeight(parseInt(v, 10) || 0)
+                          }
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                <View style={styles.modalRow}>
+                  {editingLayoutItem && (
+                    <AppButton
+                      title="Supprimer"
+                      variant="danger"
+                      onPress={() => {
+                        removeLayoutItem(editingLayoutItem.id);
+                        setShowLayoutModal(false);
+                      }}
+                      style={styles.modalAction}
+                    />
+                  )}
+                  <AppButton
+                    title="Annuler"
+                    variant="secondary"
+                    onPress={() => setShowLayoutModal(false)}
+                    style={styles.flex1}
+                  />
+                  <AppButton
+                    title={editingLayoutItem ? "Modifier" : "Ajouter"}
+                    variant="primary"
+                    onPress={addLayoutItem}
+                    style={styles.flex2}
                   />
                 </View>
-              </View>
-            )}
-            {newLayoutType === "GRADIN" && (
-              <AppText
-                variant="caption"
-                style={[styles.negMt8Mb8, { color: theme.textSecondary }]}
-              >
-                {(parseInt(newLayoutRows, 10) || 0) *
-                  (parseInt(newLayoutCols, 10) || 0)}{" "}
-                places
-              </AppText>
-            )}
-
-            {/* Table : nombre de places */}
-            {newLayoutType === "TABLE" && (
-              <View style={[styles.inputGroup, styles.mt16]}>
-                <AppText
-                  variant="caption"
-                  color={theme.textSecondary}
-                  {...HIDDEN_CAPTION}
-                >
-                  Nombre de places
-                </AppText>
-                <TextInput
-                  accessibilityLabel="Nombre de places à la table"
-                  accessibilityHint="Nombre de places autour de la table"
-                  style={[styles.ticketingInput, { color: theme.text }]}
-                  placeholder="8"
-                  keyboardType="numeric"
-                  placeholderTextColor={theme.textSecondary}
-                  value={newLayoutCapacity}
-                  onChangeText={setNewLayoutCapacity}
-                />
-              </View>
-            )}
-
-            {/* Autre : capacité */}
-            {newLayoutType === "OTHER" && (
-              <View style={[styles.inputGroup, styles.mt16]}>
-                <AppText
-                  variant="caption"
-                  color={theme.textSecondary}
-                  {...HIDDEN_CAPTION}
-                >
-                  Capacité (places)
-                </AppText>
-                <TextInput
-                  accessibilityLabel="Capacité"
-                  accessibilityHint="Nombre de places de l'élément"
-                  style={[styles.ticketingInput, { color: theme.text }]}
-                  placeholder="8"
-                  keyboardType="numeric"
-                  placeholderTextColor={theme.textSecondary}
-                  value={newLayoutCapacity}
-                  onChangeText={setNewLayoutCapacity}
-                />
-              </View>
-            )}
-
-            <View style={[styles.inputGroup, styles.mt16]}>
-              <AppText
-                variant="caption"
-                color={theme.textSecondary}
-                {...HIDDEN_CAPTION}
-              >
-                Rotation (°)
-              </AppText>
-              <TextInput
-                accessibilityLabel="Rotation de l'élément en degrés"
-                accessibilityHint="Angle de rotation sur le plan, en degrés"
-                style={[styles.ticketingInput, { color: theme.text }]}
-                keyboardType="numeric"
-                placeholder="0"
-                placeholderTextColor={theme.textSecondary}
-                value={newLayoutRotation}
-                onChangeText={setNewLayoutRotation}
-              />
+              </ScrollView>
             </View>
-
-            {/* Position et taille : uniquement en édition */}
-            {editingLayoutItem && (
-              <>
-                <View style={styles.rowInput}>
-                  <View style={[styles.inputGroup, styles.flex1MR8]}>
-                    <AppText
-                      variant="caption"
-                      color={theme.textSecondary}
-                      {...HIDDEN_CAPTION}
-                    >
-                      Position X (%)
-                    </AppText>
-                    <TextInput
-                      accessibilityLabel="Position X"
-                      accessibilityHint="Position horizontale sur le plan, en pourcentage"
-                      style={[styles.ticketingInput, { color: theme.text }]}
-                      keyboardType="numeric"
-                      value={newLayoutX.toString()}
-                      onChangeText={(v) => setNewLayoutX(parseInt(v, 10) || 0)}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, styles.flex1]}>
-                    <AppText
-                      variant="caption"
-                      color={theme.textSecondary}
-                      {...HIDDEN_CAPTION}
-                    >
-                      Position Y (%)
-                    </AppText>
-                    <TextInput
-                      accessibilityLabel="Position Y"
-                      accessibilityHint="Position verticale sur le plan, en pourcentage"
-                      style={[styles.ticketingInput, { color: theme.text }]}
-                      keyboardType="numeric"
-                      value={newLayoutY.toString()}
-                      onChangeText={(v) => setNewLayoutY(parseInt(v, 10) || 0)}
-                    />
-                  </View>
-                </View>
-                <View style={styles.rowInput}>
-                  <View style={[styles.inputGroup, styles.flex1MR8]}>
-                    <AppText
-                      variant="caption"
-                      color={theme.textSecondary}
-                      {...HIDDEN_CAPTION}
-                    >
-                      Largeur (%)
-                    </AppText>
-                    <TextInput
-                      accessibilityLabel="Largeur"
-                      accessibilityHint="Largeur sur le plan, en pourcentage"
-                      style={[styles.ticketingInput, { color: theme.text }]}
-                      keyboardType="numeric"
-                      value={newLayoutWidth.toString()}
-                      onChangeText={(v) =>
-                        setNewLayoutWidth(parseInt(v, 10) || 0)
-                      }
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, styles.flex1]}>
-                    <AppText
-                      variant="caption"
-                      color={theme.textSecondary}
-                      {...HIDDEN_CAPTION}
-                    >
-                      Hauteur (%)
-                    </AppText>
-                    <TextInput
-                      accessibilityLabel="Hauteur"
-                      accessibilityHint="Hauteur sur le plan, en pourcentage"
-                      style={[styles.ticketingInput, { color: theme.text }]}
-                      keyboardType="numeric"
-                      value={newLayoutHeight.toString()}
-                      onChangeText={(v) =>
-                        setNewLayoutHeight(parseInt(v, 10) || 0)
-                      }
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            <View style={styles.modalRow}>
-              {editingLayoutItem && (
-                <AppButton
-                  title="Supprimer"
-                  variant="danger"
-                  onPress={() => {
-                    removeLayoutItem(editingLayoutItem.id);
-                    setShowLayoutModal(false);
-                  }}
-                  style={styles.modalAction}
-                />
-              )}
-              <AppButton
-                title="Annuler"
-                variant="secondary"
-                onPress={() => setShowLayoutModal(false)}
-                style={styles.flex1}
-              />
-              <AppButton
-                title={editingLayoutItem ? "Modifier" : "Ajouter"}
-                variant="primary"
-                onPress={addLayoutItem}
-                style={styles.flex2}
-              />
-            </View>
-          </View>
+          </DialogKeyboardView>
         </View>
       </Modal>
 

@@ -37405,7 +37405,25 @@
                       "example": 3600
                     },
                     "database": {
-                      "type": "object"
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": ["ok", "error"]
+                        },
+                        "responseTime": {
+                          "type": "number",
+                          "example": 3
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "schema": {
+                          "type": "string",
+                          "enum": ["ok", "behind", "unknown"],
+                          "description": "ok = toutes les migrations livrées avec cette version sont appliquées ; behind = il en manque ou l'une a échoué"
+                        }
+                      }
                     },
                     "redis": {
                       "type": "object"

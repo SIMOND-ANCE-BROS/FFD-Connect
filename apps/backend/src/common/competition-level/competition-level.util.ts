@@ -21,8 +21,13 @@
  * decision). So there is no "Ten Dance level": the helper returns null for it,
  * and eligibility checks {@link practisesDiscipline} instead.
  *
+ * Levels are read from the `UserDiscipline` rows, with the legacy columns as a
+ * fallback (#1024): {@link resolveDisciplineProfile}. Every rule below accepts
+ * a profile with or without its rows.
+ *
  * Pure module — no I/O.
  */
+import type { PassportLevel } from "@prisma/client";
 import {
   formatDiscipline,
   normalizeDiscipline,
@@ -46,6 +51,63 @@ export interface CompetitionLevelProfile {
   competitionLevel?: string | null;
   /** Declared discipline (User.category): Latin, Standard or Ten Dance. */
   category?: string | null;
+  /**
+   * `UserDiscipline` rows of the dancer (`userDisciplineRowsSelect`): they win
+   * over the columns above, see {@link resolveDisciplineProfile}.
+   */
+  disciplines?: readonly UserDisciplineRow[];
+}
+
+/** A `UserDiscipline` row as read by `userDisciplineRowsSelect`. */
+export interface UserDisciplineRow {
+  passportLevel: PassportLevel | null;
+  competitionLevel: string | null;
+  primary: boolean;
+  discipline: { code: string };
+}
+
+/** Value of `User.category` a primary discipline of the sport dance stands for. */
+const DECLARED_BY_CODE: Readonly<Record<string, Discipline>> = {
+  LATIN: "Latin",
+  STANDARD: "Standard",
+  TEN_DANCE: "Ten Dance",
+};
+
+/**
+ * Profile with its discipline fields read from the `UserDiscipline` rows
+ * (ADR-0026 step 3, #1024), under the names of the legacy columns so that the
+ * API keeps the same fields. The rows are dropped from the result.
+ *
+ * Fallback until #1029: a dancer without any sport dance row keeps the
+ * columns, and so does a `category` no row declares as primary (free text).
+ * Only the fields present in the record are replaced: a narrower select never
+ * gains a field.
+ */
+export function resolveDisciplineProfile<T extends object>(
+  record: T & Pick<CompetitionLevelProfile, "disciplines">,
+): Omit<T, "disciplines"> {
+  const { disciplines, ...columns } = record;
+  const rows = (disciplines ?? []).filter(
+    (row) => row.discipline.code in DECLARED_BY_CODE,
+  );
+  if (rows.length === 0) return columns;
+
+  const latin = rows.find((row) => row.discipline.code === "LATIN");
+  const standard = rows.find((row) => row.discipline.code === "STANDARD");
+  const primary = rows.find((row) => row.primary);
+  const stored: Record<string, string | null> = {
+    competitionLevelLatin: latin?.competitionLevel ?? null,
+    competitionLevelStandard: standard?.competitionLevel ?? null,
+    passportLevelLatin: latin?.passportLevel ?? null,
+    passportLevelStandard: standard?.passportLevel ?? null,
+    ...(primary && { category: DECLARED_BY_CODE[primary.discipline.code] }),
+  };
+  return {
+    ...columns,
+    ...Object.fromEntries(
+      Object.entries(stored).filter(([field]) => field in columns),
+    ),
+  };
 }
 
 /**
@@ -82,8 +144,9 @@ export function competitionLevelRank(value: string | null | undefined): number {
  * cleared discipline level would resurface a stale legacy one (#239).
  */
 export function hasDisciplineLevel(
-  user: CompetitionLevelProfile | null | undefined,
+  profile: CompetitionLevelProfile | null | undefined,
 ): boolean {
+  const user = profile && resolveDisciplineProfile(profile);
   return (
     toCompetitionLevel(user?.competitionLevelLatin) !== null ||
     toCompetitionLevel(user?.competitionLevelStandard) !== null
@@ -101,9 +164,10 @@ function legacyFallback(
 
 /** Highest level the dancer holds in any discipline (legacy as fallback). */
 export function getHighestCompetitionLevel(
-  user: CompetitionLevelProfile | null | undefined,
+  profile: CompetitionLevelProfile | null | undefined,
 ): CompetitionLevel | null {
-  if (!user) return null;
+  if (!profile) return null;
+  const user = resolveDisciplineProfile(profile);
   let best: CompetitionLevel | null = null;
   for (const candidate of [
     user.competitionLevelLatin,
@@ -126,10 +190,11 @@ export function getHighestCompetitionLevel(
  * - Unknown discipline → the highest level (best effort).
  */
 export function getCompetitionLevelForCategory(
-  user: CompetitionLevelProfile | null | undefined,
+  profile: CompetitionLevelProfile | null | undefined,
   category: string | null | undefined,
 ): CompetitionLevel | null {
-  if (!user) return null;
+  if (!profile) return null;
+  const user = resolveDisciplineProfile(profile);
   switch (normalizeDiscipline(category)) {
     case "Latin":
       return (
@@ -158,14 +223,20 @@ export function getCompetitionLevelForCategory(
 export const deriveLegacyCompetitionLevel = getHighestCompetitionLevel;
 
 /**
- * Returns the record with `competitionLevel` replaced by the value derived
- * from the per-discipline levels ({@link deriveLegacyCompetitionLevel}), for
- * API responses read by older app versions.
+ * Record to serve: discipline fields read from the `UserDiscipline` rows
+ * ({@link resolveDisciplineProfile}, which drops the rows), and
+ * `competitionLevel` replaced by the value derived from the per-discipline
+ * levels ({@link deriveLegacyCompetitionLevel}) for older app versions.
  */
 export function withDerivedCompetitionLevel<T extends CompetitionLevelProfile>(
   record: T,
-): T & { competitionLevel: CompetitionLevel | null } {
-  return { ...record, competitionLevel: deriveLegacyCompetitionLevel(record) };
+): Omit<T, "disciplines"> & {
+  competitionLevel: CompetitionLevel | null;
+} {
+  return {
+    ...resolveDisciplineProfile(record),
+    competitionLevel: deriveLegacyCompetitionLevel(record),
+  };
 }
 
 /** Level fields a writer may send. `undefined` = absent, `null` = cleared. */
@@ -240,10 +311,11 @@ export function legacyCompetitionLevelMirror(
  * (callers then do not block on the discipline).
  */
 export function practisesDiscipline(
-  user: CompetitionLevelProfile | null | undefined,
+  profile: CompetitionLevelProfile | null | undefined,
   category: string | null | undefined,
 ): boolean | null {
-  if (!user) return null;
+  if (!profile) return null;
+  const user = resolveDisciplineProfile(profile);
   const declared = normalizeDiscipline(user.category);
   const hasLatinLevel = toCompetitionLevel(user.competitionLevelLatin) !== null;
   const hasStandardLevel =
@@ -287,9 +359,10 @@ export function practisesDiscipline(
  * Returns null when nothing is known.
  */
 export function practisedDiscipline(
-  user: CompetitionLevelProfile | null | undefined,
+  profile: CompetitionLevelProfile | null | undefined,
   fallback?: string | null,
 ): Discipline | null {
+  const user = profile && resolveDisciplineProfile(profile);
   const declared = normalizeDiscipline(user?.category);
   if (declared === "Latin" || declared === "Standard") return declared;
 

@@ -12,8 +12,8 @@ import {
 } from "../../utils/prisma-selects";
 import {
   CompetitionOrganizerRef,
+  isOrganizedBy,
   organizerActorOf,
-  organizerMatcher,
 } from "../competition-organizer";
 
 /** The authenticated caller, as set on `req.user` by the JWT strategy. */
@@ -64,8 +64,7 @@ export class CompetitionAccessService {
    * Publishing or removing a competition's results (#690), which name third
    * parties: STAFF and ADMIN on any competition; a CLUB account only when it
    * is LINKED to an active club (`clubId`, club not disabled) and that club is
-   * the one the competition resolves to (`organizerClubId`, or the one club
-   * its label names). Stricter than `assertCanManageCompetition`: never the
+   * the one the competition is linked to (`organizerClubId`). Stricter than `assertCanManageCompetition`: never the
    * legacy match of an unlinked account on a club name.
    */
   async assertCanManageResults(
@@ -129,28 +128,18 @@ export class CompetitionAccessService {
   }
 
   /**
-   * Organiser check (#408). An unlinked competition seen by a linked account
-   * is resolved to the ONE club its label names: a label shared by homonym
-   * clubs (same name up to case) grants nobody — never a case-insensitive
-   * name match that would let both homonyms in. A linked competition is
-   * matched on ids only, a legacy account being resolved to its club first
-   * (`organizerActorOf`, #625). Shares `organizerMatcher` with the club list
-   * and the `isOrganizedByMyClub` flag, so they agree.
+   * Organiser check (#408, #625): ids only, a legacy account being resolved
+   * to its club first (`organizerActorOf`). Same rule as the club list and
+   * the `isOrganizedByMyClub` flag.
    */
   private async isOrganizer(
     competition: CompetitionOrganizerRef,
-    user: {
-      clubId: string | null;
-      clubName: string | null;
-      club: { name: string } | null;
-    },
+    user: { clubId: string | null; clubName: string | null },
   ): Promise<boolean> {
-    const isMine = await organizerMatcher(
-      this.prisma,
-      [competition],
+    return isOrganizedBy(
+      competition,
       await organizerActorOf(this.prisma, user),
     );
-    return isMine(competition);
   }
 
   private async assertOrganizerOrStaff(

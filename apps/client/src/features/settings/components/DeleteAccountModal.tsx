@@ -4,6 +4,7 @@ import {
   Alert,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +13,7 @@ import {
 } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { useTheme } from "../../../context/ThemeContext";
 import { deleteMyAccount } from "../services/PrivacyService";
 
@@ -98,100 +100,103 @@ export const DeleteAccountModal = ({
           accessibilityLabel="Fermer"
           accessibilityHint="Ferme la suppression du compte sans rien supprimer"
         />
-        <View
-          testID="delete-account-card"
-          style={[styles.card, { backgroundColor: theme.surface }]}
-        >
-          <View style={styles.titleRow}>
-            <TriangleAlert size={22} color="#e74c3c" />
-            <AppText
-              variant="h3"
-              color={theme.text}
-              style={styles.title}
-              accessibilityRole="header"
-            >
-              Supprimer mon compte
-            </AppText>
-          </View>
-
-          <AppText
-            variant="body"
-            color={theme.textSecondary}
-            style={styles.warning}
-          >
-            Cette action est irréversible : profil, inscriptions, partenariats
-            et notifications seront définitivement supprimés. Votre licence
-            fédérale reste valable auprès de la FFD, elle sera simplement
-            détachée de l'application.
-          </AppText>
-
-          <AppText variant="body" color={theme.text} style={styles.label}>
-            Confirmez avec votre mot de passe :
-          </AppText>
+        <DialogKeyboardView>
           <View
-            style={[
-              styles.inputRow,
-              {
-                borderColor: theme.border,
-                backgroundColor: theme.background,
-              },
-            ]}
+            testID="delete-account-card"
+            style={[styles.card, { backgroundColor: theme.surface }]}
           >
-            <TextInput
-              style={[styles.input, { color: theme.text }]}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
-              autoCapitalize="none"
-              autoCorrect={false}
-              accessibilityLabel="Mot de passe"
-              accessibilityHint="Saisissez votre mot de passe pour confirmer la suppression"
-              placeholder="Mot de passe"
-              placeholderTextColor={theme.textSecondary}
-              testID="delete-account-password-input"
-            />
-            <TouchableOpacity
-              onPress={() => setShowPassword((s) => !s)}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel={
-                showPassword
-                  ? "Masquer le mot de passe"
-                  : "Afficher le mot de passe"
-              }
-              accessibilityHint="Bascule la visibilité du mot de passe saisi"
-            >
-              {showPassword ? (
-                <EyeOff size={20} color={theme.textSecondary} />
-              ) : (
-                <Eye size={20} color={theme.textSecondary} />
-              )}
-            </TouchableOpacity>
-          </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <View style={styles.titleRow}>
+                <TriangleAlert size={22} color="#e74c3c" />
+                <AppText
+                  variant="h3"
+                  color={theme.text}
+                  style={styles.title}
+                  accessibilityRole="header"
+                >
+                  Supprimer mon compte
+                </AppText>
+              </View>
 
-          <View style={styles.buttons}>
-            <AppButton
-              title="Annuler"
-              variant="secondary"
-              onPress={handleClose}
-              disabled={loading}
-              testID="delete-account-cancel-button"
-            />
-            <View style={styles.buttonSpacer} />
-            <AppButton
-              title={loading ? "Suppression…" : "Supprimer définitivement"}
-              variant="danger"
-              onPress={() => {
-                handleDelete().catch(() => {});
-              }}
-              disabled={loading}
-              testID="delete-account-confirm-button"
-            />
+              <AppText
+                variant="body"
+                color={theme.textSecondary}
+                style={styles.warning}
+              >
+                Cette action est irréversible : profil, inscriptions,
+                partenariats et notifications seront définitivement supprimés.
+                Votre licence fédérale reste valable auprès de la FFD, elle sera
+                simplement détachée de l'application.
+              </AppText>
+
+              <AppText variant="body" color={theme.text} style={styles.label}>
+                Confirmez avec votre mot de passe :
+              </AppText>
+              <View
+                style={[
+                  styles.inputRow,
+                  {
+                    borderColor: theme.border,
+                    backgroundColor: theme.background,
+                  },
+                ]}
+              >
+                <TextInput
+                  style={[styles.input, { color: theme.text }]}
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  accessibilityLabel="Mot de passe"
+                  accessibilityHint="Saisissez votre mot de passe pour confirmer la suppression"
+                  placeholder="Mot de passe"
+                  placeholderTextColor={theme.textSecondary}
+                  testID="delete-account-password-input"
+                />
+                <TouchableOpacity
+                  onPress={() => setShowPassword((s) => !s)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword
+                      ? "Masquer le mot de passe"
+                      : "Afficher le mot de passe"
+                  }
+                  accessibilityHint="Bascule la visibilité du mot de passe saisi"
+                >
+                  {showPassword ? (
+                    <EyeOff size={20} color={theme.textSecondary} />
+                  ) : (
+                    <Eye size={20} color={theme.textSecondary} />
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.buttons}>
+                <AppButton
+                  title={loading ? "Suppression…" : "Supprimer définitivement"}
+                  variant="danger"
+                  onPress={() => {
+                    handleDelete().catch(() => {});
+                  }}
+                  disabled={loading}
+                  testID="delete-account-confirm-button"
+                />
+                <AppButton
+                  title="Annuler"
+                  variant="outline"
+                  onPress={handleClose}
+                  disabled={loading}
+                  testID="delete-account-cancel-button"
+                />
+              </View>
+              <Text style={[styles.footnote, { color: theme.textSecondary }]}>
+                RGPD art. 17 — droit à l'effacement
+              </Text>
+            </ScrollView>
           </View>
-          <Text style={[styles.footnote, { color: theme.textSecondary }]}>
-            RGPD art. 17 — droit à l'effacement
-          </Text>
-        </View>
+        </DialogKeyboardView>
       </View>
     </Modal>
   );
@@ -204,7 +209,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 24,
   },
-  card: { borderRadius: 16, padding: 20 },
+  card: { width: "100%", borderRadius: 16, padding: 20, maxHeight: "100%" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { flex: 1 },
   warning: { marginTop: 12, lineHeight: 20 },
@@ -217,7 +222,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   input: { flex: 1, paddingVertical: 10 },
-  buttons: { flexDirection: "row", marginTop: 20 },
-  buttonSpacer: { width: 12 },
+  // Stacked: side by side, the labels are wider than the card on a phone.
+  buttons: { gap: 12, marginTop: 20 },
   footnote: { marginTop: 12, fontSize: 13, textAlign: "center" },
 });

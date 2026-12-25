@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
+import { BackButton } from "../../../components/BackButton";
 import { ThemeContextType, useTheme } from "../../../context/ThemeContext";
 import { theme } from "../../../theme";
 import { RootStackParamList } from "../../../navigation/types";
@@ -230,6 +231,11 @@ export const ScannerScreen = ({ navigation, route }: ScannerScreenProps) => {
           { backgroundColor: currentTheme.background },
         ]}
       >
+        {/* Full-screen modal, no tab bar and no swipe back: the only way out
+            when the camera stays refused. */}
+        <View style={[styles.permissionBack, { top: insets.top + 10 }]}>
+          <BackButton onPress={() => navigation.goBack()} />
+        </View>
         <AppText
           variant="body"
           style={{ color: currentTheme.text }}
@@ -488,7 +494,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  // The only action of the permission screen: a full 44 pt target.
+  permissionBack: {
+    position: "absolute",
+    left: 20,
+  },
+  // The main action of the permission screen: a full 44 pt target.
   permissionButton: {
     marginTop: 20,
     minHeight: 44,

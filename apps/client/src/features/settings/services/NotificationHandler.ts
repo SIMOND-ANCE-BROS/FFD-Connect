@@ -1,7 +1,8 @@
 import messaging, {
   type RemoteMessage,
 } from "@react-native-firebase/messaging";
-import { Alert, PermissionsAndroid, Platform } from "react-native";
+import * as Notifications from "expo-notifications";
+import { Alert, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
 import { notificationTargetOf } from "./notificationTarget";
@@ -72,11 +73,13 @@ class NotificationHandler {
     // AUTHORIZED, while Android 13+ (API 33) hides every notification until the
     // user agrees (#1282). Whatever the answer, the phone is registered: the
     // user may still allow notifications later in the system settings.
-    if (Platform.OS === "android" && Number(Platform.Version) >= 33) {
+    // Asked through Expo, never PermissionsAndroid: Android shows one request
+    // at a time, and only Expo's own requests wait for each other. Sharing the
+    // moment with a request from React Native lost the location one, then every
+    // later one, camera included, until the next app start (#1320).
+    if (Platform.OS === "android") {
       try {
-        await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-        );
+        await Notifications.requestPermissionsAsync();
       } catch (error) {
         logger.warn("Could not ask for the notification permission", error);
       }

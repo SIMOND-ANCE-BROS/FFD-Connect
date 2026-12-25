@@ -122,11 +122,12 @@ env:
   # enabling it on preview/production is `ios android` here and nothing else.
   AUTO_BUILD_PLATFORMS: ios
   # eas-cli version used by EVERY job of this workflow (#478). Pinned, never
-  # `latest`: on `eas build --local` eas-cli also runs
-  # `npx eas-cli-local-build-plugin@<its exact @expo/eas-build-job version>`,
-  # which handles the signing credentials — so this pin also fixes the plugin
-  # version (24.12.1 -> plugin 24.9.0; the plugin's own transitive deps still
-  # resolve at run time, npx has no lockfile). Dependabot cannot see this value:
+  # `latest`: `eas build --local` runs eas-cli-local-build-plugin, which
+  # handles the signing credentials, at the exact version of eas-cli's own
+  # @expo/eas-build-job (24.12.1 -> plugin 24.9.0). That plugin and its
+  # transitive deps are locked in .github/actions/eas-local-plugin (#511), which
+  # refuses to build when the two versions differ. Dependabot cannot see this
+  # value:
   # bump it by hand in a reviewed PR, with a version published >= 7 days ago
   # (same bake rule as .github/dependabot.yml), after reading the eas-cli
   # changelog (docs/exploitation/ci-cd.md, « Version d'eas-cli »).
@@ -635,7 +636,7 @@ jobs:
     steps:
       # #511: egress audit (StepSecurity Harden-Runner, free Community tier on
       # a public repository, macOS in audit mode only). Records every outbound
-      # connection of the job (pnpm postinstall, CocoaPods, Gradle, the npx'd
+      # connection of the job (pnpm postinstall, CocoaPods, Gradle, the
       # eas-cli-local-build-plugin) to draft the allow-list before a later
       # switch to `block` (Linux only). First step on purpose: it only sees
       # what runs after it. Never blocking: an agent failure must not cost a
@@ -979,7 +980,7 @@ jobs:
     steps:
       # #511: egress audit (StepSecurity Harden-Runner, free Community tier on
       # a public repository, macOS in audit mode only). Records every outbound
-      # connection of the job (pnpm postinstall, CocoaPods, Gradle, the npx'd
+      # connection of the job (pnpm postinstall, CocoaPods, Gradle, the
       # eas-cli-local-build-plugin) to draft the allow-list before a later
       # switch to `block` (Linux only). First step on purpose: it only sees
       # what runs after it. Never blocking: an agent failure must not cost a
@@ -1085,6 +1086,19 @@ jobs:
           fi
           echo "Aucun tag beta $PLATFORM sur ${HEAD_SHA:0:7} : build autorisé."
 
+      # Une version = une bêta (docs/exploitation/numeros-de-version.md) : un
+      # build ou une OTA ne reprend pas un numéro déjà livré depuis un autre
+      # commit. Script du commit du WORKFLOW, comme le générateur de notes :
+      # une correction rapide part d'un staging qui peut être plus ancien.
+      - name: Refuse a version already shipped to the beta
+        if: inputs.action == 'build' || inputs.action == 'ota'
+        run: |
+          set -euo pipefail
+          git cat-file -e "$GITHUB_SHA^{commit}" 2> /dev/null \
+            || git fetch --quiet --no-tags --depth=1 origin "$GITHUB_SHA"
+          git show "$GITHUB_SHA:scripts/bump-version.mjs" > "$RUNNER_TEMP/bump-version.mjs"
+          node "$RUNNER_TEMP/bump-version.mjs" --check
+
       # Build iOS sur runner : Xcode ÉPINGLÉ, pour qu'un changement du Xcode par
       # défaut de l'image ne change pas le binaire en silence. 27.x apporte le
       # SDK iOS 27, exigé par App Store Connect à partir d'avril 2027 (#1178).
@@ -1150,6 +1164,13 @@ jobs:
         with:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
+
+      # Plugin lancé par `eas build --local` : installé depuis un lockfile, et
+      # non résolu par npx au moment du build (#511). Avant le build : un échec
+      # ici ne consomme aucun numéro.
+      - name: Locked local build plugin (GitHub build)
+        if: inputs.action == 'build' && inputs.builder != 'eas'
+        uses: ./.workflow-actions/.github/actions/eas-local-plugin
 
       # PAS de cache ccache/CocoaPods ici (#520), comme build-production : le
       # binaire bêta est signé et distribué aux testeurs. Une entrée de cache
@@ -2766,7 +2787,7 @@ jobs:
     steps:
       # #511: egress audit (StepSecurity Harden-Runner, free Community tier on
       # a public repository, macOS in audit mode only). Records every outbound
-      # connection of the job (pnpm postinstall, CocoaPods, Gradle, the npx'd
+      # connection of the job (pnpm postinstall, CocoaPods, Gradle, the
       # eas-cli-local-build-plugin) to draft the allow-list before a later
       # switch to `block` (Linux only). First step on purpose: it only sees
       # what runs after it. Never blocking: an agent failure must not cost a

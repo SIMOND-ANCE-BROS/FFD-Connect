@@ -1,18 +1,18 @@
 /**
  * Dual write of a dancer's disciplines (ADR-0026 §5, step 2 — #1023).
  *
- * During this step the legacy columns stay the source of truth and the only
- * thing read: `User.category`, `passportLevelLatin` / `passportLevelStandard`
+ * The legacy columns stay what the app writes: `User.category`, `passportLevelLatin` / `passportLevelStandard`
  * and `competitionLevelLatin` / `competitionLevelStandard`. Every write of
  * one of them calls {@link syncUserDisciplines} in the same transaction,
  * which recomputes the dancer's `UserDiscipline` rows of the sport dance
- * domain from the stored columns. Reads switch in #1024; the dual write stops
- * in #1029.
+ * domain from the stored columns. Reads use those rows, with the columns as a
+ * fallback (#1024, `resolveDisciplineProfile`); the dual write stops in #1029.
  *
  * {@link deriveUserDisciplines} holds the mapping rules. The backfill of
  * migration `20261125130000_user_discipline` applies the very same rules in
  * SQL; `test/user-discipline-backfill.integration-spec.ts` checks that both
- * agree.
+ * agree, and so does `test/user-discipline-resync.integration-spec.ts` for the
+ * resync of migration `20261225140000_user_discipline_resync`.
  */
 import type { PassportLevel, Prisma } from "@prisma/client";
 import {

@@ -30,13 +30,8 @@ describe("CheckinService", () => {
     expect(result).toEqual({ id: "comp-1" });
   });
 
-  it("returns null when active competition fetch fails", async () => {
-    const consoleSpy = jest
-      .spyOn(console, "error")
-      .mockImplementation(() => {});
+  it("does not pass a failed fetch off as « no competition today » (#668)", async () => {
     (api.get as jest.Mock).mockRejectedValue(new Error("fail"));
-    const result = await CheckinService.getActiveCompetition();
-    expect(result).toBeNull();
-    consoleSpy.mockRestore();
+    await expect(CheckinService.getActiveCompetition()).rejects.toThrow("fail");
   });
 });

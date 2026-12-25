@@ -82,6 +82,30 @@ describe("ScannerScreen", () => {
     openSettings.mockRestore();
   });
 
+  it.each([true, false])(
+    "can be left when the camera is refused (canAskAgain %s)",
+    async (canAskAgain) => {
+      (useScannerLogic as jest.Mock).mockReturnValue({
+        state: {
+          hasPermission: false,
+          canAskAgain,
+          torch: "off",
+          isActive: false,
+          isLoading: false,
+          result: null,
+          error: null,
+        },
+        actions: { requestPermission: jest.fn() },
+      });
+      const props = createMockScreenProps("Scanner", undefined);
+
+      const { getByLabelText } = await render(<ScannerScreen {...props} />);
+
+      await fireEvent.press(getByLabelText("Retour"));
+      expect(props.navigation.goBack).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("renders the camera view when permission granted", async () => {
     (useScannerLogic as jest.Mock).mockReturnValue({
       state: {

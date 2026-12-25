@@ -11,6 +11,14 @@ import {
   resolveHealthRedisTimeoutMs,
 } from "./health.service";
 
+// Only the disk read is faked; the comparison stays real.
+jest.mock("./schema-state.util", () => ({
+  ...jest.requireActual<typeof import("./schema-state.util")>(
+    "./schema-state.util",
+  ),
+  readShippedMigrations: jest.fn(() => ["20260101_a", "20260102_b"]),
+}));
+
 // Only the cgroup-reading seam is faked; the percentage arithmetic stays real.
 jest.mock("./container-memory.util", () => ({
   ...jest.requireActual<typeof import("./container-memory.util")>(
@@ -91,6 +99,66 @@ describe("HealthService", () => {
       expect(result).toHaveProperty("timestamp");
       expect(result).toHaveProperty("uptime");
       expect(result).toHaveProperty("memory");
+    });
+
+    describe("schema state (ADR-0025)", () => {
+      const applied = (
+        name: string,
+        finished_at: Date | null = new Date(),
+      ) => ({
+        migration_name: name,
+        finished_at,
+        rolled_back_at: null,
+      });
+
+      it("is ok when every shipped migration is applied, then not queried again", async () => {
+        mockPrisma.$queryRaw
+          .mockResolvedValueOnce([{ "?column?": 1 }])
+          .mockResolvedValueOnce([
+            applied("20260101_a"),
+            applied("20260102_b"),
+          ]);
+
+        expect((await service.check()).database.schema).toBe("ok");
+        expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(2);
+
+        expect((await service.check()).database.schema).toBe("ok");
+        expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(3);
+      });
+
+      it("is behind when a shipped migration is missing, without degrading the service", async () => {
+        mockPrisma.$queryRaw
+          .mockResolvedValueOnce([{ "?column?": 1 }])
+          .mockResolvedValueOnce([applied("20260101_a")]);
+
+        const result = await service.check();
+        expect(result.database.schema).toBe("behind");
+        expect(result.status).toBe("ok");
+      });
+
+      it("recovers once the missing migration is applied", async () => {
+        mockPrisma.$queryRaw
+          .mockResolvedValueOnce([{ "?column?": 1 }])
+          .mockResolvedValueOnce([applied("20260101_a")])
+          .mockResolvedValueOnce([{ "?column?": 1 }])
+          .mockResolvedValueOnce([
+            applied("20260101_a"),
+            applied("20260102_b"),
+          ]);
+
+        expect((await service.check()).database.schema).toBe("behind");
+        expect((await service.check()).database.schema).toBe("ok");
+      });
+
+      it("is unknown when the migrations table cannot be read", async () => {
+        mockPrisma.$queryRaw
+          .mockResolvedValueOnce([{ "?column?": 1 }])
+          .mockRejectedValueOnce(new Error("relation does not exist"));
+
+        const result = await service.check();
+        expect(result.database.status).toBe("ok");
+        expect(result.database.schema).toBe("unknown");
+      });
     });
 
     it("should return degraded when database fails", async () => {

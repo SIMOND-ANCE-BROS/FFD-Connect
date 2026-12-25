@@ -90,13 +90,13 @@ describe("appIdentity", () => {
     expect(getAppIdentity().environment).toBe("Preview (staging)");
   });
 
-  it("reports the running OTA with its short id", () => {
+  it("reports the running OTA with its version and short id", () => {
     const { getAppIdentity } = load({
       isEmbeddedLaunch: false,
       updateId: "01a11091-aaaa-bbbb-cccc-dddddddddddd",
       createdAt: new Date("2026-10-06T12:02:00Z"),
     });
-    expect(getAppIdentity().update).toMatch(/^OTA 01a11091 du /);
+    expect(getAppIdentity().update).toMatch(/^OTA 1\.0\.0 · 01a11091 du /);
   });
 
   it("reports the embedded bundle when no OTA was applied", () => {

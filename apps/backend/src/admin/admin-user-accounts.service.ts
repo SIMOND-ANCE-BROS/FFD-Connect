@@ -6,7 +6,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma, UserRole } from "@prisma/client";
-import * as bcrypt from "bcrypt";
 import * as crypto from "crypto";
 import { AuthPasswordService } from "../auth/auth-password.service";
 import {
@@ -20,7 +19,10 @@ import {
   legacyCompetitionLevelMirror,
   mirrorLegacyCompetitionLevel,
 } from "../common/competition-level";
-import { linkCompetitionsNamedAfterClub } from "../competitions/competition-organizer";
+import {
+  linkCompetitionsNamedAfterClub,
+  linkUsersNamedAfterClub,
+} from "../competitions/competition-organizer";
 import {
   syncUserDisciplines,
   touchesDisciplineFields,
@@ -40,6 +42,7 @@ import {
   INVITABLE_ROLES,
   InvitationResultDto,
 } from "./dto/admin-user-accounts.dto";
+import { hashPassword } from "../utils/password-hash";
 
 export const INVITATION_EXPIRY_HOURS = 168;
 const BCRYPT_ROUNDS = 12;
@@ -86,7 +89,7 @@ export class AdminUserAccountsService {
     const lastName = dto.lastName.trim();
     const profile = profileOf(dto);
     // Unusable secret: the person sets the real password via the invitation.
-    const password = await bcrypt.hash(
+    const password = await hashPassword(
       crypto.randomBytes(32).toString("hex"),
       BCRYPT_ROUNDS,
     );
@@ -275,6 +278,7 @@ export class AdminUserAccountsService {
       select: adminClubOptionSelect,
     });
     await linkCompetitionsNamedAfterClub(tx, created);
+    await linkUsersNamedAfterClub(tx, created.name);
     return created;
   }
 

@@ -49,9 +49,11 @@ import { TrackCorrectionsService } from "./track-corrections.service";
 import {
   StoreReviewOwnData,
   StoreReviewRead,
-  StoreReviewReadable,
 } from "../auth/store-review/store-review.decorator";
-import { simulatedEmptyPage } from "../auth/store-review/store-review-responses";
+import {
+  simulatedEmptyPage,
+  simulatedZeroCount,
+} from "../auth/store-review/store-review-responses";
 
 /**
  * Propositions de correction des métadonnées des musiques. Préfixe distinct
@@ -142,7 +144,8 @@ export class TrackCorrectionsController {
     return this.queryService.listMine(req.user.userId, pagination);
   }
 
-  @StoreReviewReadable()
+  // 0, like the empty page the same account gets from GET /track-corrections.
+  @StoreReviewRead(simulatedZeroCount)
   @Get("pending-count")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)

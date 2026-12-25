@@ -14,7 +14,6 @@ import { hasRole, rolesOf, withActiveRole } from "../auth/roles";
 import { wrongPasswordRefusal } from "../auth/wrong-password";
 import { userRolesClubSelect } from "../utils/prisma-selects";
 import { clubMembersScopeOf } from "../competitions/competition-organizer";
-import * as bcrypt from "bcrypt";
 import { computeSoloAgeGroup, getReferenceYear } from "../common/age-group";
 import { withDerivedCompetitionLevel } from "../common/competition-level";
 import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
@@ -52,6 +51,7 @@ import { resolveWdsfFederation, wdsfNameMatches } from "../wdsf/wdsf.utils";
 import { AccountDeletionService } from "./account-deletion.service";
 import { HEALTH_DATA_ACCESS_ROUTES } from "../health-data-access/dto/health-data-access-log.dto";
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
+import { verifyPassword } from "../utils/password-hash";
 
 /** Champs de base récupérés pour tout utilisateur. */
 const USER_BASE_SELECT = {
@@ -188,6 +188,7 @@ const EXPORT_LIST_LIMITS = {
   licenseRenewalRequests: 100,
   soloTeamMemberships: 100,
   clubMemberships: 100,
+  disciplines: 100,
   seatBookings: 500,
   submittedTracks: 500,
   // Worst case for ONE device: revoked refresh tokens are kept until they
@@ -544,6 +545,8 @@ export class UsersService {
    *   modèle de route, statut, date) ;
    * - sessions de connexion (refresh tokens) : métadonnées seulement (création,
    *   expiration, révocation), jamais le hash du token ;
+   * - disciplines et niveaux (#1024) : les lignes `UserDiscipline` et les
+   *   anciennes colonnes, telles que stockées ;
    * - journal d'audit admin (`AdminAuditLog`, actions effectuées PAR
    *   l'utilisateur en tant qu'admin) : EXCLU. C'est un journal de traçabilité
    *   de l'activité d'administration, dont les lignes (`before`/`after`)
@@ -708,6 +711,7 @@ export class UsersService {
             licenseRenewalRequests: true,
             soloTeamMemberships: true,
             clubMemberships: true,
+            disciplines: true,
             seatBookings: true,
             submittedTracks: true,
             refreshTokens: true,
@@ -873,7 +877,7 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException("Utilisateur introuvable");
     }
-    const passwordValid = await bcrypt.compare(password, user.password);
+    const passwordValid = await verifyPassword(password, user.password);
     if (!passwordValid) {
       throw wrongPasswordRefusal("Mot de passe incorrect");
     }

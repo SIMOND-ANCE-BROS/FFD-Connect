@@ -2,10 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { NotificationType, UserRole } from "@prisma/client";
 import * as Sentry from "@sentry/nestjs";
 import { withActiveRole } from "../auth/roles";
-import {
-  clubManagersOfClubWhere,
-  resolveOrganizerClubId,
-} from "../competitions/competition-organizer";
+import { clubManagersOfClubWhere } from "../competitions/competition-organizer";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -51,26 +48,16 @@ export class RefundOwedAlertService {
         where: { id: bookingId },
         select: seatBookingRefundAlertSelect,
       });
-      if (
-        !booking ||
-        (!booking.competition.organizerClubId &&
-          !booking.competition.organizer?.trim())
-      ) {
+      const clubId = booking?.competition.organizerClubId;
+      if (!booking || !clubId) {
         this.unalerted(bookingId, "no_organizer");
         return;
       }
 
-      // Same resolution as the HelloAsso credentials (#408).
-      const clubId = await resolveOrganizerClubId(
-        this.prisma,
-        booking.competition,
-      );
-      const club = clubId
-        ? await this.prisma.club.findUnique({
-            where: { id: clubId },
-            select: clubIdNameSelect,
-          })
-        : null;
+      const club = await this.prisma.club.findUnique({
+        where: { id: clubId },
+        select: clubIdNameSelect,
+      });
       if (!club) {
         this.unalerted(bookingId, "club_not_found");
         return;

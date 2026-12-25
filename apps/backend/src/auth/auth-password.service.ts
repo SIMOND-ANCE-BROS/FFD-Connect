@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import * as Sentry from "@sentry/nestjs";
-import * as bcrypt from "bcrypt";
 import * as crypto from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { wrongPasswordRefusal } from "./wrong-password";
@@ -18,6 +17,7 @@ import { findUserIdByEmail } from "./email-identity";
 import { EmailSendError, EmailService } from "./email.service";
 import { AuthTokenService } from "./auth-token.service";
 import { PasswordValidator } from "./password-validator";
+import { hashPassword, verifyPassword } from "../utils/password-hash";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -162,7 +162,7 @@ export class AuthPasswordService {
       );
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const hashedPassword = await hashPassword(newPassword, BCRYPT_ROUNDS);
 
     // One transaction under the user lock (#886): the new password, the spent
     // reset token, the stamp and the revocation commit together or not at all.
@@ -199,7 +199,7 @@ export class AuthPasswordService {
       throw new NotFoundException("Utilisateur non trouvé");
     }
 
-    const isCurrentPasswordValid = await bcrypt.compare(
+    const isCurrentPasswordValid = await verifyPassword(
       currentPassword,
       user.password,
     );
@@ -208,7 +208,7 @@ export class AuthPasswordService {
       throw wrongPasswordRefusal("Mot de passe actuel incorrect");
     }
 
-    const isSamePassword = await bcrypt.compare(newPassword, user.password);
+    const isSamePassword = await verifyPassword(newPassword, user.password);
     if (isSamePassword) {
       throw new BadRequestException(
         "Le nouveau mot de passe doit être différent de l'ancien",
@@ -223,7 +223,7 @@ export class AuthPasswordService {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const hashedPassword = await hashPassword(newPassword, BCRYPT_ROUNDS);
     await this.prisma.user.update({
       where: { id: userId },
       data: { password: hashedPassword },

@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CanceledError } from "axios";
 import { SessionChangedError } from "../../../../api/tokenStoreErrors";
 import { clearTokens } from "../../../../api/tokenStore";
@@ -43,6 +44,72 @@ describe("useScannerLogic", () => {
     await waitFor(() =>
       expect(refreshCheckinPolicy).toHaveBeenCalledWith("comp-1"),
     );
+  });
+
+  describe("opened without a competition (#668)", () => {
+    const getActive = CheckinService.getActiveCompetition as jest.Mock;
+    const scan = async (
+      result: Awaited<
+        ReturnType<typeof renderHook<ReturnType<typeof useScannerLogic>, void>>
+      >["result"],
+    ) =>
+      act(async () => {
+        await result.current.actions.handleBarcodeScanned({
+          data: "qr-1",
+        } as never);
+      });
+
+    beforeEach(async () => {
+      await AsyncStorage.clear();
+      (CheckinService.checkIn as jest.Mock).mockResolvedValue({
+        user: { firstName: "Test", lastName: "User" },
+        registrations: [],
+      });
+    });
+
+    it("keeps today's competition for a scanner reopened without network", async () => {
+      getActive.mockResolvedValueOnce({ id: "comp-9", title: "Comp" });
+      const online = await renderHook(() => useScannerLogic());
+      await waitFor(() =>
+        expect(refreshCheckinPolicy).toHaveBeenCalledWith("comp-9"),
+      );
+      await online.unmount();
+
+      getActive.mockRejectedValueOnce(new Error("Network Error"));
+      const { result } = await renderHook(() => useScannerLogic());
+      await waitFor(() =>
+        expect(refreshCheckinPolicy).toHaveBeenCalledTimes(2),
+      );
+      await scan(result);
+
+      expect(result.current.state.error).toBeNull();
+      expect(CheckinService.checkIn).toHaveBeenCalledWith("comp-9", "qr-1");
+    });
+
+    it("says the network is missing, not that there is no competition, then retries", async () => {
+      getActive.mockRejectedValueOnce(new Error("Network Error"));
+      const { result } = await renderHook(() => useScannerLogic());
+      await waitFor(() =>
+        expect(result.current.state.error).toMatch(/sans réseau/),
+      );
+
+      getActive.mockResolvedValueOnce({ id: "comp-9", title: "Comp" });
+      await act(async () => result.current.actions.resetScan());
+      await waitFor(() =>
+        expect(refreshCheckinPolicy).toHaveBeenCalledWith("comp-9"),
+      );
+      expect(result.current.state.error).toBeNull();
+    });
+
+    it("says so when the server has no competition today", async () => {
+      getActive.mockResolvedValueOnce(null);
+      const { result } = await renderHook(() => useScannerLogic());
+      await waitFor(() =>
+        expect(result.current.state.error).toBe(
+          "Aucune compétition active aujourd'hui.",
+        ),
+      );
+    });
   });
 
   it("toggles torch state", async () => {
