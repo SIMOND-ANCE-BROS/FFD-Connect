@@ -22,7 +22,7 @@ import {
   type DanceOrder,
 } from "../../../stores/danceOrder.store";
 import { fnv1aHash } from "../../../utils/stableHash";
-import { formatDiscipline } from "@ffd-connect/shared";
+import { DANCE_FAMILIES, formatDiscipline } from "@ffd-connect/shared";
 import { isTempoCompliant, tempoRange } from "./competitionTempo";
 import { findDance, type DanceNames } from "@ffd-connect/shared";
 
@@ -295,8 +295,6 @@ export const toggleRoundDance = (
 
 // --- Presets ----------------------------------------------------------------
 
-const PROGRAM_CATEGORIES: readonly Category[] = ["Standard", "Latin"];
-
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -307,7 +305,7 @@ const isNonNegativeNumber = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0;
 
 const isCategory = (v: unknown): v is Category =>
-  PROGRAM_CATEGORIES.includes(v as Category);
+  DANCE_FAMILIES.includes(v as Category);
 
 const stringList = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((d): d is string => typeof d === "string") : [];
@@ -394,7 +392,7 @@ export const isSameProgram = (
     return (
       round.type === other.type &&
       sameList(round.groups, other.groups) &&
-      PROGRAM_CATEGORIES.every((c) => sameSet(round.dances[c], other.dances[c]))
+      DANCE_FAMILIES.every((c) => sameSet(round.dances[c], other.dances[c]))
     );
   });
 

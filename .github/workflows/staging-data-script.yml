@@ -1,0 +1,149 @@
+name: Staging data script
+
+# Runs ONE data script of a closed list against the STAGING database, inside
+# the existing migration job (backend-migrate-staging, ADR-0025) and with the
+# image backend-staging currently serves. Dry run unless `apply` is ticked.
+# Manual only, about 2 billed minutes per run; the app itself is not woken.
+# Runbook: docs/exploitation/migrations-job-adr-0025.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: 'Data script'
+        type: choice
+        required: true
+        options:
+          - recompute-track-mpm
+          - backfill-competition-organizer-club
+      apply:
+        description: 'Write the changes (unticked: dry run)'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: staging-data-script
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ inputs.script }} (${{ inputs.apply && 'apply' || 'dry run' }})
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CONTAINER_APP: backend-staging
+      MIGRATE_JOB: backend-migrate-staging
+      RESOURCE_GROUP: ${{ secrets.STAGING_RESOURCE_GROUP }}
+      JOBS_API: '2024-03-01'
+      TIMEOUT_S: '660'
+    steps:
+      - name: Checkout scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Azure login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The repo is PUBLIC (#774): the job's log text is never printed. Only
+      # the counters of the final report are, rebuilt by data-script-report.sh
+      # from fixed labels and digits.
+      - name: Run the script
+        env:
+          SCRIPT: ${{ inputs.script }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -uo pipefail
+          set -m
+          LOG_FILE="$RUNNER_TEMP/script.log"
+          : > "$LOG_FILE"
+
+          case "$SCRIPT" in
+            recompute-track-mpm | backfill-competition-organizer-club) ;;
+            *) echo "::error::Unknown script"; exit 1 ;;
+          esac
+
+          IMAGE=$(az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --query 'properties.template.containers[0].image' -o tsv) || exit 1
+          JOB_ID=$(az containerapp job show -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" \
+            --query id -o tsv) || exit 1
+
+          jq -n --arg image "$IMAGE" --arg script "dist/scripts/$SCRIPT.js" \
+            --argjson apply "$APPLY" '{containers: [{
+              name: "migrate",
+              image: $image,
+              command: ["node"],
+              args: ([$script] + (if $apply then ["--apply"] else [] end)),
+              env: [{name: "DATABASE_URL", secretRef: "db-url"}],
+              resources: {cpu: 0.5, memory: "1Gi"}
+            }]}' > "$RUNNER_TEMP/start.json"
+
+          EXEC=$(az rest --method post \
+            --uri "https://management.azure.com${JOB_ID}/start?api-version=${JOBS_API}" \
+            --headers "Content-Type=application/json" \
+            --body "@$RUNNER_TEMP/start.json" --query name -o tsv)
+          if [ -z "$EXEC" ]; then
+            echo "::error::Could not start $MIGRATE_JOB"
+            exit 1
+          fi
+          echo "Execution: $EXEC"
+
+          START=$(date +%s)
+          LOG_PID=""
+          while :; do
+            STATUS=$(az containerapp job execution show -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" \
+              --job-execution-name "$EXEC" --query properties.status -o tsv 2>/dev/null || echo "Unknown")
+            case "$STATUS" in
+              Succeeded | Failed | Stopped | Degraded) break ;;
+            esac
+            ELAPSED=$(( $(date +%s) - START ))
+            if [ "$ELAPSED" -ge "$TIMEOUT_S" ]; then
+              echo "::error::Still '$STATUS' after ${ELAPSED}s - stopping $EXEC"
+              az containerapp job stop -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" \
+                --job-execution-name "$EXEC" -o none || true
+              break
+            fi
+            # Capture the logs (NOT printed) while the replica exists.
+            if [ "$STATUS" = "Running" ] \
+              && { [ -z "$LOG_PID" ] || ! kill -0 "$LOG_PID" 2>/dev/null; }; then
+              (
+                timeout "$TIMEOUT_S" az containerapp job logs show -n "$MIGRATE_JOB" \
+                  -g "$RESOURCE_GROUP" --container migrate --execution "$EXEC" \
+                  --follow true --tail 300 --format text > "$LOG_FILE.part" 2>/dev/null
+                [ -s "$LOG_FILE.part" ] && cp "$LOG_FILE.part" "$LOG_FILE"
+              ) &
+              LOG_PID=$!
+            fi
+            echo "  en cours… (${STATUS:-<pending>}, ${ELAPSED}s)"
+            sleep 5
+          done
+
+          if [ -n "$LOG_PID" ]; then
+            sleep 5
+            kill -- "-$LOG_PID" 2>/dev/null || true
+            wait "$LOG_PID" 2>/dev/null || true
+            [ -s "$LOG_FILE" ] || cp "$LOG_FILE.part" "$LOG_FILE" 2>/dev/null || true
+          fi
+          if [ ! -s "$LOG_FILE" ]; then
+            az containerapp job logs show -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" \
+              --container migrate --execution "$EXEC" --tail 300 --format text \
+              > "$LOG_FILE" 2>/dev/null || true
+          fi
+
+          {
+            echo "$SCRIPT (apply=$APPLY) : $STATUS"
+            sh .github/scripts/data-script-report.sh < "$LOG_FILE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$STATUS" = "Succeeded" ]

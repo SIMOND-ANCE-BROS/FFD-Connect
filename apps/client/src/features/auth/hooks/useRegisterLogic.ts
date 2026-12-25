@@ -12,6 +12,7 @@ import {
   looksLikeEmail,
 } from "../../parental-consent/parentalConsent";
 import { useAuthRepository } from "../context/AuthContext";
+import { ReportedError } from "../services/formRefusal";
 
 const logger = createLogger("useRegisterLogic");
 
@@ -53,6 +54,12 @@ export const useRegisterLogic = ({ navigation }: UseRegisterLogicProps) => {
       !firstName.trim()
     ) {
       Alert.alert("Erreur", "Tous les champs sont obligatoires");
+      return;
+    }
+
+    // The server refuses these too, but in English.
+    if (!looksLikeEmail(email.trim())) {
+      Alert.alert("Erreur", "Veuillez entrer une adresse email valide.");
       return;
     }
 
@@ -113,7 +120,9 @@ export const useRegisterLogic = ({ navigation }: UseRegisterLogicProps) => {
       await refreshAuth();
     } catch (e) {
       const error = e as Error;
-      logger.error("Registration failed", error);
+      if (!(error instanceof ReportedError)) {
+        logger.error("Registration failed", error);
+      }
       Alert.alert("Inscription impossible", error.message);
     } finally {
       setLoading(false);

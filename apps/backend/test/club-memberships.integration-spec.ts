@@ -122,6 +122,30 @@ describe("Club memberships (#647, integration, real DB)", () => {
     await expect(query.getCampaign(account, season)).resolves.toEqual(saved);
   });
 
+  it("reminds only the club's own members without a membership, once a week", async () => {
+    const { clubId, account, adult } = await setup();
+    const other = await setup();
+    const renewed = await user(UserRole.LICENSEE, { clubId });
+    const late = await user(UserRole.LICENSEE, { clubId });
+    await user(UserRole.LICENSEE, { clubId: other.clubId });
+    await service.chooseMine(renewed, season, cash(adult.id));
+    const id = randomUUID();
+    try {
+      const sent = await service.remindNotRenewed(account, season, id);
+      expect(sent.recipientCount).toBe(1);
+      const received = await prisma.notification.findMany({
+        where: { userId: { in: userIds } },
+        select: { userId: true },
+      });
+      expect(received).toEqual([{ userId: late }]);
+      await expect(
+        service.remindNotRenewed(account, season, randomUUID()),
+      ).rejects.toThrow(ConflictException);
+    } finally {
+      await prisma.announcement.deleteMany({ where: { id } });
+    }
+  });
+
   it("refuses an incoherent campaign", async () => {
     const { account, adult } = await setup();
     const other = await setup();

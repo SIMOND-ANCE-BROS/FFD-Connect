@@ -30,7 +30,7 @@ describe("« 10 danses » events in the club editor (#639)", () => {
   describe("categoryOptionsForKind", () => {
     it("offers 10 danses for a majeure event only", () => {
       expect(categoryOptionsForKind("MAJEURE")).toEqual([
-        "Latine",
+        "Latin",
         "Standard",
         TEN_DANCE_CATEGORY,
       ]);
@@ -47,7 +47,7 @@ describe("« 10 danses » events in the club editor (#639)", () => {
 
   describe("coupleAgesForCategory", () => {
     it("keeps Senior V in Standard and 10 danses, drops it in Latin", () => {
-      expect(coupleAgesForCategory("Latine")).not.toContain("Senior V");
+      expect(coupleAgesForCategory("Latin")).not.toContain("Senior V");
       expect(coupleAgesForCategory("Standard")).toContain("Senior V");
       expect(coupleAgesForCategory(TEN_DANCE_CATEGORY)).toContain("Senior V");
     });
@@ -115,7 +115,7 @@ describe("« 10 danses » events in the club editor (#639)", () => {
       result.current.setNewEventKind("CLASSIFICATRICE");
     });
 
-    expect(result.current.newEventCategory).toBe("Latine");
+    expect(result.current.newEventCategory).toBe("Latin");
     expect(result.current.categoryOptionsForNewEvent).not.toContain(
       TEN_DANCE_CATEGORY,
     );

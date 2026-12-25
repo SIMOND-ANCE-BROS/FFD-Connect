@@ -19,6 +19,7 @@ describe("ClubMembershipsController (#647)", () => {
     saveCampaign: jest.fn(),
     recordForMember: jest.fn(),
     removeForMember: jest.fn(),
+    remindNotRenewed: jest.fn(),
   };
   const controller = new ClubMembershipsController(
     query as unknown as ClubMembershipsQueryService,
@@ -36,6 +37,7 @@ describe("ClubMembershipsController (#647)", () => {
     await controller.getFollowUp(req, 2026, { take: 5 });
     await controller.recordForMember(req, 2026, "m1", record);
     await controller.removeForMember(req, 2026, "m1");
+    await controller.remindNotRenewed(req, 2026, { id: "r1" });
     expect(query.getMine).toHaveBeenCalledWith("u1");
     expect(service.chooseMine).toHaveBeenCalledWith("u1", 2026, choice);
     expect(query.getCampaign).toHaveBeenCalledWith("u1", 2026);
@@ -48,6 +50,7 @@ describe("ClubMembershipsController (#647)", () => {
       record,
     );
     expect(service.removeForMember).toHaveBeenCalledWith("u1", 2026, "m1");
+    expect(service.remindNotRenewed).toHaveBeenCalledWith("u1", 2026, "r1");
   });
 
   const methods = ClubMembershipsController.prototype;
@@ -58,6 +61,7 @@ describe("ClubMembershipsController (#647)", () => {
     ["getCampaign", UserRole.CLUB],
     ["saveCampaign", UserRole.CLUB],
     ["getFollowUp", UserRole.CLUB],
+    ["remindNotRenewed", UserRole.CLUB],
     ["recordForMember", UserRole.CLUB],
     ["removeForMember", UserRole.CLUB],
   ] as const)("%s is for %s accounts only", (method, role) => {

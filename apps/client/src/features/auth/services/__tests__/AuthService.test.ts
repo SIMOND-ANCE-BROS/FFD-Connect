@@ -79,11 +79,12 @@ jest.mock("../../../../utils/logger", () => ({
     info: jest.fn(),
     error: jest.fn(),
     debug: jest.fn(),
+    warn: jest.fn(),
   })),
 }));
 
 describe("AuthService", () => {
-  let mockLogger: { info: jest.Mock; error: jest.Mock; debug: jest.Mock };
+  let mockLogger: Record<"info" | "error" | "debug" | "warn", jest.Mock>;
 
   beforeAll(() => {
     // Retrieve the logger instance created by AuthService
@@ -100,6 +101,7 @@ describe("AuthService", () => {
         info: jest.fn(),
         error: jest.fn(),
         debug: jest.fn(),
+        warn: jest.fn(),
       };
     }
   });
@@ -111,7 +113,7 @@ describe("AuthService", () => {
   // #990: personal data (e-mail, name) must never reach the logs, whatever
   // the level or the argument it is passed in.
   const loggedText = (): string =>
-    [mockLogger.info, mockLogger.error, mockLogger.debug]
+    [mockLogger.info, mockLogger.error, mockLogger.debug, mockLogger.warn]
       .flatMap((fn) => fn.mock.calls)
       .map((args) => JSON.stringify(args))
       .join("\n");
@@ -696,6 +698,29 @@ describe("AuthService", () => {
       expect(mockLogger.info).toHaveBeenCalledWith(
         "Password reset successfully",
       );
+    });
+
+    it.each([
+      ["register", "Licence expirée", 0],
+      ["register", ["email must be an email"], 1],
+      ["resetPassword", "Lien expiré", 0],
+      ["resetPassword", ["token must be a string"], 1],
+      ["changePassword", "Le mot de passe est identique", 0],
+      ["changePassword", ["newPassword must be a string"], 1],
+    ] as const)("%s refused with %j logs %i error", async (method, text, n) => {
+      (api.post as jest.Mock).mockRejectedValue(
+        Object.assign(new Error("Request failed"), {
+          isAxiosError: true,
+          response: { status: 400, data: { message: text } },
+        }),
+      );
+
+      await expect(
+        AuthService[method]("a", "b", "c", "d", "e"),
+      ).rejects.toThrow();
+
+      expect(mockLogger.error).toHaveBeenCalledTimes(n);
+      expect(mockLogger.warn).toHaveBeenCalledTimes(1 - n);
     });
 
     it("handles resetPassword validation errors", async () => {

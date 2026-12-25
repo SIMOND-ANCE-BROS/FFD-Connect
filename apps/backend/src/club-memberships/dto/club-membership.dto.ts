@@ -123,6 +123,15 @@ export class RecordMembershipDto extends ChooseMembershipDto {
   status!: ClubMembershipStatus;
 }
 
+export class RemindMembersDto {
+  @ApiProperty({
+    format: "uuid",
+    description: "Choisi par l'appelant : le même envoi répété est refusé",
+  })
+  @IsUUID()
+  id!: string;
+}
+
 export class ListMembershipFollowUpQueryDto extends PaginationParamsDto {
   @ApiPropertyOptional({ enum: MEMBERSHIP_FOLLOW_UPS })
   @IsOptional()

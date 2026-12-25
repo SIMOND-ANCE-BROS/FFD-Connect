@@ -202,7 +202,7 @@ describe("useClubCompetitionEditorLogic", () => {
               {
                 id: "e1",
                 type: "Couple",
-                category: "Latine",
+                category: "Latin",
                 ageGroup: "Adulte",
               },
             ],
@@ -647,7 +647,7 @@ describe("useClubCompetitionEditorLogic", () => {
 
       await act(() => {
         result.current.setNewEventKind("CLASSIFICATRICE");
-        result.current.setNewEventCategory("Latine");
+        result.current.setNewEventCategory("Latin");
         result.current.setNewEventAge("Youth");
         result.current.setNewEventLevel("Avancé");
       });
@@ -683,7 +683,7 @@ describe("useClubCompetitionEditorLogic", () => {
           {
             eventKind: "CLASSIFICATRICE",
             eventType: "COUPLE",
-            category: "Latine",
+            category: "Latin",
             ageGroup: "Youth",
             ageGroups: [],
             level: "Avancé",

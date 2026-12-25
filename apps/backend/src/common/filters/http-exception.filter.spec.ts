@@ -327,6 +327,20 @@ describe("HttpExceptionFilter", () => {
       );
     });
 
+    it("answers the rules a refused password misses, never logs them", () => {
+      filter.catch(
+        new HttpException(
+          { message: "Mot de passe refusé", errors: ["une majuscule", 42] },
+          HttpStatus.BAD_REQUEST,
+        ),
+        mockArgumentsHost,
+      );
+      expect(lastBody().errors).toEqual(["une majuscule"]);
+      expect(JSON.stringify(mockLogger.warn.mock.calls)).not.toContain(
+        "une majuscule",
+      );
+    });
+
     it("bounds the list to 100 lines", () => {
       const errors = Array.from({ length: 150 }, (_, i) => ({
         line: i + 2,

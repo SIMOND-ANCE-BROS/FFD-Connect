@@ -30,7 +30,7 @@ const renderForm = (kind: EventKind) =>
       setNewEventKind={jest.fn()}
       newEventType="Couple"
       setNewEventType={jest.fn()}
-      newEventCategory="Latine"
+      newEventCategory="Latin"
       setNewEventCategory={jest.fn()}
       newEventAge="Adulte"
       setNewEventAge={jest.fn()}

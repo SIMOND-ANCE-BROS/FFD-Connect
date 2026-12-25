@@ -60,7 +60,11 @@ import {
   shouldShowParisLabel,
 } from "../utils/competitionCard";
 import { styles } from "./CompetitionsScreen.styles";
-import { formatDiscipline } from "@ffd-connect/shared";
+import {
+  DISCIPLINES,
+  formatDiscipline,
+  isDanceFamily,
+} from "@ffd-connect/shared";
 import { joinA11yLabel, toSpokenCase } from "../../../utils/a11y";
 
 /**
@@ -856,18 +860,13 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           Style de danse
         </AppText>
         <View style={styles.filterChips}>
-          {(
-            [
-              { label: formatDiscipline("Latin"), value: "Latin" },
-              { label: formatDiscipline("Standard"), value: "Standard" },
-            ] as const satisfies { label: string; value: CompetitionStyle }[]
-          ).map((opt) => (
+          {DISCIPLINES.filter(isDanceFamily).map((family) => (
             <FilterChip
-              key={opt.value}
-              label={opt.label}
-              selected={styleFilter.has(opt.value)}
-              onPress={() => toggleStyle(opt.value)}
-              testID={`competitions-filter-style-${opt.value}`}
+              key={family}
+              label={formatDiscipline(family)}
+              selected={styleFilter.has(family)}
+              onPress={() => toggleStyle(family)}
+              testID={`competitions-filter-style-${family}`}
             />
           ))}
         </View>

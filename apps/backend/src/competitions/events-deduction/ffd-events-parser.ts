@@ -16,6 +16,7 @@
  *
  * Pure module — no I/O.
  */
+import { DISCIPLINES, isDanceFamily } from "@ffd-connect/shared";
 import { getAllowedLevelsForAgeGroup } from "../../common/age-group";
 import type { Discipline } from "../../common/competition-level";
 
@@ -58,10 +59,8 @@ const MAX_UNKNOWN_WORDS = 4;
 export const MAX_PARSED_TEXT_LENGTH = 50_000;
 export const MAX_LINE_LENGTH = 300;
 
-const ALL_CATEGORIES_FALLBACK: readonly DeducedCategory[] = [
-  "Latin",
-  "Standard",
-];
+const ALL_CATEGORIES_FALLBACK: readonly DeducedCategory[] =
+  DISCIPLINES.filter(isDanceFamily);
 
 type AgeKeyword =
   | "juvenile"

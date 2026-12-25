@@ -13,6 +13,10 @@ export function currentSeason(now: Date = new Date()): number {
   return month >= SEASON_START_MONTH ? year : year - 1;
 }
 
+/** « 2027-2028 », as shown to users. */
+export const seasonLabel = (season: number): string =>
+  `${season}-${season + 1}`;
+
 /** A club prepares the season in progress or the next one, nothing else. */
 export function isEditableSeason(
   season: number,
