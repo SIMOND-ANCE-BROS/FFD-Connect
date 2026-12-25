@@ -185,7 +185,12 @@ export const PasoClashEditorModal = ({
             style={[styles.card, { backgroundColor: theme.surface }]}
           >
             <ScrollView keyboardShouldPersistTaps="handled">
-              <AppText variant="h3" color={theme.text} style={styles.title}>
+              <AppText
+                variant="h3"
+                color={theme.text}
+                style={styles.title}
+                accessibilityRole="header"
+              >
                 {isPropose ? "Proposer les appels" : "Appels du paso doble"}
               </AppText>
               <AppText variant="caption" color={theme.textSecondary}>

@@ -340,10 +340,11 @@ export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
               { backgroundColor: "#8e44ad18" },
             ]}
           >
-            <UserCog size={20} color="#8e44ad" />
+            <UserCog size={20} color={isDark ? "#BB8FCE" : "#8e44ad"} />
             <AppText
               variant="body"
-              color="#8e44ad"
+              // #8e44ad is 3.4:1 on the dark background.
+              color={isDark ? "#BB8FCE" : "#8e44ad"}
               style={impersonationStyles.text}
             >
               Se connecter en tant que (impersonation)

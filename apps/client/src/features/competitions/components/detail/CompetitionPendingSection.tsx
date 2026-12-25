@@ -37,7 +37,11 @@ export function CompetitionPendingSection({
         },
       ]}
     >
-      <AppText variant="h3" style={[styles.mb8, { color: currentTheme.text }]}>
+      <AppText
+        variant="h3"
+        accessibilityRole="header"
+        style={[styles.mb8, { color: currentTheme.text }]}
+      >
         Inscriptions en attente
       </AppText>
       {pendingRegistrations.map((reg) => (

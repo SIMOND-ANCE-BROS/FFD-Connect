@@ -3,6 +3,7 @@ import React, { Component, ErrorInfo, ReactNode } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ReportService } from "../features/competitions/services/ReportService";
+import { theme } from "../theme";
 import { createLogger } from "../utils/logger";
 
 const logger = createLogger("ErrorBoundary");
@@ -72,8 +73,10 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <SafeAreaView style={styles.container}>
           <View style={styles.content}>
-            <AlertCircle size={64} color="#e74c3c" />
-            <Text style={styles.title}>Oups !</Text>
+            <AlertCircle size={64} color={theme.light.danger} />
+            <Text style={styles.title} accessibilityRole="header">
+              Oups !
+            </Text>
             <Text style={styles.message}>Une erreur est survenue.</Text>
 
             <View style={styles.debugBox}>
@@ -149,7 +152,8 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   button: {
-    backgroundColor: "#3498db",
+    // The theme context may be what crashed: static light tokens (AA).
+    backgroundColor: theme.light.primaryFill,
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 8,
@@ -165,9 +169,9 @@ const styles = StyleSheet.create({
   secondaryButton: {
     backgroundColor: "transparent",
     borderWidth: 1,
-    borderColor: "#3498db",
+    borderColor: theme.light.primary,
   },
   secondaryButtonText: {
-    color: "#3498db",
+    color: theme.light.primary,
   },
 });
