@@ -35,6 +35,92 @@ describe("CareerQueryService", () => {
   });
 
   // ---------------------------------------------------------------------------
+  // getSelectionPath (#6)
+  // ---------------------------------------------------------------------------
+  describe("getSelectionPath", () => {
+    const now = new Date("2026-12-25T12:00:00Z");
+    const cup = {
+      id: "cup",
+      title: "Coupe de France Metz",
+      date: new Date("2026-11-14T00:00:00Z"),
+    };
+    const eventOf = (competition: object) => ({
+      category: "Latin",
+      ageGroup: "Adulte",
+      eventType: "COUPLE",
+      eventKind: null,
+      competition: { majorSubType: null, ...competition },
+    });
+    const regional = {
+      id: "reg",
+      title: "Championnat Régional",
+      date: new Date("2026-12-05T00:00:00Z"),
+    };
+
+    beforeEach(() => {
+      prisma.competition.findMany.mockResolvedValue([cup] as never);
+      prisma.result.findMany.mockResolvedValue([
+        { event: eventOf(cup) },
+      ] as never);
+    });
+
+    it.each([
+      [true, "PLAYED"],
+      [false, "REGISTERED"],
+    ])(
+      "merges results and registrations (checked in: %s → %s)",
+      async (checkedIn, regionalStep) => {
+        prisma.registration.findMany.mockResolvedValue([
+          { checkedIn, event: eventOf(regional) },
+        ] as never);
+
+        const selection = await service.getSelectionPath("u1", now);
+
+        expect(selection.season).toBe("2026-2027");
+        expect(selection.tracks).toHaveLength(1);
+        expect(selection.tracks[0].regional).toBe(regionalStep);
+        expect(selection.tracks[0].cups?.latest).toEqual([
+          {
+            id: "cup",
+            title: cup.title,
+            date: cup.date.toISOString(),
+            step: "PLAYED",
+          },
+        ]);
+      },
+    );
+
+    it("reads the last three past cups, and only this season besides them", async () => {
+      prisma.registration.findMany.mockResolvedValue([]);
+      await service.getSelectionPath("u1", now);
+
+      expect(prisma.competition.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ date: { lte: now } }),
+          take: 3,
+        }),
+      );
+      expect(prisma.registration.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [{ userId: "u1" }, { partnerUserId: "u1" }],
+            status: "CONFIRMED",
+            event: {
+              competition: {
+                status: { not: "CANCELLED" },
+                OR: [
+                  { date: { gte: new Date("2026-08-31T22:00:00Z") } },
+                  { id: { in: ["cup"] } },
+                ],
+              },
+            },
+          }),
+        }),
+      );
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // getPartnershipsForUser
   // ---------------------------------------------------------------------------
   describe("getPartnershipsForUser", () => {
