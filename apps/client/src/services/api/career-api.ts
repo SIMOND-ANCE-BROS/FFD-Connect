@@ -50,7 +50,34 @@ export interface CareerResult {
   competition: { id: string; title: string; date: string };
 }
 
+export type CareerSelectionStep = "PLAYED" | "REGISTERED" | "NONE";
+
+export interface CareerSelectionTrack {
+  discipline: "Latin" | "Standard";
+  ageGroup: string;
+  regional: CareerSelectionStep;
+  /** Null: the regional championship is enough for this age group. */
+  cups: {
+    counted: number;
+    latest: {
+      id: string;
+      title: string;
+      date: string;
+      step: CareerSelectionStep;
+    }[];
+  } | null;
+}
+
+/** Path to the French championship (#6): own career only. */
+export interface CareerSelection {
+  season: string;
+  rulesYear: number;
+  tracks: CareerSelectionTrack[];
+}
+
 export interface CareerResponse {
+  /** Absent for another member, and from an older backend. */
+  selection?: CareerSelection;
   partnerships: CareerPartnership[];
   registrations: CareerRegistration[];
   results: CareerResult[];

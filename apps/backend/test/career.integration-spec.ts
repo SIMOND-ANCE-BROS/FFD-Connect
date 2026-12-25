@@ -501,6 +501,83 @@ describe("CareerService (integration with real DB)", () => {
       expect(career.results).toEqual([]);
     });
 
+    it("getOwnCareer adds the selection path, from results, check-ins and both members of a couple (#6)", async () => {
+      const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
+      const createCompetition = (title: string, date: Date) =>
+        prisma.competition.create({
+          data: {
+            title: `${title} ${suffix}`,
+            date,
+            location: "Lyon",
+            status: "PAST",
+            events: {
+              create: {
+                category: "Standard",
+                ageGroup: "Adulte",
+                eventType: "COUPLE",
+              },
+            },
+          },
+          include: { events: true },
+        });
+      // One minute ago: the latest cup, and always in the current season
+      // except in the very first minute of September 1.
+      const cup = await createCompetition("COUPE de FRANCE", inDays(-1 / 1440));
+      const regional = await createCompetition(
+        "Championnat Régional",
+        inDays(1),
+      );
+      try {
+        await prisma.result.create({
+          data: {
+            eventId: cup.events[0].id,
+            userId: licenseeClubBId,
+            partnerUserId: licenseeClubA2Id,
+            round: "Finale",
+            ranking: 4,
+          },
+        });
+        await prisma.registration.create({
+          data: {
+            eventId: regional.events[0].id,
+            userId: licenseeClubA2Id,
+            status: "CONFIRMED",
+          },
+        });
+
+        const { selection } =
+          await careerService.getOwnCareer(licenseeClubA2Id);
+
+        expect(selection.tracks).toHaveLength(1);
+        const [track] = selection.tracks;
+        expect(track).toMatchObject({
+          discipline: "Standard",
+          ageGroup: "Adulte",
+          regional: "REGISTERED",
+        });
+        expect(track.cups?.latest[0]).toMatchObject({
+          id: cup.id,
+          step: "PLAYED",
+        });
+
+        const seenByOthers =
+          await careerService.getCareerForUser(licenseeClubA2Id);
+        expect(seenByOthers).not.toHaveProperty("selection");
+      } finally {
+        const eventIds = [cup.events[0].id, regional.events[0].id];
+        await prisma.result.deleteMany({
+          where: { eventId: { in: eventIds } },
+        });
+        await prisma.registration.deleteMany({
+          where: { eventId: { in: eventIds } },
+        });
+        await prisma.event.deleteMany({ where: { id: { in: eventIds } } });
+        await prisma.competition.deleteMany({
+          where: { id: { in: [cup.id, regional.id] } },
+        });
+      }
+    });
+
     it("getMyCareer returns the three required keys", async () => {
       const career = await careerService.getMyCareer(licenseeClubAId);
       expect(Object.keys(career)).toEqual(
