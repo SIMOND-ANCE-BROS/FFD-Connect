@@ -14,6 +14,13 @@ on:
         description: 'Only delete leftover load-test data'
         type: boolean
         default: false
+      trial_password_hash:
+        description: >-
+          Device trial instead of a campaign: create 5 dancers, 1 scanner, 1 club
+          and today's competition, and keep them until a purge. bcrypt hash of
+          a random password of 24 characters or more, drawn on the device.
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -24,7 +31,7 @@ concurrency:
 
 jobs:
   load:
-    name: ${{ inputs.purge_only && 'Purge' || 'Campaign' }}
+    name: ${{ inputs.purge_only && 'Purge' || inputs.trial_password_hash != '' && 'Trial data' || 'Campaign' }}
     if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -39,8 +46,9 @@ jobs:
       BASE_URL: https://api-staging.ffd.gabin-simond.fr
       K6_ALLOW_STAGING: 'yes'
       # 60 sessions: every signed-in request is limited per account.
-      LOAD_LICENSEE_COUNT: '60'
-      LOAD_SCANNER_COUNT: '10'
+      LOAD_LICENSEE_COUNT: ${{ inputs.trial_password_hash != '' && '5' || '60' }}
+      LOAD_SCANNER_COUNT: ${{ inputs.trial_password_hash != '' && '1' || '10' }}
+      LOAD_PASSWORD_HASH: ${{ inputs.trial_password_hash }}
       SESSIONS: '60'
       # grafana/k6 2.3.0
       K6_IMAGE: grafana/k6@sha256:2dd4756ec6e14e62778916e1eb850108e4b499304c02df56760fa0bdb0fba0b8
@@ -75,7 +83,7 @@ jobs:
         run: .github/scripts/staging-load-data.sh "$RUNNER_TEMP/load-data.js" seed
 
       - name: Campaign
-        if: ${{ !inputs.purge_only }}
+        if: ${{ !inputs.purge_only && inputs.trial_password_hash == '' }}
         run: |
           set -uo pipefail
           replicas="$RUNNER_TEMP/replicas.txt"
@@ -108,7 +116,7 @@ jobs:
           exit "$failed"
 
       - name: Azure metrics
-        if: ${{ always() && steps.seed.outcome == 'success' }}
+        if: ${{ always() && steps.seed.outcome == 'success' && inputs.trial_password_hash == '' }}
         continue-on-error: true
         run: |
           app=$(az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" --query id -o tsv)
@@ -128,5 +136,6 @@ jobs:
           show "$db" cpu_percent
 
       - name: Delete the fictitious data
-        if: ${{ always() && (inputs.purge_only || steps.seed.outcome != 'skipped') }}
+        # A trial keeps its data, unless creating it failed halfway.
+        if: ${{ always() && (inputs.purge_only || steps.seed.outcome == 'failure' || (steps.seed.outcome != 'skipped' && inputs.trial_password_hash == '')) }}
         run: .github/scripts/staging-load-data.sh "$RUNNER_TEMP/load-data.js" purge
