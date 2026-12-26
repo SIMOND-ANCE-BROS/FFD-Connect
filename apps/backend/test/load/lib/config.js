@@ -158,7 +158,13 @@ export function fakeIpForSetup(slot) {
 
 /** Headers common to every request of the current VU. */
 export function baseHeaders(extra) {
-  const headers = { Accept: "application/json", ...(extra || {}) };
+  // Phones ask for gzip, k6 does not by default: without it the competition
+  // list weighs six times more than what the app downloads.
+  const headers = {
+    Accept: "application/json",
+    "Accept-Encoding": "gzip",
+    ...(extra || {}),
+  };
   if (SPOOF_IPS && !headers["X-Forwarded-For"]) {
     let vu = 0;
     try {
