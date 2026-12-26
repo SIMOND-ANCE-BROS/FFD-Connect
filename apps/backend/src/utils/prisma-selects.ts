@@ -994,6 +994,12 @@ export const checkInLicenseSelect = {
   user: { select: userNameSelect },
 } as const;
 
+/** Entrance list kept by a scanner (#1365): paid or not, and the licence id. */
+export const checkInListRegistrationSelect = {
+  feePaid: true,
+  user: { select: { license: { select: idOnlySelect } } },
+} as const;
+
 /** Existence d'un numéro de licence retiré (clé primaire seule, #466). */
 export const retiredLicenseNumberSelect = {
   number: true,
