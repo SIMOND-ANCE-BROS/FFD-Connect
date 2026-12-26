@@ -26,7 +26,7 @@ import type { Discipline } from "../../common/competition-level";
  * v4 (#318): circulars refused by an HTML page were fingerprinted and never
  * read again — every competition is re-processed once.
  */
-export const FFD_EVENTS_PARSER_VERSION = 4;
+export const FFD_EVENTS_PARSER_VERSION = 5;
 
 export type DeducedEventKind = "CLASSIFICATRICE" | "OPEN" | "MAJEURE";
 export type DeducedEventType = "COUPLE" | "SOLO";
@@ -470,24 +470,27 @@ class EventCollector {
   }
 
   /**
-   * A classificatrice row whose levels sit on the next (wrapped) line was
-   * first recorded without level: drop it once a levelled twin exists.
+   * Drops the rows a more precise twin (same type, discipline and age group)
+   * supersedes:
+   *   - a classificatrice whose levels sit on the next (wrapped) line, first
+   *     recorded without level;
+   *   - an age class read before any "classificatrices" / "opens" heading,
+   *     recorded with neither kind nor level.
    */
   values(): DeducedEvent[] {
     const all = Array.from(this.byKey.values());
+    const kinded = all.filter((e) => e.eventKind !== null);
+    const withKind = new Set(kinded.map(sameSlotKey));
     const levelled = new Set(
-      all
+      kinded
         .filter((e) => e.eventKind === "CLASSIFICATRICE" && e.level !== null)
         .map(sameSlotKey),
     );
-    return all.filter(
-      (e) =>
-        !(
-          e.eventKind === "CLASSIFICATRICE" &&
-          e.level === null &&
-          levelled.has(sameSlotKey(e))
-        ),
-    );
+    return all.filter((e) => {
+      if (e.level !== null) return true;
+      if (e.eventKind === null) return !withKind.has(sameSlotKey(e));
+      return e.eventKind !== "CLASSIFICATRICE" || !levelled.has(sameSlotKey(e));
+    });
   }
 }
 
