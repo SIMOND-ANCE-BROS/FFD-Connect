@@ -23,6 +23,8 @@ export const queryKeys = {
         : (["competition", id] as const),
     registrants: (eventId: string) => ["eventRegistrants", eventId] as const,
   },
+  /** Upcoming workshops of the federal calendar. */
+  workshops: ["workshops"] as const,
   registrations: {
     my: ["myRegistrations"] as const,
   },

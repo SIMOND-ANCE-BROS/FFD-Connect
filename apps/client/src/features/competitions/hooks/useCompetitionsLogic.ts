@@ -565,6 +565,7 @@ export const useCompetitionsLogic = () => {
         queryKey: queryKeys.competitions.all,
         refetchType: "none",
       });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.workshops });
       await refetch();
     } catch {
       await refetch();

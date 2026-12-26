@@ -220,7 +220,7 @@ module.exports = {
     scheme: "ffdconnect",
     // Version marketing (TestFlight / Play / App Store) : `pnpm version:bump`,
     // jamais à la main (docs/exploitation/numeros-de-version.md).
-    version: "0.3.0", // x-release-please-version
+    version: "0.3.1", // x-release-please-version
     // Portrait on iOS only: on Android, plugins/withAndroidFreeOrientation.js
     // strips the generated lock (Android 16 ignores it on large screens).
     orientation: "portrait",
