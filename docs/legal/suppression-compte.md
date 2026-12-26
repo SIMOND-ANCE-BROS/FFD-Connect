@@ -45,7 +45,8 @@ La suppression efface votre compte et les données qui y sont rattachées :
 - vos demandes de renouvellement de licence et les documents joints, dont le
   certificat médical ;
 - vos notifications et les signalements de bug que vous avez envoyés depuis
-  l'application ;
+  l'application (leur copie sur GitHub, qui ne porte ni votre nom ni
+  l'identifiant de votre compte, est supprimée sur demande) ;
 - sur le téléphone depuis lequel vous supprimez le compte : votre adresse e-mail,
   votre profil, vos identifiants de connexion (y compris ceux gardés pour Face ID,
   Touch ID ou l'empreinte digitale), la copie hors ligne de votre licence, les

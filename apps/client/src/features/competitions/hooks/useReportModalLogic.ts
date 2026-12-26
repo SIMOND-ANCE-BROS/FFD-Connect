@@ -1,8 +1,6 @@
-import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 import { formatAppIdentityInline } from "../../../utils/appIdentity";
-import { compressPickedImage } from "../../../utils/compressImage";
 import { ReportService } from "../services/ReportService";
 
 export type ReportType = "BUG" | "FEATURE";
@@ -51,7 +49,6 @@ export const useReportModalLogic = ({
   const [module, setModule] = useState<string | null>(null);
   const [severity, setSeverity] = useState<ReportSeverity | null>(null);
   const [description, setDescription] = useState("");
-  const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -59,41 +56,8 @@ export const useReportModalLogic = ({
     if (visible) setType(initialType);
   }, [visible, initialType]);
 
-  const handlePickImage = async () => {
-    try {
-      const { status } =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-comparison
-      if (status !== "granted") {
-        Alert.alert(
-          "Permission requise",
-          "Accès à la galerie photo nécessaire.",
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: false,
-        quality: 0.8,
-        selectionLimit: 1,
-      });
-
-      if (!result.canceled && result.assets.length > 0) {
-        setImage(await compressPickedImage(result.assets[0]));
-      }
-    } catch {
-      Alert.alert("Erreur", "Impossible de sélectionner une image.");
-    }
-  };
-
-  const handleRemoveImage = () => {
-    setImage(null);
-  };
-
   const resetForm = () => {
     setDescription("");
-    setImage(null);
     setModule(null);
     setSeverity(null);
     setIsSuccess(false);
@@ -114,13 +78,6 @@ export const useReportModalLogic = ({
         severity: type === "BUG" ? (severity ?? undefined) : undefined,
         // Version + build, variante, SHA git et OTA : de quoi retrouver le code exact.
         appVersion: formatAppIdentityInline(),
-        image: image
-          ? {
-              uri: image.uri,
-              type: image.mimeType ?? "image/jpeg",
-              name: image.fileName ?? "image.jpg",
-            }
-          : undefined,
       });
       setIsSuccess(true);
     } catch {
@@ -145,7 +102,6 @@ export const useReportModalLogic = ({
       module,
       severity,
       description,
-      image,
       isSubmitting,
       isSuccess,
       canSubmit,
@@ -155,8 +111,6 @@ export const useReportModalLogic = ({
       setModule,
       setSeverity,
       setDescription,
-      handlePickImage,
-      handleRemoveImage,
       handleSubmit,
       handleClose,
     },

@@ -106,29 +106,4 @@ describe("ReportService", () => {
       "Network Error",
     );
   });
-
-  it("should include image data in FormData when provided", async () => {
-    const mockData = {
-      type: "BUG" as const,
-      title: "Test Bug with Image",
-      description: "Test Description",
-      image: { uri: "file://test.jpg", type: "image/jpeg", name: "test.jpg" },
-    };
-
-    (AuthService.getAuthConfig as jest.Mock).mockResolvedValue({
-      isLoggedIn: true,
-      username: "lea@example.org",
-      userId: "user-1",
-    });
-
-    (axios.post as jest.Mock).mockResolvedValue({ data: { success: true } });
-
-    await ReportService.sendReport(mockData);
-
-    expect(mockAppend).toHaveBeenCalledWith("image", {
-      uri: "file://test.jpg",
-      type: "image/jpeg",
-      name: "test.jpg",
-    });
-  });
 });

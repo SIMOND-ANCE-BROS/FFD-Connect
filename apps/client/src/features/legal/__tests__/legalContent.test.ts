@@ -36,7 +36,7 @@ describe("privacy policy in the app", () => {
       "accès officiel aux données de résultats de la FFD",
     );
     expect(section?.body).toContain("sinon par votre dossard");
-    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("25 décembre 2026");
+    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("26 décembre 2026");
   });
 
   it("says how a licence is proven and for how long the photo is kept (#987)", () => {
