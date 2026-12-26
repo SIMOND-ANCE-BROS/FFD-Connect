@@ -76,6 +76,7 @@ describe("useCompetitionDetailLogic", () => {
   const mockGetCompetitionDetailsForUser = jest.fn();
   const mockRegisterForEvent = jest.fn();
   const mockUnregisterFromEvent = jest.fn();
+  const mockGetResults = jest.fn();
   const mockGetUserRegistrations = jest.fn();
   const mockGetClubPendingRegistrations = jest.fn();
   const mockRegisterMember = jest.fn();
@@ -92,6 +93,7 @@ describe("useCompetitionDetailLogic", () => {
       getCompetitionDetailsForUser: mockGetCompetitionDetailsForUser,
       registerForEvent: mockRegisterForEvent,
       unregisterFromEvent: mockUnregisterFromEvent,
+      getResults: mockGetResults,
       getUserRegistrations: mockGetUserRegistrations,
       getClubPendingRegistrations: mockGetClubPendingRegistrations,
       registerMember: mockRegisterMember,
@@ -140,6 +142,50 @@ describe("useCompetitionDetailLogic", () => {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
   };
+
+  describe("Events with results (#1399)", () => {
+    const renderDated = async (date: string) => {
+      mockGetCompetitionDetailsForUser.mockResolvedValue({
+        id: mockCompetitionId,
+        status: "UPCOMING",
+        date,
+        events: [{ id: "evt-1" }, { id: "evt-2" }],
+      });
+      mockGetCompetitionDetails.mockImplementation(() =>
+        mockGetCompetitionDetailsForUser(),
+      );
+      const { result } = await renderHook(
+        () =>
+          useCompetitionDetailLogic(mockCompetitionId, mockNavigation as never),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => expect(result.current.state.loading).toBe(false));
+      return result;
+    };
+
+    it("keeps only the event ids of a past competition's results", async () => {
+      mockGetResults.mockResolvedValue([
+        { eventId: "evt-1", details: { participant: "A" } },
+        { eventId: "evt-1", details: { participant: "B" } },
+      ]);
+      const result = await renderDated("2020-10-10");
+      await waitFor(() =>
+        expect(result.current.state.eventIdsWithResults).toEqual(["evt-1"]),
+      );
+    });
+
+    it("stays unknown when the results cannot be read", async () => {
+      mockGetResults.mockRejectedValue(new Error("offline"));
+      const result = await renderDated("2020-10-10");
+      await waitFor(() => expect(mockGetResults).toHaveBeenCalled());
+      expect(result.current.state.eventIdsWithResults).toBeUndefined();
+    });
+
+    it("asks nothing for a competition still ahead", async () => {
+      await renderDated("2099-10-10");
+      expect(mockGetResults).not.toHaveBeenCalled();
+    });
+  });
 
   describe("Initialization", () => {
     it("should load competition details on mount", async () => {

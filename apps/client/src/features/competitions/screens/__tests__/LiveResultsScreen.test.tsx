@@ -16,6 +16,10 @@ import {
 } from "../LiveResultsScreen";
 
 jest.mock("../../hooks/useLiveResultsLogic");
+const mockIsFocused = jest.fn(() => true);
+jest.mock("@react-navigation/native", () => ({
+  useIsFocused: () => mockIsFocused(),
+}));
 jest.mock("../../../../utils/logger", () => ({
   createLogger: () => ({ error: jest.fn(), warn: jest.fn(), info: jest.fn() }),
 }));
@@ -158,13 +162,17 @@ describe("LiveResultsScreen", () => {
     const props = createMockScreenProps("LiveResults", {
       competitionId: "c1",
       eventId: "e1",
+      eventLabel: "Latines · Senior III",
     });
-    props.navigation.setParams = jest.fn();
     const { getByText } = await render(<LiveResultsScreen {...props} />);
 
+    // Even without any result, the screen says which event it is about.
+    expect(getByText("Latines · Senior III")).toBeTruthy();
+
     await fireEvent.press(getByText("Toutes les épreuves"));
-    expect(props.navigation.setParams).toHaveBeenCalledWith({
-      eventId: undefined,
+    // A screen of its own: it opens at the top and Back returns here (#1399).
+    expect(props.navigation.push).toHaveBeenCalledWith("LiveResults", {
+      competitionId: "c1",
     });
   });
 
@@ -221,6 +229,29 @@ describe("LiveResultsScreen", () => {
 
     await fireEvent.press(getByTestId("back-button"));
     expect(props.navigation.goBack).toHaveBeenCalled();
+  });
+
+  it("stops polling while another screen covers it", async () => {
+    mockUseLiveResultsLogic.mockReturnValue({
+      state: { sections: [], refreshing: false, eventLabel: "" },
+      actions: { loadResults: jest.fn() },
+    });
+    mockIsFocused.mockReturnValueOnce(false);
+
+    await render(
+      <LiveResultsScreen
+        {...createMockScreenProps("LiveResults", {
+          competitionId: "c1",
+          live: true,
+        })}
+      />,
+    );
+
+    expect(mockUseLiveResultsLogic).toHaveBeenNthCalledWith(1, {
+      competitionId: "c1",
+      eventId: undefined,
+      live: false,
+    });
   });
 
   it("passes competitionId to useLiveResultsLogic", async () => {

@@ -31,6 +31,8 @@ export type RootStackParamList = {
     competitionId: ID;
     /** Results of this event only; the whole competition without it. */
     eventId?: ID;
+    /** Names that event, even when it has no result. */
+    eventLabel?: string;
     /** Competition under way: results are refreshed on their own. */
     live?: boolean;
   };
