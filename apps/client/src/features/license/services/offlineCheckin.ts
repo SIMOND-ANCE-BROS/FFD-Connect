@@ -5,6 +5,7 @@ import type {
 } from "../../../hooks/useOfflineQueue";
 import { competitionsControllerFindOne } from "../../../api/generated";
 import api from "../../../services/api";
+import { CheckinListApi } from "../../../services/api/checkin-list-api";
 import { EntryQrApi } from "../../../services/api/entry-qr-api";
 import {
   enqueueMutation,
@@ -20,6 +21,12 @@ import {
   isSameSession,
   sessionConfig,
 } from "../../../utils/sessionGeneration";
+import {
+  loadCheckinList,
+  purgeExpiredCheckinList,
+  saveCheckinList,
+  type CheckinList,
+} from "../utils/checkinListStorage";
 import {
   loadCheckinPolicy,
   saveCheckinPolicy,
@@ -38,7 +45,8 @@ import { loadEntryQrKeys, saveEntryQrKeys } from "../utils/entryQrStorage";
  * public keys downloaded beforehand: signature + freshness. A valid scan is
  * shown at once (holder name, from the signed QR) and queued; on reconnect
  * the queue replays it with its scan time, and the server checks the
- * registration and fees then. A static QR (Wallet pass, older app) cannot be
+ * registration and fees then. Until then, the entrance list downloaded when
+ * the scanner opened online (#1365) says whether the licence is registered. A static QR (Wallet pass, older app) cannot be
  * verified offline; at a competition that makes the rotating QR mandatory
  * (#668, policy cached when the scanner opened online) it is refused outright,
  * with the server's wording.
@@ -57,12 +65,19 @@ export type OfflineCheckinStatus =
   /** No public key cached on this device yet. */
   | "NO_KEYS";
 
+/** What the entrance list says of a valid licence (#1365). */
+export type OfflineRegistration = "PAID" | "UNPAID" | "NOT_LISTED";
+
 export interface OfflineCheckinResult {
   status: OfflineCheckinStatus;
   holderName?: string;
   licenseNumber?: string;
   /** True when the check-in was queued for the next reconnect. */
   queued: boolean;
+  /** Absent without an entrance list on this device. */
+  registration?: OfflineRegistration;
+  /** When that list was made (ISO). */
+  listGeneratedAt?: string;
 }
 
 export const OFFLINE_CHECKIN_MESSAGES = {
@@ -70,6 +85,12 @@ export const OFFLINE_CHECKIN_MESSAGES = {
     "Licence authentique. Le check-in sera envoyé dès le retour du réseau : l'inscription et les droits seront vérifiés à ce moment-là.",
   VALID_NOT_QUEUED:
     "Licence authentique, mais aucune compétition identifiée : le check-in n'a pas pu être mis en attente.",
+  PAID_QUEUED:
+    "Inscription et droits en règle. Le check-in sera envoyé dès le retour du réseau.",
+  UNPAID:
+    "Inscrit(e), mais les droits n'étaient pas payés. Demandez le justificatif de paiement ou dirigez la personne vers l'accueil.",
+  NOT_LISTED:
+    "Licence authentique, mais aucune inscription confirmée dans la liste. Dirigez la personne vers l'accueil.",
   STALE:
     "QR périmé : le QR d'entrée change toutes les 30 secondes. Capture d'écran, ou heure du téléphone décalée : demandez à rouvrir l'E-Licence.",
   INVALID_SIGNATURE: "QR invalide : sa signature ne correspond pas.",
@@ -193,6 +214,36 @@ export async function refreshCheckinPolicy(
   return (await loadCheckinPolicy(competitionId))?.requireRotatingQr ?? null;
 }
 
+/**
+ * Downloads the competition's entrance list (#1365) when the network allows
+ * and keeps it on the device. Called when a scanner opens, next to the keys;
+ * `volunteerToken` for a volunteer, who has no account.
+ */
+export async function refreshCheckinList(
+  competitionId: string,
+  volunteerToken?: string,
+): Promise<void> {
+  await purgeExpiredCheckinList();
+  const sessionGeneration = currentSessionGeneration();
+  const list = await CheckinListApi.get(competitionId, volunteerToken);
+  // Identity changed meanwhile (#902): its data was already cleared.
+  if (list && isSameSession(sessionGeneration)) {
+    await saveCheckinList(competitionId, list);
+  }
+}
+
+/** Nobody listed (registrations kept elsewhere) says nothing of anyone. */
+function registrationIn(
+  list: CheckinList | null,
+  licenseId: string,
+): Pick<OfflineCheckinResult, "registration" | "listGeneratedAt"> {
+  if (!list || list.paid.length + list.unpaid.length === 0) return {};
+  let registration: OfflineRegistration = "NOT_LISTED";
+  if (list.paid.includes(licenseId)) registration = "PAID";
+  else if (list.unpaid.includes(licenseId)) registration = "UNPAID";
+  return { registration, listGeneratedAt: list.generatedAt };
+}
+
 interface OfflineCheckinRequest {
   qrData: string;
   /** "POST /path" replayed on reconnect; null ⇒ verify only, nothing queued. */
@@ -261,7 +312,9 @@ export async function checkInOffline({
     queued = result !== "collapsed";
     log.info(`Offline check-in ${result}`);
   }
+  const list = competitionId ? await loadCheckinList(competitionId, now) : null;
   return {
+    ...registrationIn(list, verdict.licenseId),
     status: "VALID",
     holderName: verdict.holderName,
     licenseNumber: verdict.licenseNumber,

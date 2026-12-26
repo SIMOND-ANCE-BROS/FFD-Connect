@@ -994,6 +994,12 @@ export const checkInLicenseSelect = {
   user: { select: userNameSelect },
 } as const;
 
+/** Entrance list kept by a scanner (#1365): paid or not, and the licence id. */
+export const checkInListRegistrationSelect = {
+  feePaid: true,
+  user: { select: { license: { select: idOnlySelect } } },
+} as const;
+
 /** Existence d'un numéro de licence retiré (clé primaire seule, #466). */
 export const retiredLicenseNumberSelect = {
   number: true,
@@ -1620,9 +1626,8 @@ export const clubNameRegistrationModeSelect = {
 } as const;
 
 /** A user's club reference: linked id, or the legacy free-text name. */
-export const userClubRefSelect = {
+export const userClubIdSelect = {
   clubId: true,
-  clubName: true,
 } as const;
 
 /** Back-office club page: one member row. */
@@ -2068,7 +2073,6 @@ export const clubDisciplineSelect = {
  */
 export const userCapabilitySourceSelect = {
   clubId: true,
-  clubName: true,
   disciplines: {
     select: {
       discipline: { select: { domain: { select: { capabilities: true } } } },
@@ -2224,3 +2228,14 @@ export const clubMembershipExportSelect = {
   createdAt: true,
   campaign: { select: { season: true, club: { select: { name: true } } } },
 } as const;
+
+/** A workshop of the federal calendar, as listed in the app (#1344). */
+export const workshopSelect = {
+  id: true,
+  title: true,
+  startsAt: true,
+  endsAt: true,
+  city: true,
+  organizer: true,
+  url: true,
+} satisfies Prisma.WorkshopSelect;

@@ -5,6 +5,7 @@ import {
   FEDERATION_ACTOR,
 } from "../services/competition-results-import.service";
 import { CompetitionSyncService } from "../services/competition-sync.service";
+import { WorkshopSyncService } from "../workshops/workshop-sync.service";
 import { FederationChangeService } from "./federation-change.service";
 import { FederationEntriesService } from "./federation-entries.service";
 import { FederationLinkClient } from "./federation-link.client";
@@ -15,12 +16,14 @@ describe("FederationChangeService", () => {
   const sync = { syncCompetition: jest.fn() };
   const entries = { refresh: jest.fn() };
   const results = { importCsv: jest.fn() };
+  const workshops = { sync: jest.fn(), isWorkshop: jest.fn() };
   const service = new FederationChangeService(
     prisma as unknown as PrismaService,
     link as unknown as FederationLinkClient,
     sync as unknown as CompetitionSyncService,
     entries as unknown as FederationEntriesService,
     results as unknown as CompetitionResultsImportService,
+    workshops as unknown as WorkshopSyncService,
   );
 
   beforeEach(() => {
@@ -40,6 +43,15 @@ describe("FederationChangeService", () => {
     await service.follow({ competition: "t", what: "calendrier" });
     expect(sync.syncCompetition).toHaveBeenCalledWith("/federal_actions/t");
     expect(entries.refresh).not.toHaveBeenCalled();
+  });
+
+  it("does not turn a workshop into a competition (#1344)", async () => {
+    prisma.competition.findUnique.mockResolvedValue(null);
+    workshops.isWorkshop.mockResolvedValue(true);
+    await service.follow({ competition: "s", what: "calendrier" });
+    expect(workshops.sync).toHaveBeenCalled();
+    expect(workshops.isWorkshop).toHaveBeenCalledWith("/federal_actions/s");
+    expect(sync.syncCompetition).not.toHaveBeenCalled();
   });
 
   it("reads a competition it did not have before its entries", async () => {

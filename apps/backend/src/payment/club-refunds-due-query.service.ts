@@ -8,7 +8,6 @@ import { hasRole } from "../auth/roles";
 import { createPaginatedResponse } from "../common/utils/pagination.util";
 import {
   organizedByClubWhere,
-  organizerActorOf,
   type OrganizerClubActor,
 } from "../competitions/competition-organizer";
 import { PrismaService } from "../prisma/prisma.service";
@@ -90,7 +89,7 @@ export class ClubRefundsDueQueryService {
     if (!hasRole(user, UserRole.CLUB)) {
       throw new ForbiddenException("Only a club account can list its refunds");
     }
-    return organizerActorOf(this.prisma, user);
+    return { clubId: user.clubId };
   }
 
   /**

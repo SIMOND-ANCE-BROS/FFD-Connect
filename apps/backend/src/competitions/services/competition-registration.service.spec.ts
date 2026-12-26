@@ -939,7 +939,7 @@ describe("CompetitionRegistrationService", () => {
       );
     });
 
-    it("matches by clubName when neither organizer nor member have clubId", async () => {
+    it("refuses two accounts without link that carry the same club name (#625)", async () => {
       mockPrismaService.registration.findUnique.mockResolvedValue({
         ...baseRegistration,
         user: { id: "u1", clubId: null, clubName: "Club Varois" },
@@ -949,14 +949,11 @@ describe("CompetitionRegistrationService", () => {
         clubId: null,
         clubName: "club varois",
       });
-      mockPrismaService.registration.update.mockResolvedValue({
-        id: "r1",
-        status: RegistrationStatus.CONFIRMED,
-      });
 
-      const result = await service.confirmRegistration("r1", "org-1");
-
-      expect(result.status).toBe(RegistrationStatus.CONFIRMED);
+      await expect(service.confirmRegistration("r1", "org-1")).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(mockPrismaService.registration.update).not.toHaveBeenCalled();
     });
   });
 

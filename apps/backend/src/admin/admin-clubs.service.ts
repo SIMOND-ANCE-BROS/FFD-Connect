@@ -235,6 +235,8 @@ export class AdminClubsService {
             name: newName,
           });
           await linkUsersNamedAfterClub(tx, newName);
+          // A homonym may now be alone with the old name (#625).
+          await linkUsersNamedAfterClub(tx, current.name);
         }
         await this.audit.record(tx, {
           actorId,
@@ -342,6 +344,8 @@ export class AdminClubsService {
         });
       }
       await tx.club.delete({ where: { id: clubId }, select: { id: true } });
+      // A homonym may now be alone with this name (#625).
+      await linkUsersNamedAfterClub(tx, club.name);
       await this.audit.record(tx, {
         actorId,
         action: "CLUB_DELETE",

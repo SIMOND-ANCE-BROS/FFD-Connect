@@ -11,7 +11,7 @@ import {
   httpGet,
   httpPost,
 } from "../../utils/httpInterceptor";
-import { appendPhoto } from "./appendPhoto";
+import { appendFile } from "./appendFile";
 
 /**
  * Error of a refused renewal-document upload (file type, size, request no
@@ -214,7 +214,7 @@ export const LicenseApi = {
 
     const formData = new FormData();
     formData.append("type", type);
-    await appendPhoto(formData, "document", fileUri, "document.jpg");
+    await appendFile(formData, "document", fileUri, "document.jpg");
 
     const response = await fetch(uploadUrl, {
       method: "POST",

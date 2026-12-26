@@ -56,8 +56,6 @@ describe("PaymentNotificationService", () => {
   it("writes an in-app notification for the organizer club's managers only", async () => {
     prisma.seatBooking.findUnique.mockResolvedValue(booking as never);
     prisma.club.findUnique.mockResolvedValue(club as never);
-    // Its name is unique: legacy accounts named after it are addressed.
-    prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
     prisma.user.findMany.mockResolvedValue([
       { id: "manager-1" },
       { id: "manager-2" },
@@ -65,17 +63,11 @@ describe("PaymentNotificationService", () => {
 
     await service.notifyPaymentReceived("booking-1");
 
-    // The club is the competition's linked organiser (#408), by id; the only
-    // name lookup is the uniqueness check of the club's own name (#625).
+    // The club is the competition's linked organiser (#408), by id.
     expect(prisma.club.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "club-1" } }),
     );
-    expect(prisma.club.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.club.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { name: { equals: "Club Danse Lyon", mode: "insensitive" } },
-      }),
-    );
+    expect(prisma.club.findMany).not.toHaveBeenCalled();
     // Only this club's active, enabled CLUB managers, bounded.
     expect(prisma.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -83,15 +75,7 @@ describe("PaymentNotificationService", () => {
           AND: [
             withActiveRole(UserRole.CLUB),
             { disabledAt: null },
-            {
-              OR: [
-                { clubId: "club-1" },
-                {
-                  clubId: null,
-                  clubName: { equals: "Club Danse Lyon", mode: "insensitive" },
-                },
-              ],
-            },
+            { clubId: "club-1" },
           ],
         },
         take: MAX_CLUB_MANAGERS_NOTIFIED,

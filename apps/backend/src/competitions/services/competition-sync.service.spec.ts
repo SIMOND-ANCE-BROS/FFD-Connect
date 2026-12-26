@@ -11,6 +11,8 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { DeepMockProxy, mockDeep } from "jest-mock-extended";
 import { of, throwError } from "rxjs";
 import { CompetitionSyncService } from "./competition-sync.service";
+import { FfdApiClient } from "./ffd-api.client";
+import { WorkshopSyncService } from "../workshops/workshop-sync.service";
 import { CompetitionCacheService } from "./competition-cache.service";
 import { CompetitionEventNotificationService } from "./competition-event-notification.service";
 import {
@@ -57,6 +59,8 @@ const makeListResponse = (items: FFDCompetitionItem[]) =>
 
 describe("CompetitionSyncService", () => {
   let service: CompetitionSyncService;
+  let ffdApi: FfdApiClient;
+  const workshops = { sync: jest.fn() };
   let prisma: DeepMockProxy<PrismaClient>;
   let httpService: jest.Mocked<Pick<HttpService, "get">>;
   let configService: jest.Mocked<Pick<ConfigService, "get">>;
@@ -119,6 +123,7 @@ describe("CompetitionSyncService", () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CompetitionSyncService,
+        FfdApiClient,
         { provide: PrismaService, useValue: prisma },
         { provide: HttpService, useValue: httpService },
         { provide: ConfigService, useValue: configService },
@@ -131,10 +136,12 @@ describe("CompetitionSyncService", () => {
           provide: CompetitionEventsDeductionService,
           useValue: eventsDeductionService,
         },
+        { provide: WorkshopSyncService, useValue: workshops },
       ],
     }).compile();
 
     service = module.get<CompetitionSyncService>(CompetitionSyncService);
+    ffdApi = module.get(FfdApiClient);
   });
 
   describe("syncFFDCompetitions", () => {
@@ -606,7 +613,7 @@ describe("CompetitionSyncService", () => {
     it("sends no Authorization header when no password is set", async () => {
       httpService.get.mockReturnValueOnce(of(pdf()));
 
-      await service.downloadFfdDocument("https://api.ffd.fr/uploads/c.pdf");
+      await ffdApi.downloadDocument("https://api.ffd.fr/uploads/c.pdf");
 
       expect(sentTo(0).headers).not.toHaveProperty("Authorization");
     });
@@ -625,7 +632,7 @@ describe("CompetitionSyncService", () => {
         )
         .mockReturnValueOnce(of(pdf()));
 
-      await service.downloadFfdDocument("https://api.ffd.fr/uploads/c.pdf");
+      await ffdApi.downloadDocument("https://api.ffd.fr/uploads/c.pdf");
 
       expect(sentTo(0).headers.Authorization).toBe(
         `Basic ${Buffer.from("ffd-connect:essai-local").toString("base64")}`,
@@ -664,7 +671,7 @@ describe("CompetitionSyncService", () => {
           of(axiosResponse({ status: 200, headers: {}, data: pdf })),
         );
 
-      const result = await service.downloadFfdDocument(
+      const result = await ffdApi.downloadDocument(
         "https://api.ffd.fr/uploads/c.pdf",
       );
 
@@ -690,7 +697,7 @@ describe("CompetitionSyncService", () => {
       );
 
       await expect(
-        service.downloadFfdDocument("https://api.ffd.fr/uploads/huge.pdf"),
+        ffdApi.downloadDocument("https://api.ffd.fr/uploads/huge.pdf"),
       ).rejects.toBeInstanceOf(FfdDocumentTooLargeError);
     });
 
@@ -700,7 +707,7 @@ describe("CompetitionSyncService", () => {
       );
 
       await expect(
-        service.downloadFfdDocument("https://api.ffd.fr/uploads/c.pdf"),
+        ffdApi.downloadDocument("https://api.ffd.fr/uploads/c.pdf"),
       ).rejects.toThrow("socket hang up");
     });
 
@@ -716,7 +723,7 @@ describe("CompetitionSyncService", () => {
       );
 
       await expect(
-        service.downloadFfdDocument("https://api.ffd.fr/uploads/missing.pdf"),
+        ffdApi.downloadDocument("https://api.ffd.fr/uploads/missing.pdf"),
       ).rejects.toMatchObject({
         message: expect.stringContaining("HTTP 404"),
         status: 404,

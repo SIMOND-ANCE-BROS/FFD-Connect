@@ -1,7 +1,7 @@
 import { Prisma, UserRole } from "@prisma/client";
 import { withActiveRole } from "../auth/roles";
 import { sameClubName } from "../utils/club-name-filter";
-import { idOnlySelect, userClubRefSelect } from "../utils/prisma-selects";
+import { idOnlySelect, userClubIdSelect } from "../utils/prisma-selects";
 
 /**
  * The organising club of a competition (#408, #625): `organizerClubId`, and
@@ -11,9 +11,10 @@ import { idOnlySelect, userClubRefSelect } from "../utils/prisma-selects";
  * a club creates it, by the FFD sync, and when a club takes the name of the
  * label (`linkCompetitionsNamedAfterClub`).
  *
- * The account side is always a club id too: a legacy account without `clubId`
- * counts only once resolved to the one active club its name designates
- * (`organizerActorOf`).
+ * The account side is `User.clubId`, and nothing else. `User.clubName` is a
+ * label: it is turned into a link once, when a licence or a club gives the
+ * account its club (`clubIdToLink`, `linkUsersNamedAfterClub`), and never read
+ * to grant a right, list a member or address a notification.
  */
 export interface CompetitionOrganizerRef {
   organizerClubId?: string | null;
@@ -21,7 +22,7 @@ export interface CompetitionOrganizerRef {
 
 /** A club account (or user) as seen by the organiser checks. */
 export interface OrganizerClubActor {
-  /** The account's club; null when it resolves to none: organises nothing. */
+  /** The account's club; null when it has none: organises nothing. */
   clubId: string | null;
 }
 
@@ -98,19 +99,18 @@ export async function linkUsersNamedAfterClub(
   });
 }
 
-/** Outcome of resolving a legacy club account (no `clubId`) by its name. */
-export type LegacyClubResolution = ClubNameMatch | { kind: "disabled" };
+/** Outcome of looking for the active club a name designates. */
+type ActiveClubMatch = ClubNameMatch | { kind: "disabled" };
 
 /**
- * The ONE ACTIVE club a legacy club account's name designates (case and
- * surrounding spaces ignored, #625 / #743). Never guessed: no club, several
- * clubs (homonyms) or a disabled club are reported as such, and the caller
- * refuses or grants nothing. Never creates a club.
+ * The ONE ACTIVE club a name designates (case and surrounding spaces
+ * ignored, #625 / #743). Never guessed: no club, several clubs (homonyms) or
+ * a disabled club are reported as such. Never creates a club.
  */
-export async function resolveActiveClubByName(
+async function resolveActiveClubByName(
   db: ClubReader,
   name: string | null | undefined,
-): Promise<LegacyClubResolution> {
+): Promise<ActiveClubMatch> {
   const match = await matchClubByName(db, name);
   if (match.kind !== "match") return match;
   const active = await db.club.findFirst({
@@ -121,19 +121,17 @@ export async function resolveActiveClubByName(
 }
 
 /**
- * The organiser-check actor of a user (#625). A linked account is its club.
- * A legacy account without `clubId` is resolved to the ONE ACTIVE club its
- * name designates (`resolveActiveClubByName`); a name designating no club,
- * several clubs (homonyms) or a disabled club leaves it without id — and an
- * actor without a club id organises nothing.
+ * The club to link to an account whose licence names one (#625): the link it
+ * already has, else the ONE ACTIVE club that name designates, else none.
+ * Write side only: every read goes by the stored link.
  */
-export async function organizerActorOf(
+export async function clubIdToLink(
   db: ClubReader,
-  user: { clubId: string | null; clubName: string | null },
-): Promise<OrganizerClubActor> {
-  if (user.clubId) return { clubId: user.clubId };
-  const resolved = await resolveActiveClubByName(db, user.clubName);
-  return { clubId: resolved.kind === "match" ? resolved.clubId : null };
+  account: { clubId: string | null; clubName: string | null },
+): Promise<string | null> {
+  if (account.clubId) return account.clubId;
+  const resolved = await resolveActiveClubByName(db, account.clubName);
+  return resolved.kind === "match" ? resolved.clubId : null;
 }
 
 /** The club whose members a club account lists, and the matching filter. */
@@ -144,50 +142,40 @@ export interface ClubMembersScope {
 }
 
 /**
- * The members a club account sees in its lists (#749). A linked account
- * lists the users linked to its club. A legacy account without `clubId` is
- * first resolved to the ONE ACTIVE club its name designates
- * (`organizerActorOf`); it then lists that club's linked users plus the
- * legacy users named after it — safe because the name designates this club
- * alone. An account that resolves to no club (no name, unknown name,
- * homonyms, disabled club) lists nobody: `null`. Never `User.clubName`
- * compared on its own — a homonym club's members would appear.
+ * The members a club account sees in its lists (#749): the users linked to
+ * its club. An account without club lists nobody: `null`.
  */
-export async function clubMembersScopeOf(
-  db: ClubReader,
-  account: { clubId: string | null; clubName: string | null },
-): Promise<ClubMembersScope | null> {
-  if (account.clubId) {
-    return { clubId: account.clubId, members: { clubId: account.clubId } };
-  }
-  const name = account.clubName?.trim();
-  if (!name) return null;
-  const { clubId } = await organizerActorOf(db, {
-    clubId: null,
-    clubName: name,
-  });
-  if (!clubId) return null;
-  return {
-    clubId,
-    members: {
-      OR: [{ clubId }, { clubId: null, clubName: sameClubName(name) }],
-    },
-  };
+export function clubMembersScopeOf(account: {
+  clubId?: string | null;
+}): ClubMembersScope | null {
+  if (!account.clubId) return null;
+  return { clubId: account.clubId, members: { clubId: account.clubId } };
 }
 
 /** Current licensees of the club a club account administers (#647, #646). */
 export async function clubLicenseesWhere(
-  db: ClubReader & Pick<Prisma.TransactionClient, "user">,
+  db: Pick<Prisma.TransactionClient, "user">,
   clubUserId: string,
 ): Promise<Prisma.UserWhereInput> {
   const account = await db.user.findUniqueOrThrow({
     where: { id: clubUserId },
-    select: userClubRefSelect,
+    select: userClubIdSelect,
   });
-  const scope = await clubMembersScopeOf(db, account);
-  // Same rule as the member lists (#749): no resolvable club, nobody.
+  const scope = clubMembersScopeOf(account);
+  // Same rule as the member lists (#749): no club, nobody.
   if (!scope) return { id: { in: [] } };
   return { AND: [withActiveRole(UserRole.LICENSEE), scope.members] };
+}
+
+/**
+ * Whether a club account and a member belong to the same club (#625): by id
+ * only, since two clubs may share a name. Without a club, nobody does.
+ */
+export function isSameClub(
+  account: OrganizerClubActor,
+  member: OrganizerClubActor,
+): boolean {
+  return !!account.clubId && account.clubId === member.clubId;
 }
 
 /**
@@ -210,25 +198,4 @@ export function organizedByClubWhere(
   actor: OrganizerClubActor,
 ): Prisma.CompetitionWhereInput | null {
   return actor.clubId ? { organizerClubId: actor.clubId } : null;
-}
-
-/**
- * Users addressed as `club`'s managers by a notification (#625): accounts
- * linked to it, plus legacy accounts without `clubId` named after it — only
- * while that name designates this club alone. With a homonym club (same name
- * up to case), legacy accounts are never addressed: they could belong to
- * either.
- */
-export async function clubManagersOfClubWhere(
-  db: ClubReader,
-  club: { id: string; name: string },
-): Promise<Prisma.UserWhereInput> {
-  const uniqueName = (await findClubIdByName(db, club.name)) === club.id;
-  if (!uniqueName) return { clubId: club.id };
-  return {
-    OR: [
-      { clubId: club.id },
-      { clubId: null, clubName: sameClubName(club.name.trim()) },
-    ],
-  };
 }

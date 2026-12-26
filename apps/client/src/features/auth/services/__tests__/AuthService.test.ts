@@ -1096,6 +1096,7 @@ describe("AuthService", () => {
         "remove:license_snapshot_v1",
         // The rotating entry QR batch goes with the snapshot (#24).
         "remove:entry_qr_batch_v1",
+        "remove:checkin_list_v1",
         "remove:impersonation_backup",
         "clearBackupTokens",
       ]);

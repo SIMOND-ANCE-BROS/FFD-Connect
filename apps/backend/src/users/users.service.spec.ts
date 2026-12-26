@@ -509,84 +509,17 @@ describe("UsersService", () => {
       expect(select).toHaveProperty("role", true);
     });
 
-    it("scopes a legacy account (no clubId) to the one active club its name designates (#749)", async () => {
-      prisma.user.findUnique.mockResolvedValue({
-        id: "org1",
-        role: UserRole.CLUB,
-        clubId: null,
-        clubName: " DanceClub ",
-      } as never);
-      prisma.club.findMany.mockResolvedValue([{ id: "club-7" }] as never);
-      prisma.club.findFirst.mockResolvedValue({ id: "club-7" } as never);
-      prisma.user.count.mockResolvedValue(0);
-      prisma.user.findMany.mockResolvedValue([] as never);
-
-      await service.findClubMembers("org1");
-
-      expect(prisma.club.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: "club-7", disabledAt: null },
-        }),
-      );
-      const expectedWhere = {
-        AND: [
-          {
-            OR: [
-              { clubId: "club-7" },
-              {
-                clubId: null,
-                clubName: { equals: "DanceClub", mode: "insensitive" },
-              },
-            ],
-          },
-          withActiveRole(UserRole.LICENSEE),
-        ],
-      };
-      expect(prisma.user.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expectedWhere }),
-      );
-      expect(prisma.user.count).toHaveBeenCalledWith({ where: expectedWhere });
-    });
-
-    it("lists nobody for a legacy account whose name designates homonym clubs (#749)", async () => {
+    it("refuses an account without link, even with a club name (#625)", async () => {
       prisma.user.findUnique.mockResolvedValue({
         id: "org1",
         role: UserRole.CLUB,
         clubId: null,
         clubName: "DanceClub",
       } as never);
-      // « DanceClub » and « danceclub »: the name designates two clubs.
-      prisma.club.findMany.mockResolvedValue([
-        { id: "club-7" },
-        { id: "club-8" },
-      ] as never);
 
-      const result = await service.findClubMembers("org1", {
-        skip: 0,
-        take: 10,
-      });
-
-      expect(result).toEqual({
-        data: [],
-        meta: { total: 0, skip: 0, take: 10, hasMore: false },
-      });
-      expect(prisma.user.findMany).not.toHaveBeenCalled();
-      expect(prisma.user.count).not.toHaveBeenCalled();
-    });
-
-    it("lists nobody for a legacy account whose club is disabled (#749)", async () => {
-      prisma.user.findUnique.mockResolvedValue({
-        id: "org1",
-        role: UserRole.CLUB,
-        clubId: null,
-        clubName: "DanceClub",
-      } as never);
-      prisma.club.findMany.mockResolvedValue([{ id: "club-7" }] as never);
-      prisma.club.findFirst.mockResolvedValue(null);
-
-      const result = await service.findClubMembers("org1");
-
-      expect(result.data).toEqual([]);
+      await expect(service.findClubMembers("org1")).rejects.toThrow(
+        "Organizer has no club assigned",
+      );
       expect(prisma.user.findMany).not.toHaveBeenCalled();
     });
 

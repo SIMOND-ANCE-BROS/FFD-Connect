@@ -78,7 +78,7 @@ export const TARGET = assertSafeTarget(
 
 /**
  * One distinct `X-Forwarded-For` per virtual user, so that each VU stands for
- * a different phone for the per-IP rate limiter (100 req/min, login 5/min).
+ * a different phone for the per-IP rate limiter (100 req/min, login 20/min).
  * Only effective when the backend runs with TRUST_PROXY_HOPS=1 and NO proxy in
  * front (local run): behind the Azure ingress the header is ignored by design
  * (#182, #383) and every VU shares the runner's real IP. Default: on locally,
@@ -128,8 +128,8 @@ export function scannerEmail(index) {
 }
 
 /**
- * Sessions opened in setup(). Without fake IPs the logins are spaced 13 s
- * apart (5/min per IP), so the default stays small: 10 logins ≈ 2 min.
+ * Sessions opened in setup(). Without fake IPs the logins are spaced
+ * 3.5 s apart (20/min per IP), so the default stays small: 10 logins ≈ 35 s.
  */
 export function defaultSessions(wanted) {
   const fallback = SPOOF_IPS ? wanted : Math.min(wanted, 10);
@@ -158,7 +158,13 @@ export function fakeIpForSetup(slot) {
 
 /** Headers common to every request of the current VU. */
 export function baseHeaders(extra) {
-  const headers = { Accept: "application/json", ...(extra || {}) };
+  // Phones ask for gzip, k6 does not by default: without it the competition
+  // list weighs six times more than what the app downloads.
+  const headers = {
+    Accept: "application/json",
+    "Accept-Encoding": "gzip",
+    ...(extra || {}),
+  };
   if (SPOOF_IPS && !headers["X-Forwarded-For"]) {
     let vu = 0;
     try {

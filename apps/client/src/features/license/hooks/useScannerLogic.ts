@@ -12,6 +12,7 @@ import { CheckinResponse, CheckinService } from "../services/CheckinService";
 import {
   checkInOffline,
   purgeExpiredCheckins,
+  refreshCheckinList,
   refreshCheckinPolicy,
   refreshEntryQrKeys,
   type OfflineCheckinResult,
@@ -60,9 +61,12 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
   }, []);
 
   // The competition's check-in policy (#668), cached so a static QR is
-  // refused offline too when the rotating QR is mandatory.
+  // refused offline too when the rotating QR is mandatory; and its entrance
+  // list (#1365).
   useEffect(() => {
-    if (competitionId) refreshCheckinPolicy(competitionId).catch(() => {});
+    if (!competitionId) return;
+    refreshCheckinPolicy(competitionId).catch(() => {});
+    refreshCheckinList(competitionId).catch(() => {});
   }, [competitionId]);
 
   // Initial Permission Request — une seule fois, et seulement si iOS accepte

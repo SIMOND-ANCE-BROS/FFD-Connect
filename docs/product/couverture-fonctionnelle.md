@@ -81,7 +81,7 @@
 
 **b) Système de notation (Skating)**
 
-- `apps/backend/src/competitions/skating/` : règles 1 à 11 (#650), vérifiées sur les exemples du texte officiel. `computeFinal()` **jamais appelé hors tests** : pas d'usage réel avant un double calcul sans écart avec l'outil de scrutation en place.
+- `apps/backend/src/competitions/skating/` : règles 1 à 11 (#650), vérifiées sur les exemples du texte officiel. `computeFinal()` **jamais appelé hors tests** : double calcul sans écart sur 106 finales publiées ([bilan](../exploitation/skating-double-calcul.md)). Pas d'usage réel avant une compétition pilote.
 
 **c) Push FCM**
 

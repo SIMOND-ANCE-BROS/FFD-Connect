@@ -24,7 +24,7 @@ import {
   clubMembersScopeOf,
   isOrganizedBy,
   organizedByClubWhere,
-  organizerActorOf,
+  type OrganizerClubActor,
 } from "../competition-organizer";
 import {
   enrichCompetitionsForUser,
@@ -235,14 +235,9 @@ export class CompetitionQueryService {
         },
       });
       result = enrichCompetitionsForUser(competitions, user);
-      if (
-        user &&
-        hasRole(user, UserRole.CLUB) &&
-        (user.clubId || (user.clubName && typeof user.clubName === "string"))
-      ) {
+      if (user && hasRole(user, UserRole.CLUB) && user.clubId) {
         result = await this.enrichCompetitionsForOrganizer(result, {
           clubId: user.clubId,
-          clubName: user.clubName ?? undefined,
         });
       }
     }
@@ -365,17 +360,11 @@ export class CompetitionQueryService {
     },
   >(
     competitions: T[],
-    club: { clubId?: string | null; clubName?: string },
+    club: OrganizerClubActor,
   ): Promise<
     (T & { isOrganizedByMyClub: boolean; clubMembersRegisteredCount: number })[]
   > {
-    const account = {
-      clubId: club.clubId ?? null,
-      clubName: club.clubName ?? null,
-    };
-    // Members of the account's club, by id (#749): a legacy account
-    // resolving to no single active club counts nobody, organises nothing.
-    const scope = await clubMembersScopeOf(this.prisma, account);
+    const scope = clubMembersScopeOf(club);
 
     if (!scope) {
       return competitions.map((comp) => ({
@@ -406,10 +395,9 @@ export class CompetitionQueryService {
     }, {});
 
     // Same rule as the edit rights (#408).
-    const actor = await organizerActorOf(this.prisma, account);
     return competitions.map((comp) => ({
       ...comp,
-      isOrganizedByMyClub: isOrganizedBy(comp, actor),
+      isOrganizedByMyClub: isOrganizedBy(comp, club),
       clubMembersRegisteredCount: countByCompetitionId[comp.id] ?? 0,
     }));
   }
@@ -417,8 +405,7 @@ export class CompetitionQueryService {
   /**
    * Filter of the registrations awaiting the club's validation: PENDING ones
    * of the members of the caller's club. `null` (nothing to see) for an
-   * account without an active CLUB role, or whose club cannot be resolved —
-   * a legacy account resolving to no single active club (homonyms…, #749).
+   * account without an active CLUB role or without a club (#749).
    * Shared by the list and its count (#948) so both always agree.
    */
   private async clubPendingRegistrationsWhere(
@@ -430,7 +417,7 @@ export class CompetitionQueryService {
     });
     if (!organizer || !hasRole(organizer, UserRole.CLUB)) return null;
 
-    const scope = await clubMembersScopeOf(this.prisma, organizer);
+    const scope = clubMembersScopeOf(organizer);
     if (!scope) return null;
     return { status: RegistrationStatus.PENDING, user: scope.members };
   }
@@ -491,8 +478,7 @@ export class CompetitionQueryService {
     });
     if (!user || !hasRole(user, UserRole.CLUB)) return [];
 
-    const actor = await organizerActorOf(this.prisma, user);
-    const where = organizedByClubWhere(actor);
+    const where = organizedByClubWhere(user);
     if (!where) return [];
 
     return this.prisma.competition.findMany({

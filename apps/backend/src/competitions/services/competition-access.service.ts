@@ -10,11 +10,7 @@ import {
   competitionOrganizerSelect,
   userRolesClubNameSelect,
 } from "../../utils/prisma-selects";
-import {
-  CompetitionOrganizerRef,
-  isOrganizedBy,
-  organizerActorOf,
-} from "../competition-organizer";
+import { isOrganizedBy } from "../competition-organizer";
 
 /** The authenticated caller, as set on `req.user` by the JWT strategy. */
 export interface CompetitionActor {
@@ -63,9 +59,9 @@ export class CompetitionAccessService {
   /**
    * Publishing or removing a competition's results (#690), which name third
    * parties: STAFF and ADMIN on any competition; a CLUB account only when it
-   * is LINKED to an active club (`clubId`, club not disabled) and that club is
-   * the one the competition is linked to (`organizerClubId`). Stricter than `assertCanManageCompetition`: never the
-   * legacy match of an unlinked account on a club name.
+   * is LINKED to an active club (`clubId`, club not disabled) and
+   * that club is the one the competition is linked to (`organizerClubId`).
+   * Stricter than `assertCanManageCompetition`, which accepts a disabled club.
    */
   async assertCanManageResults(
     competitionId: string,
@@ -81,14 +77,13 @@ export class CompetitionAccessService {
    * caller's club for an account holding the CLUB role — its name as label
    * and its id as link (#408) — so it finds the competition in its club list
    * and can edit it afterwards, and cannot create one on behalf of another
-   * club. A legacy account without `clubId` is linked to the one active club
-   * its name designates (#625).
+   * club.
    *
    * Multi-profile accounts (#441): a CLUB account that also holds STAFF or
    * ADMIN is still stamped with its club — the club editor is the only
    * creation path, and a competition left without organiser never showed in
    * the club's list. No organiser (`undefined`) only for STAFF/ADMIN without
-   * a resolvable club; a CLUB-only account without one is refused.
+   * a club; a CLUB-only account without one is refused.
    */
   async organizerForNewCompetition(
     actor: CompetitionActor,
@@ -103,12 +98,8 @@ export class CompetitionAccessService {
       select: userRolesClubNameSelect,
     });
     const clubName = (user?.club?.name ?? user?.clubName)?.trim();
-    // Same actor as the organiser checks (#625): a legacy account whose name
-    // designates no single active club could not manage what it creates.
     const organizerClubId =
-      user && clubName && hasRole(user, UserRole.CLUB)
-        ? (await organizerActorOf(this.prisma, user)).clubId
-        : null;
+      user && hasRole(user, UserRole.CLUB) ? user.clubId : null;
     if (!clubName || !organizerClubId) {
       if (staffOrAdmin) return undefined;
       throw new ForbiddenException(
@@ -125,21 +116,6 @@ export class CompetitionAccessService {
   private isStaffOrAdmin(actor: CompetitionActor): boolean {
     const subject = this.subjectOf(actor);
     return hasRole(subject, UserRole.STAFF) || hasRole(subject, UserRole.ADMIN);
-  }
-
-  /**
-   * Organiser check (#408, #625): ids only, a legacy account being resolved
-   * to its club first (`organizerActorOf`). Same rule as the club list and
-   * the `isOrganizedByMyClub` flag.
-   */
-  private async isOrganizer(
-    competition: CompetitionOrganizerRef,
-    user: { clubId: string | null; clubName: string | null },
-  ): Promise<boolean> {
-    return isOrganizedBy(
-      competition,
-      await organizerActorOf(this.prisma, user),
-    );
   }
 
   private async assertOrganizerOrStaff(
@@ -169,7 +145,7 @@ export class CompetitionAccessService {
       !user ||
       unlinked ||
       !hasRole(user, UserRole.CLUB) ||
-      !(await this.isOrganizer(competition, user))
+      !isOrganizedBy(competition, user)
     ) {
       throw new ForbiddenException(
         "Réservé aux organisateurs de la compétition",

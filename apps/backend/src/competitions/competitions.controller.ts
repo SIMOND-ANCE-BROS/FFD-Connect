@@ -38,6 +38,7 @@ import { OptionalJwtAuthGuard } from "../auth/optional-jwt-auth.guard";
 import { ApiCommonErrorResponses } from "../common/decorators/api-error-responses.decorator";
 import { ThrottlerUserGuard } from "../common/guards/throttler-user.guard";
 import { CompetitionAccessService } from "./services/competition-access.service";
+import { CompetitionCheckInListService } from "./services/competition-checkin-list.service";
 import { CompetitionManagementService } from "./services/competition-management.service";
 import { CompetitionProgramQueryService } from "./services/competition-program-query.service";
 import { CompetitionProgramService } from "./services/competition-program.service";
@@ -46,6 +47,10 @@ import { CompetitionRegistrationService } from "./services/competition-registrat
 import { CompetitionResultsService } from "./services/competition-results.service";
 import { CompetitionListQueryDto } from "./dto/competition-list-query.dto";
 import { CheckInDto, CheckInResponseDto } from "./dto/checkin.dto";
+import {
+  CheckInListDto,
+  VolunteerCheckInListDto,
+} from "./dto/checkin-list.dto";
 import { CompetitionResultDto } from "./dto/competition-result.dto";
 import {
   ApiActiveCompetitionResponse,
@@ -113,6 +118,7 @@ export class CompetitionsController {
     private readonly resultsImportService: CompetitionResultsImportService,
     private readonly topTurnierImportService: CompetitionTopTurnierImportService,
     private readonly topTurnierUrlImportService: CompetitionTopTurnierUrlImportService,
+    private readonly checkInListService: CompetitionCheckInListService,
   ) {}
 
   @StoreReviewReadable()
@@ -1023,6 +1029,50 @@ export class CompetitionsController {
       competitionId,
       body.qrData,
       body.scannedAt,
+    );
+  }
+
+  @Get(":id/checkin/list")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
+  @ApiBearerAuth("JWT-auth")
+  @ApiOperation({
+    summary: "Liste d'entrée pour un scanner sans réseau",
+    description:
+      "Identifiants des licences inscrites, payées ou non : ni nom, ni numéro, ni épreuve. Mêmes droits que le check-in. Disponible de la veille à la fin de la compétition.",
+  })
+  @ApiParam({ name: "id", description: "ID de la compétition" })
+  @ApiResponse({ status: 200, type: CheckInListDto })
+  @ApiResponse({
+    status: 404,
+    description: "Compétition inconnue, ou hors de ses jours",
+  })
+  async getCheckInList(
+    @Param("id") competitionId: string,
+    @Request() req: RequestWithUser,
+  ): Promise<CheckInListDto> {
+    await this.accessService.assertCanManageCheckIn(competitionId, req.user);
+    return this.checkInListService.get(competitionId);
+  }
+
+  // POST: the link token stays out of the URL, hence out of the logs.
+  @Post("checkin/volunteer/list")
+  @HttpCode(HttpStatus.OK)
+  @ThrottleByIp()
+  @ApiOperation({
+    summary: "Liste d'entrée pour un bénévole sans réseau",
+    description:
+      "Même liste que `GET /competitions/:id/checkin/list`, avec un jeton d'accès bénévole valide.",
+  })
+  @ApiBody({ type: VolunteerCheckInListDto })
+  @ApiResponse({ status: 200, type: CheckInListDto })
+  @ApiResponse({ status: 401, description: "Jeton invalide ou expiré" })
+  getCheckInListAsVolunteer(
+    @Body() body: VolunteerCheckInListDto,
+  ): Promise<CheckInListDto> {
+    return this.checkInListService.getForVolunteer(
+      body.competitionId,
+      body.token,
     );
   }
 

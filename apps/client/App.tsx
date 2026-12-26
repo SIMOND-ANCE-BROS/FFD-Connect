@@ -47,6 +47,7 @@ import {
   setupPushListeners,
 } from "./src/features/settings/services/pushRegistration";
 import { deleteExportFile } from "./src/features/settings/services/PrivacyService";
+import { purgeExpiredCheckinList } from "./src/features/license/utils/checkinListStorage";
 
 // Wrappe `fetch` au plus tôt : réveille le Container App si le backend est
 // down. Puis pré-réveil silencieux : le backend démarre pendant le
@@ -96,6 +97,8 @@ function App(): React.JSX.Element {
     void AuthService.migrateImpersonationBackup();
     // A GDPR export left behind by a killed share sheet (#912). Never throws.
     void deleteExportFile();
+    // Entrance list of a competition that is over (#1365). Never throws.
+    void purgeExpiredCheckinList();
     return () => {
       stopWatchingClubLogo();
       stopWatchingCapabilities();

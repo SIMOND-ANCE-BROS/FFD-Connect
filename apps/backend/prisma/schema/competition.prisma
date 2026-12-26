@@ -297,3 +297,20 @@ model SeatBooking {
   // refund owed are indexed (#675).
   @@index([refundOwedAt, id], map: "SeatBooking_refund_owed_idx", where: raw("(\"refundOwedAt\" IS NOT NULL)"))
 }
+
+/// Stage du calendrier fédéral (#1344, ADR-0028). Table à part, pas une compétition : ni
+/// épreuves, ni inscriptions, ni résultats. Écrite seulement par la synchronisation.
+model Workshop {
+  id        String    @id @default(uuid())
+  ffdId     String    @unique
+  title     String
+  startsAt  DateTime
+  endsAt    DateTime? // Absent : stage d'un seul jour
+  city      String?
+  organizer String?
+  url       String?   // Page de l'organisateur
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([startsAt])
+}
