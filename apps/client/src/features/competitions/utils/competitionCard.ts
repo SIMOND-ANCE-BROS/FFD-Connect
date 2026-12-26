@@ -135,3 +135,16 @@ export function getEffectiveCompetitionStatus(
   startOfToday.setHours(0, 0, 0, 0);
   return t < startOfToday.getTime() ? "PAST" : "UPCOMING";
 }
+
+/**
+ * Status shown on the competition page: the stored one may lag behind the
+ * date, so a past competition offers its results (#652). Cancelled stays so.
+ */
+export function getShownCompetitionStatus(competition: {
+  status: string;
+  date?: string | null;
+}): string {
+  return competition.status === "CANCELLED"
+    ? "CANCELLED"
+    : getEffectiveCompetitionStatus(competition.status, competition.date);
+}
