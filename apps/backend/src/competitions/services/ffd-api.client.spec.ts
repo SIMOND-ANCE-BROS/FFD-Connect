@@ -10,6 +10,13 @@ import {
 import { FfdApiClient } from "./ffd-api.client";
 
 /**
+ * The cap, plus what the two socket buffers can hold (recent Linux
+ * kernels let them grow to 36 MB together): far from the 500 MB announced or an
+ * endless body.
+ */
+const ABORTED_BELOW_BYTES = 5 * MAX_FFD_DOCUMENT_BYTES;
+
+/**
  * Real axios against a local HTTP server: proves the document size cap is
  * enforced WHILE streaming (the transfer is aborted), not by measuring a
  * fully downloaded buffer.
@@ -37,6 +44,24 @@ describe("FfdApiClient.downloadDocument (real HTTP)", () => {
     bytesSent = 0;
   });
 
+  /**
+   * Sends until the client hangs up, one chunk at a time as the socket drains:
+   * writing on a timer also counted what still waited in this process, without
+   * any bound on a busy machine.
+   */
+  const sendForever = (res: ServerResponse, chunk: Buffer) => {
+    const send = () => {
+      while (!res.destroyed) {
+        bytesSent += chunk.length;
+        if (!res.write(chunk)) {
+          res.once("drain", send);
+          return;
+        }
+      }
+    };
+    send();
+  };
+
   const makeService = () =>
     new FfdApiClient(new HttpService(axios.create()), {
       get: () => baseUrl,
@@ -47,20 +72,14 @@ describe("FfdApiClient.downloadDocument (real HTTP)", () => {
     handler = (res) => {
       res.writeHead(200, { "content-type": "application/pdf" });
       res.write("%PDF-");
-      const timer = setInterval(() => {
-        if (res.destroyed || res.writableEnded) return;
-        res.write(chunk);
-        bytesSent += chunk.length;
-      }, 0);
-      res.on("close", () => clearInterval(timer));
+      sendForever(res, chunk);
     };
 
     await expect(
       makeService().downloadDocument(`${baseUrl}/endless.pdf`),
     ).rejects.toBeInstanceOf(FfdDocumentTooLargeError);
 
-    // Stopped right after the cap (+ socket buffers), never "all of it".
-    expect(bytesSent).toBeLessThan(2 * MAX_FFD_DOCUMENT_BYTES);
+    expect(bytesSent).toBeLessThan(ABORTED_BELOW_BYTES);
   });
 
   it("aborts a transfer whose Content-Length lies about a huge body", async () => {
@@ -70,18 +89,13 @@ describe("FfdApiClient.downloadDocument (real HTTP)", () => {
         "content-type": "application/pdf",
         "content-length": String(MAX_FFD_DOCUMENT_BYTES * 50),
       });
-      const timer = setInterval(() => {
-        if (res.destroyed || res.writableEnded) return;
-        res.write(chunk);
-        bytesSent += chunk.length;
-      }, 0);
-      res.on("close", () => clearInterval(timer));
+      sendForever(res, chunk);
     };
 
     await expect(
       makeService().downloadDocument(`${baseUrl}/announced.pdf`),
     ).rejects.toBeInstanceOf(FfdDocumentTooLargeError);
-    expect(bytesSent).toBeLessThan(2 * MAX_FFD_DOCUMENT_BYTES);
+    expect(bytesSent).toBeLessThan(ABORTED_BELOW_BYTES);
   });
 
   it("returns a document under the cap", async () => {
