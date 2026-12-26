@@ -5,10 +5,14 @@
  * - LOAD_LICENSEE_COUNT licensees `load-licensee-0001@load.invalid`… with a
  *   valid licence `LOAD-0001`…;
  * - LOAD_SCANNER_COUNT STAFF accounts `load-scanner-0001@load.invalid`…;
+ * - the CLUB account `load-club@load.invalid`, whose club organises the
+ *   competition (device trials: club area, results import);
  * - the competition `load-comp` (today, LIVE) with one event, every licensee
  *   registered, CONFIRMED and paid, check-in RESET at every run (so each
  *   campaign measures the first-scan write again).
- * All accounts share LOAD_TEST_PASSWORD (env, never committed). `.invalid` is
+ * All accounts share LOAD_TEST_PASSWORD (env, never committed), or the password
+ * whose bcrypt hash is LOAD_TEST_PASSWORD_HASH: drawn on the device that will
+ * sign in, it never travels. `.invalid` is
  * a reserved TLD: no mail can ever reach anyone, and the staging boot purge
  * (purge-test-accounts, `@test.com` only) leaves these accounts alone, so a
  * replica started mid-campaign does not delete them.
@@ -35,6 +39,11 @@ const LOAD_CLUB_NAME = "Club Test de Charge";
 const LICENSE_PREFIX = "LOAD-";
 const BCRYPT_ROUNDS = 12; // same cost as AuthService: login is measured as is
 const MAX_ACCOUNTS = 5000;
+/**
+ * 12 rounds at least: the hash of a trial password may be public. No `$2y$`
+ * (htpasswd): the bcrypt package never matches it; `$2b$` is the same hash.
+ */
+const BCRYPT_HASH = /^\$2[ab]\$(1[2-9]|2\d|3[01])\$[./A-Za-z0-9]{53}$/;
 
 function intEnv(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -109,14 +118,27 @@ assertSafeDatabase(url);
 const pool = new Pool({ connectionString: url });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 
-async function seed(): Promise<void> {
+async function passwordHash(): Promise<string> {
+  const given = process.env.LOAD_TEST_PASSWORD_HASH;
+  if (given) {
+    if (!BCRYPT_HASH.test(given)) {
+      throw new Error(
+        "LOAD_TEST_PASSWORD_HASH must be a bcrypt hash (12+ rounds)",
+      );
+    }
+    return given;
+  }
   const password = process.env.LOAD_TEST_PASSWORD ?? "";
   if (password.length < 12) {
     throw new Error("LOAD_TEST_PASSWORD (12+ characters) is required");
   }
+  return bcrypt.hash(password, BCRYPT_ROUNDS);
+}
+
+async function seed(): Promise<void> {
+  const hash = await passwordHash();
   const licensees = intEnv("LOAD_LICENSEE_COUNT", 200);
   const scanners = intEnv("LOAD_SCANNER_COUNT", 10);
-  const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
   const club = await prisma.club.upsert({
     where: { name: LOAD_CLUB_NAME },
@@ -140,6 +162,13 @@ async function seed(): Promise<void> {
       lastName: `Scanner ${pad(i + 1)}`,
       role: UserRole.STAFF,
     })),
+    {
+      id: "load-club",
+      email: `load-club${LOAD_EMAIL_DOMAIN}`,
+      firstName: "Charge",
+      lastName: "Club",
+      role: UserRole.CLUB,
+    },
   ];
   await prisma.user.createMany({
     data: users.map((u) => ({
@@ -181,7 +210,12 @@ async function seed(): Promise<void> {
   tonight.setUTCHours(22, 0, 0, 0);
   await prisma.competition.upsert({
     where: { id: LOAD_COMPETITION_ID },
-    update: { date: today, endDate: tonight, status: "LIVE" },
+    update: {
+      date: today,
+      endDate: tonight,
+      status: "LIVE",
+      organizerClubId: club.id,
+    },
     create: {
       id: LOAD_COMPETITION_ID,
       title: "[CHARGE] Compétition de test de charge",
@@ -189,6 +223,8 @@ async function seed(): Promise<void> {
       endDate: tonight,
       location: "Gymnase fictif",
       city: "Nulle-Part",
+      organizer: LOAD_CLUB_NAME,
+      organizerClubId: club.id,
       status: "LIVE",
     },
   });

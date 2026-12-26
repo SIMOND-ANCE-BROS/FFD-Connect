@@ -10,7 +10,8 @@
 #
 # Usage: staging-load-data.sh <bundle.js> seed|purge
 # Env: CONTAINER_APP, MIGRATE_JOB, RESOURCE_GROUP, LOAD_PASSWORD,
-#      LOAD_LICENSEE_COUNT, LOAD_SCANNER_COUNT.
+#      LOAD_LICENSEE_COUNT, LOAD_SCANNER_COUNT, LOAD_PASSWORD_HASH (optional,
+#      replaces the password).
 # The repo is public: the job's own output is never printed.
 set -euo pipefail
 
@@ -26,7 +27,7 @@ job_id=$(az containerapp job show -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" --query
 body="$RUNNER_TEMP/load-data-$action.json"
 jq -n --arg image "$image" --rawfile code "$bundle" --arg action "$action" \
   --arg password "$LOAD_PASSWORD" --arg licensees "$LOAD_LICENSEE_COUNT" \
-  --arg scanners "$LOAD_SCANNER_COUNT" '{containers: [{
+  --arg scanners "$LOAD_SCANNER_COUNT" --arg hash "${LOAD_PASSWORD_HASH:-}" '{containers: [{
     name: "migrate",
     image: $image,
     command: ["node"],
@@ -35,6 +36,7 @@ jq -n --arg image "$image" --rawfile code "$bundle" --arg action "$action" \
       {name: "DATABASE_URL", secretRef: "db-url"},
       {name: "LOAD_SEED_ALLOW_REMOTE", value: "yes"},
       {name: "LOAD_TEST_PASSWORD", value: $password},
+      {name: "LOAD_TEST_PASSWORD_HASH", value: $hash},
       {name: "LOAD_LICENSEE_COUNT", value: $licensees},
       {name: "LOAD_SCANNER_COUNT", value: $scanners}
     ],
