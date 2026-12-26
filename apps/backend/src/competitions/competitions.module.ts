@@ -17,6 +17,7 @@ import { FederationLinkController } from "./federation-link/federation-link.cont
 import { LiveGateway } from "./live.gateway";
 import { CompetitionAccessService } from "./services/competition-access.service";
 import { CompetitionCacheService } from "./services/competition-cache.service";
+import { CompetitionCheckInListService } from "./services/competition-checkin-list.service";
 import { CompetitionManagementService } from "./services/competition-management.service";
 import { CompetitionProgramQueryService } from "./services/competition-program-query.service";
 import { CompetitionProgramService } from "./services/competition-program.service";
@@ -64,6 +65,7 @@ import { WorkshopsController } from "./workshops/workshops.controller";
   ],
   providers: [
     CompetitionAccessService,
+    CompetitionCheckInListService,
     CompetitionManagementService,
     CompetitionProgramQueryService,
     CompetitionProgramService,
