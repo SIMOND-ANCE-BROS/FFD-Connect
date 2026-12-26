@@ -620,9 +620,16 @@ describe("pollSyncCompletion", () => {
     expect(api.get).toHaveBeenCalledTimes(1);
   });
 
+  it("stops when the server knows no sync", async () => {
+    (api.get as jest.Mock).mockResolvedValue({ data: { status: "idle" } });
+
+    await expect(pollSyncCompletion("job1")).resolves.toBeUndefined();
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
   it("polls multiple times until completed", async () => {
     (api.get as jest.Mock)
-      .mockResolvedValueOnce({ data: { status: "pending" } })
+      .mockResolvedValueOnce({ data: { status: "waiting" } })
       .mockResolvedValueOnce({ data: { status: "active" } })
       .mockResolvedValueOnce({ data: { status: "completed" } });
 
