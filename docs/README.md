@@ -39,6 +39,7 @@ voir le [README racine](../README.md).
 - [Données personnelles dans les logs](exploitation/donnees-personnelles-logs.md) — IP tronquées, identifiants plutôt que noms (RGPD)
 - [Suppression des comptes inactifs](exploitation/purge-comptes-inactifs.md) — 3 ans sans connexion, avertissement 30 jours avant, essai à blanc (RGPD)
 - [Surveillance des tâches planifiées](exploitation/surveillance-taches-planifiees.md) — inventaire des `@Cron`, moniteur Sentry Crons, simulation d'une exécution manquée
+- [Arrêts de l'app par iOS](exploitation/arrets-systeme-ios.md) — diagnostics MetricKit dans Sentry : les trouver, les lire, que faire quand rien ne remonte
 - [Accessibilité de l'app](exploitation/accessibilite.md) — ce qui est vérifié, ce qui manque avant un audit RGAA
 - [Mesure d'usage de l'app](exploitation/mesure-usage.md) — ce qui est mesuré, tableau de bord du back-office, position RGPD
 - [Tests de charge k6](exploitation/tests-de-charge.md) — scénarios, données dédiées, limiteur de débit, lancement local / staging, coût
