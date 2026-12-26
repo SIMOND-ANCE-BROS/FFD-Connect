@@ -14,11 +14,11 @@ import type {
   WdsfPeriod,
 } from "../../../services/api/wdsf-events-api";
 import { joinA11yLabel } from "../../../utils/a11y";
+import { matchesSearch } from "../../../utils/searchText";
 import { useWdsfEvents } from "../hooks/useWdsf";
 import {
   competitionCountLabel,
   formatWdsfRange,
-  matchesSearch,
   placeLabel,
 } from "../utils/wdsf";
 import { WdsfStatusView } from "./WdsfStatusView";

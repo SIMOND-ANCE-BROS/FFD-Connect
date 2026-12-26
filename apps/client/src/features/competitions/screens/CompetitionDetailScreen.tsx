@@ -38,6 +38,7 @@ import { TimingList } from "../components/TimingList";
 import { useCompetitionDetailLogic } from "../hooks/useCompetitionDetailLogic";
 import { useCurrentPartner } from "../../career/hooks/useCurrentPartner";
 import { addCompetitionToCalendar } from "../utils/addToCalendar";
+import { getEffectiveCompetitionStatus } from "../utils/competitionCard";
 import { groupEvents } from "../utils/eventGroups";
 import { hasPlaceholderEvents } from "../utils/eventsSourceNotice";
 import { hasSeatsForSale } from "../utils/seatPlan";
@@ -189,13 +190,19 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
     );
   }
 
-  const showResults =
-    state.details.status === "PAST" || state.details.status === "LIVE";
+  // The stored status may lag behind the date: same rule as the list, so a
+  // past competition offers its results (#652). Cancelled stays cancelled.
+  const status =
+    state.details.status === "CANCELLED"
+      ? "CANCELLED"
+      : getEffectiveCompetitionStatus(state.details.status, state.details.date);
+  const showResults = status === "PAST" || status === "LIVE";
   const isOrganizer = state.userRole === "CLUB";
   // Licensee filter: only offered when some event is actually closed.
   const showEligibleFilter =
     !isOrganizer &&
     !state.isGuest &&
+    !showResults &&
     state.details.events.some((e) => !actions.isEligible(e).eligible);
   const visibleEvents =
     showEligibleFilter && eligibleOnly
@@ -203,14 +210,19 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
       : state.details.events;
   const eventGroups = groupEvents(visibleEvents);
   const detailsId = state.details.id;
-  const openResults = () =>
-    navigation.navigate("LiveResults", { competitionId: detailsId });
+  const live = status === "LIVE";
+  const openResults = (eventId?: string) =>
+    navigation.navigate("LiveResults", {
+      competitionId: detailsId,
+      ...(eventId && { eventId }),
+      ...(live && { live }),
+    });
   // Seat booking (#453): participants only (a club organises, a guest has no
   // account to pay with), while the competition is still ahead or running.
   const showSeatBooking =
     !isOrganizer &&
     !state.isGuest &&
-    (state.details.status === "UPCOMING" || state.details.status === "LIVE") &&
+    (status === "UPCOMING" || live) &&
     hasSeatsForSale(state.details.layout);
 
   return (
@@ -295,7 +307,7 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
           )}
 
           {/* Tabs */}
-          {state.details.status !== "PAST" && (
+          {status !== "PAST" && (
             <View style={styles.tabContainer}>
               <FluidSegmentedTab
                 options={[
@@ -342,7 +354,7 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                     <AppButton
                       title="Résultats"
                       variant="outline"
-                      onPress={openResults}
+                      onPress={() => openResults()}
                       accessibilityHint="Ouvre les résultats de la compétition"
                       testID="competition-detail-results"
                     />
@@ -407,7 +419,7 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                             isOrganizer={isOrganizer}
                             canSelfRegister={state.canSelfRegister}
                             showResults={showResults}
-                            onNavigateResults={openResults}
+                            onNavigateResults={() => openResults(event.id)}
                             onRegister={actions.handleRegister}
                             onUnregister={actions.handleUnregister}
                             onSignInToRegister={

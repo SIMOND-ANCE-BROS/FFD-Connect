@@ -536,6 +536,16 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   };
 
   const getEmptyMessage = () => {
+    // A search only covers the open tab: point to the others (#652).
+    if (searchQuery.trim()) {
+      return {
+        title: "Aucun résultat",
+        subtitle:
+          statusFilter === "PAST"
+            ? "Aucune compétition passée ne correspond à cette recherche."
+            : "Aucune compétition ne correspond ici. Essayez aussi l'onglet « Passées ».",
+      };
+    }
     // Club « Les nôtres » = compétitions organisées par le club, PAS des
     // inscriptions personnelles → message dédié (l'ancien parlait d'inscription).
     if (scope === "FOR_ME" && role === "CLUB") {

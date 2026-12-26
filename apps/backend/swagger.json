@@ -45528,9 +45528,49 @@
           "ageGroup": {
             "type": "string",
             "example": "Adultes"
+          },
+          "ageGroups": {
+            "description": "Classes d'âge réunies d'un open, vide sinon",
+            "example": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "description": "Niveau d'une classificatrice",
+            "example": "Avancé"
+          },
+          "eventType": {
+            "type": "string",
+            "enum": ["SOLO", "COUPLE"],
+            "example": "COUPLE"
+          },
+          "eventKind": {
+            "type": "string",
+            "enum": [
+              "CLASSIFICATRICE",
+              "OPEN",
+              "MAJEURE",
+              "SOLO_TEAM",
+              "SHOW_DANSE",
+              null
+            ],
+            "nullable": true,
+            "example": "CLASSIFICATRICE"
           }
         },
-        "required": ["id", "category", "ageGroup"]
+        "required": [
+          "id",
+          "category",
+          "ageGroup",
+          "ageGroups",
+          "level",
+          "eventType",
+          "eventKind"
+        ]
       },
       "CompetitionResultDto": {
         "type": "object",

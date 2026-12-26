@@ -5,9 +5,10 @@ import { RedisService } from "../../redis/redis.service";
  * Version of the cached `GET /competitions/:id/results` payload. Bumped when
  * its shape changes so a new image never serves an entry an older image
  * wrote: v2 (#413) dropped `userId` and `createdAt` from each row (the v1
- * entries still held them, for up to the 1 h TTL).
+ * entries still held them, for up to the 1 h TTL); v3 (#652) tells the
+ * events apart (level, kind, type, age groups).
  */
-const RESULTS_CACHE_VERSION = "v2";
+const RESULTS_CACHE_VERSION = "v3";
 
 /** Redis key of the public results of a competition. */
 export function resultsCacheKey(competitionId: string): string {

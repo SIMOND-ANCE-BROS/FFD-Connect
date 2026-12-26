@@ -25,7 +25,7 @@ import {
 import { useCompetitionRepository } from "../context/CompetitionContext";
 import { pollSyncCompletion } from "../hooks/useCompetitionsLogic";
 import { formatParisRange } from "../utils/competitionCard";
-import { matchesSearch } from "../utils/wdsf";
+import { matchesSearch } from "../../../utils/searchText";
 
 interface Props {
   search: string;

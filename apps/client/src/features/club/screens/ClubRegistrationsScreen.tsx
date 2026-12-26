@@ -30,6 +30,7 @@ import {
 import { formatDiscipline } from "@ffd-connect/shared";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { announce } from "../../../utils/announce";
+import { matchesSearch } from "../../../utils/searchText";
 
 interface RegistrationRequest {
   id: string;
@@ -91,12 +92,8 @@ export const ClubRegistrationsScreen = () => {
   const [headerH, setHeaderH] = useState(insets.top + 120);
 
   const filteredRequests = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return requests;
-    return requests.filter(
-      (r) =>
-        r.dancerName.toLowerCase().includes(q) ||
-        r.competitionName.toLowerCase().includes(q),
+    return requests.filter((r) =>
+      matchesSearch(searchQuery, r.dancerName, r.competitionName),
     );
   }, [requests, searchQuery]);
 

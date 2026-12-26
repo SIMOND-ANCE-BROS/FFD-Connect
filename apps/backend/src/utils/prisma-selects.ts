@@ -561,6 +561,10 @@ export const competitionPublicResultsSelect = {
       id: true,
       category: true,
       ageGroup: true,
+      ageGroups: true,
+      level: true,
+      eventType: true,
+      eventKind: true,
       results: {
         select: publicResultSelect,
         orderBy: { ranking: "asc" },

@@ -132,6 +132,10 @@ export class CompetitionResultsService {
             id: event.id,
             category: event.category,
             ageGroup: event.ageGroup,
+            ageGroups: event.ageGroups,
+            level: event.level,
+            eventType: event.eventType,
+            eventKind: event.eventKind,
           },
         })),
     );
