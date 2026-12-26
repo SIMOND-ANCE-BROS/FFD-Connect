@@ -1,16 +1,10 @@
 import { useFocusEffect } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useState } from "react";
-import { Alert, Platform } from "react-native";
+import { Alert } from "react-native";
 import rnBiometrics, { BiometryTypes } from "../../../utils/biometrics-adapter";
-import * as Device from "expo-device";
 import * as ImagePicker from "expo-image-picker";
-import { STATIC_BASE_URL } from "../../../config";
 import { ThemePreference, useTheme } from "../../../context/ThemeContext";
-import { useBackendHealth } from "../../../hooks/useBackendHealth";
-import { RootStackParamList } from "../../../navigation/types";
 import { useAuthStore } from "../../../stores/auth.store";
-import { getAppIdentity } from "../../../utils/appIdentity";
 import { createLogger } from "../../../utils/logger";
 import { useAuthRepository } from "../../auth/context/AuthContext";
 import {
@@ -48,16 +42,19 @@ const REGISTRATION_POLICY_BY_MODE: Record<
   MEMBERS_AUTO_CONFIRM: "MEMBER_AUTO",
 };
 
-interface UseSettingsLogicProps {
-  navigation: NativeStackNavigationProp<RootStackParamList, "Settings">;
+interface UseSettingsLogicOptions {
+  /**
+   * Reads /users/me on focus (roles, license expiry). Off for the sub-pages:
+   * the settings home, mounted underneath, has just done it.
+   */
+  syncProfile?: boolean;
 }
 
 export const useSettingsLogic = ({
-  navigation: _navigation,
-}: UseSettingsLogicProps) => {
+  syncProfile = true,
+}: UseSettingsLogicOptions = {}) => {
   const auth = useAuthRepository();
   const refreshAuth = useAuthStore((s) => s.refreshAuth);
-  const backendHealth = useBackendHealth();
   const {
     theme: currentTheme,
     preference,
@@ -106,7 +103,6 @@ export const useSettingsLogic = ({
   const [usageEnabled, setUsageEnabled] = useState<boolean | null>(null);
 
   // UI State
-  const [reportModalVisible, setReportModalVisible] = useState(false);
   const [changePasswordModalVisible, setChangePasswordModalVisible] =
     useState(false);
 
@@ -150,6 +146,8 @@ export const useSettingsLogic = ({
         setPaymentProviderStatus(null);
       }
 
+      if (!syncProfile) return;
+
       // Check license expiry
       try {
         const profile = await auth.getProfile();
@@ -178,7 +176,7 @@ export const useSettingsLogic = ({
     } catch (error) {
       logger.error("[Settings] Error loading settings:", error);
     }
-  }, [auth, refreshAuth]);
+  }, [auth, refreshAuth, syncProfile]);
 
   const checkBiometryAvailability = useCallback(async () => {
     const { available, biometryType: bioType } =
@@ -298,48 +296,6 @@ export const useSettingsLogic = ({
     }
   };
 
-  const handleShowTechInfo = async () => {
-    let isOnline = false;
-    try {
-      isOnline = await backendHealth.checkHealth();
-    } catch {
-      isOnline = false;
-    }
-    const statusText = isOnline ? "En ligne 🟢" : "Hors ligne 🔴";
-
-    // Mêmes identifiants que TestFlight / Play, les tags GitHub et EAS : voir
-    // utils/appIdentity. Lus au runtime (canal + bundle OTA réellement en
-    // cours), pas sur les variables build-time qui divergent sous OTA.
-    const id = getAppIdentity();
-
-    const osVersion = Device.osVersion ?? "?";
-    const deviceName = Device.modelName ?? "Appareil inconnu";
-    const osLabel =
-      Platform.OS === "ios"
-        ? "iOS"
-        : Platform.OS === "android"
-          ? "Android"
-          : Platform.OS;
-    const host = STATIC_BASE_URL
-      ? STATIC_BASE_URL.replace(/^https?:\/\//, "")
-      : "(non configuré)";
-
-    const lines = [
-      `FFD Connect ${id.running}`,
-      ...(id.running === id.version ? [] : [`App installée : ${id.version}`]),
-      `Environnement : ${id.environment}`,
-      `Code : ${id.code}`,
-      `Mise à jour : ${id.update}`,
-      `Compatibilité OTA : ${id.otaCompatibility}`,
-      `Système : ${osLabel} ${osVersion}`,
-      `Appareil : ${deviceName}`,
-      `Backend : ${statusText}`,
-      `Serveur : ${host}`,
-    ];
-
-    Alert.alert("Informations techniques", lines.join("\n"), [{ text: "OK" }]);
-  };
-
   const handleSetTheme = async (pref: ThemePreference) => {
     await setPreference(pref);
   };
@@ -424,7 +380,6 @@ export const useSettingsLogic = ({
       helloAssoStatus,
       helloAssoModalVisible,
       paymentProviderStatus,
-      reportModalVisible,
       changePasswordModalVisible,
       BiometryTypes,
       licenseExpiryDays,
@@ -432,7 +387,6 @@ export const useSettingsLogic = ({
       usageEnabled,
     },
     actions: {
-      setReportModalVisible,
       setChangePasswordModalVisible,
       setHelloAssoModalVisible,
       loadSettings,
@@ -441,7 +395,6 @@ export const useSettingsLogic = ({
       handleAccountDeleted,
       handleGuestSignIn,
       handleSelectPhoto,
-      handleShowTechInfo,
       handleSetTheme,
       handleToggleAnimations,
       handleSetLibraryFilter,

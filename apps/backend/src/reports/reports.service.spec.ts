@@ -94,6 +94,27 @@ describe("ReportsService", () => {
       );
     });
 
+    it("stores the severity and app version with the message (#1391)", async () => {
+      mockPrisma.bugReport.create.mockResolvedValue({ id: "r1" });
+
+      await service.create({
+        type: "BUG",
+        title: "Écran noir",
+        description: "Écran noir au lancement",
+        module: "Musique",
+        severity: "HIGH",
+        appVersion: "0.3.2 (90)",
+      });
+      await flushPromises();
+
+      expect(mockPrisma.bugReport.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          message:
+            "[BUG][Musique][HIGH] Écran noir\n\nÉcran noir au lancement\n\nApp: 0.3.2 (90)",
+        }),
+      });
+    });
+
     it("should handle image upload if file is provided", async () => {
       const mockFile: Partial<UploadedFile> = {
         originalname: "test.png",

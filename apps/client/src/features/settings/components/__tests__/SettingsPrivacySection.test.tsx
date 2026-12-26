@@ -27,7 +27,6 @@ const renderSection = async (o: Partial<Props> = {}) =>
       exporting={false}
       onExportData={jest.fn()}
       onDeleteAccount={jest.fn()}
-      onOpenLegal={jest.fn()}
       usageEnabled
       onToggleUsage={jest.fn()}
       {...o}

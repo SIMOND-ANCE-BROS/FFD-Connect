@@ -2,6 +2,7 @@ import type { ID } from "@ffd-connect/shared";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { ClubMember } from "../features/club/services/ClubService";
 import { Competition } from "../features/competitions/context/CompetitionContext";
+import type { SettingsPageId } from "../features/settings/utils/settingsPages";
 
 export type RootStackParamList = {
   Login: undefined;
@@ -23,6 +24,7 @@ export type RootStackParamList = {
   ParentalConsent: undefined;
   Library: undefined;
   Settings: undefined;
+  SettingsPage: { page: SettingsPageId } | undefined;
   Competitions: undefined; // Tab
   CompetitionDetail: { competitionId: ID };
   LiveResults: { competitionId: ID };

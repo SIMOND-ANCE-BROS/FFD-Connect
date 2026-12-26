@@ -20,7 +20,7 @@ Pour changer d’espace lorsque vous disposez de plusieurs rôles, consultez [Es
 - **Licence et Wallet** : ne remplacez pas votre justificatif habituel par la carte de la bêta. Sur iOS, le bouton Wallet est conditionnel et son absence n’indique pas nécessairement une panne.
 - **Inscriptions** : ouvrir une fiche ou un formulaire ne confirme pas votre participation. Vérifiez le statut de la demande.
 - **Contenus absents** : un programme, un résultat ou un morceau peut ne pas encore être disponible. Ce n’est pas forcément un problème de votre téléphone.
-- **Version de test** : des bugs peuvent survenir. Dans l’app, utilisez **Réglages → Faire un retour** pour les signaler.
+- **Version de test** : des bugs peuvent survenir. Dans l’app, utilisez **Réglages → Signaler un problème** pour les signaler.
 
 ## Ce qui relève encore du projet
 

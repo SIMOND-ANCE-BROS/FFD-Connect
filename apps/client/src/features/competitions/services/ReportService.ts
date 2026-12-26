@@ -1,4 +1,5 @@
 import axios from "axios";
+import * as Device from "expo-device";
 import { Platform } from "react-native";
 import { BACKEND_URL } from "../../../config";
 import { createLogger } from "../../../utils/logger";
@@ -19,13 +20,19 @@ export const ReportService = {
     image?: { uri: string; type: string; name: string };
   }) => {
     try {
-      const deviceInfo = `${Platform.OS} ${Platform.Version}`;
+      const deviceInfo = [
+        `${Platform.OS} ${Platform.Version}`,
+        Device.modelName,
+      ]
+        .filter(Boolean)
+        .join(" · ");
 
-      // Get User Context
+      // The account id, never the e-mail: the GDPR export and the account
+      // deletion look the reports up by id (#1391).
       const authConfig = await AuthService.getAuthConfig();
       const userId =
-        authConfig.isLoggedIn && authConfig.username
-          ? authConfig.username
+        authConfig.isLoggedIn && authConfig.userId
+          ? authConfig.userId
           : "Anonymous";
 
       const formData = new FormData();

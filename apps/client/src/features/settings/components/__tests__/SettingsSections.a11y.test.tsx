@@ -5,7 +5,8 @@ import { SettingsClubSection } from "../SettingsClubSection";
 import { SettingsPrivacySection } from "../SettingsPrivacySection";
 import { SettingsProfileSection } from "../SettingsProfileSection";
 import { SettingsSecuritySection } from "../SettingsSecuritySection";
-import { SettingsTechnicalSection } from "../SettingsTechnicalSection";
+import { SettingsGroup, SettingsRow } from "../SettingsRow";
+import { Info } from "lucide-react-native";
 
 // The sections now render AppText, which reads the theme context.
 jest.mock("../../../../context/ThemeContext", () => ({
@@ -27,39 +28,26 @@ const theme = {
 } as never;
 
 describe("Settings sections accessibility", () => {
-  it("exposes the section titles as headings", async () => {
+  it("exposes a group title as a heading and reads a row as one button", async () => {
+    const onPress = jest.fn();
     const { getByRole } = await render(
-      <>
-        <SettingsSecuritySection
+      <SettingsGroup theme={theme} title="Aide">
+        <SettingsRow
           theme={theme}
-          biometryType="FaceID"
-          biometricsEnabled
-          toggleBiometrics={jest.fn()}
-          isFaceId
-          onChangePassword={jest.fn()}
+          icon={Info}
+          label="À propos de l'app"
+          detail="Version 0.3.2"
+          onPress={onPress}
+          accessibilityHint="Affiche la version"
+          testID="row"
         />
-        <SettingsPrivacySection
-          theme={theme}
-          isGuest={false}
-          exporting={false}
-          onExportData={jest.fn()}
-          onDeleteAccount={jest.fn()}
-          onOpenLegal={jest.fn()}
-          usageEnabled={null}
-          onToggleUsage={jest.fn()}
-        />
-        <SettingsTechnicalSection
-          theme={theme}
-          handleShowTechInfo={jest.fn().mockResolvedValue(undefined)}
-          onOpenReportModal={jest.fn()}
-        />
-      </>,
+      </SettingsGroup>,
     );
-    expect(getByRole("header", { name: "Sécurité" })).toBeTruthy();
-    expect(
-      getByRole("header", { name: "Confidentialité et données" }),
-    ).toBeTruthy();
-    expect(getByRole("header", { name: "Technique" })).toBeTruthy();
+    expect(getByRole("header", { name: "Aide" })).toBeTruthy();
+    await fireEvent.press(
+      getByRole("button", { name: "À propos de l'app, Version 0.3.2" }),
+    );
+    expect(onPress).toHaveBeenCalled();
   });
 
   it("names the security controls and keeps their testIDs", async () => {
@@ -96,7 +84,6 @@ describe("Settings sections accessibility", () => {
         exporting
         onExportData={jest.fn()}
         onDeleteAccount={jest.fn()}
-        onOpenLegal={jest.fn()}
         usageEnabled={null}
         onToggleUsage={jest.fn()}
         deleteAccountRef={deleteAccountRef}

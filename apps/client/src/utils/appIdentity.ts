@@ -12,7 +12,7 @@ import {
 /**
  * Ce qui tourne réellement sur l'appareil, avec les mêmes identifiants que
  * TestFlight / Play (version + build), les tags et releases GitHub (SHA git) et
- * EAS (canal, id d'OTA). Source unique de Réglages → Informations techniques et
+ * EAS (canal, id d'OTA). Source unique de Réglages → À propos de l'app et
  * des retours envoyés depuis l'app.
  */
 export interface AppIdentity {

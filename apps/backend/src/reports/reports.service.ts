@@ -55,7 +55,7 @@ export class ReportsService {
     const report = await this.prisma.bugReport.create({
       data: {
         userId: data.userId,
-        message: `[${data.type}][${data.module ?? "General"}] ${data.title}\n\n${data.description}\n\nSteps:\n${data.steps ?? "N/A"}`,
+        message: this.formatMessage(data),
         stackTrace: data.stackTrace,
         deviceInfo: data.deviceInfo,
       },
@@ -70,6 +70,22 @@ export class ReportsService {
     );
 
     return report;
+  }
+
+  /** Everything needed to read a report from its database row alone. */
+  private formatMessage(data: CreateReportDto): string {
+    const tags = [data.type, data.module ?? "General", data.severity]
+      .filter(Boolean)
+      .map((tag) => `[${tag}]`)
+      .join("");
+    return [
+      `${tags} ${data.title}`,
+      data.description,
+      data.steps ? `Steps:\n${data.steps}` : null,
+      data.appVersion ? `App: ${data.appVersion}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
   }
 
   /**

@@ -256,7 +256,7 @@ export const SettingsClubSection: React.FC<SettingsClubSectionProps> = ({
           accessibilityLabel={`Connecteur de paiement : ${connectorName}, ${connector.configured ? "configuré" : "non configuré"}`}
           accessibilityHint={`Ouvre la saisie des identifiants ${connectorName} du club`}
         >
-          <View style={styles.rowLeft}>
+          <View style={[styles.rowLeft, styles.rowLeftFlexible]}>
             <View style={[styles.iconBox, styles.helloAssoIconBox]}>
               <CreditCard size={20} color="#00B894" />
             </View>

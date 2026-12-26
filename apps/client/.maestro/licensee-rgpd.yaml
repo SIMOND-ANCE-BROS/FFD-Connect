@@ -13,7 +13,14 @@ tags:
     commands:
       - runFlow: ensure-licensee.yaml
 - tapOn: { id: "tab-settings" }
-# Export + delete-account buttons sit low in the settings list — scroll to each.
+- scrollUntilVisible:
+    {
+      element: { id: "settings-open-privacy" },
+      direction: DOWN,
+      timeout: 20000,
+    }
+- tapOn: { id: "settings-open-privacy" }
+# Export + delete-account rows, on the « Confidentialité et données » page.
 - scrollUntilVisible:
     {
       element: { id: "settings-export-data-button" },

@@ -61,6 +61,7 @@ import { RegulationsScreen } from "../features/regulations/screens/RegulationsSc
 import { TopBannersLayout } from "../components/TopBannersLayout";
 import { CguAcceptanceModal } from "../features/legal/CguAcceptanceModal";
 import { PrivacyPolicyNotice } from "../features/legal/PrivacyPolicyNotice";
+import { SettingsPageScreen } from "../features/settings/screens/SettingsPageScreen";
 import { LegalScreen } from "../features/legal/LegalScreen";
 
 // --- Profile screen ---
@@ -330,6 +331,10 @@ export const AppNavigator = () => {
               />
 
               {/* Other */}
+              <Stack.Screen
+                name="SettingsPage"
+                component={SettingsPageScreen}
+              />
               <Stack.Screen
                 name="Notifications"
                 component={NotificationsScreen}

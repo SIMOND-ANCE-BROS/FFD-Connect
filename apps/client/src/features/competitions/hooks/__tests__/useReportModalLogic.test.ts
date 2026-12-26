@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Alert } from "react-native";
 import { ReportService } from "../../services/ReportService";
-import { useReportModalLogic } from "../useReportModalLogic";
+import { reportTitle, useReportModalLogic } from "../useReportModalLogic";
 
 jest.mock("../../services/ReportService", () => ({
   ReportService: {
@@ -26,11 +26,17 @@ describe("useReportModalLogic", () => {
 
   it("initializes with default state", async () => {
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     expect(result.current.state.type).toBe("BUG");
-    expect(result.current.state.title).toBe("");
+    // Nothing optional is answered for the user.
+    expect(result.current.state.severity).toBeNull();
+    expect(result.current.state.module).toBeNull();
     expect(result.current.state.isSubmitting).toBe(false);
   });
 
@@ -46,7 +52,11 @@ describe("useReportModalLogic", () => {
     });
 
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     await act(async () => {
@@ -67,7 +77,11 @@ describe("useReportModalLogic", () => {
     ).mockResolvedValue({ status: "denied" });
 
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     await act(async () => {
@@ -80,19 +94,19 @@ describe("useReportModalLogic", () => {
     );
   });
 
-  it("validates form before submission", async () => {
+  it("sends nothing while the message is empty", async () => {
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
-
+    await act(() => result.current.actions.setDescription("   "));
+    expect(result.current.state.canSubmit).toBe(false);
     await act(async () => {
       await result.current.actions.handleSubmit();
     });
-
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "Erreur",
-      expect.stringContaining("remplir"),
-    );
     expect(ReportService.sendReport).not.toHaveBeenCalled();
   });
 
@@ -100,11 +114,14 @@ describe("useReportModalLogic", () => {
     (ReportService.sendReport as jest.Mock).mockResolvedValue(undefined);
 
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     await act(() => {
-      result.current.actions.setTitle("Bug title");
       result.current.actions.setDescription("Bug description");
     });
 
@@ -115,7 +132,7 @@ describe("useReportModalLogic", () => {
     expect(result.current.state.isSuccess).toBe(true);
     expect(ReportService.sendReport).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Bug title",
+        title: "Bug description",
         description: "Bug description",
         // Plus de "0.0.1" en dur : version + build, variante, SHA, OTA.
         appVersion: expect.stringMatching(/^1\.0\.0 \(85\) · /),
@@ -129,11 +146,14 @@ describe("useReportModalLogic", () => {
     );
 
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     await act(() => {
-      result.current.actions.setTitle("Bug title");
       result.current.actions.setDescription("Bug description");
     });
 
@@ -145,35 +165,52 @@ describe("useReportModalLogic", () => {
     expect(Alert.alert).toHaveBeenCalledWith("Erreur", expect.any(String));
   });
 
-  it("resets form and closes on handleClose", async () => {
+  it("keeps the draft when closed, clears it once sent", async () => {
+    (ReportService.sendReport as jest.Mock).mockResolvedValue(undefined);
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
+    await act(() => result.current.actions.setDescription("Draft"));
+    await act(() => result.current.actions.handleClose());
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
+    expect(result.current.state.description).toBe("Draft");
 
-    await act(() => {
-      result.current.actions.setTitle("Dirty title");
-      result.current.actions.handleClose();
+    await act(async () => {
+      await result.current.actions.handleSubmit();
     });
-
-    expect(mockOnClose).toHaveBeenCalled();
-    expect(result.current.state.title).toBe("");
+    await act(() => result.current.actions.handleClose());
+    expect(result.current.state.description).toBe("");
+    expect(result.current.state.isSuccess).toBe(false);
   });
 
-  it("setTitle updates title state", async () => {
-    const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+  it("follows the button that opened the form", async () => {
+    const { result, rerender } = await renderHook(
+      (props: { visible: boolean; initialType: "BUG" | "FEATURE" }) =>
+        useReportModalLogic({ ...props, onClose: mockOnClose }),
+      { initialProps: { visible: false, initialType: "BUG" } },
     );
+    await rerender({ visible: true, initialType: "FEATURE" });
+    expect(result.current.state.type).toBe("FEATURE");
+  });
 
-    await act(() => {
-      result.current.actions.setTitle("My title");
-    });
-
-    expect(result.current.state.title).toBe("My title");
+  it("titles a report with its first line, cut on a word", () => {
+    expect(reportTitle("  Écran noir\nDepuis ce matin ")).toBe("Écran noir");
+    const title = reportTitle("mot ".repeat(60));
+    expect(title.length).toBeLessThanOrEqual(81);
+    expect(title.endsWith("mot…")).toBe(true);
   });
 
   it("setDescription updates description state", async () => {
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     await act(() => {
@@ -185,7 +222,11 @@ describe("useReportModalLogic", () => {
 
   it("setSeverity updates severity state", async () => {
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     await act(() => {
@@ -197,7 +238,11 @@ describe("useReportModalLogic", () => {
 
   it("setType updates type state", async () => {
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     await act(() => {
@@ -205,26 +250,6 @@ describe("useReportModalLogic", () => {
     });
 
     expect(result.current.state.type).toBe("FEATURE");
-  });
-
-  it("does not call service when only description is missing", async () => {
-    const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
-    );
-
-    await act(() => {
-      result.current.actions.setTitle("Has title");
-    });
-
-    await act(async () => {
-      await result.current.actions.handleSubmit();
-    });
-
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "Erreur",
-      expect.stringContaining("remplir"),
-    );
-    expect(ReportService.sendReport).not.toHaveBeenCalled();
   });
 
   it("handleRemoveImage clears the image", async () => {
@@ -239,7 +264,11 @@ describe("useReportModalLogic", () => {
     });
 
     const { result } = await renderHook(() =>
-      useReportModalLogic({ onClose: mockOnClose }),
+      useReportModalLogic({
+        visible: true,
+        initialType: "BUG",
+        onClose: mockOnClose,
+      }),
     );
 
     await act(async () => {
