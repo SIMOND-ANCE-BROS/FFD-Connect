@@ -136,9 +136,12 @@ export const defaultCompetitionRepository: CompetitionRepository = {
 
   syncCompetitions: async (): Promise<{ jobId: string } | null> => {
     try {
-      const res = await api.post<{ jobId: string }>(`/competitions/sync`);
-      logger.info("Sync job enqueued", { jobId: res.data.jobId });
-      return { jobId: res.data.jobId };
+      const res = await api.post<{ jobId?: string }>(`/competitions/sync`);
+      const { jobId } = res.data;
+      // The store-review account gets a simulated answer: no job to wait for.
+      if (!jobId) return null;
+      logger.info("Sync job enqueued", { jobId });
+      return { jobId };
     } catch (e) {
       logger.warn("Failed to sync competitions from FFD API", e);
       return null;
