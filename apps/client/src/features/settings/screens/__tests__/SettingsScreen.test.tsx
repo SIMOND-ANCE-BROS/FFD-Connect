@@ -8,15 +8,6 @@ import { createMockScreenProps } from "../../../../utils/testUtils";
 import { SettingsScreen } from "../SettingsScreen";
 
 // Cloche de notifs = React Query → hors périmètre de ce test (testée à part).
-// Reads through React Query; covered by SettingsClubDisciplinesSection.test.tsx.
-jest.mock("../../hooks/useClubDisciplines", () => ({
-  useClubDisciplines: () => ({
-    disciplines: null,
-    domains: [],
-    saving: false,
-    save: jest.fn(),
-  }),
-}));
 jest.mock("../../../../components/NotificationBell", () => ({
   NotificationBell: () => null,
 }));
@@ -96,7 +87,6 @@ jest.mock("expo-device", () => ({
 }));
 
 import type {
-  MockFluidSegmentedTabProps,
   MockIconProps,
   MockTextProps,
   MockViewProps,
@@ -107,32 +97,7 @@ jest.mock("lucide-react-native", () => {
   const { View } = require("react-native");
   const MockIcon = (props: MockIconProps) =>
     require("react").createElement(View, props);
-  return {
-    AlertTriangle: MockIcon,
-    BarChart3: MockIcon,
-    Camera: MockIcon,
-    Check: MockIcon,
-    ChevronDown: MockIcon,
-    ChevronRight: MockIcon,
-    Download: MockIcon,
-    FileText: MockIcon,
-    Trash2: MockIcon,
-    CreditCard: MockIcon,
-    IdCard: MockIcon,
-    Info: MockIcon,
-    LogIn: MockIcon,
-    ListMusic: MockIcon,
-    LogOut: MockIcon,
-    MessageSquare: MockIcon,
-    Moon: MockIcon,
-    Shield: MockIcon,
-    Trophy: MockIcon,
-    User: MockIcon,
-    UserCog: MockIcon,
-    Users: MockIcon,
-    Zap: MockIcon,
-    Key: MockIcon,
-  };
+  return new Proxy({}, { get: () => MockIcon });
 });
 
 jest.mock("react-native-safe-area-context", () => {
@@ -145,28 +110,6 @@ jest.mock("react-native-safe-area-context", () => {
 });
 
 jest.mock("../../../../components/AppText");
-jest.mock("../../../../components/FluidSegmentedTab", () => {
-  const { View, TouchableOpacity } = require("react-native");
-  return {
-    FluidSegmentedTab: ({
-      onChange,
-      options,
-      testID,
-    }: MockFluidSegmentedTabProps) =>
-      require("react").createElement(
-        View,
-        { testID },
-        options.map((opt) =>
-          require("react").createElement(TouchableOpacity, {
-            key: opt.value,
-            testID: `${testID}-${opt.value}`,
-            onPress: () => onChange(opt.value),
-          }),
-        ),
-      ),
-  };
-});
-
 // The section queries React Query (admin badge); its own suite covers that.
 jest.mock(
   "../../../track-corrections/components/TrackCorrectionsSettingsSection",
@@ -202,8 +145,18 @@ jest.mock(
 jest.mock("../../../competitions/components/ReportModal", () => {
   const { View } = require("react-native");
   return {
-    ReportModal: () =>
-      require("react").createElement(View, { testID: "report-modal-mock" }),
+    ReportModal: ({
+      visible,
+      initialType,
+    }: {
+      visible: boolean;
+      initialType: string;
+    }) =>
+      visible
+        ? require("react").createElement(View, {
+            testID: `report-modal-${initialType}`,
+          })
+        : null,
   };
 });
 
@@ -217,35 +170,9 @@ jest.mock("../../components/ChangePasswordModal", () => {
   };
 });
 
-// La modale importe PrivacyService (SDK généré + expo-sharing) — mock léger.
-jest.mock("../../components/DeleteAccountModal", () => {
-  const { View } = require("react-native");
-  return {
-    DeleteAccountModal: () =>
-      require("react").createElement(View, {
-        testID: "delete-account-modal-mock",
-      }),
-  };
-});
-
-jest.mock("../../services/PrivacyService", () => ({
-  exportAndShareMyData: jest.fn().mockResolvedValue(undefined),
-  deleteMyAccount: jest.fn().mockResolvedValue(undefined),
-}));
-
 jest.mock("../../components/ImpersonationModal", () => ({
   ImpersonationModal: () => null,
 }));
-
-jest.mock("../../components/HelloAssoModal", () => {
-  const { View } = require("react-native");
-  return {
-    HelloAssoModal: () =>
-      require("react").createElement(View, {
-        testID: "hello-asso-modal-mock",
-      }),
-  };
-});
 
 // Mock the Zustand auth store for logout flow
 const mockRefreshAuth = jest.fn().mockResolvedValue(undefined);
@@ -502,144 +429,57 @@ describe("SettingsScreen", () => {
     expect(mockRefreshAuth).toHaveBeenCalled();
   });
 
-  it("updates theme preference", async () => {
-    const { getByTestId } = await render(
-      <SettingsScreen {...createTestProps()} />,
-    );
-    await waitFor(() =>
-      expect(getByTestId("settings-theme-segmented")).toBeTruthy(),
-    );
-
-    await act(async () => {
-      await fireEvent(
-        getByTestId("settings-theme-segmented"),
-        "onChange",
-        "dark",
-      );
-    });
-
-    expect(mockThemeStore.current.setPreference).toHaveBeenCalledWith("dark");
-  });
-
-  it("toggles animations", async () => {
-    const { getByTestId } = await render(
-      <SettingsScreen {...createTestProps()} />,
-    );
-    await waitFor(() =>
-      expect(getByTestId("settings-animations-switch")).toBeTruthy(),
-    );
-
-    await fireEvent(
-      getByTestId("settings-animations-switch"),
-      "onValueChange",
-      false,
-    );
-    expect(mockThemeStore.current.toggleAnimations).toHaveBeenCalled();
-  });
-
-  it("shows tech info with backend status", async () => {
-    const { getByTestId } = await render(
-      <SettingsScreen {...createTestProps()} />,
-    );
-    await waitFor(() =>
-      expect(getByTestId("settings-tech-info-button")).toBeTruthy(),
-    );
-
-    await fireEvent.press(getByTestId("settings-tech-info-button"));
-
-    await waitFor(() => {
-      expect(mockBackendHealth.checkHealth).toHaveBeenCalled();
-      expect(Alert.alert).toHaveBeenCalledWith(
-        "Informations techniques",
-        expect.stringContaining("En ligne 🟢"),
-        expect.any(Array),
-      );
+  it.each([
+    ["settings-open-notifications", "notifications"],
+    ["settings-open-display", "display"],
+    ["settings-open-privacy", "privacy"],
+    ["settings-tech-info-button", "about"],
+  ])("opens the page behind %s", async (testID, page) => {
+    const props = createTestProps();
+    const { findByTestId } = await render(<SettingsScreen {...props} />);
+    await fireEvent.press(await findByTestId(testID));
+    expect(props.navigation.navigate).toHaveBeenCalledWith("SettingsPage", {
+      page,
     });
   });
 
-  it("updates competition filters", async () => {
-    const { getByTestId } = await render(
-      <SettingsScreen {...createTestProps()} />,
-    );
-    await waitFor(() =>
-      expect(getByTestId("settings-competition-scope-tab")).toBeTruthy(),
-    );
+  it("offers the club page to a club only", async () => {
+    const licensee = await render(<SettingsScreen {...createTestProps()} />);
+    await licensee.findByTestId("settings-open-privacy");
+    expect(licensee.queryByTestId("settings-open-club")).toBeNull();
+    await licensee.unmount();
 
-    await fireEvent(
-      getByTestId("settings-competition-scope-tab"),
-      "onChange",
-      "registrant",
-    );
-    await waitFor(() => {
-      expect(
-        mockAuthStore.current.setDefaultCompetitionScope,
-      ).toHaveBeenCalledWith("registrant");
-    });
-
-    await fireEvent(
-      getByTestId("settings-competition-status-tab"),
-      "onChange",
-      "LIVE",
-    );
-    await waitFor(() => {
-      expect(
-        mockAuthStore.current.setDefaultCompetitionStatus,
-      ).toHaveBeenCalledWith("LIVE");
+    mockAuthStore.current.getAuthConfig.mockResolvedValue({ role: "CLUB" });
+    const props = createTestProps();
+    const club = await render(<SettingsScreen {...props} />);
+    await fireEvent.press(await club.findByTestId("settings-open-club"));
+    expect(props.navigation.navigate).toHaveBeenCalledWith("SettingsPage", {
+      page: "club",
     });
   });
 
-  it("updates library filters", async () => {
-    const { getByTestId } = await render(
+  it("gives a guest the sign-in, and no account row", async () => {
+    mockAuthStore.current.getAuthConfig.mockResolvedValue({ role: "GUEST" });
+    const { findByTestId, queryByTestId } = await render(
       <SettingsScreen {...createTestProps()} />,
     );
-    await waitFor(() =>
-      expect(getByTestId("settings-library-filter-tab")).toBeTruthy(),
-    );
-
-    const tabLink = getByTestId("settings-library-filter-tab-likes");
-    await fireEvent.press(tabLink);
-
-    await waitFor(() => {
-      expect(
-        mockAuthStore.current.setDefaultLibraryFilter,
-      ).toHaveBeenCalledWith("likes");
-    });
+    expect(await findByTestId("settings-login-button")).toBeTruthy();
+    expect(queryByTestId("settings-logout-button")).toBeNull();
+    expect(queryByTestId("settings-change-password-button")).toBeNull();
+    expect(queryByTestId("settings-open-notifications")).toBeNull();
   });
 
-  describe("Organizer specific tests", () => {
-    it("shows registration policy for organizer", async () => {
-      mockAuthStore.current.getAuthConfig.mockResolvedValue({
-        role: "CLUB",
-        registrationPolicy: "MEMBER_VALIDATION",
-      });
-
-      const { getByTestId } = await render(
-        <SettingsScreen {...createTestProps()} />,
-      );
-
-      await waitFor(
-        () => expect(getByTestId("settings-reg-policy-CLUB_ONLY")).toBeTruthy(),
-        { timeout: 5000 },
-      );
-
-      await fireEvent.press(getByTestId("settings-reg-policy-CLUB_ONLY"));
-      await waitFor(() => {
-        expect(
-          mockAuthStore.current.setRegistrationPolicy,
-        ).toHaveBeenCalledWith("CLUB_ONLY");
-      });
-    });
-  });
-
-  it("opens report bug modal", async () => {
-    const { getByTestId } = await render(
+  it.each([
+    ["settings-report-bug-button", "BUG"],
+    ["settings-report-idea-button", "FEATURE"],
+  ])("%s opens the form on the right subject", async (testID, type) => {
+    const { findByTestId, queryByTestId, getByTestId } = await render(
       <SettingsScreen {...createTestProps()} />,
     );
-    await waitFor(() =>
-      expect(getByTestId("settings-report-bug-button")).toBeTruthy(),
-    );
-
-    await fireEvent.press(getByTestId("settings-report-bug-button"));
+    const row = await findByTestId(testID);
+    expect(queryByTestId(`report-modal-${type}`)).toBeNull();
+    await fireEvent.press(row);
+    expect(getByTestId(`report-modal-${type}`)).toBeTruthy();
   });
 
   it("handles biometrics toggle success", async () => {

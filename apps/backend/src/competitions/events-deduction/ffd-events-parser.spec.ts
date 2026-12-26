@@ -437,6 +437,22 @@ describe("parseFfdEvents", () => {
     ]);
   });
 
+  it("drops an age class read without kind once the document states one", () => {
+    const events = keys(
+      parseFfdEvents(
+        [
+          "Latines et Standards Senior IV Senior V",
+          "Opens Latines Senior IV",
+          "Opens Standards Senior IV",
+        ].join("\n"),
+      ),
+    );
+    expect(events).toContain("OPEN | COUPLE | Latin | Senior IV | -");
+    expect(events).not.toContain("- | COUPLE | Latin | Senior IV | -");
+    // Nothing more precise about Senior V: kept as read.
+    expect(events).toContain("- | COUPLE | Latin | Senior V | -");
+  });
+
   it("deduces 10 danses épreuves as majeures without level", () => {
     const events = keys(
       parseFfdEvents(

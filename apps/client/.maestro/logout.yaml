@@ -3,6 +3,13 @@ appId: fr.ffdanse.connect
 # Log out from any authenticated screen. CLUB shows a confirmation modal;
 # the point tap confirms it (harmless no-op for roles that log out directly).
 - tapOn: { id: "tab-settings" }
+# Last row of the settings.
+- scrollUntilVisible:
+    {
+      element: { id: "settings-logout-button" },
+      direction: DOWN,
+      timeout: 20000,
+    }
 - tapOn: { id: "settings-logout-button" }
 - tapOn: { point: "50%,54%" }
 - waitForAnimationToEnd

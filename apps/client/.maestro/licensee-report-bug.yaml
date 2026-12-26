@@ -3,7 +3,7 @@ tags:
   - licensee
   - e2e
 ---
-# LICENSEE · "Faire un retour" (bug/feature report) from settings.
+# LICENSEE · "Signaler un problème" (bug/feature report) from settings.
 # Fast preamble: reuse the logged-in session when it already matches this role
 # (plain relaunch = fresh navigation, no reinstall/CGU/login). Falls back to the
 # full clearState + login path otherwise. Retried in-flow because the iOS 26 sim
@@ -13,7 +13,7 @@ tags:
     commands:
       - runFlow: ensure-licensee.yaml
 - tapOn: { id: "tab-settings" }
-# The "faire un retour" button sits low in the settings list — scroll to it.
+# The report row sits low in the settings list — scroll to it.
 - scrollUntilVisible:
     {
       element: { id: "settings-report-bug-button" },
@@ -22,8 +22,8 @@ tags:
     }
 - tapOn: { id: "settings-report-bug-button" }
 - tapOn: { id: "report-type-bug", optional: true }
-- tapOn: { id: "report-title-input", optional: true }
+- tapOn: { id: "report-desc-input", optional: true }
 - inputText: "E2E test report"
 - hideKeyboard:
     optional: true
-- back
+- tapOn: { id: "report-close-button" }

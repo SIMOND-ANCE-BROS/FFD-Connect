@@ -47,14 +47,17 @@ describe("ReportService", () => {
 
     (AuthService.getAuthConfig as jest.Mock).mockResolvedValue({
       isLoggedIn: true,
-      username: "testUser",
+      username: "lea@example.org",
+      userId: "user-1",
     });
 
     (axios.post as jest.Mock).mockResolvedValue({ data: { success: true } });
 
     await ReportService.sendReport(mockData);
 
-    expect(AuthService.getAuthConfig).toHaveBeenCalled();
+    // The account id, never the e-mail (GDPR export and deletion, #1391).
+    expect(mockAppend).toHaveBeenCalledWith("userId", "user-1");
+    expect(JSON.stringify(mockAppend.mock.calls)).not.toContain("lea@");
     expect(axios.post).toHaveBeenCalledWith(
       expect.stringContaining("/reports"),
       expect.anything(),
@@ -93,7 +96,8 @@ describe("ReportService", () => {
 
     (AuthService.getAuthConfig as jest.Mock).mockResolvedValue({
       isLoggedIn: true,
-      username: "testUser",
+      username: "lea@example.org",
+      userId: "user-1",
     });
 
     (axios.post as jest.Mock).mockRejectedValue(new Error("Network Error"));
@@ -101,29 +105,5 @@ describe("ReportService", () => {
     await expect(ReportService.sendReport(mockData)).rejects.toThrow(
       "Network Error",
     );
-  });
-
-  it("should include image data in FormData when provided", async () => {
-    const mockData = {
-      type: "BUG" as const,
-      title: "Test Bug with Image",
-      description: "Test Description",
-      image: { uri: "file://test.jpg", type: "image/jpeg", name: "test.jpg" },
-    };
-
-    (AuthService.getAuthConfig as jest.Mock).mockResolvedValue({
-      isLoggedIn: true,
-      username: "testUser",
-    });
-
-    (axios.post as jest.Mock).mockResolvedValue({ data: { success: true } });
-
-    await ReportService.sendReport(mockData);
-
-    expect(mockAppend).toHaveBeenCalledWith("image", {
-      uri: "file://test.jpg",
-      type: "image/jpeg",
-      name: "test.jpg",
-    });
   });
 });

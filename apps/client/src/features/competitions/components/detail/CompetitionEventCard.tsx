@@ -68,7 +68,11 @@ export function CompetitionEventCard({
     event.eventType === "SOLO" ? "solo" : "couple",
   ]);
   const showNotEligible =
-    !eligibility.eligible && showLicenceActions && !guestSignIn;
+    !eligibility.eligible &&
+    showLicenceActions &&
+    !guestSignIn &&
+    // Nothing left to enter once the results take over.
+    !showResults;
 
   return (
     <View
@@ -77,10 +81,7 @@ export function CompetitionEventCard({
         embedded
           ? styles.eventRow
           : [styles.eventCard, { backgroundColor: currentTheme.surface }],
-        !eligibility.eligible &&
-          showLicenceActions &&
-          !guestSignIn &&
-          styles.disabledEvent,
+        showNotEligible && styles.disabledEvent,
       ]}
     >
       <View testID={`event-body-${event.id}`} style={styles.eventCardBody}>
@@ -165,9 +166,8 @@ export function CompetitionEventCard({
               onPress={onNavigateResults}
               variant="primary"
               size="compact"
-              // Same target for every row (competition-wide results), so the
-              // plain "Résultats" label is unambiguous — and Maestro taps it.
-              accessibilityHint="Ouvre les résultats de la compétition"
+              accessibilityLabel={`Résultats : ${eventName}`}
+              accessibilityHint="Ouvre les résultats de cette épreuve"
             />
           ) : (
             <>

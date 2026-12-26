@@ -35,6 +35,26 @@ const rank = (event: Event): number => {
   );
 };
 
+const AGE_ORDER = ["Juvénile", "Junior", "Youth", "Espoir", "Adulte", "Senior"];
+
+const ageRank = (event: Event): number => {
+  const index = AGE_ORDER.findIndex((age) =>
+    eventAgeLabel(event).includes(age),
+  );
+  return index === -1 ? AGE_ORDER.length : index;
+};
+
+/** Couples before solos, youngest first, then discipline, level and kind. */
+export function compareEvents(a: Event, b: Event): number {
+  return (
+    Number(a.eventType === "SOLO") - Number(b.eventType === "SOLO") ||
+    ageRank(a) - ageRank(b) ||
+    eventAgeLabel(a).localeCompare(eventAgeLabel(b)) ||
+    a.category.localeCompare(b.category) ||
+    rank(a) - rank(b)
+  );
+}
+
 /** Groups events by discipline, age class, type and dance, first-seen order. */
 export function groupEvents(events: Event[]): EventGroup[] {
   const groups = new Map<string, EventGroup>();

@@ -32,7 +32,7 @@ export const SettingsFiltersSection: React.FC<SettingsFiltersSectionProps> = ({
         accessibilityRole="header"
         style={[styles.sectionTitle, { color: theme.textSecondary }]}
       >
-        Filtres
+        À l'ouverture, afficher
       </AppText>
     </View>
 
@@ -40,8 +40,10 @@ export const SettingsFiltersSection: React.FC<SettingsFiltersSectionProps> = ({
       {/* Library Filters */}
       <View style={[styles.row, styles.noPaddingBottom]}>
         <View style={styles.rowLeft}>
-          <View style={[styles.iconBox, styles.libraryIconBox]}>
-            <ListMusic size={18} color="#FFD700" />
+          <View
+            style={[styles.iconBox, { backgroundColor: `${theme.primary}1A` }]}
+          >
+            <ListMusic size={18} color={theme.primary} />
           </View>
           <AppText
             variant="body"
@@ -77,14 +79,16 @@ export const SettingsFiltersSection: React.FC<SettingsFiltersSectionProps> = ({
         ]}
       >
         <View style={styles.rowLeft}>
-          <View style={[styles.iconBox, styles.competitionIconBox]}>
-            <Trophy size={18} color="#FF6464" />
+          <View
+            style={[styles.iconBox, { backgroundColor: `${theme.primary}1A` }]}
+          >
+            <Trophy size={18} color={theme.primary} />
           </View>
           <AppText
             variant="body"
             style={[styles.rowLabel, { color: theme.text }]}
           >
-            Compétition
+            Événements
           </AppText>
         </View>
       </View>

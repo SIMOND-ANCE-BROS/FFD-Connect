@@ -96,7 +96,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDoc, LegalDocument> = {
 
   privacy: {
     title: "Politique de confidentialité",
-    updatedAt: "25 décembre 2026",
+    updatedAt: "26 décembre 2026",
     sections: [
       {
         heading: "Responsable de traitement",
@@ -164,7 +164,7 @@ export const LEGAL_DOCUMENTS: Record<LegalDoc, LegalDocument> = {
       },
       {
         heading: "Sous-traitants",
-        body: "• Microsoft Azure — hébergement (Union européenne)\n• Microsoft Azure AI — OCR du certificat et de l'attestation de licence, et synthèse vocale (Union européenne)\n• Google Wallet — uniquement si vous ajoutez le pass à Google Wallet\n• Expo (EAS) — distribution des mises à jour de l'application\n• Google Firebase — acheminement des notifications push\n• Sentry — télémétrie d'erreurs (données techniques uniquement)\n• HelloAsso — paiements des inscriptions\n• Resend — envoi des e-mails transactionnels",
+        body: "• Microsoft Azure — hébergement (Union européenne)\n• Microsoft Azure AI — OCR du certificat et de l'attestation de licence, et synthèse vocale (Union européenne)\n• Google Wallet — uniquement si vous ajoutez le pass à Google Wallet\n• Expo (EAS) — distribution des mises à jour de l'application\n• Google Firebase — acheminement des notifications push\n• Sentry — télémétrie d'erreurs (données techniques uniquement)\n• HelloAsso — paiements des inscriptions\n• Resend — envoi des e-mails transactionnels\n• GitHub (États-Unis) — copie de vos signalements dans un dépôt privé, sans votre nom, votre e-mail ni l'identifiant de votre compte ; supprimée sur demande à privacy@gabin-simond.fr",
       },
       {
         heading: "Modifications de cette politique",

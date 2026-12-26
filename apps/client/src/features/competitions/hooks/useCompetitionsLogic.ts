@@ -15,6 +15,7 @@ import { useTheme } from "../../../context/ThemeContext";
 import { useAuthRepository } from "../../auth/context/AuthContext";
 import { AuthConfig } from "../../auth/services/AuthService";
 import { useCompetitionRepository } from "../context/CompetitionContext";
+import { matchesSearch } from "../../../utils/searchText";
 
 async function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -389,15 +390,8 @@ export const useCompetitionsLogic = () => {
         return false;
       }
 
-      // 3. Filter by search query (title + location, case-insensitive)
-      const query = searchQuery.trim().toLowerCase();
-      if (query) {
-        const title = comp.title?.toLowerCase() ?? "";
-        const location = comp.location?.toLowerCase() ?? "";
-        if (!title.includes(query) && !location.includes(query)) {
-          return false;
-        }
-      }
+      // 3. Filter by search query (title + location, without case nor accents)
+      if (!matchesSearch(searchQuery, comp.title, comp.location)) return false;
 
       // 4. Filter by distance (only if a max is set, location is known and the
       //    competition has coords ; sinon on garde — dégradation gracieuse).

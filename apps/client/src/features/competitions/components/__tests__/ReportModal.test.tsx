@@ -4,7 +4,6 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
-import * as ImagePicker from "expo-image-picker";
 import React from "react";
 import { Alert } from "react-native";
 import { useTheme, ThemeContextType } from "../../../../context/ThemeContext";
@@ -17,25 +16,11 @@ jest.mock("../../services/ReportService", () => ({
   },
 }));
 jest.mock("../../../../context/ThemeContext");
-jest.mock("expo-image-picker", () => ({
-  requestMediaLibraryPermissionsAsync: jest
-    .fn()
-    .mockResolvedValue({ status: "granted" }),
-  launchImageLibraryAsync: jest.fn(),
-  MediaTypeOptions: {
-    Images: "images",
-  },
-}));
-
 const mockUseTheme = useTheme as jest.MockedFunction<typeof useTheme>;
 
 describe("ReportModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
-      canceled: false,
-      assets: [],
-    });
     mockUseTheme.mockReturnValue({
       theme: {
         background: "#fff",
@@ -50,25 +35,18 @@ describe("ReportModal", () => {
     jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
-  it("shows validation alert when required fields are missing", async () => {
-    const { getByText } = await render(
-      <ReportModal visible onClose={jest.fn()} />,
-    );
-
-    await fireEvent.press(getByText("Envoyer le rapport"));
-    expect(Alert.alert).toHaveBeenCalled();
-    expect(ReportService.sendReport).not.toHaveBeenCalled();
-  });
-
-  it("opens image picker when attach button is pressed", async () => {
+  it("cannot be sent while the message is empty", async () => {
     const { getByTestId } = await render(
       <ReportModal visible onClose={jest.fn()} />,
     );
+    await fireEvent.press(getByTestId("report-submit-button"));
+    expect(ReportService.sendReport).not.toHaveBeenCalled();
+  });
 
-    await fireEvent.press(getByTestId("attach-image-button"));
-    await waitFor(() => {
-      expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled();
-    });
+  it("never offers to attach a screenshot (#1390)", async () => {
+    await render(<ReportModal visible onClose={jest.fn()} />);
+    expect(screen.getByTestId("report-desc-input")).toBeTruthy();
+    expect(screen.queryByText(/capture/i)).toBeNull();
   });
 
   it("submits report successfully and shows success screen", async () => {
@@ -80,12 +58,10 @@ describe("ReportModal", () => {
     );
 
     // Remplir les champs obligatoires
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Titre du bug");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Description");
 
-    await fireEvent.press(getByText("Envoyer le rapport"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalled();
@@ -93,7 +69,7 @@ describe("ReportModal", () => {
 
     // L’UI doit passer en mode succès
     await waitFor(() => {
-      expect(getByText("Rapport envoyé !")).toBeTruthy();
+      expect(getByText("Message envoyé")).toBeTruthy();
     });
   });
 
@@ -106,12 +82,10 @@ describe("ReportModal", () => {
       <ReportModal visible onClose={jest.fn()} />,
     );
 
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Titre");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Description");
 
-    await fireEvent.press(getByText("Envoyer le rapport"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalled();
@@ -120,40 +94,8 @@ describe("ReportModal", () => {
     await waitFor(() => {
       expect(Alert.alert).toHaveBeenCalledWith(
         "Erreur",
-        "Impossible d'envoyer le rapport. Réessayez plus tard.",
+        expect.stringContaining("n'a pas pu être envoyé"),
       );
-    });
-  });
-
-  it("removes image when remove button is pressed", async () => {
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
-      canceled: false,
-      assets: [
-        {
-          uri: "file:///photo.jpg",
-          fileName: "photo.jpg",
-          mimeType: "image/jpeg",
-        },
-      ],
-    });
-
-    const { getByTestId, queryByText } = await render(
-      <ReportModal visible onClose={jest.fn()} />,
-    );
-
-    await fireEvent.press(getByTestId("attach-image-button"));
-    await waitFor(() => {
-      expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled();
-    });
-
-    await waitFor(() => {
-      expect(queryByText("photo.jpg")).toBeTruthy();
-    });
-
-    await fireEvent.press(getByTestId("remove-image-button"));
-
-    await waitFor(() => {
-      expect(queryByText("Joindre une image")).toBeTruthy();
     });
   });
 
@@ -164,14 +106,12 @@ describe("ReportModal", () => {
       <ReportModal visible onClose={jest.fn()} />,
     );
 
-    await fireEvent.press(getByText("Suggestion"));
+    await fireEvent.press(getByText("Une idée"));
 
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Idée");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Description");
 
-    await fireEvent.press(getByText("Envoyer la suggestion"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalledWith(
@@ -180,7 +120,7 @@ describe("ReportModal", () => {
     });
 
     await waitFor(() => {
-      expect(getByText(/suggestion/)).toBeTruthy();
+      expect(getByText("Merci pour votre idée.")).toBeTruthy();
     });
   });
 
@@ -190,45 +130,41 @@ describe("ReportModal", () => {
     );
 
     // Default severity is MEDIUM (Gênant), change to LOW (Mineur)
-    await fireEvent.press(getByText("Mineur"));
+    await fireEvent.press(getByText("Petit détail"));
     // Module selection - find a module option
-    await fireEvent.press(getByText("Licences"));
+    await fireEvent.press(getByText("Licence"));
 
     // Fill title/desc to enable sending
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Issue");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Details");
 
-    await fireEvent.press(getByText("Envoyer le rapport"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalled();
     });
   });
 
-  it("a11y (#386): form inputs are announced with French labels", async () => {
+  it("a11y (#386): the message field is announced by its question", async () => {
     await render(<ReportModal visible onClose={jest.fn()} />);
 
-    expect(screen.getByLabelText("Titre du rapport").props.testID).toBe(
-      "report-title-input",
-    );
-    expect(screen.getByLabelText("Description du rapport").props.testID).toBe(
+    expect(screen.getByLabelText("Que s'est-il passé ?").props.testID).toBe(
       "report-desc-input",
     );
-    expect(screen.getByLabelText("Étapes pour reproduire").props.testID).toBe(
-      "report-steps-input",
-    );
-    expect(screen.queryByLabelText("Text input field")).toBeNull();
   });
 
-  it("handles steps to reproduce input", async () => {
+  it("asks how bad it is for a problem only", async () => {
+    await render(
+      <ReportModal visible initialType="FEATURE" onClose={jest.fn()} />,
+    );
+    expect(screen.queryByTestId("report-severity-high")).toBeNull();
+    await fireEvent.press(screen.getByTestId("report-type-bug"));
+    expect(screen.getByTestId("report-severity-high")).toBeTruthy();
+  });
+
+  it("says what is sent along with the message", async () => {
     await render(<ReportModal visible onClose={jest.fn()} />);
-
-    const stepsInput = screen.getByTestId("report-steps-input");
-    await fireEvent.changeText(stepsInput, "1. Open app\n2. Click button");
-
-    expect(stepsInput.props.value).toBe("1. Open app\n2. Click button");
+    expect(screen.getByText(/journal technique/)).toBeTruthy();
   });
 
   it("calls onClose when close button is pressed on success screen", async () => {
@@ -239,40 +175,18 @@ describe("ReportModal", () => {
       <ReportModal visible onClose={onClose} />,
     );
 
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Titre");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Description");
 
-    await fireEvent.press(getByText("Envoyer le rapport"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
-      expect(getByText("Rapport envoyé !")).toBeTruthy();
+      expect(getByText("Message envoyé")).toBeTruthy();
     });
 
     await fireEvent.press(getByText("Fermer"));
 
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it("handles image picker permission denial", async () => {
-    (
-      ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock
-    ).mockResolvedValue({
-      status: "denied",
-    });
-    const alertSpy = jest.spyOn(Alert, "alert");
-
-    await render(<ReportModal visible onClose={jest.fn()} />);
-    await fireEvent.press(screen.getByTestId("attach-image-button"));
-
-    await waitFor(() => {
-      expect(alertSpy).toHaveBeenCalledWith(
-        "Permission requise",
-        "Accès à la galerie photo nécessaire.",
-      );
-    });
-    alertSpy.mockRestore();
   });
 
   it("handles report submission error", async () => {
@@ -286,44 +200,16 @@ describe("ReportModal", () => {
     // Explicitly click BUG (it is usually initial, but this ensures onPress is covered)
     await fireEvent.press(screen.getByTestId("report-type-bug"));
 
-    await fireEvent.changeText(
-      screen.getByTestId("report-title-input"),
-      "App crashes",
-    );
     await fireEvent.changeText(screen.getByTestId("report-desc-input"), "Desc");
-    await fireEvent.press(screen.getByText("Envoyer le rapport"));
+    await fireEvent.press(screen.getByText("Envoyer"));
 
     await waitFor(() => {
       expect(alertSpy).toHaveBeenCalledWith(
         "Erreur",
-        "Impossible d'envoyer le rapport. Réessayez plus tard.",
+        expect.stringContaining("n'a pas pu être envoyé"),
       );
     });
     alertSpy.mockRestore();
-  });
-
-  it("handles removing attached image", async () => {
-    (
-      ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock
-    ).mockResolvedValue({
-      status: "granted",
-    });
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
-      canceled: false,
-      assets: [{ uri: "test-uri" }],
-    });
-
-    await render(<ReportModal visible onClose={jest.fn()} />);
-
-    // Attach
-    await fireEvent.press(screen.getByTestId("attach-image-button"));
-    await waitFor(() => {
-      expect(screen.getByTestId("remove-image-button")).toBeTruthy();
-    });
-
-    // Remove
-    await fireEvent.press(screen.getByTestId("remove-image-button"));
-    expect(screen.queryByTestId("remove-image-button")).toBeNull();
   });
 
   it("handles suggestion (FEATURE) mode", async () => {
@@ -337,40 +223,15 @@ describe("ReportModal", () => {
     await fireEvent.press(screen.getByTestId("report-type-feature"));
 
     await fireEvent.changeText(
-      screen.getByTestId("report-title-input"),
-      "New Idea",
-    );
-    await fireEvent.changeText(
       screen.getByTestId("report-desc-input"),
       "Cool feature",
     );
-
-    // Suggestion mode should NOT show steps to reproduce
-    expect(
-      screen.queryByPlaceholderText("1. Aller sur... 2. Cliquer sur..."),
-    ).toBeNull();
 
     await fireEvent.press(screen.getByTestId("report-submit-button"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalled();
     });
-  });
-
-  it("handles image picker cancellation", async () => {
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
-      canceled: true,
-    });
-    const { getByTestId, queryByTestId } = await render(
-      <ReportModal visible onClose={jest.fn()} />,
-    );
-
-    await fireEvent.press(getByTestId("attach-image-button"));
-    await waitFor(() => {
-      expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled();
-    });
-
-    expect(queryByTestId("remove-image-button")).toBeNull();
   });
 
   it("verifies HIGH severity is handled correctly", async () => {
@@ -382,10 +243,6 @@ describe("ReportModal", () => {
     await fireEvent.press(getByTestId("report-severity-high"));
 
     // Fill required to enable submit button or verify state
-    await fireEvent.changeText(
-      await findByTestId("report-title-input"),
-      "Critical",
-    );
     await fireEvent.changeText(
       await findByTestId("report-desc-input"),
       "Blocker",
@@ -409,10 +266,6 @@ describe("ReportModal", () => {
     await fireEvent.press(getByTestId("report-severity-low"));
 
     // Fill required
-    await fireEvent.changeText(
-      await findByTestId("report-title-input"),
-      "Minor",
-    );
     await fireEvent.changeText(
       await findByTestId("report-desc-input"),
       "Notice",

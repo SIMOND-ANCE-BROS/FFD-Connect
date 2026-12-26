@@ -32,7 +32,7 @@ export function MappingTable({ events }: { events: readonly TopTurnierEventMappi
             <Table.Tr key={e.folder}>
               <Table.Td>{e.label}</Table.Td>
               <Table.Td>
-                <Badge color={STATUS_BADGES[e.status].color} variant="light">
+                <Badge color={STATUS_BADGES[e.status].color} variant="light" miw="max-content">
                   {STATUS_BADGES[e.status].label}
                 </Badge>
               </Table.Td>

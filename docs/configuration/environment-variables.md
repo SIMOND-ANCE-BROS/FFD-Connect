@@ -178,13 +178,18 @@ personne sur son profil WDSF, l'ajouter à la liste, redémarrer la révision, p
 vérifier qu'un de ses classements affiche « Nom masqué ». Une liste mal formée
 empêche le démarrage.
 
-## GitHub (rapports de bugs)
+## GitHub (signalements de l'application)
 
-| Variable       | Défaut | Rôle                                                      |
-| -------------- | ------ | --------------------------------------------------------- |
-| `GITHUB_TOKEN` | —      | Token d'accès avec permission `repo` (création d'issues). |
-| `GITHUB_OWNER` | —      | Propriétaire du dépôt (utilisateur ou organisation).      |
-| `GITHUB_REPO`  | —      | Nom du dépôt où créer les issues.                         |
+Les signalements envoyés depuis l'application sont recopiés en issues dans un
+dépôt GitHub **privé**, jamais dans le dépôt public. Le backend vérifie avant
+chaque envoi que le dépôt est privé et n'envoie rien sinon (#1390). Sans ces
+trois variables, les signalements restent seulement en base.
+
+| Variable       | Défaut | Rôle                                                                                                       |
+| -------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `GITHUB_TOKEN` | —      | Jeton « fine-grained » limité à ce dépôt, permission « Issues : lecture et écriture ». Secret (Key Vault). |
+| `GITHUB_OWNER` | —      | Propriétaire du dépôt.                                                                                     |
+| `GITHUB_REPO`  | —      | Nom du dépôt privé qui reçoit les signalements.                                                            |
 
 ## Paiement (HelloAsso)
 

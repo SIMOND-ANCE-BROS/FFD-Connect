@@ -219,6 +219,7 @@ variable "backend_app_key_vault_secrets" {
         "wdsf-password-staging",        # WDSF_PASSWORD
         "wdsf-api-key-staging",         # WDSF_API_KEY
         "beta-tester-licenses-staging", # BETA_TESTER_LICENSES
+        "github-reports-token-staging", # GITHUB_TOKEN (in-app reports, #1390)
       ]
     }
   }

@@ -356,6 +356,28 @@ describe("matchTopTurnierEvent", () => {
     ).toEqual({ kind: "match", eventId: "x", exact: true });
   });
 
+  it("prefers the event that states the label's kind over one without kind", () => {
+    const open = { ageGroup: "Senior IV", level: null };
+    expect(
+      matchTopTurnierEvent(descriptor("OC, Sen.IV Latin"), [
+        event({ id: "no-kind", ...open, eventKind: null }),
+        event({ id: "open", ...open, eventKind: "OPEN" }),
+      ]),
+    ).toEqual({ kind: "match", eventId: "open", exact: true });
+    expect(
+      matchTopTurnierEvent(descriptor("OC, Sen.I/II Latin"), [
+        event({ id: "one", ...open, ageGroup: "Senior I", eventKind: "OPEN" }),
+        event({ id: "two", ...open, ageGroup: "Senior II", eventKind: "OPEN" }),
+        event({
+          id: "no-kind",
+          ...open,
+          ageGroup: "Senior I",
+          eventKind: null,
+        }),
+      ]),
+    ).toEqual({ kind: "ambiguous", count: 2 });
+  });
+
   it("never picks among several candidates", () => {
     expect(
       matchTopTurnierEvent(descriptor("Nat, Adults Avancé Latin"), [

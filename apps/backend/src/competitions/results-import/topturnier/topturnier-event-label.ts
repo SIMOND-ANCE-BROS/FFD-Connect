@@ -277,6 +277,16 @@ function sameSet(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
+/** Candidates already agree with the label's kind, or state none. */
+function preferStatedKind(
+  descriptor: TopTurnierEventDescriptor,
+  candidates: TopTurnierMatchableEvent[],
+): TopTurnierMatchableEvent[] {
+  if (!descriptor.kind) return candidates;
+  const stated = candidates.filter((e) => e.eventKind);
+  return stated.length > 0 ? stated : candidates;
+}
+
 /**
  * Event of the competition a TopTurnier event designates. Candidates share
  * the discipline, the solo/couple type, the level (none for an open) and,
@@ -285,7 +295,8 @@ function sameSet(a: string[], b: string[]): boolean {
  *   - otherwise the ONE whose age groups all belong to the label — a combined
  *     TopTurnier event (« Youth/Adults ») entered as one class in the app
  *     (`exact: false`, shown as such in the preview).
- * Several candidates at either step: ambiguous, never picked.
+ * At either step an event that states the label's kind beats those without a
+ * kind. Several candidates left: ambiguous, never picked.
  */
 export function matchTopTurnierEvent(
   descriptor: TopTurnierEventDescriptor,
@@ -304,8 +315,9 @@ export function matchTopTurnierEvent(
     }
     return true;
   });
-  const exact = candidates.filter((e) =>
-    sameSet(eventAgeGroups(e), descriptor.ageGroups),
+  const exact = preferStatedKind(
+    descriptor,
+    candidates.filter((e) => sameSet(eventAgeGroups(e), descriptor.ageGroups)),
   );
   if (exact.length === 1) {
     return { kind: "match", eventId: exact[0].id, exact: true };
@@ -313,10 +325,13 @@ export function matchTopTurnierEvent(
   if (exact.length > 1) return { kind: "ambiguous", count: exact.length };
 
   const wanted = new Set(descriptor.ageGroups);
-  const within = candidates.filter((e) => {
-    const groups = eventAgeGroups(e);
-    return groups.length > 0 && groups.every((g) => wanted.has(g));
-  });
+  const within = preferStatedKind(
+    descriptor,
+    candidates.filter((e) => {
+      const groups = eventAgeGroups(e);
+      return groups.length > 0 && groups.every((g) => wanted.has(g));
+    }),
+  );
   if (within.length === 1) {
     return { kind: "match", eventId: within[0].id, exact: false };
   }

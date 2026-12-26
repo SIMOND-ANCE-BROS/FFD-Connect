@@ -151,19 +151,6 @@ export function hasWdsfResults(status: WdsfCompetitionDto["status"]): boolean {
   return status === "RESULTS" || status === "PROVISIONAL_RESULTS";
 }
 
-const fold = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-
-/** Case- and accent-insensitive search in any of the texts. */
-export function matchesSearch(search: string, ...texts: string[]): boolean {
-  const query = fold(search);
-  return !query || texts.some((text) => fold(text).includes(query));
-}
-
 /** "12 épreuves", "1 épreuve". */
 export function competitionCountLabel(count: number): string {
   return `${count} épreuve${count > 1 ? "s" : ""}`;
