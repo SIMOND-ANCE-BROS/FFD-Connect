@@ -222,6 +222,13 @@ export class TopTurnierEventMappingDto {
   })
   exact!: boolean | null;
 
+  @ApiProperty({
+    description:
+      "true : open réunissant plusieurs classes d'âge, absent du programme et ajouté avec toutes ses classes par l'import (annoncé par l'aperçu, qui n'écrit rien)",
+    example: false,
+  })
+  added!: boolean;
+
   @ApiProperty({ description: "Lignes du classement final", example: 6 })
   rows!: number;
 

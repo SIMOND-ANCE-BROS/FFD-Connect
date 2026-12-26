@@ -1,5 +1,6 @@
 import {
   ageGroupsMatch,
+  eventAgeLabel,
   isAgeGroupAllowedForEvent,
   normalizeAgeGroup,
 } from "../ageGroup";
@@ -75,5 +76,26 @@ describe("isAgeGroupAllowedForEvent", () => {
     ["Espoir", undefined],
   ])("event %s rejects %s", (event, person) => {
     expect(isAgeGroupAllowedForEvent(event, person)).toBe(false);
+  });
+});
+
+describe("eventAgeLabel", () => {
+  it.each([
+    [
+      ["Senior I", "Senior II", "Senior III", "Senior IV", "Senior V"],
+      "Senior I à V",
+    ],
+    [["Senior II", "Senior III", "Senior IV"], "Senior II à IV"],
+    [["Senior I", "Senior II"], "Senior I, Senior II"],
+    [["Senior I", "Senior II", "Senior IV"], "Senior I, Senior II, Senior IV"],
+    [["Adulte", "Senior I", "Senior II"], "Adulte, Senior I, Senior II"],
+    [["Junior 1", "Junior 2", "Youth"], "Junior 1, Junior 2, Youth"],
+  ])("names the classes of an open: %j", (ageGroups, label) => {
+    expect(eventAgeLabel({ ageGroup: ageGroups[0], ageGroups })).toBe(label);
+  });
+
+  it("falls back to the single class", () => {
+    expect(eventAgeLabel({ ageGroup: "Youth", ageGroups: [] })).toBe("Youth");
+    expect(eventAgeLabel({})).toBe("");
   });
 });

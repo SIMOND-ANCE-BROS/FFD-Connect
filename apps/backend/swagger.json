@@ -45720,6 +45720,11 @@
             "nullable": true,
             "description": "false : épreuve TopTurnier qui réunit plusieurs classes d'âge, rattachée à la seule épreuve du programme qui en fait partie (à vérifier dans l'aperçu)"
           },
+          "added": {
+            "type": "boolean",
+            "description": "true : open réunissant plusieurs classes d'âge, absent du programme et ajouté avec toutes ses classes par l'import (annoncé par l'aperçu, qui n'écrit rien)",
+            "example": false
+          },
           "rows": {
             "type": "number",
             "description": "Lignes du classement final",
@@ -45738,6 +45743,7 @@
           "eventId",
           "eventName",
           "exact",
+          "added",
           "rows",
           "message"
         ]

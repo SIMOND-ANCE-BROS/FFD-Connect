@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { COUPLE_AGE_GROUPS, SOLO_AGE_GROUPS } from "../../../common/age-group";
 import {
   normalizeDiscipline,
@@ -340,4 +341,78 @@ export function matchTopTurnierEvent(
     kind: "unknown",
     reason: "aucune épreuve correspondante dans le programme",
   };
+}
+
+/** An open to add to the programme, with all its age groups (#1401). */
+export interface CombinedOpen {
+  id: string;
+  category: Discipline;
+  ageGroup: string;
+  ageGroups: string[];
+  eventType: "SOLO" | "COUPLE";
+  level: null;
+  eventKind: "OPEN";
+}
+
+/**
+ * Age groups an import may add an open for. Opens reaching minors are left
+ * out: publishing more of their rankings is a decision of its own.
+ */
+const ADULT_AGE_GROUP = /^(Solo )?(Adulte|Senior)\b/;
+
+/**
+ * The open of a label that combines several age groups (« OC, Sen.I/II ») and
+ * that no event of the programme stands for: the circular lists one open per
+ * age group, the competition danced them together. Null for anything else: a
+ * classifying event, one age group, a match, or an event that already has
+ * these very age groups.
+ *
+ * The id is derived from the competition and the open: two imports, even at
+ * the same time, designate one event.
+ */
+export function missingCombinedOpen(
+  descriptor: TopTurnierEventDescriptor,
+  events: readonly TopTurnierMatchableEvent[],
+  competitionId: string,
+): CombinedOpen | null {
+  const { kind, level, solo, ageGroups, discipline } = descriptor;
+  if (kind !== "OPEN" || level !== null || ageGroups.length < 2) return null;
+  if (!ageGroups.every((group) => ADULT_AGE_GROUP.test(group))) return null;
+  if (matchTopTurnierEvent(descriptor, events).kind === "match") return null;
+  const eventType = solo ? "SOLO" : "COUPLE";
+  const id = combinedOpenId([
+    competitionId,
+    discipline,
+    eventType,
+    ...ageGroups,
+  ]);
+  const taken = events.some(
+    (event) =>
+      event.id === id ||
+      (normalizeDiscipline(event.category) === discipline &&
+        (event.eventType === "SOLO") === solo &&
+        sameSet(eventAgeGroups(event), ageGroups)),
+  );
+  if (taken) return null;
+  return {
+    id,
+    category: discipline,
+    ageGroup: ageGroups[0],
+    ageGroups,
+    eventType,
+    level: null,
+    eventKind: "OPEN",
+  };
+}
+
+/** Name-based UUID (RFC 9562, version 8). */
+function combinedOpenId(parts: string[]): string {
+  const hex = createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `8${hex.slice(13, 16)}`,
+    `a${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
+  ].join("-");
 }

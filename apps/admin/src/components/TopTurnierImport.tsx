@@ -40,6 +40,7 @@ export function MappingTable({ events }: { events: readonly TopTurnierEventMappi
               <Table.Td ta="right">{e.rows}</Table.Td>
               <Table.Td>
                 {[
+                  e.added ? 'open regroupé absent du programme : ajouté par l’import' : null,
                   e.exact === false ? 'classes d’âge réunies : vérifier l’épreuve' : null,
                   e.message,
                 ]
@@ -106,8 +107,9 @@ export function TopTurnierImport({ competitionId, renderReport, renderError }: P
         Choisissez l’archive zip de l’export HTML de TopTurnier (la page de la compétition index.htm
         et un dossier par épreuve), vérifiez-la, puis importez-la. Chaque épreuve TopTurnier est
         rapprochée d’une épreuve du programme ; une épreuve non reconnue ou ambiguë n’est jamais
-        devinée : elle est signalée et ignorée. Réimporter l’export met les lignes à jour sans
-        doublon.
+        devinée : elle est signalée et ignorée. Un open adulte ou senior qui réunit plusieurs
+        classes d’âge est ajouté au programme s’il y manque. Réimporter l’export met les lignes à
+        jour sans doublon.
       </Text>
       <Group>
         <FileButton onChange={pick} accept=".zip,application/zip,application/x-zip-compressed">

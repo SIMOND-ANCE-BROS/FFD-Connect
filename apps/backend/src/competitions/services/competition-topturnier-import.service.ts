@@ -20,6 +20,7 @@ import {
   readSafeZip,
 } from "../results-import/topturnier/safe-zip";
 import {
+  TopTurnierExport,
   TopTurnierImportPlan,
   TopTurnierPageSource,
   archivePageSource,
@@ -32,7 +33,12 @@ import {
   TOPTURNIER_MAX_TOTAL_BYTES,
   TopTurnierFormatError,
 } from "../results-import/topturnier/topturnier.parser";
-import type { TopTurnierMatchableEvent } from "../results-import/topturnier/topturnier-event-label";
+import {
+  CombinedOpen,
+  TopTurnierMatchableEvent,
+  missingCombinedOpen,
+  parseTopTurnierLabel,
+} from "../results-import/topturnier/topturnier-event-label";
 import type { CompetitionActor } from "./competition-access.service";
 import {
   CompetitionResultsImportService,
@@ -74,6 +80,7 @@ function eventName(event: TopTurnierMatchableEvent): string {
 function mappingOf(
   plan: TopTurnierImportPlan,
   events: readonly TopTurnierMatchableEvent[],
+  added: ReadonlySet<string>,
 ): TopTurnierEventMappingDto[] {
   const byId = new Map(events.map((e) => [e.id, e]));
   return plan.events.map((event) => {
@@ -81,8 +88,30 @@ function mappingOf(
     return {
       ...event,
       eventName: target ? eventName(target) : null,
+      added:
+        event.status === "MATCHED" &&
+        event.eventId !== null &&
+        added.has(event.eventId),
     };
   });
+}
+
+/** The combined opens danced but missing from the programme (#1401). */
+function combinedOpensToAdd(
+  data: TopTurnierExport,
+  events: readonly TopTurnierMatchableEvent[],
+  competitionId: string,
+): CombinedOpen[] {
+  const opens = new Map<string, CombinedOpen>();
+  for (const { label, ranking } of data.events) {
+    const parsed = parseTopTurnierLabel(label);
+    // An unreadable ranking of an event outside the programme is ignored, as
+    // before: adding its open would refuse the whole export.
+    if (!parsed.ok || !ranking || ranking.errors.length > 0) continue;
+    const open = missingCombinedOpen(parsed.descriptor, events, competitionId);
+    if (open) opens.set(open.id, open);
+  }
+  return [...opens.values()];
 }
 
 /**
@@ -165,8 +194,18 @@ export class CompetitionTopTurnierImportService {
       orderBy: { id: "asc" },
       take: MAX_COMPETITION_EVENTS,
     });
-    const plan = planTopTurnierImport(data, events);
-    const mapping = mappingOf(plan, events);
+    const opens = combinedOpensToAdd(data, events, competitionId);
+    const programme = [...events, ...opens];
+    const plan = planTopTurnierImport(data, programme);
+    const mapping = mappingOf(
+      plan,
+      programme,
+      new Set(opens.map((open) => open.id)),
+    );
+    // Two labels for one open conflict: only those receiving rows are written.
+    const addedIds = new Set(
+      mapping.flatMap((e) => (e.added && e.eventId ? [e.eventId] : [])),
+    );
 
     if (plan.rows.length === 0 && plan.errors.length === 0) {
       throw new BadRequestException({
@@ -191,11 +230,13 @@ export class CompetitionTopTurnierImportService {
       actor,
       {
         dryRun: options.dryRun,
+        newEvents: opens.filter((open) => addedIds.has(open.id)),
         auditDetails: {
           source: origin.kind,
           ...(origin.kind === "TOPTURNIER_URL" ? { url: origin.url } : {}),
           matchedEvents: matched,
           skippedEvents: mapping.length - matched,
+          ...(addedIds.size > 0 ? { addedEvents: addedIds.size } : {}),
         },
         lineLabel: (line) => plan.lineLabels.get(line),
         errorExtras: { events: mapping },
