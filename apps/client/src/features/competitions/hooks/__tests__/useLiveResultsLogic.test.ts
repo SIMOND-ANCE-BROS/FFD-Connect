@@ -446,6 +446,14 @@ describe("useLiveResultsLogic", () => {
     await waitFor(() => expect(result.current.state.refreshing).toBe(false));
 
     expect(result.current.state.sections).toHaveLength(0);
+    expect(result.current.state.loadFailed).toBe(true);
+
+    // A later successful read clears it.
+    mockGetResults.mockResolvedValue([]);
+    await act(async () => {
+      await result.current.actions.loadResults();
+    });
+    expect(result.current.state.loadFailed).toBe(false);
   });
 
   // ── 14. Full round priority ordering across all known round types ─────────────

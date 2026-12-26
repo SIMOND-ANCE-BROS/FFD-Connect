@@ -94,6 +94,7 @@ export const useCompetitionDetailLogic = (
     data: details,
     isLoading: isDetailsLoading,
     isError: isDetailsError,
+    isPaused: isDetailsPaused,
   } = useQuery({
     queryKey: ["competition", competitionId, userRole],
     queryFn: () =>
@@ -614,6 +615,8 @@ export const useCompetitionDetailLogic = (
       canSelfRegister,
       isOrganizedByMyClub,
       eventIdsWithResults,
+      // Never read and no network: the query resumes by itself (#1404).
+      waitingForNetwork: !details && isDetailsPaused,
     },
     actions: {
       handleRegister,
