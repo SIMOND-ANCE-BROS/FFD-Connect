@@ -37,7 +37,6 @@
       "env": {
         "EXPO_PUBLIC_APP_ENV": "preview",
         "EXPO_PUBLIC_API_URL": "https://api-staging.ffd.gabin-simond.fr/api/v1",
-        "EXPO_PUBLIC_WAKE_URL": "https://ffd-wake-57d71d.azurewebsites.net/api/wake",
         "EXPO_PUBLIC_SENTRY_DEBUG": "1",
         "EXPO_PUBLIC_SENTRY_DSN": "https://451152a9949a62a179c3ec4e0fc95fa0@o4510901800271872.ingest.de.sentry.io/4510901818163280"
       }

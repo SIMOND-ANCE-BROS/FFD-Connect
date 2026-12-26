@@ -377,4 +377,5 @@ onlyBuiltDependencies:
   - '@sentry/cli'
 
 patchedDependencies:
+  '@react-native-firebase/messaging@24.1.1': 'patches/@react-native-firebase__messaging@24.1.1.patch'
   react-native@0.88.2: 'patches/react-native@0.88.2.patch'
