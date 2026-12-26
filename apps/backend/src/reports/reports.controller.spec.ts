@@ -72,7 +72,7 @@ describe("ReportsController", () => {
       expect(result).toEqual(createdReport);
     });
 
-    it("forwards the body and file to reportsService.create unchanged", async () => {
+    it("forwards the body, and drops the screenshot older apps still send (#1390)", async () => {
       const dto = buildDto({ type: "FEATURE", title: "Dark mode" });
       const file = buildFile({ originalname: "mockup.png" });
       mockReportsService.create.mockResolvedValue({ id: "report-2" });
@@ -80,7 +80,7 @@ describe("ReportsController", () => {
       await controller.create(dto, file);
 
       expect(mockReportsService.create).toHaveBeenCalledTimes(1);
-      expect(mockReportsService.create).toHaveBeenCalledWith(dto, file);
+      expect(mockReportsService.create).toHaveBeenCalledWith(dto);
     });
 
     it("calls validateFile with the uploaded file before delegating to the service", async () => {
@@ -106,13 +106,13 @@ describe("ReportsController", () => {
       expect(validateFile).not.toHaveBeenCalled();
     });
 
-    it("calls reportsService.create with undefined file when no file is provided", async () => {
+    it("forwards the body when no file is provided", async () => {
       const dto = buildDto({ description: "Reproducible on iOS 17" });
       mockReportsService.create.mockResolvedValue({ id: "report-5" });
 
       await controller.create(dto, undefined);
 
-      expect(mockReportsService.create).toHaveBeenCalledWith(dto, undefined);
+      expect(mockReportsService.create).toHaveBeenCalledWith(dto);
     });
 
     it("returns the service response that includes all persisted fields", async () => {

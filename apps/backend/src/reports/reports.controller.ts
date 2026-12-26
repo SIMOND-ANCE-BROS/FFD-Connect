@@ -176,6 +176,8 @@ export class ReportsController {
     if (file) {
       validateFile(file, FILE_TYPES.IMAGES);
     }
-    return this.reportsService.create(body, file);
+    // Betas up to 0.3.2 can still attach a screenshot. It is accepted, so that
+    // their report goes through, but kept nowhere (#1390).
+    return this.reportsService.create(body);
   }
 }
