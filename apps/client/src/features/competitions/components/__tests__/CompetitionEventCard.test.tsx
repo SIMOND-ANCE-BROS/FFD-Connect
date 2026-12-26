@@ -91,11 +91,18 @@ describe("CompetitionEventCard accessibility", () => {
     ).toBeTruthy();
   });
 
-  it("keeps a plain 'Résultats' button (same target for every row)", async () => {
-    const { getByRole } = await render(
-      <CompetitionEventCard {...baseProps} showResults />,
+  it("names the event of each 'Résultats' button and drops the ineligibility", async () => {
+    const { getByRole, queryByText } = await render(
+      <CompetitionEventCard
+        {...baseProps}
+        eligibility={{ eligible: false, reason: "WRONG_AGE_GROUP" }}
+        showResults
+      />,
     );
-    await fireEvent.press(getByRole("button", { name: "Résultats" }));
+    expect(queryByText("Non éligible")).toBeNull();
+    await fireEvent.press(
+      getByRole("button", { name: /^Résultats : .*Juniors 2/ }),
+    );
     expect(baseProps.onNavigateResults).toHaveBeenCalled();
   });
 

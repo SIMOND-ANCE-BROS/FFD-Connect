@@ -15,14 +15,10 @@ import { RootStackParamList } from "../../../navigation/types";
 import type { WdsfRankingRowDto } from "../../../services/api/wdsf-events-api";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { getPodiumStyle } from "../../../utils/podium";
+import { matchesSearch } from "../../../utils/searchText";
 import { WdsfStatusView } from "../components/WdsfStatusView";
 import { useWdsfResults } from "../hooks/useWdsf";
-import {
-  competitionTitle,
-  countryLabel,
-  formatWdsfDay,
-  matchesSearch,
-} from "../utils/wdsf";
+import { competitionTitle, countryLabel, formatWdsfDay } from "../utils/wdsf";
 import { spokenRank } from "./LiveResultsScreen";
 
 type Props = NativeStackScreenProps<RootStackParamList, "WdsfResults">;

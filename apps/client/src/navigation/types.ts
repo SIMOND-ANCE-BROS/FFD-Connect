@@ -27,7 +27,13 @@ export type RootStackParamList = {
   SettingsPage: { page: SettingsPageId } | undefined;
   Competitions: undefined; // Tab
   CompetitionDetail: { competitionId: ID };
-  LiveResults: { competitionId: ID };
+  LiveResults: {
+    competitionId: ID;
+    /** Results of this event only; the whole competition without it. */
+    eventId?: ID;
+    /** Competition under way: results are refreshed on their own. */
+    live?: boolean;
+  };
   WdsfEvent: { eventId: string };
   WdsfResults: { competitionId: number };
   PerformanceSetup: undefined;

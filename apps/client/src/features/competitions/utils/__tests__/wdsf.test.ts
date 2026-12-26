@@ -4,7 +4,6 @@ import {
   countryLabel,
   formatWdsfDay,
   formatWdsfRange,
-  matchesSearch,
   placeLabel,
   wdsfStatusLabel,
 } from "../wdsf";
@@ -31,12 +30,6 @@ describe("wdsf helpers", () => {
       "Paris, France",
     );
     expect(placeLabel({ city: "Paris", country: "" })).toBe("Paris");
-  });
-
-  it("searches without case nor accents", () => {
-    expect(matchesSearch(" norvege ", "Oslo, Norvège")).toBe(true);
-    expect(matchesSearch("", "x")).toBe(true);
-    expect(matchesSearch("riga", "Oslo", "Norway")).toBe(false);
   });
 
   it("never calls a past competition upcoming", () => {

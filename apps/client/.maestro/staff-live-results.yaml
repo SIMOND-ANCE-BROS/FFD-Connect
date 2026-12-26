@@ -30,9 +30,11 @@ tags:
 # The "Résultats" button now renders for LIVE competitions (gating fix), not just
 # PAST. Scroll it into view and open the live results.
 - scrollUntilVisible:
-    { element: { text: "Résultats" }, direction: DOWN, timeout: 10000 }
-- tapOn: { text: "Résultats" }
+    { element: { text: "Résultats.*" }, direction: DOWN, timeout: 10000 }
+- tapOn: { text: "Résultats.*" }
 - extendedWaitUntil: { visible: { id: "live-results-search" }, timeout: 10000 }
+# The button opens one event: widen to the whole competition.
+- tapOn: { id: "live-results-all", optional: true }
 # Seeded Finale result for this competition (participant "Eelef Testeur").
 - assertVisible: { text: ".*Eelef Testeur.*" }
 - back

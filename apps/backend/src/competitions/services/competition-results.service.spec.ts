@@ -108,6 +108,10 @@ describe("CompetitionResultsService", () => {
             id: "e1",
             category: "Latin",
             ageGroup: "Adult",
+            ageGroups: [],
+            level: "Avancé",
+            eventType: "COUPLE",
+            eventKind: "CLASSIFICATRICE",
             // Even if the select ever returned more, nothing else leaks.
             results: [
               {
@@ -137,16 +141,24 @@ describe("CompetitionResultsService", () => {
           round: "Finale",
           ranking: 1,
           details: { participant: "A / B" },
-          event: { id: "e1", category: "Latin", ageGroup: "Adult" },
+          event: {
+            id: "e1",
+            category: "Latin",
+            ageGroup: "Adult",
+            ageGroups: [],
+            level: "Avancé",
+            eventType: "COUPLE",
+            eventKind: "CLASSIFICATRICE",
+          },
         },
       ]);
       expect(result[0]).not.toHaveProperty("userId");
-      // The cached payload carries the same minimised shape, under the v2 key.
+      // The cached payload carries the same minimised shape, under the v3 key.
       const [key, payload] = mockRedisService.set.mock.calls[0] as [
         string,
         string,
       ];
-      expect(key).toBe("competitions:results:v2:c1");
+      expect(key).toBe("competitions:results:v3:c1");
       expect(payload).not.toContain("u-secret");
       expect(payload).not.toContain("userId");
     });
@@ -197,7 +209,7 @@ describe("CompetitionResultsService", () => {
       });
       await service.getResults("c1");
       expect(mockRedisService.get).toHaveBeenCalledWith(
-        "competitions:results:v2:c1",
+        "competitions:results:v3:c1",
       );
       expect(mockRedisService.get).not.toHaveBeenCalledWith(
         "competitions:results:c1",

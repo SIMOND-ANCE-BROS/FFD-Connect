@@ -82,7 +82,8 @@ const mockTheme = {
 const mockCompetition = {
   id: "c1",
   title: "Championnat de France",
-  date: "2026-10-10",
+  // Far ahead: the status shown follows the date.
+  date: "2099-10-10",
   city: "Lyon",
   location: "Palais des Sports",
   organizer: "Comité Régional",
@@ -295,7 +296,8 @@ describe("CompetitionDetailScreen", () => {
             ...mockCompetition,
             ffdId: "ffd-1",
             eventsSource: "GENERIC",
-            status: "PAST" as const,
+            // Left UPCOMING by the server: the date decides (#652).
+            date: "2020-10-10",
           },
         },
         actions: baseActions,
@@ -308,6 +310,27 @@ describe("CompetitionDetailScreen", () => {
       await fireEvent.press(getByText("Résultats"));
       expect(props.navigation.navigate).toHaveBeenCalledWith("LiveResults", {
         competitionId: "c1",
+      });
+    });
+
+    it("opens the results of the event tapped in a past competition", async () => {
+      const props = createTestProps();
+      mockUseLogic.mockReturnValue({
+        state: {
+          ...baseState,
+          details: { ...mockCompetition, date: "2020-10-10" },
+        },
+        actions: baseActions,
+      });
+      const { getAllByText, queryByText } = await render(
+        <CompetitionDetailScreen {...props} />,
+      );
+
+      expect(queryByText("Inscrits")).toBeNull();
+      await fireEvent.press(getAllByText("Résultats")[0]);
+      expect(props.navigation.navigate).toHaveBeenCalledWith("LiveResults", {
+        competitionId: "c1",
+        eventId: "e1",
       });
     });
 
@@ -664,7 +687,7 @@ describe("CompetitionDetailScreen", () => {
       ["no priced element", {}, { layout: [{ id: "t1", type: "TABLE" }] }],
       ["a guest", { isGuest: true }, {}],
       ["the organising club", { userRole: "CLUB" }, {}],
-      ["a past competition", {}, { status: "PAST" }],
+      ["a past competition", {}, { date: "2020-10-10" }],
     ])("is not offered to %s", async (_label, state, details) => {
       const { queryByTestId } = await renderWith(
         state as Partial<typeof baseState>,

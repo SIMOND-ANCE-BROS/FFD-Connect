@@ -28,6 +28,7 @@ import { TeamIcon } from "../../../components/icons/TeamIcon";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { announce } from "../../../utils/announce";
 import { useRestoreFocusOnClose } from "../../../utils/a11yFocus";
+import { matchesSearch } from "../../../utils/searchText";
 
 const LEVELS: Array<"Débutant" | "Intermédiaire"> = [
   "Débutant",
@@ -61,9 +62,7 @@ export const ClubSoloTeamsScreen = () => {
   });
 
   const filteredTeams = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return teams;
-    return teams.filter((t) => t.name.toLowerCase().includes(q));
+    return teams.filter((t) => matchesSearch(searchQuery, t.name));
   }, [teams, searchQuery]);
 
   const refresh = useCallback(() => {
