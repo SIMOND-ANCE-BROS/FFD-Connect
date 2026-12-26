@@ -9,6 +9,7 @@ import { ConfigService } from "@nestjs/config";
 import { Prisma, UserRole } from "@prisma/client";
 import { AdminAuditService } from "../../admin/admin-audit.service";
 import { hasRole, rolesOf } from "../../auth/roles";
+import { withDisciplineIds } from "../../disciplines/event-disciplines";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   DELETED_USER_ID,
@@ -124,10 +125,20 @@ export interface ImportResultsOptions {
   dryRun?: boolean;
 }
 
+export type NewResultEvent = Pick<
+  Prisma.EventUncheckedCreateInput,
+  "category" | "ageGroup" | "eventType" | "eventKind"
+> & { id: string; ageGroups: string[] };
+
 /** Options of a source other than the CSV (TopTurnier export, #786). */
 export interface ImportRowsOptions extends ImportResultsOptions {
   /** Added to the audit row: the source, never a name. */
   auditDetails?: Record<string, string | number>;
+  /**
+   * Events of the rows that the programme lacks (#1401), under the ids the
+   * rows name: created with the results, or not at all.
+   */
+  newEvents?: readonly NewResultEvent[];
   /** Where a line comes from, prefixed to its error message. */
   lineLabel?: (line: number) => string | undefined;
   /** Added to the body of a refused import (e.g. the event mapping). */
@@ -325,6 +336,7 @@ export class CompetitionResultsImportService {
     options: ImportRowsOptions = {},
   ): Promise<ImportResultsReportDto> {
     const dryRun = options.dryRun === true;
+    const newEvents = options.newEvents ?? [];
     const key = resultsPseudonymisationKey(this.config);
     if (!key) {
       throw new ServiceUnavailableException(
@@ -345,7 +357,11 @@ export class CompetitionResultsImportService {
     let rows = parsed.rows;
     if (errors.length === 0) {
       // Names resolved to ids first: the key and the duplicate check use ids.
-      const resolved = await this.resolveEvents(competitionId, rows);
+      const resolved = await this.resolveEvents(
+        competitionId,
+        rows,
+        newEvents.map((event) => event.id),
+      );
       rows = resolved.rows;
       errors.push(...resolved.errors);
       errors.push(...this.duplicateErrors(key, rows));
@@ -510,7 +526,29 @@ export class CompetitionResultsImportService {
       return { dryRun, ...disclosed };
     }
 
+    const eventRows = await withDisciplineIds(
+      this.prisma,
+      newEvents.map(
+        ({ id, category, ageGroup, ageGroups, eventType, eventKind }) => ({
+          id,
+          competitionId,
+          category,
+          ageGroup,
+          ageGroups,
+          eventType,
+          eventKind,
+        }),
+      ),
+    );
     await this.prisma.$transaction([
+      ...(eventRows.length > 0
+        ? [
+            this.prisma.event.createMany({
+              data: eventRows,
+              skipDuplicates: true,
+            }),
+          ]
+        : []),
       ...(creates.length > 0
         ? [
             this.prisma.result.createMany({
@@ -536,6 +574,9 @@ export class CompetitionResultsImportService {
     ]);
     if (creates.length > 0 || updates.length > 0) {
       await this.cacheService.invalidateResults(competitionId);
+    }
+    if (eventRows.length > 0) {
+      await this.cacheService.invalidateCompetition(competitionId);
     }
 
     // No notification here (#713): « Résultats disponibles » leaves once an
@@ -628,6 +669,7 @@ export class CompetitionResultsImportService {
   private async resolveEvents(
     competitionId: string,
     rows: ParsedResultRow[],
+    newEventIds: readonly string[],
   ): Promise<{ rows: ParsedResultRow[]; errors: ResultParseError[] }> {
     const refs = [...new Set(rows.map((r) => r.eventId))];
     const known = await this.prisma.event.findMany({
@@ -635,7 +677,7 @@ export class CompetitionResultsImportService {
       select: idOnlySelect,
       take: refs.length,
     });
-    const knownIds = new Set(known.map((e) => e.id));
+    const knownIds = new Set([...known.map((e) => e.id), ...newEventIds]);
     if (refs.every((ref) => knownIds.has(ref))) return { rows, errors: [] };
 
     const events = await this.prisma.event.findMany({

@@ -176,7 +176,7 @@ describe("TopTurnier results import HTTP (integration, real DB)", () => {
     await prisma.adminAuditLog.deleteMany({
       where: { targetId: competitionId },
     });
-    await prisma.result.deleteMany({ where: { eventId } });
+    await prisma.result.deleteMany({ where: { event: { competitionId } } });
     await prisma.event.deleteMany({ where: { competitionId } });
     await prisma.competition.deleteMany({ where: { id: competitionId } });
     await prisma.refreshToken.deleteMany({
@@ -249,6 +249,7 @@ describe("TopTurnier results import HTTP (integration, real DB)", () => {
         eventId,
         eventName: "Latines Adulte Avancé",
         exact: true,
+        added: false,
         rows: 3,
         message: null,
       },
@@ -281,6 +282,79 @@ describe("TopTurnier results import HTTP (integration, real DB)", () => {
     // Re-importing the same export changes nothing.
     const again = await uploadAs(token, "").expect(200);
     expect(again.body).toMatchObject({ created: 0, unchanged: 3 });
+  });
+
+  it("adds a combined open missing from the programme, once (#1401)", async () => {
+    const page = (name: string) =>
+      readFileSync(join(EXEMPLEVILLE_EXPORT, name));
+    // The readable ranking of another event, under the open's folder.
+    const combined = buildZip([
+      { name: "x/index.htm", content: page("index.htm") },
+      {
+        name: "x/27-oc_seni2std/erg.htm",
+        content: page("3-nat_adultsavancelat/erg.htm"),
+      },
+    ]);
+    const token = await tokenFor(UserRole.STAFF);
+    const send = (query: string) =>
+      request(app.getHttpServer())
+        .post(
+          `/api/v1/competitions/${competitionId}/results/import/topturnier${query}`,
+        )
+        .set("Authorization", `Bearer ${token}`)
+        .attach("file", combined, "export.zip")
+        .expect(200);
+    const open = (body: { events: { folder: string }[] }) =>
+      body.events.find((e) => e.folder === "27-oc_seni2std");
+    const opens = () =>
+      prisma.event.findMany({
+        where: { competitionId, eventKind: "OPEN" },
+        select: {
+          id: true,
+          category: true,
+          ageGroup: true,
+          ageGroups: true,
+          level: true,
+          disciplineId: true,
+          _count: { select: { results: true } },
+        },
+        take: 10,
+      });
+
+    const preview = await send("?dryRun=true");
+    expect(open(preview.body)).toMatchObject({
+      status: "MATCHED",
+      added: true,
+      exact: true,
+      eventName: "Standards Senior I / Senior II",
+    });
+    expect(await opens()).toEqual([]);
+
+    const first = await send("");
+    expect(first.body).toMatchObject({ created: 3 });
+    const [added, ...others] = await opens();
+    expect(others).toEqual([]);
+    expect(added).toMatchObject({
+      category: "Standard",
+      ageGroup: "Senior I",
+      ageGroups: ["Senior I", "Senior II"],
+      level: null,
+      disciplineId: expect.any(String),
+      _count: { results: 3 },
+    });
+
+    const again = await send("");
+    expect(again.body).toMatchObject({ created: 0, unchanged: 3 });
+    expect(open(again.body)).toMatchObject({
+      status: "MATCHED",
+      added: false,
+      eventId: added.id,
+    });
+    expect(await opens()).toHaveLength(1);
+
+    // The other cases read the programme without it.
+    await prisma.result.deleteMany({ where: { eventId: added.id } });
+    await prisma.event.delete({ where: { id: added.id } });
   });
 
   it("STAFF gets the full counts", async () => {
