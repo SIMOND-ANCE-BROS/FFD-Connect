@@ -118,7 +118,12 @@ describe("LiveResultsScreen", () => {
 
   it("renders correctly with minimal mocks", async () => {
     mockUseLiveResultsLogic.mockReturnValue({
-      state: { sections: [], refreshing: false, eventLabel: "" },
+      state: {
+        sections: [],
+        refreshing: false,
+        eventLabel: "",
+        loadFailed: false,
+      },
       actions: { loadResults: jest.fn() },
     });
 
@@ -132,7 +137,12 @@ describe("LiveResultsScreen", () => {
 
   it("speaks of live updates only while the competition is live", async () => {
     mockUseLiveResultsLogic.mockReturnValue({
-      state: { sections: [], refreshing: false, eventLabel: "" },
+      state: {
+        sections: [],
+        refreshing: false,
+        eventLabel: "",
+        loadFailed: false,
+      },
       actions: { loadResults: jest.fn() },
     });
     const { queryByText, unmount } = await render(
@@ -156,13 +166,19 @@ describe("LiveResultsScreen", () => {
 
   it("widens one event to the whole competition", async () => {
     mockUseLiveResultsLogic.mockReturnValue({
-      state: { sections: [], refreshing: false, eventLabel: "" },
+      state: {
+        sections: [],
+        refreshing: false,
+        eventLabel: "",
+        loadFailed: false,
+      },
       actions: { loadResults: jest.fn() },
     });
     const props = createMockScreenProps("LiveResults", {
       competitionId: "c1",
       eventId: "e1",
       eventLabel: "Latines · Senior III",
+      loadFailed: false,
     });
     const { getByText } = await render(<LiveResultsScreen {...props} />);
 
@@ -205,6 +221,7 @@ describe("LiveResultsScreen", () => {
         ],
         refreshing: false,
         eventLabel: "LATIN - A",
+        loadFailed: false,
       },
       actions: { loadResults: mockLoadResults },
     });
@@ -221,7 +238,12 @@ describe("LiveResultsScreen", () => {
   it("calls goBack when back button is pressed", async () => {
     const props = createTestProps();
     mockUseLiveResultsLogic.mockReturnValue({
-      state: { sections: [], refreshing: false, eventLabel: "" },
+      state: {
+        sections: [],
+        refreshing: false,
+        eventLabel: "",
+        loadFailed: false,
+      },
       actions: { loadResults: jest.fn() },
     });
 
@@ -231,9 +253,36 @@ describe("LiveResultsScreen", () => {
     expect(props.navigation.goBack).toHaveBeenCalled();
   });
 
+  it("never says there is no result when they could not be read (#1404)", async () => {
+    const loadResults = jest.fn().mockResolvedValue(undefined);
+    mockUseLiveResultsLogic.mockReturnValue({
+      state: {
+        sections: [],
+        refreshing: false,
+        eventLabel: "",
+        loadFailed: true,
+      },
+      actions: { loadResults },
+    });
+
+    const { getByText, queryByText } = await render(
+      <LiveResultsScreen {...createTestProps()} />,
+    );
+
+    expect(getByText("Résultats non chargés")).toBeTruthy();
+    expect(queryByText("Aucun résultat publié")).toBeNull();
+    await fireEvent.press(getByText("Réessayer"));
+    expect(loadResults).toHaveBeenCalled();
+  });
+
   it("stops polling while another screen covers it", async () => {
     mockUseLiveResultsLogic.mockReturnValue({
-      state: { sections: [], refreshing: false, eventLabel: "" },
+      state: {
+        sections: [],
+        refreshing: false,
+        eventLabel: "",
+        loadFailed: false,
+      },
       actions: { loadResults: jest.fn() },
     });
     mockIsFocused.mockReturnValueOnce(false);
@@ -257,7 +306,12 @@ describe("LiveResultsScreen", () => {
   it("passes competitionId to useLiveResultsLogic", async () => {
     const mockLoadResults = jest.fn();
     mockUseLiveResultsLogic.mockReturnValue({
-      state: { sections: [], refreshing: false, eventLabel: "" },
+      state: {
+        sections: [],
+        refreshing: false,
+        eventLabel: "",
+        loadFailed: false,
+      },
       actions: { loadResults: mockLoadResults },
     });
 
@@ -303,6 +357,7 @@ describe("LiveResultsScreen", () => {
         ],
         refreshing: false,
         eventLabel: "",
+        loadFailed: false,
       },
       actions: { loadResults: jest.fn() },
     });
@@ -354,6 +409,7 @@ describe("LiveResultsScreen", () => {
         ],
         refreshing: false,
         eventLabel: "",
+        loadFailed: false,
       },
       actions: { loadResults: jest.fn() },
     });
@@ -407,6 +463,7 @@ describe("LiveResultsScreen", () => {
         ],
         refreshing: false,
         eventLabel: "",
+        loadFailed: false,
       },
       actions: { loadResults: jest.fn() },
     });
@@ -424,7 +481,12 @@ describe("LiveResultsScreen", () => {
 
   it("renders empty state when no sections", async () => {
     mockUseLiveResultsLogic.mockReturnValue({
-      state: { sections: [], refreshing: false, eventLabel: "" },
+      state: {
+        sections: [],
+        refreshing: false,
+        eventLabel: "",
+        loadFailed: false,
+      },
       actions: { loadResults: jest.fn() },
     });
 
@@ -456,6 +518,7 @@ describe("LiveResultsScreen", () => {
         ],
         refreshing: false,
         eventLabel: "",
+        loadFailed: false,
       },
       actions: { loadResults: mockLoadResults },
     });
@@ -481,6 +544,7 @@ describe("LiveResultsScreen", () => {
           sections: [{ key: "finale", title: "Finale", subtitle: "", data }],
           refreshing: false,
           eventLabel: "",
+          loadFailed: false,
         },
         actions: { loadResults: jest.fn() },
       });

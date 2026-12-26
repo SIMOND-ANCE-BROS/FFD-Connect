@@ -27,6 +27,7 @@ export const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  waitingForNetwork: { paddingHorizontal: 32 },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",

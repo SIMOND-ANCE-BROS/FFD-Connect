@@ -100,13 +100,16 @@ export const useLiveResultsLogic = ({
   const { getResults } = useCompetitionRepository();
   const [results, setResults] = useState<Result[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const loadResults = useCallback(async () => {
     setRefreshing(true);
     try {
       setResults(await getResults(competitionId));
+      setLoadFailed(false);
     } catch (e) {
       logger.error("Failed to load results", e);
+      setLoadFailed(true);
     } finally {
       setRefreshing(false);
     }
@@ -141,6 +144,8 @@ export const useLiveResultsLogic = ({
       sections,
       refreshing,
       eventLabel,
+      /** The last read failed: no result shown does not mean none exists. */
+      loadFailed,
     },
     actions: {
       loadResults,
