@@ -1,5 +1,4 @@
 import { act, renderHook } from "@testing-library/react-native";
-import * as ImagePicker from "expo-image-picker";
 import { Alert } from "react-native";
 import { ReportService } from "../../services/ReportService";
 import { reportTitle, useReportModalLogic } from "../useReportModalLogic";
@@ -8,12 +7,6 @@ jest.mock("../../services/ReportService", () => ({
   ReportService: {
     sendReport: jest.fn(),
   },
-}));
-
-jest.mock("expo-image-picker", () => ({
-  requestMediaLibraryPermissionsAsync: jest.fn(),
-  launchImageLibraryAsync: jest.fn(),
-  MediaTypeOptions: { Images: "images" },
 }));
 
 describe("useReportModalLogic", () => {
@@ -38,60 +31,6 @@ describe("useReportModalLogic", () => {
     expect(result.current.state.severity).toBeNull();
     expect(result.current.state.module).toBeNull();
     expect(result.current.state.isSubmitting).toBe(false);
-  });
-
-  it("handles image selection", async () => {
-    (
-      ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock
-    ).mockResolvedValue({ status: "granted" });
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
-      canceled: false,
-      assets: [
-        { uri: "test-uri", fileName: "test.jpg", mimeType: "image/jpeg" },
-      ],
-    });
-
-    const { result } = await renderHook(() =>
-      useReportModalLogic({
-        visible: true,
-        initialType: "BUG",
-        onClose: mockOnClose,
-      }),
-    );
-
-    await act(async () => {
-      await result.current.actions.handlePickImage();
-    });
-
-    // The compressed JPEG copy (#25) is what gets attached to the report.
-    expect(result.current.state.image).toMatchObject({
-      uri: "test-uri-compressed.jpg",
-      fileName: "test.jpg",
-      mimeType: "image/jpeg",
-    });
-  });
-
-  it("shows error if image permission is denied", async () => {
-    (
-      ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock
-    ).mockResolvedValue({ status: "denied" });
-
-    const { result } = await renderHook(() =>
-      useReportModalLogic({
-        visible: true,
-        initialType: "BUG",
-        onClose: mockOnClose,
-      }),
-    );
-
-    await act(async () => {
-      await result.current.actions.handlePickImage();
-    });
-
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "Permission requise",
-      expect.any(String),
-    );
   });
 
   it("sends nothing while the message is empty", async () => {
@@ -250,37 +189,5 @@ describe("useReportModalLogic", () => {
     });
 
     expect(result.current.state.type).toBe("FEATURE");
-  });
-
-  it("handleRemoveImage clears the image", async () => {
-    (
-      ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock
-    ).mockResolvedValue({ status: "granted" });
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
-      canceled: false,
-      assets: [
-        { uri: "file://img.jpg", fileName: "img.jpg", mimeType: "image/jpeg" },
-      ],
-    });
-
-    const { result } = await renderHook(() =>
-      useReportModalLogic({
-        visible: true,
-        initialType: "BUG",
-        onClose: mockOnClose,
-      }),
-    );
-
-    await act(async () => {
-      await result.current.actions.handlePickImage();
-    });
-
-    expect(result.current.state.image).not.toBeNull();
-
-    await act(() => {
-      result.current.actions.handleRemoveImage();
-    });
-
-    expect(result.current.state.image).toBeNull();
   });
 });

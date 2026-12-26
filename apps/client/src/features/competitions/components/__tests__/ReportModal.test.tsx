@@ -4,7 +4,6 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
-import * as ImagePicker from "expo-image-picker";
 import React from "react";
 import { Alert } from "react-native";
 import { useTheme, ThemeContextType } from "../../../../context/ThemeContext";
@@ -17,25 +16,11 @@ jest.mock("../../services/ReportService", () => ({
   },
 }));
 jest.mock("../../../../context/ThemeContext");
-jest.mock("expo-image-picker", () => ({
-  requestMediaLibraryPermissionsAsync: jest
-    .fn()
-    .mockResolvedValue({ status: "granted" }),
-  launchImageLibraryAsync: jest.fn(),
-  MediaTypeOptions: {
-    Images: "images",
-  },
-}));
-
 const mockUseTheme = useTheme as jest.MockedFunction<typeof useTheme>;
 
 describe("ReportModal", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
-      canceled: false,
-      assets: [],
-    });
     mockUseTheme.mockReturnValue({
       theme: {
         background: "#fff",
@@ -58,15 +43,10 @@ describe("ReportModal", () => {
     expect(ReportService.sendReport).not.toHaveBeenCalled();
   });
 
-  it("opens image picker when attach button is pressed", async () => {
-    const { getByTestId } = await render(
-      <ReportModal visible onClose={jest.fn()} />,
-    );
-
-    await fireEvent.press(getByTestId("attach-image-button"));
-    await waitFor(() => {
-      expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled();
-    });
+  it("never offers to attach a screenshot (#1390)", async () => {
+    await render(<ReportModal visible onClose={jest.fn()} />);
+    expect(screen.getByTestId("report-desc-input")).toBeTruthy();
+    expect(screen.queryByText(/capture/i)).toBeNull();
   });
 
   it("submits report successfully and shows success screen", async () => {
@@ -116,38 +96,6 @@ describe("ReportModal", () => {
         "Erreur",
         expect.stringContaining("n'a pas pu être envoyé"),
       );
-    });
-  });
-
-  it("removes image when remove button is pressed", async () => {
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
-      canceled: false,
-      assets: [
-        {
-          uri: "file:///photo.jpg",
-          fileName: "photo.jpg",
-          mimeType: "image/jpeg",
-        },
-      ],
-    });
-
-    const { getByTestId, queryByText } = await render(
-      <ReportModal visible onClose={jest.fn()} />,
-    );
-
-    await fireEvent.press(getByTestId("attach-image-button"));
-    await waitFor(() => {
-      expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled();
-    });
-
-    await waitFor(() => {
-      expect(queryByText("Capture jointe")).toBeTruthy();
-    });
-
-    await fireEvent.press(getByTestId("remove-image-button"));
-
-    await waitFor(() => {
-      expect(queryByText("Joindre une capture d'écran")).toBeTruthy();
     });
   });
 
@@ -241,26 +189,6 @@ describe("ReportModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("handles image picker permission denial", async () => {
-    (
-      ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock
-    ).mockResolvedValue({
-      status: "denied",
-    });
-    const alertSpy = jest.spyOn(Alert, "alert");
-
-    await render(<ReportModal visible onClose={jest.fn()} />);
-    await fireEvent.press(screen.getByTestId("attach-image-button"));
-
-    await waitFor(() => {
-      expect(alertSpy).toHaveBeenCalledWith(
-        "Permission requise",
-        "Accès à la galerie photo nécessaire.",
-      );
-    });
-    alertSpy.mockRestore();
-  });
-
   it("handles report submission error", async () => {
     (ReportService.sendReport as jest.Mock).mockRejectedValue(
       new Error("API Error"),
@@ -284,30 +212,6 @@ describe("ReportModal", () => {
     alertSpy.mockRestore();
   });
 
-  it("handles removing attached image", async () => {
-    (
-      ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock
-    ).mockResolvedValue({
-      status: "granted",
-    });
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
-      canceled: false,
-      assets: [{ uri: "test-uri" }],
-    });
-
-    await render(<ReportModal visible onClose={jest.fn()} />);
-
-    // Attach
-    await fireEvent.press(screen.getByTestId("attach-image-button"));
-    await waitFor(() => {
-      expect(screen.getByTestId("remove-image-button")).toBeTruthy();
-    });
-
-    // Remove
-    await fireEvent.press(screen.getByTestId("remove-image-button"));
-    expect(screen.queryByTestId("remove-image-button")).toBeNull();
-  });
-
   it("handles suggestion (FEATURE) mode", async () => {
     (ReportService.sendReport as jest.Mock).mockResolvedValue({
       success: true,
@@ -328,22 +232,6 @@ describe("ReportModal", () => {
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalled();
     });
-  });
-
-  it("handles image picker cancellation", async () => {
-    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
-      canceled: true,
-    });
-    const { getByTestId, queryByTestId } = await render(
-      <ReportModal visible onClose={jest.fn()} />,
-    );
-
-    await fireEvent.press(getByTestId("attach-image-button"));
-    await waitFor(() => {
-      expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled();
-    });
-
-    expect(queryByTestId("remove-image-button")).toBeNull();
   });
 
   it("verifies HIGH severity is handled correctly", async () => {

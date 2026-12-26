@@ -17,7 +17,6 @@ export const ReportService = {
     appVersion?: string;
     steps?: string;
     stackTrace?: string;
-    image?: { uri: string; type: string; name: string };
   }) => {
     try {
       const deviceInfo = [
@@ -50,14 +49,6 @@ export const ReportService = {
       // Attach Black Box Logs
       const logs = logger.getLogs();
       formData.append("logs", logs);
-
-      if (data.image) {
-        formData.append("image", {
-          uri: data.image.uri,
-          type: data.image.type,
-          name: data.image.name,
-        });
-      }
 
       await axios.post(`${BACKEND_URL}/reports`, formData, {
         headers: {

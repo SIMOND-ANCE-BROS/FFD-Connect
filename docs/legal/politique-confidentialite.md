@@ -1,6 +1,6 @@
 # Politique de confidentialité
 
-_Dernière mise à jour : 25 décembre 2026_
+_Dernière mise à jour : 26 décembre 2026_
 
 > **Projet indépendant.** FFD Connect n'est pas une application officielle de la
 > Fédération Française de Danse. La fédération n'en est ni l'éditrice, ni
@@ -32,6 +32,7 @@ L'éditeur n'est pas tenu de désigner un délégué à la protection des donné
 | **Contenu**                   | musiques ajoutées à la bibliothèque, partenaires recherchés, demandes de couple (numéro de licence du partenaire saisi, statut, dates ; voir §4)                                                                                                                                                                   | usage de l'app                                             |
 | **Techniques**                | logs d'erreur, adresse IP (seul son réseau est conservé dans les logs)                                                                                                                                                                                                                                             | automatique                                                |
 | **Appareils**                 | jeton de notification push (identifiant d'appareil FCM), plateforme (iOS / Android), dates d'usage                                                                                                                                                                                                                 | automatique (à la connexion)                               |
+| **Signalements**              | texte de votre message, partie de l'application concernée, gravité, version de l'application, modèle et système du téléphone, journal technique récent, identifiant de votre compte                                                                                                                                | envoyés par l'utilisateur depuis les Réglages              |
 | **Pass Wallet**               | nom, prénom, numéro et type de licence, date de fin de validité, QR code signé (voir §4 bis)                                                                                                                                                                                                                       | à la demande de l'utilisateur                              |
 | **Usage anonyme**             | écrans consultés et durée, événements (connexion, inscription, scan de licence, ajout au Wallet, consultation d'une compétition), date et heure à la minute, plateforme, version de l'application, espace actif — rattachés à un identifiant d'installation aléatoire renouvelé chaque mois, jamais à votre compte | automatique (application mobile, désactivable)             |
 
@@ -63,15 +64,18 @@ L'accès support (« se connecter en tant que », voir §4) répond à une deman
 
 Nous faisons appel aux prestataires suivants, qui agissent comme sous-traitants et n'utilisent les données que pour la fourniture de leur service :
 
-| Sous-traitant                           | Rôle                                                | Localisation                       |
-| --------------------------------------- | --------------------------------------------------- | ---------------------------------- |
-| **Microsoft Azure**                     | hébergement, base de données, stockage des fichiers | UE (Irlande)                       |
-| **HelloAsso**                           | paiement des inscriptions                           | UE (France)                        |
-| **Sentry**                              | suivi des erreurs applicatives                      | UE (instance allemande, Francfort) |
-| **Google Firebase**                     | notifications push                                  | Google Ireland / hors UE (voir §6) |
-| **Microsoft Azure AI** (Vision, Speech) | OCR du certificat, synthèse vocale                  | UE (Irlande)                       |
-| **Resend**                              | envoi d'e-mails transactionnels                     | États-Unis (voir §6)               |
-| **Google Wallet**                       | émission du pass de licence Google Wallet           | Google Ireland / hors UE (voir §6) |
+| Sous-traitant                           | Rôle                                                                     | Localisation                       |
+| --------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------- |
+| **Microsoft Azure**                     | hébergement, base de données, stockage des fichiers                      | UE (Irlande)                       |
+| **HelloAsso**                           | paiement des inscriptions                                                | UE (France)                        |
+| **Sentry**                              | suivi des erreurs applicatives                                           | UE (instance allemande, Francfort) |
+| **Google Firebase**                     | notifications push                                                       | Google Ireland / hors UE (voir §6) |
+| **Microsoft Azure AI** (Vision, Speech) | OCR du certificat, synthèse vocale                                       | UE (Irlande)                       |
+| **Resend**                              | envoi d'e-mails transactionnels                                          | États-Unis (voir §6)               |
+| **GitHub**                              | copie des signalements envoyés depuis l'application, dans un dépôt privé | États-Unis (voir §6)               |
+| **Google Wallet**                       | émission du pass de licence Google Wallet                                | Google Ireland / hors UE (voir §6) |
+
+**Signalements.** Quand vous signalez un problème ou proposez une idée, votre message et les informations techniques qui l'accompagnent sont enregistrés dans notre base, puis recopiés dans un dépôt **privé** sur GitHub, que lisent les seuls développeurs de l'application. Cette copie ne contient ni votre nom, ni votre adresse e-mail, ni l'identifiant de votre compte, sauf si vous les écrivez vous-même dans le message : évitez d'y mettre des données personnelles, les vôtres ou celles d'une autre personne. Aucune capture d'écran n'est envoyée.
 
 **Certificat médical.** Le certificat médical déposé avec une demande de renouvellement de licence est vérifié par une personne : l'éditeur, en tant qu'administrateur de la plateforme, en est destinataire. Seuls les administrateurs de la plateforme y ont accès ; à ce jour, l'éditeur est le seul administrateur. Tant que la demande est en attente, il peut ouvrir le fichier du certificat et voir les informations lues automatiquement sur le document (aptitude, date, médecin, numéro de licence). Ces informations ne sont que des indices : c'est l'éditeur qui décide, au vu du document. Chaque consultation de la demande et chaque ouverture du fichier sont tracées (auteur, date, document ouvert — jamais son contenu). Une fois la demande traitée, le fichier n'est plus consultable. En cas de refus, vous voyez dans l'application le motif du refus et, le cas échéant, un commentaire libre de l'administrateur.
 
@@ -184,6 +188,7 @@ comparer à la personne présente.
 - **QR d'entrée** : 12 heures sur votre téléphone (renouvelés en ligne), effacés à la déconnexion (sauf verrouillage par Face ID, Touch ID ou l'empreinte digitale, ci-dessous) ; un scan hors ligne reste au plus **12 heures** sur le téléphone du scanner (voir §4 ter).
 - **Jetons de session** : 30 jours maximum. À la déconnexion, ils sont effacés du téléphone et l'application demande au serveur de révoquer la session (sauf verrouillage par Face ID, Touch ID ou l'empreinte digitale, ci-dessous) ; sans réseau, la session expire d'elle-même au terme de ce délai.
 - **Verrouillage par Face ID, Touch ID ou l'empreinte digitale** : si vous avez activé cette option, la déconnexion ne fait que verrouiller l'application pour le même compte, afin que vous puissiez la rouvrir sans mot de passe. Restent alors sur le téléphone : vos jetons de session (dans le stockage sécurisé du téléphone), l'enregistrement de l'appareil pour les notifications (le téléphone continue de recevoir celles du compte), la copie hors ligne de votre licence, les QR d'entrée déjà obtenus (ils ne sont plus renouvelés et cessent d'être valables au bout de 12 heures) et les actions faites sans réseau qui attendent d'être envoyées (une inscription à une compétition, avec le nom du partenaire saisi, par exemple). Ces données sont effacées du téléphone, qui cesse aussi de recevoir les notifications du compte, à la première de ces étapes : une déconnexion alors que l'option est désactivée, la connexion d'un autre compte sur le téléphone, ou la suppression de votre compte (sur un autre téléphone que celui de la suppression, la prochaine fois que l'application s'y connecte au serveur). L'application demande aussi au serveur de révoquer la session gardée quand un autre compte se connecte ou que vous vous reconnectez avec votre mot de passe ; la suppression du compte supprime toutes ses sessions.
+- **Signalements** : dans notre base, ils sont conservés tant que le compte existe, et supprimés avec lui. La copie sur GitHub ne porte pas l'identifiant du compte : elle n'est pas supprimée automatiquement avec lui. Vous pouvez demander sa suppression à privacy@gabin-simond.fr, **avant** de supprimer votre compte ou en indiquant le texte et la date du signalement.
 - **Logs techniques** : **12 mois**.
 - **Journal des accès aux données de santé** : **1 an**, puis suppression automatique. Il ne contient que des identifiants techniques (personne concernée, auteur de l'accès), la nature de l'accès, sa date et son point d'entrée — jamais le certificat ni les informations qui y figurent. Il subsiste après la suppression du compte jusqu'au terme de ce délai, afin qu'un accès ne puisse pas être effacé en supprimant un compte.
 - **Journal des accès support** (« se connecter en tant que ») : **1 an**, puis suppression automatique ; l'adresse IP de l'intervenant est réduite à son réseau au bout de **90 jours**. Il subsiste après la suppression du compte jusqu'au terme de ce délai (§4).
@@ -197,10 +202,12 @@ L'hébergement, la base de données, l'OCR et la synthèse vocale sont opérés 
 l'Union européenne (Azure, Irlande), et le suivi d'erreurs sur l'instance européenne
 de Sentry.
 
-Trois traitements peuvent impliquer un transfert hors UE :
+Quatre traitements peuvent impliquer un transfert hors UE :
 
 - **Resend** (États-Unis) — envoi des e-mails transactionnels : adresse e-mail et
   contenu du message.
+- **GitHub** (États-Unis) — copie des signalements envoyés depuis l'application :
+  message et informations techniques, sans l'identité de leur auteur (voir §4).
 - **Google Firebase** — acheminement des notifications push : jeton d'appareil et
   contenu de la notification.
 - **Google Wallet** — émission du pass de licence, uniquement si vous l'ajoutez à

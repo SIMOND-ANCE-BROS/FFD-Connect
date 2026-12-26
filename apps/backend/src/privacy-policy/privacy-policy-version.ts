@@ -30,8 +30,10 @@
  * memberships of a club, shown to its managers, minors included (#647), and
  * announcements of a club to its members (#646). 2026-12-25: photo of the
  * licence attestation, read automatically or by an administrator (#987).
+ * 2026-12-26: reports sent from the app copied to a private GitHub repository,
+ * without their author (#1390).
  */
-export const PRIVACY_POLICY_VERSION = "2026-12-25";
+export const PRIVACY_POLICY_VERSION = "2026-12-26";
 
 /** Shape accepted for a version in an acknowledgement. */
 export const PRIVACY_POLICY_VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

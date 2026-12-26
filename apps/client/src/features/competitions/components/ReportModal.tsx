@@ -1,12 +1,6 @@
-import {
-  CheckCircle,
-  Image as ImageIcon,
-  Trash2,
-  X,
-} from "lucide-react-native";
+import { CheckCircle, X } from "lucide-react-native";
 import React from "react";
 import {
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -75,7 +69,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     initialType,
     onClose,
   });
-  const { type, module, severity, description, image, isSubmitting } = state;
+  const { type, module, severity, description, isSubmitting } = state;
   const copy = COPY[type];
 
   if (state.isSuccess) {
@@ -191,61 +185,6 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             />
           </View>
 
-          {image ? (
-            <View
-              style={[
-                styles.attachment,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-              ]}
-            >
-              <Image
-                source={{ uri: image.uri }}
-                style={styles.thumbnail}
-                accessible={false}
-              />
-              <AppText
-                variant="body"
-                color={theme.text}
-                style={styles.attachmentText}
-              >
-                Capture jointe
-              </AppText>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Retirer la capture d'écran"
-                accessibilityHint="Retire l'image jointe au message"
-                onPress={actions.handleRemoveImage}
-                style={styles.iconButton}
-                testID="remove-image-button"
-              >
-                <Trash2 size={20} color={theme.dangerText} />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Joindre une capture d'écran, facultatif"
-              accessibilityHint="Ouvre vos photos"
-              style={[
-                styles.attachment,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-              ]}
-              onPress={() => {
-                actions.handlePickImage().catch(() => {});
-              }}
-              testID="attach-image-button"
-            >
-              <ImageIcon size={20} color={theme.primary} />
-              <AppText
-                variant="body"
-                color={theme.text}
-                style={styles.attachmentText}
-              >
-                Joindre une capture d&apos;écran
-              </AppText>
-            </TouchableOpacity>
-          )}
-
           <View>
             <AppText variant="body" weight="600" style={styles.label}>
               Où dans l&apos;app ?{" "}
@@ -346,18 +285,6 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 16,
   },
-  attachment: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    minHeight: 56,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  attachmentText: { flex: 1 },
-  thumbnail: { width: 44, height: 44, borderRadius: 6 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   success: {
     justifyContent: "center",
