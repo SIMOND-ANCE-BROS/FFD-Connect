@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Activity, Trophy } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -86,7 +87,13 @@ export function newResultsMessage(count: number): string {
 }
 
 export const LiveResultsScreen = ({ route, navigation }: Props) => {
-  const { competitionId, eventId, live = false } = route.params;
+  const {
+    competitionId,
+    eventId,
+    eventLabel: openedLabel,
+    live = false,
+  } = route.params;
+  const isFocused = useIsFocused();
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [headerH, setHeaderH] = useState(insets.top + 110);
@@ -95,7 +102,8 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
   const { state, actions } = useLiveResultsLogic({
     competitionId,
     eventId,
-    live,
+    // « Toutes les épreuves » opens above this screen: one of them polls.
+    live: live && isFocused,
   });
   const { sections, refreshing, eventLabel } = state;
   const { loadResults } = actions;
@@ -103,10 +111,6 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
   // Results are polled: voice the arrivals once per refresh (not each row),
   // and never on the first load (the user is reading the list already).
   const knownIds = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    // Another event shown: its rows are not arrivals.
-    knownIds.current = null;
-  }, [eventId]);
   useEffect(() => {
     const ids = sections.flatMap((section) => section.data.map((r) => r.id));
     const known = knownIds.current;
@@ -154,7 +158,11 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
     <PinnedHeader
       theme={theme}
       isDark={isDark}
-      title={eventLabel || (live ? "Résultats en direct" : "Résultats")}
+      title={
+        eventLabel ||
+        openedLabel ||
+        (live ? "Résultats en direct" : "Résultats")
+      }
       onHeightChange={setHeaderH}
       left={<BackButton onPress={() => navigation.goBack()} />}
     >
@@ -407,7 +415,13 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
             <AppButton
               title="Toutes les épreuves"
               variant="outline"
-              onPress={() => navigation.setParams({ eventId: undefined })}
+              // A new screen: it opens at the top, and Back returns here.
+              onPress={() =>
+                navigation.push("LiveResults", {
+                  competitionId,
+                  ...(live && { live }),
+                })
+              }
               accessibilityHint="Affiche les résultats de toute la compétition"
               testID="live-results-all"
             />
@@ -471,7 +485,7 @@ const styles = StyleSheet.create({
   },
   info: { flex: 1 },
   emptyContainer: {
-    marginTop: 24,
+    marginVertical: 24,
     alignItems: "center",
     paddingHorizontal: 32,
   },

@@ -33,6 +33,7 @@ import {
 } from "../../club/services/ClubService";
 import { useOfflineQueueStore } from "../../../stores/offlineQueue.store";
 import type { CompetitionLevelProfile } from "../../../utils/competitionLevel";
+import { getShownCompetitionStatus } from "../utils/competitionCard";
 import { evaluateLocalEligibility } from "../utils/localEligibility";
 import {
   activeRegistrationEventIds,
@@ -63,6 +64,7 @@ export const useCompetitionDetailLogic = (
     getCompetitionDetailsForUser,
     registerForEvent,
     unregisterFromEvent,
+    getResults,
     getUserRegistrations,
     getClubPendingRegistrations,
     registerMember,
@@ -99,6 +101,18 @@ export const useCompetitionDetailLogic = (
         ? getCompetitionDetailsForUser(competitionId)
         : getCompetitionDetails(competitionId),
     enabled: !!competitionId,
+  });
+
+  // Which events of a past competition have results: only their ids are kept,
+  // the query cache is persisted and must not store names. Unknown (loading,
+  // offline, error) stays undefined.
+  const { data: eventIdsWithResults } = useQuery({
+    queryKey: ["competitionResultEvents", competitionId],
+    queryFn: async () => {
+      const results = await getResults(competitionId);
+      return [...new Set(results.map((result) => result.eventId))];
+    },
+    enabled: !!details && getShownCompetitionStatus(details) === "PAST",
   });
 
   useEffect(() => {
@@ -599,6 +613,7 @@ export const useCompetitionDetailLogic = (
       isRegisteringMembers: registerMemberMutation.isPending,
       canSelfRegister,
       isOrganizedByMyClub,
+      eventIdsWithResults,
     },
     actions: {
       handleRegister,

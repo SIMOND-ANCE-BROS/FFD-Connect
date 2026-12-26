@@ -127,6 +127,7 @@ const baseState = {
   showPendingSection: false,
   isRegisteringMembers: false,
   canSelfRegister: true,
+  eventIdsWithResults: undefined as string[] | undefined,
 };
 
 const baseActions = {
@@ -331,7 +332,25 @@ describe("CompetitionDetailScreen", () => {
       expect(props.navigation.navigate).toHaveBeenCalledWith("LiveResults", {
         competitionId: "c1",
         eventId: "e1",
+        eventLabel: "Latines · Senior",
       });
+    });
+
+    it("says which past events have no result instead of opening an empty screen", async () => {
+      mockUseLogic.mockReturnValue({
+        state: {
+          ...baseState,
+          details: { ...mockCompetition, date: "2020-10-10" },
+          eventIdsWithResults: ["e2"],
+        },
+        actions: baseActions,
+      });
+      const { getAllByText } = await render(
+        <CompetitionDetailScreen {...createTestProps()} />,
+      );
+
+      expect(getAllByText("Aucun résultat")).toHaveLength(1);
+      expect(getAllByText("Résultats")).toHaveLength(1);
     });
 
     it("has no results entry for an upcoming competition", async () => {

@@ -18,6 +18,8 @@ interface CompetitionEventCardProps {
   canSelfRegister: boolean | undefined;
   /** Affiche le bouton « Résultats » à la place de l'UI d'inscription (PAST + LIVE). */
   showResults: boolean;
+  /** Past event known to have no published result: said, not a dead end. */
+  noResults?: boolean;
   onNavigateResults: () => void;
   onRegister: (event: Event) => void;
   onUnregister: (event: Event) => void;
@@ -44,6 +46,7 @@ export function CompetitionEventCard({
   isOrganizer,
   canSelfRegister,
   showResults,
+  noResults = false,
   onNavigateResults,
   onRegister,
   onUnregister,
@@ -160,7 +163,11 @@ export function CompetitionEventCard({
         </View>
 
         <View style={styles.eventActionsColumn}>
-          {showResults ? (
+          {showResults && noResults ? (
+            <AppText variant="caption" color={currentTheme.textSecondary}>
+              Aucun résultat
+            </AppText>
+          ) : showResults ? (
             <AppButton
               title="Résultats"
               onPress={onNavigateResults}

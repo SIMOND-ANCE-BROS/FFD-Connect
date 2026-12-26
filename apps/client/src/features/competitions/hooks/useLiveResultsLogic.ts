@@ -114,6 +114,9 @@ export const useLiveResultsLogic = ({
 
   useEffect(() => {
     loadResults().catch(() => {});
+  }, [loadResults]);
+
+  useEffect(() => {
     // Every request keeps the scale-to-zero backend awake: only while live.
     if (!live) return;
     const interval = setInterval(() => {
