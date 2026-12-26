@@ -54,16 +54,14 @@ export class CompetitionSyncService {
 
       this.validateSyncResult(syncResult, items.length);
 
-      const result = {
+      await this.cacheService.invalidateAll();
+
+      return {
         total: items.length,
         synced: syncResult.synced,
         failed: syncResult.failed,
+        workshops: await this.workshops.sync(),
       };
-
-      await this.cacheService.invalidateAll();
-      await this.workshops.sync();
-
-      return result;
     } catch (error: unknown) {
       const errorMessage = getErrorMessage(error);
       const errorStack = getErrorStack(error);

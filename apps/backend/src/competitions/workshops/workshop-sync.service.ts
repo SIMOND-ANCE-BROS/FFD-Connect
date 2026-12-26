@@ -6,11 +6,22 @@ import type { FFDCompetitionItem } from "../interfaces/ffd-competition.interface
 import { FfdApiClient } from "../services/ffd-api.client";
 import { isOver, notOver } from "./workshop-period";
 
-/** Category of the workshops in the federal calendar. */
-const WORKSHOP_CATEGORY = "Stages";
+/**
+ * Category of the workshops, as the federal calendar names it: another title
+ * lists nothing, without an error. It also holds training courses (judges…).
+ */
+const WORKSHOP_CATEGORY = "Formations & stages";
 /** Newest first: 100 workshops cover everything to come. */
 const MAX_PAGES = 2;
 const BATCH_SIZE = 5;
+
+/** What the last read of the calendar gave: a count of 0 is not a failure. */
+export interface WorkshopSyncReport {
+  /** Entries of the category, past ones included. */
+  listed: number;
+  synced: number;
+  failed: number;
+}
 
 /** Copies the workshops to come of the federal calendar (#1344, ADR-0028). */
 @Injectable()
@@ -22,12 +33,16 @@ export class WorkshopSyncService {
     private readonly ffdApi: FfdApiClient,
   ) {}
 
-  /** Never throws: the competitions of the same run must not fail with it. */
-  async sync(): Promise<void> {
+  /**
+   * Never throws: the competitions of the same run must not fail with it. Null
+   * when the calendar could not be copied.
+   */
+  async sync(): Promise<WorkshopSyncReport | null> {
     try {
-      await this.copyCalendar();
+      return await this.copyCalendar();
     } catch (error: unknown) {
       this.logger.error(`Workshop sync failed: ${getErrorMessage(error)}`);
+      return null;
     }
   }
 
@@ -36,12 +51,17 @@ export class WorkshopSyncService {
     return (await this.prisma.workshop.count({ where: { ffdId } })) > 0;
   }
 
-  private async copyCalendar(): Promise<void> {
+  private async copyCalendar(): Promise<WorkshopSyncReport> {
     const { items, complete } = await this.ffdApi.list(
       WORKSHOP_CATEGORY,
       MAX_PAGES,
     );
-    const upcoming = items.filter((item) => !isOver(item.startAt, item.endAt));
+    if (items.length === 0) {
+      this.logger.warn(`Nothing in the category "${WORKSHOP_CATEGORY}"`);
+    }
+    const upcoming = items.filter(
+      (item) => isWorkshopType(item) && !isOver(item.startAt, item.endAt),
+    );
 
     let failed = 0;
     for (let i = 0; i < upcoming.length; i += BATCH_SIZE) {
@@ -66,9 +86,11 @@ export class WorkshopSyncService {
         },
       });
     }
+    const synced = upcoming.length - failed;
     this.logger.log(
-      `Workshops: ${upcoming.length - failed} synced, ${failed} failed`,
+      `Workshops: ${items.length} listed, ${synced} synced, ${failed} failed`,
     );
+    return { listed: items.length, synced, failed };
   }
 
   private async save(ffdId: string): Promise<void> {
@@ -79,6 +101,11 @@ export class WorkshopSyncService {
       create: { ...data, ffdId },
     });
   }
+}
+
+/** An entry without a type is kept: the category already chose it. */
+function isWorkshopType({ type }: FFDCompetitionItem): boolean {
+  return !type?.title || /\bstages?\b/i.test(type.title);
 }
 
 function toWorkshop(details: FFDCompetitionItem) {

@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 import React from "react";
 import api from "../../../../services/api";
+import { defaultCompetitionRepository } from "../../../../stores/competition.store";
 import {
   CompetitionProvider,
   useCompetitionRepository,
@@ -82,6 +83,24 @@ describe("CompetitionContext", () => {
     });
 
     expect(api.post).toHaveBeenCalledWith("/competitions/sync");
+  });
+
+  it("syncCompetitions returns the job to follow", async () => {
+    (api.post as jest.Mock).mockResolvedValue({ data: { jobId: "42" } });
+
+    await expect(
+      defaultCompetitionRepository.syncCompetitions(),
+    ).resolves.toEqual({ jobId: "42" });
+  });
+
+  it("syncCompetitions has no job to follow when the server simulates the sync", async () => {
+    (api.post as jest.Mock).mockResolvedValue({
+      data: { id: "x", success: true, simulated: true },
+    });
+
+    await expect(
+      defaultCompetitionRepository.syncCompetitions(),
+    ).resolves.toBeNull();
   });
 
   it("syncCompetitions handles error gracefully", async () => {

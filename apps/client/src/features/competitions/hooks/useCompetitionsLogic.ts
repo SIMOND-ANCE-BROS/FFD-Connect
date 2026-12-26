@@ -20,6 +20,15 @@ async function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Server states of a sync worth waiting for; "idle" means none is known. */
+const SYNC_IN_PROGRESS: ReadonlySet<string> = new Set([
+  "pending",
+  "waiting",
+  "delayed",
+  "prioritized",
+  "active",
+]);
+
 export async function pollSyncCompletion(
   jobId: string,
   intervalMs = 2000,
@@ -27,14 +36,8 @@ export async function pollSyncCompletion(
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const res = await api.get<{
-      status: "pending" | "active" | "completed" | "failed";
-      jobId?: string;
-      stats?: unknown;
-      error?: string;
-    }>("/competitions/sync/status");
-    const { status } = res.data;
-    if (status === "completed" || status === "failed") return;
+    const res = await api.get<{ status: string }>("/competitions/sync/status");
+    if (!SYNC_IN_PROGRESS.has(res.data.status)) return;
     await sleep(intervalMs);
   }
   // Timeout — proceed anyway, refetch will show latest data
