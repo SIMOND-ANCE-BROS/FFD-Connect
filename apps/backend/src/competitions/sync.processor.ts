@@ -1,3 +1,4 @@
+import type { WorkshopSyncReport } from "./workshops/workshop-sync.service";
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Logger } from "@nestjs/common";
 import { Job } from "bullmq";
@@ -12,6 +13,8 @@ import { FFD_SYNC_QUEUE } from "./sync-queue.config";
 export interface SyncResult {
   synced: number;
   failed: number;
+  /** Null when the workshops could not be read (#1344). */
+  workshops?: WorkshopSyncReport | null;
 }
 
 @Processor(FFD_SYNC_QUEUE)
