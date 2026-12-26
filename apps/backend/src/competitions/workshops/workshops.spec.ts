@@ -72,7 +72,11 @@ describe("WorkshopSyncService (#1344)", () => {
       item("today", { startAt: inDays(-0.5) }),
       item("running", { startAt: inDays(-3), endAt: inDays(1) }),
     ]);
-    await service.sync();
+    await expect(service.sync()).resolves.toEqual({
+      listed: 3,
+      synced: 2,
+      failed: 0,
+    });
     expect(savedIds()).toEqual([
       "/federal_actions/today",
       "/federal_actions/running",
@@ -99,10 +103,14 @@ describe("WorkshopSyncService (#1344)", () => {
   it("goes on after one failure, and never fails the competition sync", async () => {
     calendar([item("1"), item("2")]);
     api.details.mockRejectedValueOnce(new Error("timeout"));
-    await service.sync();
+    await expect(service.sync()).resolves.toEqual({
+      listed: 2,
+      synced: 1,
+      failed: 1,
+    });
     expect(savedIds()).toEqual(["/federal_actions/2"]);
 
     api.list.mockRejectedValue(new Error("calendar down"));
-    await expect(service.sync()).resolves.toBeUndefined();
+    await expect(service.sync()).resolves.toBeNull();
   });
 });

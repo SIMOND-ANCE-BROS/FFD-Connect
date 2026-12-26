@@ -12,6 +12,14 @@ const WORKSHOP_CATEGORY = "Stages";
 const MAX_PAGES = 2;
 const BATCH_SIZE = 5;
 
+/** What the last read of the calendar gave: a count of 0 is not a failure. */
+export interface WorkshopSyncReport {
+  /** Entries of the category, past ones included. */
+  listed: number;
+  synced: number;
+  failed: number;
+}
+
 /** Copies the workshops to come of the federal calendar (#1344, ADR-0028). */
 @Injectable()
 export class WorkshopSyncService {
@@ -22,12 +30,16 @@ export class WorkshopSyncService {
     private readonly ffdApi: FfdApiClient,
   ) {}
 
-  /** Never throws: the competitions of the same run must not fail with it. */
-  async sync(): Promise<void> {
+  /**
+   * Never throws: the competitions of the same run must not fail with it. Null
+   * when the calendar could not be copied.
+   */
+  async sync(): Promise<WorkshopSyncReport | null> {
     try {
-      await this.copyCalendar();
+      return await this.copyCalendar();
     } catch (error: unknown) {
       this.logger.error(`Workshop sync failed: ${getErrorMessage(error)}`);
+      return null;
     }
   }
 
@@ -36,7 +48,7 @@ export class WorkshopSyncService {
     return (await this.prisma.workshop.count({ where: { ffdId } })) > 0;
   }
 
-  private async copyCalendar(): Promise<void> {
+  private async copyCalendar(): Promise<WorkshopSyncReport> {
     const { items, complete } = await this.ffdApi.list(
       WORKSHOP_CATEGORY,
       MAX_PAGES,
@@ -66,9 +78,11 @@ export class WorkshopSyncService {
         },
       });
     }
+    const synced = upcoming.length - failed;
     this.logger.log(
-      `Workshops: ${upcoming.length - failed} synced, ${failed} failed`,
+      `Workshops: ${items.length} listed, ${synced} synced, ${failed} failed`,
     );
+    return { listed: items.length, synced, failed };
   }
 
   private async save(ffdId: string): Promise<void> {
