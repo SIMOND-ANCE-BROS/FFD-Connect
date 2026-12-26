@@ -13,7 +13,6 @@ const toThemePreference = (val: string): ThemePreference => {
 
 interface SettingsInterfaceSectionProps {
   theme: AppTheme;
-  isDark: boolean;
   preference: ThemePreference;
   handleSetTheme: (pref: ThemePreference) => Promise<void>;
   animationsEnabled: boolean;
@@ -24,7 +23,6 @@ export const SettingsInterfaceSection: React.FC<
   SettingsInterfaceSectionProps
 > = ({
   theme,
-  isDark,
   preference,
   handleSetTheme,
   animationsEnabled,
@@ -37,7 +35,7 @@ export const SettingsInterfaceSection: React.FC<
         accessibilityRole="header"
         style={[styles.sectionTitle, { color: theme.textSecondary }]}
       >
-        Interface
+        Apparence
       </AppText>
     </View>
 
@@ -46,20 +44,15 @@ export const SettingsInterfaceSection: React.FC<
       <View style={[styles.row, styles.noPaddingBottom]}>
         <View style={styles.rowLeft}>
           <View
-            style={[
-              styles.iconBox,
-              isDark
-                ? styles.interfaceIconBoxDark
-                : styles.interfaceIconBoxLight,
-            ]}
+            style={[styles.iconBox, { backgroundColor: `${theme.primary}1A` }]}
           >
-            <Moon size={18} color={theme.text} />
+            <Moon size={18} color={theme.primary} />
           </View>
           <AppText
             variant="body"
             style={[styles.rowLabel, { color: theme.text }]}
           >
-            Thème de l'application
+            Thème
           </AppText>
         </View>
       </View>
@@ -84,8 +77,10 @@ export const SettingsInterfaceSection: React.FC<
         style={[styles.row, styles.borderTop, { borderTopColor: theme.border }]}
       >
         <View style={styles.rowLeft}>
-          <View style={[styles.iconBox, styles.animationsIconBox]}>
-            <Zap size={18} color="#9747FF" />
+          <View
+            style={[styles.iconBox, { backgroundColor: `${theme.primary}1A` }]}
+          >
+            <Zap size={18} color={theme.primary} />
           </View>
           <AppText
             variant="body"

@@ -50,13 +50,11 @@ describe("ReportModal", () => {
     jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
-  it("shows validation alert when required fields are missing", async () => {
-    const { getByText } = await render(
+  it("cannot be sent while the message is empty", async () => {
+    const { getByTestId } = await render(
       <ReportModal visible onClose={jest.fn()} />,
     );
-
-    await fireEvent.press(getByText("Envoyer le rapport"));
-    expect(Alert.alert).toHaveBeenCalled();
+    await fireEvent.press(getByTestId("report-submit-button"));
     expect(ReportService.sendReport).not.toHaveBeenCalled();
   });
 
@@ -80,12 +78,10 @@ describe("ReportModal", () => {
     );
 
     // Remplir les champs obligatoires
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Titre du bug");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Description");
 
-    await fireEvent.press(getByText("Envoyer le rapport"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalled();
@@ -93,7 +89,7 @@ describe("ReportModal", () => {
 
     // L’UI doit passer en mode succès
     await waitFor(() => {
-      expect(getByText("Rapport envoyé !")).toBeTruthy();
+      expect(getByText("Message envoyé")).toBeTruthy();
     });
   });
 
@@ -106,12 +102,10 @@ describe("ReportModal", () => {
       <ReportModal visible onClose={jest.fn()} />,
     );
 
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Titre");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Description");
 
-    await fireEvent.press(getByText("Envoyer le rapport"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalled();
@@ -120,7 +114,7 @@ describe("ReportModal", () => {
     await waitFor(() => {
       expect(Alert.alert).toHaveBeenCalledWith(
         "Erreur",
-        "Impossible d'envoyer le rapport. Réessayez plus tard.",
+        expect.stringContaining("n'a pas pu être envoyé"),
       );
     });
   });
@@ -147,13 +141,13 @@ describe("ReportModal", () => {
     });
 
     await waitFor(() => {
-      expect(queryByText("photo.jpg")).toBeTruthy();
+      expect(queryByText("Capture jointe")).toBeTruthy();
     });
 
     await fireEvent.press(getByTestId("remove-image-button"));
 
     await waitFor(() => {
-      expect(queryByText("Joindre une image")).toBeTruthy();
+      expect(queryByText("Joindre une capture d'écran")).toBeTruthy();
     });
   });
 
@@ -164,14 +158,12 @@ describe("ReportModal", () => {
       <ReportModal visible onClose={jest.fn()} />,
     );
 
-    await fireEvent.press(getByText("Suggestion"));
+    await fireEvent.press(getByText("Une idée"));
 
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Idée");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Description");
 
-    await fireEvent.press(getByText("Envoyer la suggestion"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalledWith(
@@ -180,7 +172,7 @@ describe("ReportModal", () => {
     });
 
     await waitFor(() => {
-      expect(getByText(/suggestion/)).toBeTruthy();
+      expect(getByText("Merci pour votre idée.")).toBeTruthy();
     });
   });
 
@@ -190,45 +182,41 @@ describe("ReportModal", () => {
     );
 
     // Default severity is MEDIUM (Gênant), change to LOW (Mineur)
-    await fireEvent.press(getByText("Mineur"));
+    await fireEvent.press(getByText("Petit détail"));
     // Module selection - find a module option
-    await fireEvent.press(getByText("Licences"));
+    await fireEvent.press(getByText("Licence"));
 
     // Fill title/desc to enable sending
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Issue");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Details");
 
-    await fireEvent.press(getByText("Envoyer le rapport"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
       expect(ReportService.sendReport).toHaveBeenCalled();
     });
   });
 
-  it("a11y (#386): form inputs are announced with French labels", async () => {
+  it("a11y (#386): the message field is announced by its question", async () => {
     await render(<ReportModal visible onClose={jest.fn()} />);
 
-    expect(screen.getByLabelText("Titre du rapport").props.testID).toBe(
-      "report-title-input",
-    );
-    expect(screen.getByLabelText("Description du rapport").props.testID).toBe(
+    expect(screen.getByLabelText("Que s'est-il passé ?").props.testID).toBe(
       "report-desc-input",
     );
-    expect(screen.getByLabelText("Étapes pour reproduire").props.testID).toBe(
-      "report-steps-input",
-    );
-    expect(screen.queryByLabelText("Text input field")).toBeNull();
   });
 
-  it("handles steps to reproduce input", async () => {
+  it("asks how bad it is for a problem only", async () => {
+    await render(
+      <ReportModal visible initialType="FEATURE" onClose={jest.fn()} />,
+    );
+    expect(screen.queryByTestId("report-severity-high")).toBeNull();
+    await fireEvent.press(screen.getByTestId("report-type-bug"));
+    expect(screen.getByTestId("report-severity-high")).toBeTruthy();
+  });
+
+  it("says what is sent along with the message", async () => {
     await render(<ReportModal visible onClose={jest.fn()} />);
-
-    const stepsInput = screen.getByTestId("report-steps-input");
-    await fireEvent.changeText(stepsInput, "1. Open app\n2. Click button");
-
-    expect(stepsInput.props.value).toBe("1. Open app\n2. Click button");
+    expect(screen.getByText(/journal technique/)).toBeTruthy();
   });
 
   it("calls onClose when close button is pressed on success screen", async () => {
@@ -239,15 +227,13 @@ describe("ReportModal", () => {
       <ReportModal visible onClose={onClose} />,
     );
 
-    const titleInput = await findByTestId("report-title-input");
-    await fireEvent.changeText(titleInput, "Titre");
     const descInput = await findByTestId("report-desc-input");
     await fireEvent.changeText(descInput, "Description");
 
-    await fireEvent.press(getByText("Envoyer le rapport"));
+    await fireEvent.press(getByText("Envoyer"));
 
     await waitFor(() => {
-      expect(getByText("Rapport envoyé !")).toBeTruthy();
+      expect(getByText("Message envoyé")).toBeTruthy();
     });
 
     await fireEvent.press(getByText("Fermer"));
@@ -286,17 +272,13 @@ describe("ReportModal", () => {
     // Explicitly click BUG (it is usually initial, but this ensures onPress is covered)
     await fireEvent.press(screen.getByTestId("report-type-bug"));
 
-    await fireEvent.changeText(
-      screen.getByTestId("report-title-input"),
-      "App crashes",
-    );
     await fireEvent.changeText(screen.getByTestId("report-desc-input"), "Desc");
-    await fireEvent.press(screen.getByText("Envoyer le rapport"));
+    await fireEvent.press(screen.getByText("Envoyer"));
 
     await waitFor(() => {
       expect(alertSpy).toHaveBeenCalledWith(
         "Erreur",
-        "Impossible d'envoyer le rapport. Réessayez plus tard.",
+        expect.stringContaining("n'a pas pu être envoyé"),
       );
     });
     alertSpy.mockRestore();
@@ -337,18 +319,9 @@ describe("ReportModal", () => {
     await fireEvent.press(screen.getByTestId("report-type-feature"));
 
     await fireEvent.changeText(
-      screen.getByTestId("report-title-input"),
-      "New Idea",
-    );
-    await fireEvent.changeText(
       screen.getByTestId("report-desc-input"),
       "Cool feature",
     );
-
-    // Suggestion mode should NOT show steps to reproduce
-    expect(
-      screen.queryByPlaceholderText("1. Aller sur... 2. Cliquer sur..."),
-    ).toBeNull();
 
     await fireEvent.press(screen.getByTestId("report-submit-button"));
 
@@ -383,10 +356,6 @@ describe("ReportModal", () => {
 
     // Fill required to enable submit button or verify state
     await fireEvent.changeText(
-      await findByTestId("report-title-input"),
-      "Critical",
-    );
-    await fireEvent.changeText(
       await findByTestId("report-desc-input"),
       "Blocker",
     );
@@ -409,10 +378,6 @@ describe("ReportModal", () => {
     await fireEvent.press(getByTestId("report-severity-low"));
 
     // Fill required
-    await fireEvent.changeText(
-      await findByTestId("report-title-input"),
-      "Minor",
-    );
     await fireEvent.changeText(
       await findByTestId("report-desc-input"),
       "Notice",

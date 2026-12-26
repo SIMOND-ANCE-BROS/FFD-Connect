@@ -9,6 +9,7 @@ interface FilterChipProps {
   selected: boolean;
   onPress: () => void;
   testID?: string;
+  accessibilityHint?: string;
 }
 
 const CHIP_HIT_SLOP = { top: 6, bottom: 6, left: 4, right: 4 };
@@ -19,6 +20,7 @@ export const FilterChip = ({
   selected,
   onPress,
   testID,
+  accessibilityHint = "Active ou retire ce filtre",
 }: FilterChipProps) => {
   const { theme, isDark } = useTheme();
   return (
@@ -27,7 +29,7 @@ export const FilterChip = ({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={label}
-      accessibilityHint="Active ou retire ce filtre"
+      accessibilityHint={accessibilityHint}
       testID={testID}
       // The chip draws ~34pt tall (caption + 8pt padding): extend the touch
       // area to the 44pt minimum without changing the layout.

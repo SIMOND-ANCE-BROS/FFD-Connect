@@ -10,20 +10,6 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  logoutButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-  },
-  actionButtonDark: {
-    backgroundColor: "rgba(255,255,255,0.05)",
-  },
-  actionButtonLight: {
-    backgroundColor: "#F5F5F5",
-  },
   content: {
     padding: 20,
   },
@@ -187,44 +173,8 @@ export const styles = StyleSheet.create({
   marginBottom12: {
     marginBottom: 12,
   },
-  footer: {
-    marginTop: 20,
-    alignItems: "center",
-    paddingBottom: 40,
-  },
-  // Caption size, no fade: 12 pt at 60 % opacity fell to ~2.5:1.
-  versionText: {
-    fontSize: 13,
-  },
-  securityIconBox: {
-    backgroundColor: "rgba(52, 199, 89, 0.1)",
-  },
   organizerIconBox: {
     backgroundColor: "rgba(155, 89, 182, 0.1)",
-  },
-  libraryIconBox: {
-    backgroundColor: "rgba(255, 215, 0, 0.1)",
-  },
-  competitionIconBox: {
-    backgroundColor: "rgba(255, 100, 100, 0.1)",
-  },
-  interfaceIconBoxDark: {
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-  },
-  interfaceIconBoxLight: {
-    backgroundColor: "#E0E0E0",
-  },
-  animationsIconBox: {
-    backgroundColor: "rgba(151, 71, 255, 0.1)",
-  },
-  technicalIconBox: {
-    backgroundColor: "rgba(128, 128, 128, 0.1)",
-  },
-  reportIconBox: {
-    backgroundColor: "rgba(231, 76, 60, 0.1)",
-  },
-  passwordIconBox: {
-    backgroundColor: "rgba(255, 149, 0, 0.1)",
   },
   helloAssoIconBox: {
     backgroundColor: "rgba(0, 184, 148, 0.1)",

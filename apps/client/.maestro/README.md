@@ -138,7 +138,7 @@ hierarchy — those flows assert a list row / the create FAB instead.
 | `licensee-change-password.yaml`      | Change-password form                           |
 | `licensee-rgpd.yaml`                 | Data export + delete-account modal (cancel)    |
 | `licensee-notifications.yaml`        | Notifications screen                           |
-| `licensee-report-bug.yaml`           | "Faire un retour" (bug/feature report)         |
+| `licensee-report-bug.yaml`           | "Signaler un problème" (bug/feature report)    |
 
 **CLUB**
 

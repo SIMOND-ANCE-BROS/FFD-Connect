@@ -1,20 +1,12 @@
-import { LinearGradient } from "expo-linear-gradient";
 import {
-  AlertCircle,
-  AlertTriangle,
-  Bug,
   CheckCircle,
-  ChevronRight,
   Image as ImageIcon,
-  Info,
-  Lightbulb,
-  Send,
   Trash2,
   X,
 } from "lucide-react-native";
 import React from "react";
 import {
-  ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -24,95 +16,104 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { FilterChip } from "../../../components/FilterChip";
+import { FluidSegmentedTab } from "../../../components/FluidSegmentedTab";
 import { useTheme } from "../../../context/ThemeContext";
-
-import { useReportModalLogic } from "../hooks/useReportModalLogic";
+import {
+  DESCRIPTION_MAX_LENGTH,
+  REPORT_AREAS,
+  useReportModalLogic,
+  type ReportSeverity,
+  type ReportType,
+} from "../hooks/useReportModalLogic";
 
 interface ReportModalProps {
   visible: boolean;
+  /** What the opening button asked for; can be changed in the form. */
+  initialType?: ReportType;
   onClose: () => void;
 }
 
+const COPY = {
+  BUG: {
+    title: "Signaler un problème",
+    question: "Que s'est-il passé ?",
+    placeholder:
+      "Ex. : dans Événements, je touche « S'inscrire » et rien ne se passe.",
+    hint: "Dites ce que vous faisiez et ce qui s'est affiché",
+  },
+  FEATURE: {
+    title: "Proposer une idée",
+    question: "Quelle est votre idée ?",
+    placeholder: "Ex. : pouvoir trier mes musiques par tempo.",
+    hint: "Dites ce que vous aimeriez pouvoir faire",
+  },
+};
+
+const SEVERITIES: { label: string; value: ReportSeverity }[] = [
+  { label: "Petit détail", value: "LOW" },
+  { label: "C'est gênant", value: "MEDIUM" },
+  { label: "Ça me bloque", value: "HIGH" },
+];
+
+const TYPE_OPTIONS = [
+  { label: "Un problème", value: "bug" },
+  { label: "Une idée", value: "feature" },
+];
+
+/** Report form: one required question, the rest is optional (#1391). */
 export const ReportModal: React.FC<ReportModalProps> = ({
   visible,
+  initialType = "BUG",
   onClose,
 }) => {
-  const { theme: currentTheme, isDark } = useTheme();
+  const { theme } = useTheme();
+  const { state, actions } = useReportModalLogic({
+    visible,
+    initialType,
+    onClose,
+  });
+  const { type, module, severity, description, image, isSubmitting } = state;
+  const copy = COPY[type];
 
-  const { state, actions } = useReportModalLogic({ onClose });
-  const {
-    type,
-    module,
-    severity,
-    title,
-    description,
-    steps,
-    image,
-    isSubmitting,
-    isSuccess,
-    MODULES,
-  } = state;
-
-  const {
-    setType,
-    setModule,
-    setSeverity,
-    setTitle,
-    setDescription,
-    setSteps,
-    handlePickImage,
-    handleRemoveImage,
-    handleSubmit,
-    handleClose,
-  } = actions;
-
-  if (isSuccess) {
+  if (state.isSuccess) {
     return (
       <Modal
         visible={visible}
         animationType="fade"
         presentationStyle="pageSheet"
-        onRequestClose={handleClose}
+        onRequestClose={actions.handleClose}
       >
         <View
           style={[
             styles.container,
-            styles.successContainer,
-            { backgroundColor: currentTheme.background },
+            styles.success,
+            { backgroundColor: theme.background },
           ]}
         >
-          <CheckCircle size={80} color={currentTheme.successText} />
+          <CheckCircle size={64} color={theme.successText} />
           <AppText
-            variant="body"
-            style={[styles.successTitle, { color: currentTheme.text }]}
+            variant="h2"
+            color={theme.text}
             accessibilityRole="header"
+            align="center"
           >
-            Rapport envoyé !
+            Message envoyé
           </AppText>
-          <AppText
-            variant="body"
-            style={[
-              styles.successMessage,
-              { color: currentTheme.textSecondary },
-            ]}
-          >
-            Merci de nous aider à améliorer l'application. Nous allons traiter
-            votre {type === "BUG" ? "bug" : "suggestion"} au plus vite.
+          <AppText variant="body" color={theme.textSecondary} align="center">
+            {type === "BUG"
+              ? "Merci de nous avoir signalé ce problème."
+              : "Merci pour votre idée."}
           </AppText>
-          <TouchableOpacity
-            accessibilityRole="button"
-            onPress={handleClose}
-            // White label: primaryFill is AA in both themes (#4CAF50 was 2.8:1).
-            style={[
-              styles.successButton,
-              { backgroundColor: currentTheme.primaryFill },
-            ]}
-          >
-            <AppText variant="body" style={styles.successButtonText}>
-              Fermer
-            </AppText>
-          </TouchableOpacity>
+          <AppButton
+            title="Fermer"
+            onPress={actions.handleClose}
+            style={styles.successButton}
+            testID="report-success-close"
+            accessibilityHint="Revient aux réglages"
+          />
         </View>
       </Modal>
     );
@@ -123,508 +124,196 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={handleClose}
+      onRequestClose={actions.handleClose}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={[styles.container, { backgroundColor: currentTheme.background }]}
+        style={[styles.container, { backgroundColor: theme.background }]}
       >
-        <View
-          style={[styles.header, { borderBottomColor: currentTheme.border }]}
-        >
+        <View style={[styles.header, { borderBottomColor: theme.border }]}>
           <AppText
-            variant="body"
-            style={[styles.headerTitle, { color: currentTheme.text }]}
+            variant="h3"
+            color={theme.text}
+            style={styles.headerTitle}
             accessibilityRole="header"
           >
-            Faire un retour
+            {copy.title}
           </AppText>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Fermer"
-            accessibilityHint="Ferme le formulaire sans envoyer"
-            onPress={handleClose}
-            style={styles.closeButton}
+            accessibilityHint="Ferme le formulaire et garde votre message"
+            onPress={actions.handleClose}
+            style={styles.iconButton}
+            testID="report-close-button"
           >
-            <X size={24} color={currentTheme.text} />
+            <X size={24} color={theme.text} />
           </TouchableOpacity>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content}>
-          {/* Type Selector */}
-          <View style={styles.typeContainer}>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityState={{ selected: type === "BUG" }}
-              style={[
-                styles.typeButton,
-                type === "BUG" && styles.typeButtonActive,
-                {
-                  backgroundColor: currentTheme.surface,
-                  borderColor: currentTheme.surface,
-                },
-                type === "BUG" && [
-                  isDark ? styles.bugBgDark : styles.bugBgLight,
-                  styles.bugBorder,
-                ],
-              ]}
-              testID="report-type-bug"
-              onPress={() => setType("BUG")}
-            >
-              <Bug
-                size={20}
-                color={
-                  type === "BUG"
-                    ? currentTheme.dangerText
-                    : currentTheme.textSecondary
-                }
-              />
-              <AppText
-                variant="caption"
-                style={[
-                  styles.typeText,
-                  { color: currentTheme.textSecondary },
-                  type === "BUG" && { color: currentTheme.dangerText },
-                  type === "BUG" && styles.boldText,
-                ]}
-              >
-                Bug
-              </AppText>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityState={{ selected: type === "FEATURE" }}
-              style={[
-                styles.typeButton,
-                type === "FEATURE" && styles.typeButtonActive,
-                {
-                  backgroundColor: currentTheme.surface,
-                  borderColor: currentTheme.surface,
-                },
-                type === "FEATURE" && [
-                  isDark ? styles.featureBgDark : styles.featureBgLight,
-                  styles.featureBorder,
-                ],
-              ]}
-              testID="report-type-feature"
-              onPress={() => setType("FEATURE")}
-            >
-              <Lightbulb
-                size={20}
-                color={
-                  type === "FEATURE"
-                    ? currentTheme.primary
-                    : currentTheme.textSecondary
-                }
-              />
-              <AppText
-                variant="caption"
-                style={[
-                  styles.typeText,
-                  { color: currentTheme.textSecondary },
-                  type === "FEATURE" && { color: currentTheme.primary },
-                  type === "FEATURE" && styles.boldText,
-                ]}
-              >
-                Suggestion
-              </AppText>
-            </TouchableOpacity>
-          </View>
-
-          {/* Severity (Only for BUG) */}
-          {type === "BUG" && (
-            <View style={styles.severityContainer}>
-              <AppText
-                variant="caption"
-                style={[styles.label, { color: currentTheme.text }]}
-              >
-                Sévérité
-              </AppText>
-              <View style={styles.severityOptions}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={[
-                    styles.severityChip,
-                    {
-                      backgroundColor: currentTheme.surface,
-                      borderColor: currentTheme.border,
-                    },
-                    severity === "LOW" && [
-                      isDark ? styles.lowBgDark : styles.lowBgLight,
-                      styles.lowBorder,
-                    ],
-                  ]}
-                  onPress={() => setSeverity("LOW")}
-                  accessibilityState={{ selected: severity === "LOW" }}
-                  testID="report-severity-low"
-                >
-                  <Info
-                    size={16}
-                    color={
-                      severity === "LOW"
-                        ? currentTheme.successText
-                        : currentTheme.textSecondary
-                    }
-                  />
-                  <AppText
-                    variant="caption"
-                    style={[
-                      styles.severityText,
-                      { color: currentTheme.textSecondary },
-                      severity === "LOW" && [
-                        styles.boldText,
-                        { color: currentTheme.successText },
-                      ],
-                    ]}
-                  >
-                    Mineur
-                  </AppText>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={[
-                    styles.severityChip,
-                    {
-                      backgroundColor: currentTheme.surface,
-                      borderColor: currentTheme.border,
-                    },
-                    severity === "MEDIUM" && [
-                      isDark ? styles.mediumBgDark : styles.mediumBgLight,
-                      styles.mediumBorder,
-                    ],
-                  ]}
-                  onPress={() => setSeverity("MEDIUM")}
-                  accessibilityState={{ selected: severity === "MEDIUM" }}
-                  testID="report-severity-medium"
-                >
-                  <AlertCircle
-                    size={16}
-                    color={
-                      severity === "MEDIUM"
-                        ? currentTheme.warningText
-                        : currentTheme.textSecondary
-                    }
-                  />
-                  <AppText
-                    variant="caption"
-                    style={[
-                      styles.severityText,
-                      { color: currentTheme.textSecondary },
-                      severity === "MEDIUM" && [
-                        styles.boldText,
-                        { color: currentTheme.warningText },
-                      ],
-                    ]}
-                  >
-                    Gênant
-                  </AppText>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={[
-                    styles.severityChip,
-                    {
-                      backgroundColor: currentTheme.surface,
-                      borderColor: currentTheme.border,
-                    },
-                    severity === "HIGH" && [
-                      isDark ? styles.highBgDark : styles.highBgLight,
-                      styles.highBorder,
-                    ],
-                  ]}
-                  onPress={() => setSeverity("HIGH")}
-                  accessibilityState={{ selected: severity === "HIGH" }}
-                  testID="report-severity-high"
-                >
-                  <AlertTriangle
-                    size={16}
-                    color={
-                      severity === "HIGH"
-                        ? currentTheme.dangerText
-                        : currentTheme.textSecondary
-                    }
-                  />
-                  <AppText
-                    variant="caption"
-                    style={[
-                      styles.severityText,
-                      { color: currentTheme.textSecondary },
-                      severity === "HIGH" && [
-                        styles.boldText,
-                        { color: currentTheme.dangerText },
-                      ],
-                    ]}
-                  >
-                    Bloquant
-                  </AppText>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-          {/* Module Selector */}
-          <AppText
-            variant="caption"
-            style={[styles.label, { color: currentTheme.text }]}
-          >
-            Module concerné
-          </AppText>
-          <View style={styles.moduleScrollContainer}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.moduleScroll}
-              contentContainerStyle={styles.moduleContainer}
-            >
-              {MODULES.map((m) => (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  key={m}
-                  style={[
-                    styles.moduleChip,
-                    {
-                      backgroundColor: currentTheme.surface,
-                      borderColor: currentTheme.border,
-                    },
-                    module === m && {
-                      backgroundColor: currentTheme.primaryFill,
-                      borderColor: currentTheme.primary,
-                    },
-                  ]}
-                  onPress={() => setModule(m)}
-                  accessibilityState={{ selected: module === m }}
-                >
-                  <AppText
-                    variant="caption"
-                    style={[
-                      styles.moduleText,
-                      { color: currentTheme.textSecondary },
-                      module === m && styles.moduleTextActive,
-                    ]}
-                  >
-                    {m}
-                  </AppText>
-                </TouchableOpacity>
-              ))}
-              {/* Spacer to ensure last item isn't covered by gradient/arrow */}
-              <View style={styles.spacer} />
-            </ScrollView>
-            <View style={styles.scrollIndicatorContainer} pointerEvents="none">
-              <LinearGradient
-                colors={[
-                  isDark ? "rgba(0,0,0,0)" : "rgba(255,255,255,0)",
-                  currentTheme.background,
-                ]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0.8, y: 0 }}
-                style={styles.scrollGradient}
-              />
-              <ChevronRight
-                size={20}
-                color={currentTheme.textSecondary}
-                style={styles.scrollArrow}
-              />
-            </View>
-          </View>
-
-          {/* Form Fields */}
-          <AppText
-            variant="caption"
-            style={[styles.label, { color: currentTheme.text }]}
-          >
-            Titre{" "}
-            <AppText variant="caption" color={currentTheme.dangerText}>
-              *
-            </AppText>
-          </AppText>
-          <TextInput
-            accessibilityLabel="Titre du rapport"
-            accessibilityHint="Saisissez un titre pour ce rapport"
-            style={[
-              styles.input,
-              {
-                backgroundColor: currentTheme.surface,
-                borderColor: currentTheme.border,
-                color: currentTheme.text,
-              },
-            ]}
-            placeholder={
-              type === "BUG"
-                ? "Ex : l'application plante quand…"
-                : "Ex : ajouter un bouton pour…"
+        <ScrollView
+          contentContainerStyle={styles.content}
+          // Without it the first tap on « Envoyer » only closes the keyboard.
+          keyboardShouldPersistTaps="handled"
+        >
+          <FluidSegmentedTab
+            activeValue={type === "BUG" ? "bug" : "feature"}
+            onChange={(value) =>
+              actions.setType(value === "feature" ? "FEATURE" : "BUG")
             }
-            placeholderTextColor={currentTheme.textSecondary}
-            value={title}
-            onChangeText={setTitle}
-            testID="report-title-input"
+            options={TYPE_OPTIONS}
+            testID="report-type"
           />
 
-          <AppText
-            variant="caption"
-            style={[styles.label, { color: currentTheme.text }]}
-          >
-            Description{" "}
-            <AppText variant="caption" color={currentTheme.dangerText}>
-              *
+          <View>
+            <AppText variant="body" weight="600" style={styles.label}>
+              {copy.question}
             </AppText>
-          </AppText>
-          <TextInput
-            accessibilityLabel="Description du rapport"
-            accessibilityHint="Décrivez avec plus de détails ce qui se passe ou votre suggestion"
-            style={[
-              styles.input,
-              styles.textArea,
-              {
-                backgroundColor: currentTheme.surface,
-                borderColor: currentTheme.border,
-                color: currentTheme.text,
-              },
-            ]}
-            placeholder={
-              type === "BUG"
-                ? "Décrivez ce qui se passe…"
-                : "Décrivez votre suggestion…"
-            }
-            placeholderTextColor={currentTheme.textSecondary}
-            multiline
-            numberOfLines={4}
-            value={description}
-            onChangeText={setDescription}
-            textAlignVertical="top"
-            testID="report-desc-input"
-          />
+            <TextInput
+              accessibilityLabel={copy.question}
+              accessibilityHint={copy.hint}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  color: theme.text,
+                },
+              ]}
+              placeholder={copy.placeholder}
+              placeholderTextColor={theme.placeholder}
+              multiline
+              maxLength={DESCRIPTION_MAX_LENGTH}
+              value={description}
+              onChangeText={actions.setDescription}
+              textAlignVertical="top"
+              testID="report-desc-input"
+            />
+          </View>
 
-          {type === "BUG" && (
-            <>
-              <AppText
-                variant="caption"
-                style={[styles.label, { color: currentTheme.text }]}
-              >
-                Étapes pour reproduire
-              </AppText>
-              <TextInput
-                accessibilityLabel="Étapes pour reproduire"
-                accessibilityHint="Si c'est un bug, indiquez comment le reproduire pas à pas"
-                style={[
-                  styles.input,
-                  styles.textArea,
-                  {
-                    backgroundColor: currentTheme.surface,
-                    borderColor: currentTheme.border,
-                    color: currentTheme.text,
-                  },
-                ]}
-                placeholder={"1. Aller sur…\n2. Cliquer sur…\n3. …"}
-                placeholderTextColor={currentTheme.textSecondary}
-                multiline
-                numberOfLines={4}
-                value={steps}
-                onChangeText={setSteps}
-                textAlignVertical="top"
-                testID="report-steps-input"
-              />
-            </>
-          )}
-
-          {/* Image Picker */}
-          <AppText
-            variant="caption"
-            style={[styles.label, { color: currentTheme.text }]}
-          >
-            Capture d'écran
-          </AppText>
           {image ? (
             <View
               style={[
-                styles.imagePreviewContainer,
-                {
-                  backgroundColor: currentTheme.surface,
-                  borderColor: currentTheme.border,
-                },
+                styles.attachment,
+                { backgroundColor: theme.surface, borderColor: theme.border },
               ]}
             >
+              <Image
+                source={{ uri: image.uri }}
+                style={styles.thumbnail}
+                accessible={false}
+              />
               <AppText
-                variant="caption"
-                style={[styles.imageName, { color: currentTheme.text }]}
-                numberOfLines={1}
+                variant="body"
+                color={theme.text}
+                style={styles.attachmentText}
               >
-                {image.fileName}
+                Capture jointe
               </AppText>
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel="Supprimer la capture d'écran"
-                accessibilityHint="Retire l'image jointe au rapport"
-                onPress={handleRemoveImage}
-                style={styles.removeImageButton}
+                accessibilityLabel="Retirer la capture d'écran"
+                accessibilityHint="Retire l'image jointe au message"
+                onPress={actions.handleRemoveImage}
+                style={styles.iconButton}
                 testID="remove-image-button"
               >
-                <Trash2 size={20} color={currentTheme.dangerText} />
+                <Trash2 size={20} color={theme.dangerText} />
               </TouchableOpacity>
             </View>
           ) : (
             <TouchableOpacity
               accessibilityRole="button"
+              accessibilityLabel="Joindre une capture d'écran, facultatif"
+              accessibilityHint="Ouvre vos photos"
               style={[
-                styles.attachButton,
-                styles.borderWidth1,
-                {
-                  backgroundColor: currentTheme.surface,
-                  borderColor: currentTheme.border,
-                },
+                styles.attachment,
+                { backgroundColor: theme.surface, borderColor: theme.border },
               ]}
               onPress={() => {
-                handlePickImage().catch(() => {});
+                actions.handlePickImage().catch(() => {});
               }}
               testID="attach-image-button"
             >
-              <ImageIcon size={20} color={currentTheme.textSecondary} />
+              <ImageIcon size={20} color={theme.primary} />
               <AppText
-                variant="caption"
-                style={[
-                  styles.attachButtonText,
-                  { color: currentTheme.textSecondary },
-                ]}
+                variant="body"
+                color={theme.text}
+                style={styles.attachmentText}
               >
-                Joindre une image
+                Joindre une capture d&apos;écran
               </AppText>
             </TouchableOpacity>
           )}
 
-          <TouchableOpacity
-            accessibilityRole="button"
-            // Keeps a name while the spinner replaces the text.
-            accessibilityLabel={
-              type === "BUG" ? "Envoyer le rapport" : "Envoyer la suggestion"
-            }
-            accessibilityHint="Envoie votre retour à l'équipe"
-            accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
-            style={[
-              styles.submitButton,
-              { backgroundColor: currentTheme.primaryFill },
-              isSubmitting && styles.disabledButton,
-            ]}
-            onPress={() => {
-              handleSubmit().catch(() => {});
-            }}
-            disabled={isSubmitting}
-            testID="report-submit-button"
-          >
-            {isSubmitting ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <>
-                <Send size={20} color="white" />
-                <AppText variant="body" style={styles.submitText}>
-                  {type === "BUG"
-                    ? "Envoyer le rapport"
-                    : "Envoyer la suggestion"}
+          <View>
+            <AppText variant="body" weight="600" style={styles.label}>
+              Où dans l&apos;app ?{" "}
+              <AppText variant="caption" color={theme.textSecondary}>
+                Facultatif
+              </AppText>
+            </AppText>
+            <View style={styles.chips}>
+              {REPORT_AREAS.map((area) => (
+                <FilterChip
+                  key={area.value}
+                  label={area.label}
+                  selected={module === area.value}
+                  onPress={() =>
+                    actions.setModule(module === area.value ? null : area.value)
+                  }
+                  accessibilityHint="Indique la partie de l'app concernée"
+                  testID={`report-area-${area.value}`}
+                />
+              ))}
+            </View>
+          </View>
+
+          {type === "BUG" && (
+            <View>
+              <AppText variant="body" weight="600" style={styles.label}>
+                À quel point ça vous gêne ?{" "}
+                <AppText variant="caption" color={theme.textSecondary}>
+                  Facultatif
                 </AppText>
-              </>
-            )}
-          </TouchableOpacity>
+              </AppText>
+              <View style={styles.chips}>
+                {SEVERITIES.map(({ label, value }) => (
+                  <FilterChip
+                    key={value}
+                    label={label}
+                    selected={severity === value}
+                    onPress={() =>
+                      actions.setSeverity(severity === value ? null : value)
+                    }
+                    accessibilityHint="Indique la gravité du problème"
+                    testID={`report-severity-${value.toLowerCase()}`}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
+
+          <AppText variant="caption" color={theme.textSecondary}>
+            Votre identifiant de compte, la version de l&apos;app, le modèle du
+            téléphone et le journal technique récent sont envoyés avec votre
+            message.
+          </AppText>
+
+          <AppButton
+            title="Envoyer"
+            loading={isSubmitting}
+            disabled={!state.canSubmit}
+            onPress={() => {
+              actions.handleSubmit().catch(() => {});
+            }}
+            testID="report-submit-button"
+            accessibilityHint={
+              state.canSubmit
+                ? "Envoie votre message à l'équipe"
+                : "Écrivez d'abord votre message"
+            }
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
@@ -632,194 +321,49 @@ export const ReportModal: React.FC<ReportModalProps> = ({
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
+  container: { flex: 1 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
-  },
-  headerTitle: { fontSize: 18, fontWeight: "bold" },
-  // 44 pt touch targets around the 24/20 pt icons.
-  closeButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  content: { padding: 20 },
-  typeContainer: {
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 24,
-  },
-  typeButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
-  typeButtonActive: {
-    borderColor: "rgba(0,0,0,0.1)",
-  },
-  typeText: { fontSize: 14, color: "#666" },
-  label: { fontSize: 14, fontWeight: "600", marginBottom: 8, color: "#333" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    marginBottom: 20,
-    backgroundColor: "#fafafa",
-  },
-  textArea: {
-    minHeight: 100,
-  },
-  submitButton: {
-    backgroundColor: "#222",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    padding: 16,
-    borderRadius: 12,
-    marginTop: 20,
-  },
-  disabledButton: { opacity: 0.7 },
-  submitText: { color: "white", fontWeight: "bold", fontSize: 16 },
-  attachButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 12,
-    backgroundColor: "#f0f0f0",
-    borderRadius: 8,
-    marginBottom: 20,
-  },
-  attachButtonText: { color: "#666", fontSize: 14, fontWeight: "500" },
-  imagePreviewContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 12,
-    backgroundColor: "#f0f0f0",
-    borderRadius: 8,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#ddd",
-  },
-  imageName: { flex: 1, color: "#333", marginRight: 10 },
-  removeImageButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  moduleScroll: {
-    // marginBottom removed to fix centering of arrow
-  },
-  moduleScrollContainer: {
-    position: "relative",
-    marginBottom: 20,
-  },
-  scrollIndicatorContainer: {
-    position: "absolute",
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 60,
-    justifyContent: "center",
-    alignItems: "flex-end",
-    paddingRight: 0,
-  },
-  scrollGradient: {
-    position: "absolute",
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 60,
-  },
-  scrollArrow: {
-    marginRight: 4,
-    // Opacity removed for better visibility
-  },
-  moduleContainer: { flexDirection: "row", gap: 8, paddingRight: 40 },
-  moduleChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: "#f5f5f5",
-    borderWidth: 1,
-    borderColor: "#eee",
-  },
-  moduleText: { fontSize: 13, color: "#666", fontWeight: "500" },
-  moduleTextActive: { color: "white" },
-  successContainer: {
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 40,
-  },
-  successTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#333",
-    marginTop: 20,
-    marginBottom: 10,
-  },
-  successMessage: {
-    fontSize: 16,
-    color: "#666",
-    textAlign: "center",
-    marginBottom: 30,
-    lineHeight: 24,
-  },
-  successButton: {
-    minHeight: 44,
-    justifyContent: "center",
+    paddingHorizontal: 20,
     paddingVertical: 12,
-    paddingHorizontal: 30,
-    borderRadius: 25,
+    borderBottomWidth: 1,
   },
-  successButtonText: { color: "white", fontWeight: "bold", fontSize: 16 },
-  severityContainer: { marginBottom: 20 },
-  severityOptions: { flexDirection: "row", gap: 10 },
-  severityChip: {
-    flex: 1,
-    flexDirection: "row",
+  headerTitle: { flex: 1, marginBottom: 0 },
+  iconButton: {
+    minWidth: 44,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 10,
+  },
+  content: { padding: 20, paddingBottom: 48, gap: 24 },
+  label: { marginBottom: 8 },
+  input: {
+    minHeight: 128,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 16,
+  },
+  attachment: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#eee",
-    backgroundColor: "#fafafa",
   },
-  severityText: { fontSize: 13, fontWeight: "500", color: "#999" },
-  boldText: { fontWeight: "bold" },
-  borderWidth1: { borderWidth: 1 },
-  bugBgDark: { backgroundColor: "rgba(231, 76, 60, 0.2)" },
-  bugBgLight: { backgroundColor: "#ffebee" },
-  bugBorder: { borderColor: "#e74c3c" },
-  featureBgDark: { backgroundColor: "rgba(33, 150, 243, 0.2)" },
-  featureBgLight: { backgroundColor: "#e3f2fd" },
-  featureBorder: { borderColor: "#2196f3" },
-  lowBgDark: { backgroundColor: "rgba(76, 175, 80, 0.2)" },
-  lowBgLight: { backgroundColor: "#E8F5E9" },
-  lowBorder: { borderColor: "#4CAF50" },
-  mediumBgDark: { backgroundColor: "rgba(255, 152, 0, 0.2)" },
-  mediumBgLight: { backgroundColor: "#FFF3E0" },
-  mediumBorder: { borderColor: "#FF9800" },
-  highBgDark: { backgroundColor: "rgba(244, 67, 54, 0.2)" },
-  highBgLight: { backgroundColor: "#FFEBEE" },
-  highBorder: { borderColor: "#F44336" },
-  spacer: { width: 24 },
+  attachmentText: { flex: 1 },
+  thumbnail: { width: 44, height: 44, borderRadius: 6 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  success: {
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 32,
+    gap: 12,
+  },
+  successButton: { alignSelf: "stretch", marginTop: 12 },
 });
