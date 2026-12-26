@@ -16,11 +16,14 @@ import {
   WorkshopsApi,
   type WorkshopDto,
 } from "../../../services/api/workshops-api";
+import { queryKeys } from "../../../services/queryKeys";
 import { joinA11yLabel } from "../../../utils/a11y";
 import {
   normalizeExternalUrl,
   openExternalUrl,
 } from "../../../utils/externalUrl";
+import { useCompetitionRepository } from "../context/CompetitionContext";
+import { pollSyncCompletion } from "../hooks/useCompetitionsLogic";
 import { formatParisRange } from "../utils/competitionCard";
 import { matchesSearch } from "../utils/wdsf";
 
@@ -33,8 +36,9 @@ interface Props {
 /** Upcoming workshops of the federal calendar (#1344): information only. */
 export const WorkshopsList = ({ search, topInset }: Props) => {
   const { theme } = useTheme();
+  const { syncCompetitions } = useCompetitionRepository();
   const { data, isLoading, isError, isPaused, refetch } = useQuery({
-    queryKey: ["workshops"],
+    queryKey: queryKeys.workshops,
     queryFn: () => WorkshopsApi.getUpcoming(),
     staleTime: 5 * 60_000,
   });
@@ -48,11 +52,17 @@ export const WorkshopsList = ({ search, topInset }: Props) => {
     [data, search],
   );
 
-  const refresh = () => {
+  // Pulling the list reads the federal calendar again, workshops included.
+  const refresh = async () => {
     setRefreshing(true);
-    refetch()
-      .catch(() => {})
-      .finally(() => setRefreshing(false));
+    try {
+      const sync = await syncCompetitions();
+      if (sync) await pollSyncCompletion(sync.jobId);
+    } catch {
+      // The workshops already on the server are still worth reading.
+    }
+    await refetch();
+    setRefreshing(false);
   };
 
   const renderItem = ({ item }: { item: WorkshopDto }) => {
@@ -111,7 +121,7 @@ export const WorkshopsList = ({ search, topInset }: Props) => {
             Impossible de charger les stages. Vérifiez votre connexion, puis
             réessayez.
           </AppText>
-          <AppButton title="Réessayer" onPress={refresh} />
+          <AppButton title="Réessayer" onPress={() => void refetch()} />
         </View>
       );
     }

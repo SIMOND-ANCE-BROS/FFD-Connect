@@ -1,14 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 import { settleFlashListAfterEach } from "../../../../__tests__/mocks/settleFlashList";
 import { WorkshopsApi } from "../../../../services/api/workshops-api";
 import { openExternalUrl } from "../../../../utils/externalUrl";
+import { pollSyncCompletion } from "../../hooks/useCompetitionsLogic";
 import { formatParisRange } from "../../utils/competitionCard";
 import { WorkshopsList } from "../WorkshopsList";
 
 jest.mock("../../../../services/api/workshops-api", () => ({
   WorkshopsApi: { getUpcoming: jest.fn() },
+}));
+const mockSyncCompetitions = jest.fn();
+jest.mock("../../context/CompetitionContext", () => ({
+  useCompetitionRepository: () => ({ syncCompetitions: mockSyncCompetitions }),
+}));
+jest.mock("../../hooks/useCompetitionsLogic", () => ({
+  pollSyncCompletion: jest.fn(),
 }));
 jest.mock("../../../../utils/externalUrl", () => ({
   ...jest.requireActual("../../../../utils/externalUrl"),
@@ -102,6 +110,40 @@ describe("WorkshopsList", () => {
     expect(
       screen.getByText("Aucun stage ne correspond à cette recherche."),
     ).toBeTruthy();
+  });
+
+  describe("pulling the list", () => {
+    const pull = async () => {
+      getUpcoming.mockResolvedValueOnce([]).mockResolvedValue([latin]);
+      const screen = await show();
+      await screen.findByText(/Aucun stage à venir/);
+      const list = screen.getByTestId("workshops");
+      await act(async () => {
+        await list.props.refreshControl.props.onRefresh();
+      });
+      expect(await screen.findByText("Stage de danses latines")).toBeTruthy();
+    };
+
+    it("reads the federal calendar again before the workshops", async () => {
+      mockSyncCompetitions.mockResolvedValue({ jobId: "7" });
+      jest.mocked(pollSyncCompletion).mockImplementation(async () => {
+        expect(getUpcoming).toHaveBeenCalledTimes(1);
+      });
+      await pull();
+      expect(pollSyncCompletion).toHaveBeenCalledWith("7");
+    });
+
+    it("still reads the workshops when the sync cannot start", async () => {
+      mockSyncCompetitions.mockResolvedValue(null);
+      await pull();
+      expect(pollSyncCompletion).not.toHaveBeenCalled();
+    });
+
+    it("still reads the workshops when the sync cannot be followed", async () => {
+      mockSyncCompetitions.mockResolvedValue({ jobId: "7" });
+      jest.mocked(pollSyncCompletion).mockRejectedValue(new Error("down"));
+      await pull();
+    });
   });
 
   it("says when loading failed, then retries on demand", async () => {
