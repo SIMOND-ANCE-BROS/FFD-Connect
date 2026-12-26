@@ -53,7 +53,7 @@ describe("WorkshopSyncService (#1344)", () => {
     ]);
     await service.sync();
 
-    expect(api.list).toHaveBeenCalledWith("Stages", 2);
+    expect(api.list).toHaveBeenCalledWith("Formations & stages", 2);
     const [{ create }] = prisma.workshop.upsert.mock.calls[0];
     expect(create).toEqual({
       ffdId: "/federal_actions/1",
@@ -81,6 +81,15 @@ describe("WorkshopSyncService (#1344)", () => {
       "/federal_actions/today",
       "/federal_actions/running",
     ]);
+  });
+
+  it("leaves out the training courses of the same category", async () => {
+    calendar([
+      item("stage", { type: { title: "Stage" } }),
+      item("course", { type: { title: "Formation" } }),
+    ]);
+    await service.sync();
+    expect(savedIds()).toEqual(["/federal_actions/stage"]);
   });
 
   it("removes a workshop withdrawn from a complete calendar only", async () => {

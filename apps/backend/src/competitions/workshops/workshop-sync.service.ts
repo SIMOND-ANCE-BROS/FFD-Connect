@@ -6,8 +6,11 @@ import type { FFDCompetitionItem } from "../interfaces/ffd-competition.interface
 import { FfdApiClient } from "../services/ffd-api.client";
 import { isOver, notOver } from "./workshop-period";
 
-/** Category of the workshops in the federal calendar. */
-const WORKSHOP_CATEGORY = "Stages";
+/**
+ * Category of the workshops, as the federal calendar names it: another title
+ * lists nothing, without an error. It also holds training courses (judges…).
+ */
+const WORKSHOP_CATEGORY = "Formations & stages";
 /** Newest first: 100 workshops cover everything to come. */
 const MAX_PAGES = 2;
 const BATCH_SIZE = 5;
@@ -53,7 +56,12 @@ export class WorkshopSyncService {
       WORKSHOP_CATEGORY,
       MAX_PAGES,
     );
-    const upcoming = items.filter((item) => !isOver(item.startAt, item.endAt));
+    if (items.length === 0) {
+      this.logger.warn(`Nothing in the category "${WORKSHOP_CATEGORY}"`);
+    }
+    const upcoming = items.filter(
+      (item) => isWorkshopType(item) && !isOver(item.startAt, item.endAt),
+    );
 
     let failed = 0;
     for (let i = 0; i < upcoming.length; i += BATCH_SIZE) {
@@ -93,6 +101,11 @@ export class WorkshopSyncService {
       create: { ...data, ffdId },
     });
   }
+}
+
+/** An entry without a type is kept: the category already chose it. */
+function isWorkshopType({ type }: FFDCompetitionItem): boolean {
+  return !type?.title || /\bstages?\b/i.test(type.title);
 }
 
 function toWorkshop(details: FFDCompetitionItem) {
