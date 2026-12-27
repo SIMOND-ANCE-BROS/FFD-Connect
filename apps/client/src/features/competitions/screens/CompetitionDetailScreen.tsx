@@ -179,12 +179,25 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
           ]}
         >
           <View style={[styles.loadingContainer, { paddingTop: headerH }]}>
-            <ActivityIndicator
-              color={currentTheme.primary}
-              testID="competition-detail-loading"
-              accessibilityLabel="Chargement de la compétition"
-              accessibilityHint="Le détail s'affichera dès qu'il sera chargé"
-            />
+            {state.waitingForNetwork ? (
+              <AppText
+                variant="body"
+                color={currentTheme.textSecondary}
+                align="center"
+                style={styles.waitingForNetwork}
+                accessibilityLiveRegion="polite"
+              >
+                Pas de connexion. Cette compétition s'affichera dès que le
+                réseau reviendra.
+              </AppText>
+            ) : (
+              <ActivityIndicator
+                color={currentTheme.primary}
+                testID="competition-detail-loading"
+                accessibilityLabel="Chargement de la compétition"
+                accessibilityHint="Le détail s'affichera dès qu'il sera chargé"
+              />
+            )}
           </View>
           {renderHeader()}
         </View>

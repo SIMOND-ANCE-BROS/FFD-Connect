@@ -792,7 +792,7 @@ jobs:
     # Record only, no reviewer — this is the internal preview channel.
     environment:
       name: preview
-    # contents: write — tag + GitHub Release of the preview OTA.
+    # contents: write — tag of the preview OTA.
     permissions:
       contents: write
 
@@ -800,7 +800,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-          # Tags + history: the release notes list the commits since the
+          # Tags + history: the run summary lists the commits since the
           # previous preview OTA.
           fetch-depth: 0
 
@@ -843,10 +843,11 @@ jobs:
           # Avertit seulement : build-staging tourne peut-être en parallèle.
           ../../scripts/check-ota-reach.sh preview "$RUNNER_TEMP/eas-update.json"
 
-      # One prerelease per preview OTA, so every bundle shipped to the preview
-      # app is traceable (commit + changes since the previous preview OTA). The
-      # `preview-*` tag never matches `beta-*`: the beta notes base is untouched.
-      - name: Tag & GitHub Release (preview OTA, prerelease)
+      # One tag per preview OTA, so every bundle shipped to the preview app is
+      # traceable; its changes go to the run summary. No GitHub Release: they
+      # buried the beta ones. The `preview-*` tag never matches `beta-*`: the
+      # beta notes base is untouched.
+      - name: Tag (preview OTA)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -858,25 +859,20 @@ jobs:
             exit 1
           fi
           TAG="preview-$VERSION-ota-$(date -u +%Y%m%d)-${SHA:0:7}"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "::notice::Release $TAG already exists (re-run) - nothing to do."
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            echo "::notice::Tag $TAG already exists (re-run) - nothing to do."
             exit 0
           fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" > /dev/null
           # Base = previous preview OTA, else the generator's default (last beta-* tag).
           SINCE=()
           if PREV=$(git describe --tags --match 'preview-*-ota-*' --abbrev=0 "$SHA^" 2> /dev/null); then
             SINCE=(--since "$PREV")
           fi
           {
-            printf 'OTA update on the preview channel (iOS and Android), commit %s.\n\n' "${SHA:0:7}"
+            printf '🏷️ Tag `%s`\n\n' "$TAG"
             node scripts/generate-changelog.mjs "${SINCE[@]}" --format markdown --heading none
-          } > "$RUNNER_TEMP/release-notes.md"
-          gh release create "$TAG" \
-            --title "Preview OTA $VERSION — ${SHA:0:7}" \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
-            --prerelease \
-            --target "$SHA"
-          echo "🏷️ Tag \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ============================================================
   # PROMOTION MANUELLE — staging → bêta testeurs, iOS ET Android

@@ -31,6 +31,7 @@ import { NotificationBell } from "../../../components/NotificationBell";
 import { getStackLayout, StackedCard } from "../../../components/StackedCard";
 import { AddLicenseCard } from "../components/AddLicenseCard";
 import { AddToAppleWalletButton } from "../components/AddToAppleWalletButton";
+import { AddToGoogleWalletButton } from "../components/AddToGoogleWalletButton";
 import { BigBarcode } from "../components/BigBarcode";
 import {
   LicenseCard,
@@ -484,13 +485,19 @@ export const LicenseScreen: React.FC = () => {
             );
           })}
         </View>
-        {/* Apple Wallet (#163): FFD license only — hidden while the WDSF
-            card is the active one of the stack. */}
+        {/* Apple Wallet (#163) on iOS, Google Wallet (#166) on Android: FFD
+            license only — hidden while the WDSF card is the active one. */}
         {ffdUser && activeItemType !== "WDSF" && !impersonating ? (
-          <AddToAppleWalletButton
-            license={ffdUser}
-            servedFromSnapshot={Boolean(state.offlineSince)}
-          />
+          <>
+            <AddToAppleWalletButton
+              license={ffdUser}
+              servedFromSnapshot={Boolean(state.offlineSince)}
+            />
+            <AddToGoogleWalletButton
+              license={ffdUser}
+              servedFromSnapshot={Boolean(state.offlineSince)}
+            />
+          </>
         ) : null}
       </Animated.ScrollView>
 

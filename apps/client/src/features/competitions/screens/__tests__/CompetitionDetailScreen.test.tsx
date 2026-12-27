@@ -128,6 +128,7 @@ const baseState = {
   isRegisteringMembers: false,
   canSelfRegister: true,
   eventIdsWithResults: undefined as string[] | undefined,
+  waitingForNetwork: false,
 };
 
 const baseActions = {
@@ -351,6 +352,19 @@ describe("CompetitionDetailScreen", () => {
 
       expect(getAllByText("Aucun résultat")).toHaveLength(1);
       expect(getAllByText("Résultats")).toHaveLength(1);
+    });
+
+    it("explains a page never read without network instead of loading forever", async () => {
+      mockUseLogic.mockReturnValue({
+        state: { ...baseState, details: undefined, waitingForNetwork: true },
+        actions: baseActions,
+      });
+      const { getByText, queryByTestId } = await render(
+        <CompetitionDetailScreen {...createTestProps()} />,
+      );
+
+      expect(getByText(/Pas de connexion/)).toBeTruthy();
+      expect(queryByTestId("competition-detail-loading")).toBeNull();
     });
 
     it("has no results entry for an upcoming competition", async () => {

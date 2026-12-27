@@ -20,7 +20,8 @@ type BreakerKey =
   | "email-auth"
   | "topturnier"
   | "federation-link"
-  | "github-reports";
+  | "github-reports"
+  | "google-wallet";
 
 interface BreakerConfig {
   errorThresholdPercentage: number;
@@ -144,6 +145,14 @@ const BREAKER_CONFIGS: Record<BreakerKey, BreakerConfig> = {
     errorThresholdPercentage: 50,
     timeout: 10_000,
     resetTimeout: 60_000,
+    volumeThreshold: 5,
+  },
+  // Google Wallet license pass (#165): one tap sends up to five short calls,
+  // bounded together by withTimeout(10s).
+  "google-wallet": {
+    errorThresholdPercentage: 50,
+    timeout: 12_000,
+    resetTimeout: 30_000,
     volumeThreshold: 5,
   },
 };

@@ -187,6 +187,27 @@ describe("useCompetitionDetailLogic", () => {
     });
   });
 
+  it("waits for the network when the competition was never read (#1404)", async () => {
+    onlineManager.setOnline(false);
+    try {
+      const { result } = await renderHook(
+        () =>
+          useCompetitionDetailLogic(mockCompetitionId, mockNavigation as never),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() =>
+        expect(result.current.state.waitingForNetwork).toBe(true),
+      );
+      await act(() => {
+        onlineManager.setOnline(true);
+      });
+      await waitFor(() => expect(result.current.state.details).toBeDefined());
+      expect(result.current.state.waitingForNetwork).toBe(false);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
   describe("Initialization", () => {
     it("should load competition details on mount", async () => {
       const { result } = await renderHook(

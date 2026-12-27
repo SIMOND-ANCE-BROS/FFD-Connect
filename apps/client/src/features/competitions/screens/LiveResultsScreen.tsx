@@ -105,7 +105,7 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
     // « Toutes les épreuves » opens above this screen: one of them polls.
     live: live && isFocused,
   });
-  const { sections, refreshing, eventLabel } = state;
+  const { sections, refreshing, eventLabel, loadFailed } = state;
   const { loadResults } = actions;
 
   // Results are polled: voice the arrivals once per refresh (not each row),
@@ -141,18 +141,23 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
           title: "Aucun couple trouvé",
           message: "Aucun nom ne correspond à cette recherche.",
         }
-      : live
+      : loadFailed
         ? {
-            title: "En attente de résultats",
-            message:
-              "Les résultats des épreuves en cours apparaîtront ici automatiquement.",
+            title: "Résultats non chargés",
+            message: "Vérifiez votre connexion, puis réessayez.",
           }
-        : {
-            title: "Aucun résultat publié",
-            message: eventId
-              ? "Les résultats de cette épreuve ne sont pas disponibles dans l'app."
-              : "Les résultats de cette compétition ne sont pas disponibles dans l'app.",
-          };
+        : live
+          ? {
+              title: "En attente de résultats",
+              message:
+                "Les résultats des épreuves en cours apparaîtront ici automatiquement.",
+            }
+          : {
+              title: "Aucun résultat publié",
+              message: eventId
+                ? "Les résultats de cette épreuve ne sont pas disponibles dans l'app."
+                : "Les résultats de cette compétition ne sont pas disponibles dans l'app.",
+            };
 
   const renderHeader = () => (
     <PinnedHeader
@@ -452,6 +457,16 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
               >
                 {emptyText.message}
               </AppText>
+              {loadFailed && sections.length === 0 && (
+                <AppButton
+                  title="Réessayer"
+                  onPress={() => {
+                    loadResults().catch(() => {});
+                  }}
+                  accessibilityHint="Charge de nouveau les résultats"
+                  style={styles.retry}
+                />
+              )}
             </View>
           )
         }
@@ -545,6 +560,7 @@ const styles = StyleSheet.create({
   },
   emptyIcon: { marginBottom: 12 },
   emptyTitle: { marginBottom: 8 },
+  retry: { marginTop: 16 },
   qualifiedCard: { borderLeftWidth: 4 },
   eliminatedCard: { opacity: 0.7 },
   rankBadgePodium: { borderWidth: 0 },

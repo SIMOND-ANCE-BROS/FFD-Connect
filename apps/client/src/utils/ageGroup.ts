@@ -69,23 +69,23 @@ export interface EventAgeGroups {
 
 const ROMAN_NUMBERS = ["I", "II", "III", "IV", "V"];
 
-/** « Senior I à V » for three classes or more that follow each other. */
+/** « Senior I et II », « Senior I à V »: numbered classes that follow. */
 function ageRangeLabel(groups: readonly string[]): string | null {
-  if (groups.length < 3) return null;
+  if (groups.length < 2) return null;
   const parts = groups.map((group) => /^(\S+) ([IV]+)$/.exec(group));
   const family = parts[0]?.[1];
   const start = ROMAN_NUMBERS.indexOf(parts[0]?.[2] ?? "");
   const follows = parts.every(
     (part, i) => part?.[1] === family && part?.[2] === ROMAN_NUMBERS[start + i],
   );
-  return start >= 0 && follows
-    ? `${groups[0]} à ${ROMAN_NUMBERS[start + groups.length - 1]}`
-    : null;
+  if (start < 0 || !follows) return null;
+  const joiner = groups.length === 2 ? "et" : "à";
+  return `${groups[0]} ${joiner} ${ROMAN_NUMBERS[start + groups.length - 1]}`;
 }
 
 /**
  * Text of the age classes of an event: « Adulte, Senior I » for an Open,
- * « Senior I à V » for a long run of classes (#1401).
+ * « Senior I à V » for classes that follow each other (#1401).
  */
 export function eventAgeLabel(event: EventAgeGroups): string {
   return event.ageGroups?.length

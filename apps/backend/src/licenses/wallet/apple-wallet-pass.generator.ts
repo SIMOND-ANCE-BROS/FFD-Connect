@@ -14,7 +14,8 @@ import {
   loadAppleWalletConfig,
   redactPem,
 } from "./apple-wallet.config";
-import { ApplePassLicense, buildApplePassJson } from "./apple-wallet-pass";
+import { buildApplePassJson } from "./apple-wallet-pass";
+import { WalletPassLicense } from "./wallet-license";
 
 /** MIME type Safari needs to offer "Add to Apple Wallet". */
 export const PKPASS_MIME_TYPE = "application/vnd.apple.pkpass";
@@ -105,7 +106,7 @@ export class AppleWalletPassGenerator {
    * Signed `.pkpass` for a license. Throws 503 when the feature is disabled
    * or signing fails (the latter is reported to Sentry, PEM-free).
    */
-  generate(license: ApplePassLicense): Buffer {
+  generate(license: WalletPassLicense): Buffer {
     const qrMessage = this.licenseQrService.buildQrCode(license);
     if (!this.credentials || !this.images || !qrMessage) {
       throw new ServiceUnavailableException(APPLE_WALLET_UNAVAILABLE_MESSAGE);

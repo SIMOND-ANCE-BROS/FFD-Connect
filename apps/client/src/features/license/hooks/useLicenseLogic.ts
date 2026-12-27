@@ -312,6 +312,8 @@ export const useLicenseLogic = (): {
               qrCode: profile.license?.qrCode ?? undefined,
               appleWalletAvailable:
                 profile.license?.appleWalletAvailable === true,
+              googleWalletAvailable:
+                profile.license?.googleWalletAvailable === true,
               birthDate: profile.birthDate
                 ? new Date(profile.birthDate).toLocaleDateString("fr-FR")
                 : "--/--/----",

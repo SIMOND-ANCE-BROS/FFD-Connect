@@ -125,6 +125,12 @@ export class LicensesController {
             "Vrai si le serveur peut produire le pass Apple Wallet (pass configuré et QR signés) : l'app n'affiche le bouton « Ajouter à Apple Wallet » que dans ce cas. Toujours faux pendant un accès support.",
           example: true,
         },
+        googleWalletAvailable: {
+          type: "boolean",
+          description:
+            "Vrai si le serveur peut produire le pass Google Wallet (pass configuré et QR signés) et si le titulaire est majeur : l'app n'affiche le bouton « Ajouter à Google Wallet » que dans ce cas. Toujours faux pendant un accès support.",
+          example: true,
+        },
         createdAt: { type: "string", format: "date-time" },
         updatedAt: { type: "string", format: "date-time" },
       },

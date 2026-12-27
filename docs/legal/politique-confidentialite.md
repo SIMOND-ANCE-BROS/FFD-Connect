@@ -123,7 +123,8 @@ santé (certificat médical) ne figure sur le pass.
 - **Google Wallet** : pour créer le pass, FFD Connect transmet les données
   ci-dessus à Google, qui l'enregistre sur ses serveurs, l'associe à votre compte
   Google et l'affiche sur votre appareil. Google intervient à ce titre comme
-  prestataire de FFD Connect (voir §4 et §6).
+  prestataire de FFD Connect (voir §4 et §6). Cet ajout est réservé aux licenciés
+  majeurs : les données d'un mineur ne sont jamais transmises à Google Wallet.
 
 **Le pass est une copie** : il reflète vos informations au moment de l'ajout. Si
 votre licence change (renouvellement, nouvelle date de validité), ajoutez à nouveau

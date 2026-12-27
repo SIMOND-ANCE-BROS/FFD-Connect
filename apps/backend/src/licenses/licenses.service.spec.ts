@@ -4,6 +4,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { LicensesService } from "./licenses.service";
 import { LicenseQrService } from "./qr/license-qr.service";
 import { AppleWalletPassGenerator } from "./wallet/apple-wallet-pass.generator";
+import { GoogleWalletPassService } from "./wallet/google-wallet-pass.service";
 
 describe("LicensesService", () => {
   let service: LicensesService;
@@ -35,6 +36,7 @@ describe("LicensesService", () => {
   };
 
   const mockWallet = { isAvailable: jest.fn() };
+  const mockGoogleWallet = { isAvailableFor: jest.fn(() => true) };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -43,6 +45,7 @@ describe("LicensesService", () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: LicenseQrService, useValue: mockLicenseQr },
         { provide: AppleWalletPassGenerator, useValue: mockWallet },
+        { provide: GoogleWalletPassService, useValue: mockGoogleWallet },
       ],
     }).compile();
 
@@ -67,6 +70,7 @@ describe("LicensesService", () => {
         discipline: null,
         qrCode: "signed-qr",
         appleWalletAvailable: true,
+        googleWalletAvailable: true,
       });
       expect(mockLicenseQr.buildQrCode).toHaveBeenCalledWith(mockLicense);
     });
@@ -115,6 +119,7 @@ describe("LicensesService", () => {
       const result = await service.getLicense("1", { supportAccess: true });
       expect(result.qrCode).toBeNull();
       expect(result.appleWalletAvailable).toBe(false);
+      expect(result.googleWalletAvailable).toBe(false);
       expect(mockLicenseQr.buildQrCode).not.toHaveBeenCalled();
     });
 
