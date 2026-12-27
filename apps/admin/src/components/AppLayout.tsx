@@ -26,6 +26,7 @@ import {
 } from '../api/queries';
 import { useSession } from '../session/sessionStore';
 import { signOut } from '../session/sessionSync';
+import { GlobalSearch } from './GlobalSearch';
 
 /** Optional pages, shown only when the API says they are available. */
 type Feature = 'topturnier';
@@ -352,6 +353,7 @@ export function AppLayout() {
         pb="calc(var(--mantine-spacing-lg) + env(safe-area-inset-bottom))"
       >
         <Box maw={1400} mx="auto">
+          <GlobalSearch />
           <Outlet />
         </Box>
       </AppShell.Main>

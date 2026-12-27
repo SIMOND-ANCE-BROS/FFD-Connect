@@ -1418,6 +1418,33 @@ export const adminUserListSelect = {
   license: { select: { number: true, validUntil: true } },
 } as const;
 
+/** Back-office search field (#1423): enough to tell two people apart. */
+export const adminSearchUserSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  clubName: true,
+  disabledAt: true,
+  license: { select: { number: true } },
+} as const;
+
+/** Back-office search field (#1423). */
+export const adminSearchClubSelect = {
+  id: true,
+  name: true,
+  disabledAt: true,
+} as const;
+
+/** Back-office search field (#1423). */
+export const adminSearchCompetitionSelect = {
+  id: true,
+  title: true,
+  date: true,
+  endDate: true,
+  city: true,
+} as const;
+
 /** Back-office user page. Never select password. */
 export const adminUserDetailSelect = {
   ...adminUserListSelect,

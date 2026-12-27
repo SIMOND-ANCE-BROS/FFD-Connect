@@ -11,6 +11,7 @@ import {
   adminUserDetailSelect,
   adminUserListSelect,
 } from "../utils/prisma-selects";
+import { userSearchWhere } from "./admin-search.where";
 import {
   AdminUsersQueryService,
   licenseStatus,
@@ -64,13 +65,7 @@ describe("AdminUsersQueryService", () => {
 
     expect(prisma.user.findMany).toHaveBeenCalledWith({
       where: {
-        OR: [
-          { email: { contains: "Zoé", mode: "insensitive" } },
-          // Names: folded value on the folded columns (#566).
-          { firstNameSearch: { contains: "zoe", mode: "insensitive" } },
-          { lastNameSearch: { contains: "zoe", mode: "insensitive" } },
-        ],
-        AND: [withRole(UserRole.CLUB)],
+        AND: [userSearchWhere(["Zoé"]), withRole(UserRole.CLUB)],
         clubId: "c1",
         category: "Latin",
         createdAt: {
@@ -98,7 +93,7 @@ describe("AdminUsersQueryService", () => {
     expect(page.data[0]).not.toHaveProperty("license");
   });
 
-  it("filters on main and extra roles without touching the search OR", async () => {
+  it("filters on main and extra roles", async () => {
     prisma.user.count.mockResolvedValue(0);
     prisma.user.findMany.mockResolvedValue([]);
     await service.list({ role: UserRole.CLUB });

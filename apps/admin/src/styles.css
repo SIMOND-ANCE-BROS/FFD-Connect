@@ -404,3 +404,12 @@ li + li > .app-request {
 .app-focus-region:focus {
   outline: none;
 }
+
+/* Second line of a search answer (#1423): dimmed, except on the blue selected row. */
+.app-search-detail {
+  color: var(--mantine-color-dimmed);
+}
+
+[data-combobox-selected] .app-search-detail {
+  color: inherit;
+}

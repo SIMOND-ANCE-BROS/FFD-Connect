@@ -11,6 +11,8 @@ import { AdminCommitteesController } from "./admin-committees.controller";
 import { AdminCommitteesService } from "./admin-committees.service";
 import { AdminDisciplinesController } from "./admin-disciplines.controller";
 import { AdminDisciplinesService } from "./admin-disciplines.service";
+import { AdminSearchController } from "./admin-search.controller";
+import { AdminSearchQueryService } from "./admin-search.query-service";
 import { AdminClubsQueryService } from "./admin-clubs.query-service";
 import { AdminClubsService } from "./admin-clubs.service";
 import { AdminUsersQueryService } from "./admin-users.query-service";
@@ -35,6 +37,7 @@ import { AdminUserIdentifiersService } from "./admin-user-identifiers.service";
     AdminClubDisciplinesController,
     AdminCommitteesController,
     AdminDisciplinesController,
+    AdminSearchController,
     AdminStatsController,
   ],
   providers: [
@@ -45,6 +48,7 @@ import { AdminUserIdentifiersService } from "./admin-user-identifiers.service";
     AdminCommitteesService,
     AdminDisciplinesService,
     AdminReferenceService,
+    AdminSearchQueryService,
     AdminStatsQueryService,
     AdminUserAccountsService,
     AdminUserIdentifiersService,

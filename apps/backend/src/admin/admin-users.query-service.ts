@@ -21,7 +21,7 @@ import {
   LicenseStatus,
   ListAdminUsersQueryDto,
 } from "./dto/admin-users.dto";
-import { foldSearchText } from "../common/list-filters/search-fold";
+import { searchWords, userSearchWhere } from "./admin-search.where";
 
 const DEFAULT_TAKE = 50;
 const DAY_MS = 86_400_000;
@@ -74,31 +74,14 @@ export class AdminUsersQueryService {
   async list(q: ListAdminUsersQueryDto): Promise<AdminUsersPageDto> {
     const skip = q.skip ?? 0;
     const take = q.take ?? DEFAULT_TAKE;
-    const search = q.search?.trim();
+    const words = searchWords(q.search ?? "");
     const and: Prisma.UserWhereInput[] = [
+      ...(words.length > 0 ? [userSearchWhere(words)] : []),
       ...(q.role ? [withRole(q.role)] : []),
       ...listFiltersWhere(ADMIN_USERS_FILTER_COLUMNS, q.filters),
     ];
     const where: Prisma.UserWhereInput = {
-      ...(search && {
-        OR: [
-          { email: { contains: search, mode: "insensitive" } },
-          // Names ignore accents too (#566).
-          {
-            firstNameSearch: {
-              contains: foldSearchText(search),
-              mode: "insensitive",
-            },
-          },
-          {
-            lastNameSearch: {
-              contains: foldSearchText(search),
-              mode: "insensitive",
-            },
-          },
-        ],
-      }),
-      // AND, never next to the search OR: withRole is itself an OR.
+      // AND, never a top-level OR: the search and withRole each bring theirs.
       ...(and.length > 0 && { AND: and }),
       ...(q.clubId && { clubId: q.clubId }),
       ...(q.category && { category: q.category }),
