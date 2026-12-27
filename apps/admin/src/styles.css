@@ -388,3 +388,14 @@ li + li > .app-request {
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+
+/* Drop area of a results file (#1421). */
+.app-drop {
+  border: 2px dashed var(--mantine-color-default-border);
+  background: transparent;
+}
+
+.app-drop[data-over] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-default-hover);
+}
