@@ -263,6 +263,23 @@ Précisions :
 - Aucune requête planifiée : le pass est généré à la demande, sans web service de mise à jour (#167).
 - Le lien de téléchargement remis à l'app vaut **5 minutes et 5 téléchargements au plus** (pas un seul : Firefox iOS et d'autres navigateurs récupèrent le fichier plusieurs fois avant de le passer à Wallet). Émettre un nouveau lien remplace le précédent et remet le compteur à zéro. Une requête `HEAD` ne décompte rien.
 
+## Pass Google Wallet de la licence (#165)
+
+Les deux variables sont nécessaires, avec un `QR_SIGNING_SECRET` valide. Une seule absente ou invalide ⇒ **fonctionnalité désactivée** : le backend démarre, `googleWalletAvailable` vaut `false` dans la licence et `POST /licenses/my/wallet/google` répond 503.
+
+| Variable                             | Défaut | Rôle                                                                                                        |
+| ------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------- |
+| `WALLET_GOOGLE_ISSUER_ID`            | —      | Identifiant d'émetteur (console Google Wallet, page « API Google Wallet » ; pas l'identifiant de marchand). |
+| `WALLET_GOOGLE_SERVICE_ACCOUNT_JSON` | —      | JSON complet de la clé du compte de service dédié (injecté depuis Key Vault).                               |
+
+Précisions :
+
+- **Majeurs seulement.** Contrairement au pass Apple, ce pass est enregistré sur les serveurs de Google. Pour un mineur ou une date de naissance inconnue, `googleWalletAvailable` vaut `false`, la route répond 403 et rien n'est envoyé à Google.
+- Le compte de service n'a aucun rôle dans Google Cloud : il est invité comme « Developer » dans la console Google Wallet. Aucun des deux identifiants ne figure dans le dépôt ni dans les issues.
+- À chaque ajout, le backend crée ou remplace le pass chez Google (identifiant stable par licence), puis signe le lien. L'échange entier est borné à 10 s, derrière le disjoncteur `google-wallet` ; un échec répond 503 et remonte dans Sentry sans donnée personnelle.
+- Tant que Google n'a pas accordé l'accès en publication, seuls les comptes de test de l'émetteur peuvent ajouter le pass, marqué « [TEST ONLY] ».
+- Mise en place sur Azure : [deploiement-azure.md](../exploitation/deploiement-azure.md), « Activer Google Wallet ».
+
 ## Azure AI Vision (OCR licences)
 
 | Variable                | Défaut | Rôle                                                                                                          |

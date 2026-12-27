@@ -25,6 +25,8 @@ licence
 
 Sur iOS, **Ajouter à Apple Wallet** est proposé uniquement quand cette fonction est disponible et que la licence FFD est encore valide. L’ajout nécessite une connexion. Si le bouton n’apparaît pas, votre carte reste consultable dans l’app.
 
+Sur Android, **Ajouter au Google Wallet** est proposé dans les mêmes conditions, et seulement aux licenciés majeurs : ce pass est enregistré chez Google.
+
 Si des informations sont incorrectes ou absentes, faites-les vérifier par l’équipe qui gère votre compte ou votre licence. L’aperçu de licence du site ne remplace jamais votre carte personnelle.
 
 ## Préparer une compétition

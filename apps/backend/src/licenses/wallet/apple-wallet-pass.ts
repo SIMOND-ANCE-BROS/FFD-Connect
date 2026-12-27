@@ -1,5 +1,6 @@
 import { disciplineLabel } from "../../common/competition-level";
 import { parisEndOfDay, toLicenseQrExpiry } from "../qr/license-qr";
+import { WalletPassLicense } from "./wallet-license";
 
 /**
  * Content of the Apple Wallet license pass (#162) — pure, no Nest, no I/O.
@@ -20,20 +21,6 @@ const PASS_COLORS = {
   foregroundColor: "rgb(255, 255, 255)",
   labelColor: "rgb(203, 213, 225)",
 } as const;
-
-export interface ApplePassLicense {
-  /** License id: stable across renewals, used for the serial number. */
-  id: string;
-  number: string;
-  /**
-   * Discipline(s) the holder practises (`practisedDiscipline`, #552), falling
-   * back to the stored licence category; shown in French on the pass.
-   */
-  category: string;
-  validUntil: Date;
-  firstName: string;
-  lastName: string;
-}
 
 export interface ApplePassField {
   key: string;
@@ -71,7 +58,7 @@ export interface ApplePassJson {
 export interface BuildApplePassInput {
   passTypeIdentifier: string;
   teamIdentifier: string;
-  license: ApplePassLicense;
+  license: WalletPassLicense;
   /** Signed QR content (exactly what the app displays and check-in reads). */
   qrMessage: string;
 }

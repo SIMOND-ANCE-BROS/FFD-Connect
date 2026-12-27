@@ -3,14 +3,11 @@ import { Linking } from "react-native";
 import { useIsOnline } from "../../../../hooks/useIsOnline";
 import { analytics } from "../../../../services/analytics";
 import {
-  AppleWalletLinkError,
+  WalletLinkError,
   LicenseApi,
 } from "../../../../services/api/license-api";
 import type { LicenseUser } from "../../components/LicenseCard";
-import {
-  canAddLicenseToAppleWallet,
-  useAppleWalletPass,
-} from "../useAppleWalletPass";
+import { canAddLicenseToWallet, useWalletPass } from "../useWalletPass";
 
 jest.mock("../../../../hooks/useIsOnline", () => ({
   useIsOnline: jest.fn(() => true),
@@ -24,7 +21,10 @@ jest.mock("../../../../services/api/license-api", () => {
   >("../../../../services/api/license-api");
   return {
     ...actual,
-    LicenseApi: { createAppleWalletPassUrl: jest.fn() },
+    LicenseApi: {
+      createAppleWalletPassUrl: jest.fn(),
+      createGoogleWalletPassUrl: jest.fn(),
+    },
   };
 });
 
@@ -53,11 +53,11 @@ beforeEach(() => {
   openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
 });
 
-describe("canAddLicenseToAppleWallet", () => {
+describe("canAddLicenseToWallet", () => {
   const now = new Date("2026-10-09T00:00:00Z");
 
   it("is true on iOS with the flag and a future end date", () => {
-    expect(canAddLicenseToAppleWallet(license(), "ios", now)).toBe(true);
+    expect(canAddLicenseToWallet("apple", license(), "ios", now)).toBe(true);
   });
 
   it.each([
@@ -77,11 +77,11 @@ describe("canAddLicenseToAppleWallet", () => {
     ["no end date", license({ validUntilRaw: undefined }), "ios"],
     ["an invalid end date", license({ validUntilRaw: "not-a-date" }), "ios"],
   ])("is false with %s", (_label, value, platform) => {
-    expect(canAddLicenseToAppleWallet(value, platform, now)).toBe(false);
+    expect(canAddLicenseToWallet("apple", value, platform, now)).toBe(false);
   });
 
   it("is false without a license", () => {
-    expect(canAddLicenseToAppleWallet(null, "ios", now)).toBe(false);
+    expect(canAddLicenseToWallet("apple", null, "ios", now)).toBe(false);
   });
 
   // #255: end of August 31 in Paris; the button must go away right after it.
@@ -89,7 +89,8 @@ describe("canAddLicenseToAppleWallet", () => {
 
   it("is true on the last day of validity (#255)", () => {
     expect(
-      canAddLicenseToAppleWallet(
+      canAddLicenseToWallet(
+        "apple",
         seasonEnd,
         "ios",
         new Date("2027-08-31T10:00:00Z"),
@@ -99,7 +100,8 @@ describe("canAddLicenseToAppleWallet", () => {
 
   it("is false on the day after the end of validity (#255)", () => {
     expect(
-      canAddLicenseToAppleWallet(
+      canAddLicenseToWallet(
+        "apple",
         seasonEnd,
         "ios",
         new Date("2027-09-01T10:00:00Z"),
@@ -108,11 +110,53 @@ describe("canAddLicenseToAppleWallet", () => {
   });
 });
 
-describe("useAppleWalletPass", () => {
+describe("canAddLicenseToWallet, Google (#166)", () => {
+  const now = new Date("2026-12-26T00:00:00Z");
+  const adult = license({ googleWalletAvailable: true });
+
+  it("is true on Android with the flag and a future end date", () => {
+    expect(canAddLicenseToWallet("google", adult, "android", now)).toBe(true);
+  });
+
+  it.each([
+    ["iOS", adult, "ios"],
+    // Only Apple's flag: feature off on the server, or a minor holder.
+    ["the server flag off", license(), "android"],
+    ["no license", null, "android"],
+    [
+      "an expired license",
+      license({
+        googleWalletAvailable: true,
+        validUntilRaw: "2026-01-01T00:00:00Z",
+      }),
+      "android",
+    ],
+  ])("is false with %s", (_label, value, platform) => {
+    expect(canAddLicenseToWallet("google", value, platform, now)).toBe(false);
+  });
+});
+
+describe("useWalletPass", () => {
+  it("opens Google's page for the Google pass (#166)", async () => {
+    const url = "https://pay.google.com/gp/v/save/a.b.c";
+    (LicenseApi.createGoogleWalletPassUrl as jest.Mock).mockResolvedValue(url);
+    const { result } = await renderHook(() =>
+      useWalletPass("google", license(), { servedFromSnapshot: false }),
+    );
+    await act(() => result.current.addToWallet());
+
+    expect(openURL).toHaveBeenCalledWith(url);
+    expect(mockCreateUrl).not.toHaveBeenCalled();
+    expect(analytics.logEvent).toHaveBeenCalledWith("license_wallet_add", {
+      wallet: "google",
+      outcome: "opened",
+    });
+  });
+
   it("opens the recomposed pass URL in Safari and logs the event", async () => {
     mockCreateUrl.mockResolvedValue(PASS_URL);
     const { result } = await renderHook(() =>
-      useAppleWalletPass(license(), { servedFromSnapshot: false }),
+      useWalletPass("apple", license(), { servedFromSnapshot: false }),
     );
 
     expect(result.current.state.visible).toBe(true);
@@ -135,7 +179,7 @@ describe("useAppleWalletPass", () => {
       }),
     );
     const { result } = await renderHook(() =>
-      useAppleWalletPass(license(), { servedFromSnapshot: false }),
+      useWalletPass("apple", license(), { servedFromSnapshot: false }),
     );
 
     let pending: Promise<void> = Promise.resolve();
@@ -157,10 +201,10 @@ describe("useAppleWalletPass", () => {
 
   it("shows the translated API error and does not open Safari", async () => {
     mockCreateUrl.mockRejectedValue(
-      new AppleWalletLinkError("Votre licence est expirée.", 422),
+      new WalletLinkError("Votre licence est expirée.", 422),
     );
     const { result } = await renderHook(() =>
-      useAppleWalletPass(license(), { servedFromSnapshot: false }),
+      useWalletPass("apple", license(), { servedFromSnapshot: false }),
     );
 
     await act(() => result.current.addToWallet());
@@ -178,7 +222,7 @@ describe("useAppleWalletPass", () => {
     mockCreateUrl.mockResolvedValue(PASS_URL);
     openURL.mockRejectedValue(new Error("cannot open"));
     const { result } = await renderHook(() =>
-      useAppleWalletPass(license(), { servedFromSnapshot: false }),
+      useWalletPass("apple", license(), { servedFromSnapshot: false }),
     );
 
     await act(() => result.current.addToWallet());
@@ -188,10 +232,10 @@ describe("useAppleWalletPass", () => {
 
   it("clears the previous error on a new attempt", async () => {
     mockCreateUrl
-      .mockRejectedValueOnce(new AppleWalletLinkError("Indisponible", 503))
+      .mockRejectedValueOnce(new WalletLinkError("Indisponible", 503))
       .mockResolvedValueOnce(PASS_URL);
     const { result } = await renderHook(() =>
-      useAppleWalletPass(license(), { servedFromSnapshot: false }),
+      useWalletPass("apple", license(), { servedFromSnapshot: false }),
     );
 
     await act(() => result.current.addToWallet());
@@ -206,7 +250,7 @@ describe("useAppleWalletPass", () => {
   ])("does nothing when %s", async (_label, online, snapshot) => {
     mockUseIsOnline.mockReturnValue(online);
     const { result } = await renderHook(() =>
-      useAppleWalletPass(license(), { servedFromSnapshot: snapshot }),
+      useWalletPass("apple", license(), { servedFromSnapshot: snapshot }),
     );
 
     expect(result.current.state.offline).toBe(true);

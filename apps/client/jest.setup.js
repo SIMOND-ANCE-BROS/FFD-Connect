@@ -349,6 +349,7 @@ jest.mock("react-native-safe-area-context", () => {
 });
 
 jest.mock("react-native-svg", () => ({
+  SvgXml: "SvgXml",
   __esModule: true,
   default: "Svg",
   Circle: "Circle",

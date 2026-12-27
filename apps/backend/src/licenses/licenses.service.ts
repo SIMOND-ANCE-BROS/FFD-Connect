@@ -5,6 +5,7 @@ import { licenseWithHolderDisciplineSelect } from "../utils/prisma-selects";
 import { licenseValidityFloor } from "./license-expiry";
 import { LicenseQrService } from "./qr/license-qr.service";
 import { AppleWalletPassGenerator } from "./wallet/apple-wallet-pass.generator";
+import { GoogleWalletPassService } from "./wallet/google-wallet-pass.service";
 
 @Injectable()
 export class LicensesService {
@@ -12,12 +13,14 @@ export class LicensesService {
     private prisma: PrismaService,
     private licenseQrService: LicenseQrService,
     private appleWalletPassGenerator: AppleWalletPassGenerator,
+    private googleWalletPassService: GoogleWalletPassService,
   ) {}
 
   /**
    * Récupère la licence d'un utilisateur, avec le contenu de son QR signé
    * (`qrCode`, null si la signature est désactivée — #168) et la
-   * disponibilité du pass Apple Wallet (`appleWalletAvailable` — #162).
+   * disponibilité des pass Apple Wallet (`appleWalletAvailable` — #162) et
+   * Google Wallet (`googleWalletAvailable`, majeurs seulement — #165).
    *
    * `supportAccess` (session « se connecter en tant que », #759) : ni QR
    * statique (valable jusqu'à la fin de la licence, il ferait entrer
@@ -38,6 +41,9 @@ export class LicensesService {
       qrCode: supportAccess ? null : this.licenseQrService.buildQrCode(license),
       appleWalletAvailable:
         !supportAccess && this.appleWalletPassGenerator.isAvailable(),
+      googleWalletAvailable:
+        !supportAccess &&
+        this.googleWalletPassService.isAvailableFor(user?.birthDate ?? null),
     };
   }
 

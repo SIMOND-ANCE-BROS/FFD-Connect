@@ -20,6 +20,7 @@ import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
 import { createPaginatedResponse } from "../common/utils/pagination.util";
 import { LicenseQrService } from "../licenses/qr/license-qr.service";
 import { AppleWalletPassGenerator } from "../licenses/wallet/apple-wallet-pass.generator";
+import { GoogleWalletPassService } from "../licenses/wallet/google-wallet-pass.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { publicTrackName } from "../tracks/track-visibility.util";
 import {
@@ -227,6 +228,7 @@ export class UsersService {
     private accountDeletion: AccountDeletionService,
     private licenseQrService: LicenseQrService,
     private appleWalletPassGenerator: AppleWalletPassGenerator,
+    private googleWalletPassService: GoogleWalletPassService,
     private wdsfService: WdsfService,
     private healthAccess: HealthDataAccessLogService,
   ) {}
@@ -396,6 +398,10 @@ export class UsersService {
           // The app shows "Add to Apple Wallet" only when true (#162).
           appleWalletAvailable:
             !supportAccess && this.appleWalletPassGenerator.isAvailable(),
+          // Same for "Add to Google Wallet", adults only (#165).
+          googleWalletAvailable:
+            !supportAccess &&
+            this.googleWalletPassService.isAvailableFor(profile.birthDate),
         }
       : null;
     return {
