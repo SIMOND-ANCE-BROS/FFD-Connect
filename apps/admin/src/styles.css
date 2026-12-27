@@ -83,6 +83,18 @@ body {
   text-align: center;
 }
 
+/* A request (#1419): the decision stays in view while the document scrolls. */
+@media (min-width: 62em) {
+  .app-review-side {
+    position: sticky;
+    top: var(--mantine-spacing-lg);
+  }
+}
+
+.app-document {
+  height: max(24rem, calc(100dvh - 18rem));
+}
+
 /* Home (#1418): one line per request, the whole line opens it. */
 .app-request {
   display: grid;

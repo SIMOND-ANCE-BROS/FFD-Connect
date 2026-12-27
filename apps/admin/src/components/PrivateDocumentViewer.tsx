@@ -75,7 +75,14 @@ export function PrivateDocumentViewer({ label, load }: Props) {
 
   if (loaded) {
     return loaded.isPdf ? (
-      <Box component="iframe" title={label} src={loaded.url} w="100%" h={600} bd={0} />
+      <Box
+        component="iframe"
+        title={label}
+        src={loaded.url}
+        w="100%"
+        bd={0}
+        className="app-document"
+      />
     ) : (
       <Box component="img" alt={label} src={loaded.url} maw="100%" />
     );

@@ -1,17 +1,15 @@
-import { BackToList } from '../components/BackToList';
-import { PageHeader } from '../components/PageHeader';
 import {
   Alert,
   Anchor,
-  Badge,
   Button,
   Card,
   Group,
   Loader,
   Modal,
   Radio,
-  SimpleGrid,
   Stack,
+  Table,
+  Tabs,
   Text,
   Textarea,
   TextInput,
@@ -19,7 +17,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import {
   adminLicenseRenewalsControllerApprove,
@@ -29,8 +27,15 @@ import type {
   AdminLicenseRenewalDetailDto,
   AdminRenewalOcrHintsDto,
 } from '../api/generated/types.gen';
-import { licenseRenewalQuery, pendingRenewalsCountQuery, unwrap } from '../api/queries';
+import {
+  licenseRenewalQuery,
+  licenseRenewalsQuery,
+  pendingRenewalsCountQuery,
+  unwrap,
+} from '../api/queries';
+import { EmptyState } from '../components/ListStates';
 import { RenewalDocumentViewer } from '../components/RenewalDocumentViewer';
+import { RequestReview } from '../components/RequestReview';
 import { apiErrorMessage, isConflict } from '../lib/apiError';
 import { formatLicenseValidUntil } from '../lib/licenseDate';
 import {
@@ -39,29 +44,30 @@ import {
   DOCUMENT_LABELS,
   initialLicenseNumber,
   isLicenseNumberTaken,
+  listFilter,
+  readRenewalParams,
   REJECTION_REASON_LABELS,
   REJECTION_REASONS,
   type RejectionReason,
   STATUS_BADGES,
 } from '../lib/licenseRenewals';
 import { formatParisDateTime, formatParisDay } from '../lib/parisDate';
+import { useOpenNextRequest } from '../lib/useOpenNextRequest';
 
 type Decision = 'approve' | 'reject';
 
 const day = formatParisDay;
 const dateTime = formatParisDateTime;
 
-/** OCR readings, shown as hints to check against the document (#19), never as a verdict. */
+/** OCR readings of the medical certificate, shown as hints to check against the document (#19), never as a verdict. */
 function OcrHints({ ocr }: { ocr: AdminRenewalOcrHintsDto }) {
   const lines: string[] = [];
   if (ocr.isApte !== undefined) lines.push(`Aptitude lue : ${ocr.isApte ? 'oui' : 'non'}`);
   if (ocr.date) lines.push(`Date lue : ${ocr.date}`);
   if (ocr.doctorName) lines.push(`Médecin lu : ${ocr.doctorName}`);
-  if (ocr.licenseNumber) lines.push(`Numéro lu : ${ocr.licenseNumber}`);
-  if (ocr.expiryDate) lines.push(`Expiration lue : ${ocr.expiryDate}`);
   return (
     <Stack gap={0}>
-      <Text size="xs" c="dimmed">
+      <Text size="sm" c="dimmed">
         Indices lus automatiquement, à vérifier sur le document
       </Text>
       {lines.length === 0 ? (
@@ -79,10 +85,28 @@ function OcrHints({ ocr }: { ocr: AdminRenewalOcrHintsDto }) {
 
 export function LicenseRenewalDetailPage() {
   const { id = '' } = useParams();
+  // A new id (next request) starts afresh: never the previous person's document.
+  return <RenewalReview key={id} id={id} />;
+}
+
+function RenewalReview({ id }: { id: string }) {
   const { search } = useLocation();
   const qc = useQueryClient();
   const [conflict, setConflict] = useState<string | null>(null);
   const item = useQuery(licenseRenewalQuery(id));
+
+  const openNext = useOpenNextRequest(
+    id,
+    async () => {
+      // Same column filters as the list the admin came from, pending ones only.
+      const filters = readRenewalParams(new URLSearchParams(search)).filters;
+      const page = await qc.fetchQuery(
+        licenseRenewalsQuery(listFilter({ status: 'PENDING', page: 1, filters, sort: null }, 2)),
+      );
+      return page.data.map((next) => next.id);
+    },
+    (next) => `/license-renewals/${next}${search}`,
+  );
 
   const refreshAfterDecision = () => {
     void qc.invalidateQueries({ queryKey: ['admin', 'license-renewals', 'list'] });
@@ -99,57 +123,25 @@ export function LicenseRenewalDetailPage() {
   const badge = STATUS_BADGES[r.status];
 
   return (
-    <Stack>
-      <BackToList listPath="/license-renewals" search={search} />
-      <Group justify="space-between">
-        <PageHeader
-          title={
-            <>
-              {r.user.firstName} {r.user.lastName}
-            </>
-          }
-        />
-        <Badge size="lg" variant="light" color={badge.color}>
-          {badge.label}
-        </Badge>
-      </Group>
-      <Group gap="md">
-        <Anchor component={Link} to={`/users/${r.user.id}`}>
-          Voir la fiche
-        </Anchor>
-        <Text size="sm" c="dimmed">
-          Soumise le {dateTime(r.submittedAt)}
-        </Text>
-      </Group>
-      {conflict && <Alert color="orange">{conflict}</Alert>}
-      <Card withBorder>
-        <Stack gap={4}>
-          <Title order={2} size="h4">
-            Licence actuelle
-          </Title>
-          <Text size="sm">Numéro : {r.user.license?.number ?? '—'}</Text>
-          <Text size="sm">
-            Fin de validité :{' '}
-            {r.user.license ? formatLicenseValidUntil(r.user.license.validUntil) : '—'}
+    <RequestReview
+      listPath="/license-renewals"
+      search={search}
+      title={`${r.user.firstName} ${r.user.lastName}`}
+      badge={badge}
+      meta={
+        <>
+          <Text size="sm" c="dimmed">
+            Renouvellement soumis le {dateTime(r.submittedAt)}
           </Text>
-        </Stack>
-      </Card>
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
-        {r.documents.map((d) => (
-          <Card key={d.id} withBorder>
-            <Stack gap="xs">
-              <Title order={3} size="h5">
-                {DOCUMENT_LABELS[d.type]}
-              </Title>
-              <Text size="xs" c="dimmed">
-                Déposé le {dateTime(d.createdAt)}
-              </Text>
-              {d.ocr && <OcrHints ocr={d.ocr} />}
-              {pending && <RenewalDocumentViewer requestId={r.id} document={d} />}
-            </Stack>
-          </Card>
-        ))}
-      </SimpleGrid>
+          <Anchor component={Link} to={`/users/${r.user.id}`} size="sm">
+            Voir la fiche
+          </Anchor>
+        </>
+      }
+      document={<Documents r={r} pending={pending} />}
+    >
+      {conflict && <Alert color="orange">{conflict}</Alert>}
+      <LicenceCheck r={r} />
       {pending ? (
         <DecisionForm
           key={r.id}
@@ -158,6 +150,7 @@ export function LicenseRenewalDetailPage() {
             setConflict(null);
             qc.setQueryData(licenseRenewalQuery(id).queryKey, updated);
             refreshAfterDecision();
+            void openNext();
           }}
           onConflict={(message) => {
             setConflict(message);
@@ -179,21 +172,101 @@ export function LicenseRenewalDetailPage() {
         </Card>
       )}
       {r.history.length > 0 && (
-        <Card withBorder>
-          <Stack gap={4}>
-            <Title order={2} size="h4">
-              Demandes précédentes
-            </Title>
-            {r.history.map((h) => (
-              <Text key={h.id} size="sm">
-                {`${STATUS_BADGES[h.status].label} · soumise le ${day(h.submittedAt)}`}
-                {h.reviewedAt ? ` · traitée le ${day(h.reviewedAt)}` : ''}
-              </Text>
-            ))}
-          </Stack>
-        </Card>
+        <Stack gap={4}>
+          <Title order={2} size="h5">
+            Demandes précédentes
+          </Title>
+          {r.history.map((h) => (
+            <Text key={h.id} size="sm">
+              {`${STATUS_BADGES[h.status].label} · soumise le ${day(h.submittedAt)}`}
+              {h.reviewedAt ? ` · traitée le ${day(h.reviewedAt)}` : ''}
+            </Text>
+          ))}
+        </Stack>
       )}
-    </Stack>
+    </RequestReview>
+  );
+}
+
+/** The documents, one tab each; an opened one stays open when switching tabs. */
+function Documents({ r, pending }: { r: AdminLicenseRenewalDetailDto; pending: boolean }) {
+  if (r.documents.length === 0) return <EmptyState title="Aucun document" />;
+  return (
+    <Card withBorder>
+      <Tabs defaultValue={r.documents[0].id} key={r.id}>
+        <Tabs.List aria-label="Documents">
+          {r.documents.map((d) => (
+            <Tabs.Tab key={d.id} value={d.id}>
+              {DOCUMENT_LABELS[d.type]}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+        {r.documents.map((d) => (
+          <Tabs.Panel key={d.id} value={d.id} pt="md">
+            <Stack gap="sm">
+              <Text size="sm" c="dimmed">
+                Déposé le {dateTime(d.createdAt)}
+              </Text>
+              {d.ocr && d.type === 'MEDICAL_CERTIFICATE' && <OcrHints ocr={d.ocr} />}
+              {pending ? (
+                <RenewalDocumentViewer requestId={r.id} document={d} />
+              ) : (
+                <Text size="sm">Le document n’est plus consultable après la décision.</Text>
+              )}
+            </Stack>
+          </Tabs.Panel>
+        ))}
+      </Tabs>
+    </Card>
+  );
+}
+
+/** What was read on the attestation, facing what the app knows of the licence. */
+function LicenceCheck({ r }: { r: AdminLicenseRenewalDetailDto }) {
+  const read = r.documents.find((d) => d.type === 'LICENSE_CERTIFICATE')?.ocr;
+  const license = r.user.license;
+  const differs = Boolean(
+    license && read?.licenseNumber && read.licenseNumber.trim() !== license.number,
+  );
+  return (
+    <Card withBorder>
+      <Stack gap="xs">
+        <Title order={2} size="h4">
+          Licence
+        </Title>
+        <Table withRowBorders={false} verticalSpacing={4} horizontalSpacing={0}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Td />
+              <Table.Th>Dans l’app</Table.Th>
+              {read && <Table.Th>Lu sur l’attestation</Table.Th>}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            <Table.Tr>
+              <Table.Th fw={400}>Numéro</Table.Th>
+              <Table.Td>{license?.number ?? '—'}</Table.Td>
+              {read && <Table.Td>{read.licenseNumber ?? 'Non lu'}</Table.Td>}
+            </Table.Tr>
+            <Table.Tr>
+              <Table.Th fw={400}>Fin de validité</Table.Th>
+              <Table.Td>{license ? formatLicenseValidUntil(license.validUntil) : '—'}</Table.Td>
+              {read && <Table.Td>{read.expiryDate ?? 'Non lu'}</Table.Td>}
+            </Table.Tr>
+          </Table.Tbody>
+        </Table>
+        {differs && (
+          <Alert color="yellow" p="xs">
+            Le numéro lu est différent de celui de l’app.
+          </Alert>
+        )}
+        {read && (
+          <Text size="sm" c="dimmed">
+            Lecture automatique, à vérifier sur le document.
+          </Text>
+        )}
+      </Stack>
+    </Card>
   );
 }
 
@@ -209,7 +282,13 @@ function DecisionForm({ r, onDecided, onConflict }: DecisionFormProps) {
   );
   const [reason, setReason] = useState<RejectionReason | null>(null);
   const [comment, setComment] = useState('');
-  const [confirm, setConfirm] = useState<Decision | null>(null);
+  const [refusing, setRefusing] = useState(false);
+  /** A new number replaces the current licence's: confirmed apart. */
+  const [confirmNumber, setConfirmNumber] = useState(false);
+  const firstReason = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (refusing) firstReason.current?.focus();
+  }, [refusing]);
   const number = licenseNumber.trim();
   const current = r.user.license?.number ?? null;
   // Sent only when it changes the licence: omitted, the API keeps the current
@@ -236,10 +315,12 @@ function DecisionForm({ r, onDecided, onConflict }: DecisionFormProps) {
             }),
           ),
     onSuccess: (updated, decision) => {
-      setConfirm(null);
+      setConfirmNumber(false);
+      // Named: the next request replaces this one on the screen.
       notifications.show({
         color: 'green',
-        message: decision === 'approve' ? 'Renouvellement approuvé' : 'Demande refusée',
+        title: decision === 'approve' ? 'Renouvellement approuvé' : 'Demande refusée',
+        message: `${r.user.firstName} ${r.user.lastName}`,
       });
       onDecided(updated);
     },
@@ -247,56 +328,55 @@ function DecisionForm({ r, onDecided, onConflict }: DecisionFormProps) {
       // A number taken by another account: the admin corrects it in place.
       if (isLicenseNumberTaken(e)) return;
       if (isConflict(e)) {
-        setConfirm(null);
+        setConfirmNumber(false);
         onConflict(apiErrorMessage(e, 'Déjà traitée'));
       }
     },
   });
   // A decision in flight (up to 2 min on a cold start) locks the form and the modal.
   const pending = decide.isPending;
-  const open = (decision: Decision) => {
-    if (pending) return;
+  const approve = () => {
     decide.reset();
-    setConfirm(decision);
+    if (current && changesNumber) setConfirmNumber(true);
+    else decide.mutate('approve');
+  };
+  const showRefusal = (shown: boolean) => {
+    decide.reset();
+    setRefusing(shown);
   };
   const close = () => {
-    if (!pending) setConfirm(null);
+    if (!pending) setConfirmNumber(false);
   };
 
+  const until = r.renewsUntil ? formatLicenseValidUntil(r.renewsUntil) : '—';
+  const showError =
+    decide.isError && (!isConflict(decide.error) || isLicenseNumberTaken(decide.error));
+  const error = showError && (
+    <Alert color="red">{apiErrorMessage(decide.error, 'Décision impossible.')}</Alert>
+  );
+
   return (
-    <>
-      <SimpleGrid cols={{ base: 1, md: 2 }}>
-        <Card withBorder>
-          <Stack>
-            <Title order={2} size="h4">
-              Approuver
-            </Title>
-            <TextInput
-              label="Numéro de licence"
-              description="Prérempli depuis l’attestation ou la licence actuelle : vérifiez-le."
-              value={licenseNumber}
-              onChange={(e) => setLicenseNumber(e.currentTarget.value)}
-            />
-            <Group justify="flex-end">
-              <Button color="green" disabled={pending || !number} onClick={() => open('approve')}>
-                Approuver
-              </Button>
-            </Group>
-          </Stack>
-        </Card>
-        <Card withBorder>
-          <Stack>
-            <Title order={2} size="h4">
-              Refuser
-            </Title>
+    <Card withBorder>
+      <Stack>
+        <Title order={2} size="h4">
+          {refusing ? 'Refuser la demande' : 'Votre décision'}
+        </Title>
+        {refusing ? (
+          <>
             <Radio.Group
               label="Motif"
               value={reason}
               onChange={(v) => setReason(v as RejectionReason)}
             >
               <Stack gap={4} mt="xs">
-                {REJECTION_REASONS.map((code) => (
-                  <Radio key={code} value={code} label={REJECTION_REASON_LABELS[code]} />
+                {REJECTION_REASONS.map((code, i) => (
+                  <Radio
+                    key={code}
+                    value={code}
+                    label={REJECTION_REASON_LABELS[code]}
+                    disabled={pending}
+                    ref={i === 0 ? firstReason : undefined}
+                  />
                 ))}
               </Stack>
             </Radio.Group>
@@ -306,63 +386,82 @@ function DecisionForm({ r, onDecided, onConflict }: DecisionFormProps) {
               minRows={2}
               maxLength={COMMENT_MAX_LENGTH}
               value={comment}
+              disabled={pending}
               onChange={(e) => setComment(e.currentTarget.value)}
             />
             <Alert color="yellow" p="xs">
               Ne saisissez aucun détail médical : le motif et le commentaire sont transmis au
               licencié.
             </Alert>
-            <Group justify="flex-end">
+            {error}
+            <Group>
+              <Button
+                color="red"
+                loading={pending}
+                disabled={!reason}
+                onClick={() => decide.mutate('reject')}
+              >
+                Confirmer le refus
+              </Button>
+              <Button variant="default" disabled={pending} onClick={() => showRefusal(false)}>
+                Annuler
+              </Button>
+            </Group>
+          </>
+        ) : (
+          <>
+            <TextInput
+              label="Numéro de licence"
+              description="Corrigez-le s’il ne correspond pas au document."
+              value={licenseNumber}
+              disabled={pending}
+              onChange={(e) => setLicenseNumber(e.currentTarget.value)}
+            />
+            <Text size="sm">{`Approuver renouvelle la licence n° ${number || '—'} jusqu’au ${until}.`}</Text>
+            {!confirmNumber && error}
+            <Group>
+              <Button
+                color="green"
+                loading={pending && !confirmNumber}
+                disabled={!number}
+                onClick={approve}
+              >
+                Approuver
+              </Button>
               <Button
                 color="red"
                 variant="light"
-                disabled={pending || !reason}
-                onClick={() => open('reject')}
+                disabled={pending}
+                onClick={() => showRefusal(true)}
               >
                 Refuser
               </Button>
             </Group>
-          </Stack>
-        </Card>
-      </SimpleGrid>
+          </>
+        )}
+      </Stack>
       <Modal
-        opened={confirm !== null}
+        opened={confirmNumber}
         onClose={close}
         closeOnEscape={!pending}
         closeOnClickOutside={!pending}
         withCloseButton={!pending}
-        title={confirm === 'approve' ? 'Confirmer l’approbation' : 'Confirmer le refus'}
+        title="Changer le numéro de licence ?"
       >
         <Stack>
-          {confirm === 'approve' && (
-            <Text size="sm">
-              {`La licence n° ${number} sera renouvelée jusqu’au ${
-                r.renewsUntil ? formatLicenseValidUntil(r.renewsUntil) : '—'
-              }.`}
-            </Text>
-          )}
-          {confirm === 'approve' && current && changesNumber && (
-            <Text size="sm" fw={500}>{`Le numéro passera de ${current} à ${number}.`}</Text>
-          )}
-          {confirm === 'reject' && reason && (
-            <Stack gap={4}>
-              <Text size="sm">{`Motif : ${REJECTION_REASON_LABELS[reason]}`}</Text>
-              {trimmedComment && <Text size="sm">{`Commentaire : ${trimmedComment}`}</Text>}
-            </Stack>
-          )}
-          {decide.isError && (!isConflict(decide.error) || isLicenseNumberTaken(decide.error)) && (
-            <Alert color="red">{apiErrorMessage(decide.error, 'Décision impossible.')}</Alert>
-          )}
+          <Text size="sm">{`La licence n° ${number} sera renouvelée jusqu’au ${until}.`}</Text>
+          <Text size="sm" fw={500}>{`Le numéro passera de ${current} à ${number}.`}</Text>
+          {error}
           <Group justify="flex-end">
             <Button variant="default" disabled={pending} onClick={close}>
               Annuler
             </Button>
-            <Button loading={pending} onClick={() => confirm && !pending && decide.mutate(confirm)}>
-              Confirmer
+            <Button loading={pending} onClick={() => decide.mutate('approve')}>
+              Changer le numéro et approuver
             </Button>
           </Group>
         </Stack>
       </Modal>
-    </>
+    </Card>
   );
 }
