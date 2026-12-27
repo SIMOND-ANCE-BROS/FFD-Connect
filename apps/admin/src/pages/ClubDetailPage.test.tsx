@@ -171,14 +171,14 @@ describe('ClubDetailPage', () => {
     expect(setStatus).toHaveBeenCalledWith({ path: { id: 'c1' }, body: { active: false } });
   });
 
-  it('blocks the deletion of a club in use, lists why, and offers to deactivate instead', async () => {
+  it('blocks the deletion of a club in use, lists why, and still lets it be deactivated', async () => {
     renderPage(busy);
     await openTab('Accès et suppression');
     expect(await screen.findByText('2 membres')).toBeInTheDocument();
     expect(screen.getByText('1 compte Club')).toBeInTheDocument();
     expect(screen.getByText('1 compétition organisée')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Supprimer le club' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Désactiver à la place' }));
+    await user.click(screen.getByRole('button', { name: 'Désactiver le club' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Désactiver ce club');
   });
 
@@ -200,7 +200,7 @@ describe('ClubDetailPage', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Compris' }));
 
-    await user.click(screen.getByRole('button', { name: 'Désactiver à la place' }));
+    await user.click(screen.getByRole('button', { name: 'Désactiver le club' }));
     dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/il ne peut pas être désactivé/);
     expect(remove).not.toHaveBeenCalled();

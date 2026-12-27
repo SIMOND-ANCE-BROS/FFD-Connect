@@ -15,8 +15,12 @@ interface Props {
 
 /** Before → after summary shown before a record is saved. */
 export function ConfirmChangesModal({ changes, note, error, saving, onCancel, onConfirm }: Props) {
+  // Escape, the cross and a click outside wait too: the answer shows up here.
+  const close = () => {
+    if (!saving) onCancel();
+  };
   return (
-    <Modal opened={changes !== null} onClose={onCancel} title="Confirmer les modifications">
+    <Modal opened={changes !== null} onClose={close} title="Confirmer les modifications">
       {changes && (
         <Stack>
           <ChangeSummary {...changes} />

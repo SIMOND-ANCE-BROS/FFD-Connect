@@ -1,10 +1,16 @@
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { type UserEvent } from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { describe, vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
-import { fill, pickOption, renderWithProviders, setupUser } from '../test/render';
+import {
+  createTestQueryClient,
+  fill,
+  pickOption,
+  renderWithProviders,
+  setupUser,
+} from '../test/render';
 import { useSession } from '../session/sessionStore';
 import { UserDetailPage } from './UserDetailPage';
 
@@ -45,13 +51,13 @@ const detail = {
 // per-character input, so text is pasted in one event and actions get no delay.
 let user: UserEvent;
 
-function renderPage() {
+function renderPage(route = '/users/u1', queryClient?: QueryClient) {
   return renderWithProviders(
     <Routes>
       <Route path="/users/:id" element={<UserDetailPage />} />
       <Route path="/users" element={<p>users list</p>} />
     </Routes>,
-    { route: '/users/u1' },
+    { route, queryClient },
   );
 }
 
@@ -228,7 +234,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
     } as never);
     renderPage();
     await screen.findByText('Niveau Latines');
-    expect(screen.queryByText(/Ancien niveau unique/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Avancé')).not.toBeInTheDocument();
   });
 
   it('blocks the save when a required name is cleared', async () => {
@@ -717,6 +723,91 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       expect(await screen.findByText(/listes de choix n'ont pas pu/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Modifier : Parcours sportif' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Modifier : Identité et club' })).toBeEnabled();
+    });
+
+    it('keeps the dialog open while saving, so that a refusal is seen', async () => {
+      let answer: (value: unknown) => void = () => undefined;
+      vi.spyOn(sdk, 'adminControllerUpdateUser').mockReturnValue(
+        new Promise((resolve) => (answer = resolve)) as never,
+      );
+      renderPage();
+      await editBlock('Identité et club');
+      await fill(user, screen.getByLabelText(/^Nom/), 'Durand');
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+      await user.keyboard('{Escape}');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      answer({
+        data: undefined,
+        error: { message: 'Club introuvable' },
+        response: new Response(null, { status: 400 }),
+      });
+      expect(await screen.findByText('Club introuvable')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('keeps the draft when a refresh of the record fails', async () => {
+      const queryClient = createTestQueryClient();
+      renderPage('/users/u1', queryClient);
+      await editBlock('Identité et club');
+      await fill(user, screen.getByLabelText(/^Nom/), 'Durand');
+      const get = vi.spyOn(sdk, 'adminControllerGetUser').mockResolvedValue({
+        data: undefined,
+        error: { message: 'x' },
+      } as never);
+      await act(() => queryClient.invalidateQueries({ queryKey: ['admin', 'user'] }));
+      expect(get).toHaveBeenCalled();
+      expect(screen.getByLabelText(/^Nom/)).toHaveValue('Durand');
+    });
+
+    it('opens the part named in the URL, the first one when it is unknown', async () => {
+      const page = renderPage('/users/u1?onglet=acces');
+      expect(await screen.findByRole('tab', { name: 'Accès au compte' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      page.unmount();
+      renderPage('/users/u1?onglet=autre');
+      expect(await screen.findByRole('tab', { name: 'Profil' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+
+    it('keeps what is being typed when switching parts', async () => {
+      renderPage();
+      await editBlock('Identité et club');
+      await fill(user, screen.getByLabelText(/^Nom/), 'Durand');
+      await openTab('Historique');
+      await openTab('Profil');
+      expect(screen.getByLabelText(/^Nom/)).toHaveValue('Durand');
+    });
+
+    it('drops the draft and the open dialog when another record is opened', async () => {
+      vi.spyOn(sdk, 'adminControllerGetUser').mockImplementation((({
+        path,
+      }: {
+        path: { id: string };
+      }) => Promise.resolve({ data: { ...detail, id: path.id }, error: undefined })) as never);
+      const queryClient = createTestQueryClient();
+      renderWithProviders(
+        <>
+          <Link to="/users/u2">other</Link>
+          <Routes>
+            <Route path="/users/:id" element={<UserDetailPage />} />
+          </Routes>
+        </>,
+        { route: '/users/u1', queryClient },
+      );
+      await editBlock('Identité et club');
+      await fill(user, screen.getByLabelText(/^Nom/), 'Durand');
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      await screen.findByRole('dialog');
+      await user.click(screen.getByRole('link', { name: 'other', hidden: true }));
+      await screen.findByRole('button', { name: 'Modifier : Identité et club' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('textbox')).toBeNull();
     });
 
     it('says when the history cannot be loaded', async () => {

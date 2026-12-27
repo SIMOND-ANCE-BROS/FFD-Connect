@@ -210,10 +210,14 @@ function UserRecord({ id }: { id: string }) {
     },
   });
 
-  if (user.isError) {
-    return <Alert color="red">Utilisateur introuvable ou erreur serveur.</Alert>;
+  // A failed refresh keeps the record, and the drafts, on screen.
+  if (!user.data) {
+    return user.isError ? (
+      <Alert color="red">Utilisateur introuvable ou erreur serveur.</Alert>
+    ) : (
+      <ListSkeleton rows={5} />
+    );
   }
-  if (!user.data) return <ListSkeleton rows={5} />;
   const u = user.data;
   const current = editableFields(u);
   const reference = ref.data;
@@ -289,7 +293,9 @@ function UserRecord({ id }: { id: string }) {
         </SimpleGrid>
         {!isSelf && !storeReview && (
           <Text size="sm" c="dimmed">
-            Cliquez sur une valeur pour la modifier.
+            {u.licenseNumber
+              ? 'Cliquez sur une valeur pour la modifier.'
+              : "Cliquez sur l'email pour le modifier."}
           </Text>
         )}
       </RecordBlock>

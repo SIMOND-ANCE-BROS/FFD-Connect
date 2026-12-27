@@ -13,12 +13,13 @@ export function ClubDisciplinesCard({ clubId }: { clubId: string }) {
   const current = useQuery(clubDisciplinesQuery(clubId));
   const catalog = useQuery(disciplineCatalogQuery);
 
-  if (current.isError || catalog.isError) {
-    return <Alert color="red">Impossible de charger les disciplines du club.</Alert>;
-  }
   const offered = current.data;
   const choices = catalog.data;
-  if (!offered || !choices) return null;
+  if (!offered || !choices) {
+    return current.isError || catalog.isError ? (
+      <Alert color="red">Impossible de charger les disciplines du club.</Alert>
+    ) : null;
+  }
 
   return (
     <RecordBlock

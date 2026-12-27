@@ -226,8 +226,14 @@ function ClubRecord({ id }: { id: string }) {
     onError: () => void qc.invalidateQueries({ queryKey: clubQuery(id).queryKey }),
   });
 
-  if (club.isError) return <Alert color="red">Club introuvable ou erreur serveur.</Alert>;
-  if (!club.data) return <ListSkeleton rows={5} />;
+  // A failed refresh keeps the record, and the drafts, on screen.
+  if (!club.data) {
+    return club.isError ? (
+      <Alert color="red">Club introuvable ou erreur serveur.</Alert>
+    ) : (
+      <ListSkeleton rows={5} />
+    );
+  }
   const c = club.data;
   const disabled = c.disabledAt !== null;
   const blocking = usageLines(c);
@@ -373,11 +379,9 @@ function ClubRecord({ id }: { id: string }) {
           <Text size="sm">Ce club est vide : il peut être supprimé définitivement.</Text>
         )}
         <Group gap="xs">
-          {(blocking.length === 0 || disabled) && (
-            <Button variant="light" color={disabled ? 'green' : 'red'} onClick={openStatus}>
-              {disabled ? 'Réactiver le club' : 'Désactiver le club'}
-            </Button>
-          )}
+          <Button variant="light" color={disabled ? 'green' : 'red'} onClick={openStatus}>
+            {disabled ? 'Réactiver le club' : 'Désactiver le club'}
+          </Button>
           <Button
             color="red"
             variant="outline"
@@ -386,11 +390,6 @@ function ClubRecord({ id }: { id: string }) {
           >
             Supprimer le club
           </Button>
-          {blocking.length > 0 && !disabled && (
-            <Button variant="light" color="red" onClick={openStatus}>
-              Désactiver à la place
-            </Button>
-          )}
         </Group>
       </Stack>
     </Card>
