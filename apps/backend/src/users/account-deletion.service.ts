@@ -7,6 +7,7 @@ import {
   type HealthDataAccessActor,
 } from "../health-data-access/dto/health-data-access-log.dto";
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
+import { GoogleWalletPassService } from "../licenses/wallet/google-wallet-pass.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RenewalDocumentFileCleaner } from "../storage/renewal-document-file-cleaner.service";
 import {
@@ -80,6 +81,10 @@ export const MAX_RENEWAL_DOCUMENTS_TO_PURGE = 200;
  * effective en base) ; il est remonté en erreur + Sentry (référence du
  * fichier uniquement) pour nettoyage manuel (RenewalDocumentFileCleaner).
  *
+ * Pass Google Wallet (#1414) : conservé par Google, il est vidé APRÈS la
+ * transaction, en best-effort aussi (GoogleWalletPassService.erasePass). Le
+ * pass Apple reste sur le téléphone : rien à effacer côté serveur.
+ *
  * Journal des accès aux données de santé (#63) : la suppression de chaque
  * certificat médical y est tracée (titulaire, auteur, route), dans la même
  * transaction. Ces lignes, sans clé étrangère ni contenu, survivent à la
@@ -95,6 +100,7 @@ export class AccountDeletionService {
     private readonly competitionCache: CompetitionCacheService,
     private readonly healthAccess: HealthDataAccessLogService,
     private readonly config: ConfigService,
+    private readonly googleWallet: GoogleWalletPassService,
   ) {}
 
   /**
@@ -141,6 +147,7 @@ export class AccountDeletionService {
       this.logger,
       resultsPseudonymisationKey(this.config),
     );
+    const walletLicenseId = await this.googleWallet.findLicenseToErase(userId);
     await this.prisma.$transaction([
       ...buildAccountDeletionOperations(this.prisma, userId, plan),
       ...alsoInTransaction,
@@ -165,6 +172,7 @@ export class AccountDeletionService {
       ],
       "account-deletion",
     );
+    if (walletLicenseId) await this.googleWallet.erasePass(walletLicenseId);
     await this.invalidateResultCaches(affectedResultCompetitionIds(plan));
   }
 

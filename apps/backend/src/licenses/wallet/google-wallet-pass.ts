@@ -119,3 +119,26 @@ export function buildGoogleWalletObject(input: {
 }
 
 export type GoogleWalletObject = ReturnType<typeof buildGoogleWalletObject>;
+
+/**
+ * What replaces the pass of a deleted account: Google keeps every pass for
+ * good, so its name, number and QR are overwritten and it leaves the active
+ * passes. Adding the licence again restores a normal pass.
+ */
+export function buildErasedGoogleWalletObject(
+  issuerId: string,
+  licenseId: string,
+) {
+  return {
+    id: googleWalletObjectId(issuerId, licenseId),
+    classId: googleWalletClassId(issuerId),
+    state: "INACTIVE",
+    cardTitle: fr(PASS_TITLE),
+    header: fr("Compte supprimé"),
+    hexBackgroundColor: BACKGROUND_COLOR,
+  };
+}
+
+export type ErasedGoogleWalletObject = ReturnType<
+  typeof buildErasedGoogleWalletObject
+>;

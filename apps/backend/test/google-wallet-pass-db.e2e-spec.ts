@@ -14,6 +14,7 @@ import {
 } from "./../src/licenses/wallet/fake-google-wallet.mock";
 import { GoogleWalletClient } from "./../src/licenses/wallet/google-wallet.client";
 import { PrismaService } from "./../src/prisma/prisma.service";
+import { AccountDeletionService } from "./../src/users/account-deletion.service";
 import { applyE2EOverrides, configureTestApp } from "./test-app.factory";
 
 /**
@@ -32,10 +33,14 @@ describe("Google Wallet license pass (e2e)", () => {
     request(server())
       .post("/api/v1/licenses/my/wallet/google")
       .set("Authorization", `Bearer ${tokens[who]}`);
-  const cleanUp = () =>
-    prisma.user.deleteMany({
+  const cleanUp = async () => {
+    await prisma.user.deleteMany({
       where: { email: { endsWith: "@google-wallet-e2e.test" } },
     });
+    await prisma.license.deleteMany({
+      where: { number: { startsWith: "FFD-GWALLET-" } },
+    });
+  };
 
   beforeAll(async () => {
     const config = (values: Record<string, string>) =>
@@ -162,5 +167,27 @@ describe("Google Wallet license pass (e2e)", () => {
     google.failures.set("POST token", 500);
     await createLink("alice").expect(503);
     google.failures.clear();
+  });
+
+  it("empties the pass of a deleted account, and only that one", async () => {
+    const passOf = async (who: string) => {
+      const { id } = await prisma.license.findUniqueOrThrow({
+        where: { number: `FFD-GWALLET-${who}` },
+        select: { id: true },
+      });
+      return JSON.stringify(
+        [...google.objects.values()].find((o) => String(o.id).endsWith(id)),
+      );
+    };
+    expect(await passOf("bob")).toContain("bob Exemple");
+    const bob = await prisma.user.findUniqueOrThrow({
+      where: { email: "bob@google-wallet-e2e.test" },
+      select: { id: true },
+    });
+    await app.get(AccountDeletionService).deleteAccount(bob.id);
+
+    expect(await passOf("bob")).toContain("INACTIVE");
+    expect(await passOf("bob")).not.toMatch(/bob|FFD-GWALLET/);
+    expect(await passOf("alice")).toContain("alice Exemple");
   });
 });
