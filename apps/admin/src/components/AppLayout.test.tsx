@@ -6,7 +6,8 @@ import * as sdk from '../api/generated/sdk.gen';
 import { renderWithProviders, setupUser } from '../test/render';
 import { pendingCountQuery } from '../api/queries';
 import { useSession } from '../session/sessionStore';
-import { AppLayout, NAV_ITEMS } from './AppLayout';
+import { router } from '../router';
+import { AppLayout, NAV_SECTIONS } from './AppLayout';
 
 const countSpy = (count: number) =>
   vi
@@ -40,6 +41,7 @@ function renderLayout(path = '/users') {
         <Route path="/users" element={<p>content</p>} />
         <Route path="/users/:id" element={<p>user page</p>} />
         <Route path="/clubs" element={<p>clubs page</p>} />
+        <Route path="*" element={<p>other page</p>} />
       </Route>
       <Route path="/login" element={<p>login page</p>} />
     </Routes>,
@@ -58,81 +60,60 @@ describe('AppLayout', () => {
     topTurnierSpy(false);
   });
 
-  it('lists the sections of the back-office, without a "new user" shortcut', async () => {
+  it('lists eight sections, and the pages of the open one only', () => {
     countSpy(0);
     renderLayout();
-    expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveAttribute('href', '/');
-    expect(screen.getAllByRole('link')[0]).toHaveTextContent('Tableau de bord');
-    expect(screen.getByRole('link', { name: 'Utilisateurs' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Clubs' })).toBeInTheDocument();
-    const music = screen.getByRole('group', { name: 'Musiques' });
-    expect(within(music).getByRole('link', { name: 'Bibliothèque' })).toHaveAttribute(
-      'href',
-      '/tracks',
-    );
-    expect(within(music).getByRole('link', { name: 'Modération' })).toHaveAttribute(
-      'href',
-      '/moderation',
-    );
-    const order = screen.getAllByRole('link').map((link) => link.textContent);
-    expect(screen.getByRole('link', { name: 'Compétitions' })).toHaveAttribute(
-      'href',
-      '/competitions',
-    );
-    expect(order.indexOf('Compétitions')).toBe(order.indexOf('Clubs') + 1);
-    expect(order.indexOf('Bibliothèque')).toBe(order.indexOf('Compétitions') + 1);
-    expect(order.indexOf('Modération')).toBe(order.indexOf('Bibliothèque') + 1);
-    expect(screen.getByRole('link', { name: 'Renouvellements' })).toHaveAttribute(
-      'href',
-      '/license-renewals',
-    );
-    expect(screen.getByRole('link', { name: 'Preuves de licence' })).toHaveAttribute(
-      'href',
-      '/license-claims',
-    );
-    expect(order.indexOf('Preuves de licence')).toBe(order.indexOf('Modération') + 1);
-    expect(order.indexOf('Renouvellements')).toBe(order.indexOf('Preuves de licence') + 1);
-    expect(screen.getByRole('link', { name: "Journal d'audit" })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Statistiques' })).toHaveAttribute('href', '/stats');
-    expect(screen.getByRole('link', { name: "Usage de l'app" })).toHaveAttribute('href', '/usage');
-    expect(screen.queryByText('Nouvel utilisateur')).toBeNull();
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'À traiter',
+      'Personnes',
+      'Clubs',
+      'Compétitions',
+      'Musiques',
+      'Annonces',
+      'Chiffres',
+      'Réglages et journaux',
+    ]);
     expect(screen.getByText('content')).toBeInTheDocument();
   });
 
-  it('badges « Renouvellements » with the requests to process, refreshed on navigation', async () => {
+  it('shows the related pages of the open section, on each of its pages', () => {
     countSpy(0);
-    const spy = renewalsSpy(2);
-    renderLayout();
-    const link = screen.getByRole('link', { name: /^Renouvellements/ });
-    expect(await within(link).findByText('2')).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledWith({ query: { status: 'PENDING', take: 1 } });
-    await user.click(screen.getByRole('link', { name: 'Clubs' }));
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    renderLayout('/audit-log');
+    const pages = screen.getByRole('group', { name: 'Réglages et journaux' });
+    expect(within(pages).getByRole('link', { name: 'Disciplines' })).toHaveAttribute(
+      'href',
+      '/disciplines',
+    );
+    expect(within(pages).getByRole('link', { name: "Journal d'audit" })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(pages).getByRole('link', { name: 'Accès données de santé' })).toHaveAttribute(
+      'href',
+      '/health-data-access-log',
+    );
+    expect(screen.queryByRole('link', { name: 'Comités' })).toBeNull();
   });
 
-  it('badges « Preuves de licence » with the proofs to review, refreshed on navigation', async () => {
-    countSpy(0);
-    const spy = claimsSpy(4);
+  it('badges « À traiter » with the total of the three queues, refreshed on navigation', async () => {
+    const corrections = countSpy(3);
+    const claims = claimsSpy(4);
+    const renewals = renewalsSpy(2);
     renderLayout();
-    const link = screen.getByRole('link', { name: /^Preuves de licence/ });
-    expect(await within(link).findByText('4')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /^À traiter/ });
+    expect(await within(link).findByText('9')).toBeInTheDocument();
+    expect(renewals).toHaveBeenCalledWith({ query: { status: 'PENDING', take: 1 } });
     await user.click(screen.getByRole('link', { name: 'Clubs' }));
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
-  });
-
-  it('badges « Modération » with the pending count', async () => {
-    countSpy(3);
-    renderLayout();
-    const link = screen.getByRole('link', { name: /^Modération/ });
-    expect(await within(link).findByText('3')).toBeInTheDocument();
+    for (const spy of [corrections, claims, renewals]) {
+      await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    }
   });
 
   it('shows no badge when nothing is pending', async () => {
     const spy = countSpy(0);
     renderLayout();
     await waitFor(() => expect(spy).toHaveBeenCalled());
-    const link = screen.getByRole('link', { name: /^Modération/ });
-    expect(within(link).queryByText('0')).toBeNull();
+    expect(screen.getByRole('link', { name: 'À traiter' })).toHaveTextContent(/^À traiter$/);
   });
 
   it('opens the phone menu with the burger and closes it on navigation', async () => {
@@ -158,77 +139,66 @@ describe('AppLayout', () => {
     countSpy(0);
     renderLayout();
     await user.click(screen.getByRole('button', { name: 'Ouvrir le menu' }));
-    await user.click(screen.getByRole('link', { name: 'Utilisateurs' }));
+    await user.click(screen.getByRole('link', { name: 'Personnes' }));
     expect(screen.getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute(
       'aria-expanded',
       'false',
     );
   });
 
-  it('groups the music library and its moderation under « Musiques »', () => {
-    countSpy(0);
-    renderLayout('/users');
-    expect(NAV_ITEMS.find((i) => i.label === 'Musiques')).toMatchObject({
-      children: [{ to: '/tracks' }, { to: '/moderation', queue: 'moderation' }],
-    });
-    expect(screen.queryByRole('link', { name: 'Musiques' })).toBeNull();
-  });
-
   it('hides « Compétitions récentes (chairperson) » while the API disables it (#801)', async () => {
     countSpy(0);
-    renderLayout();
+    renderLayout('/competitions');
     await waitFor(() => expect(sdk.adminTopTurnierControllerStatus).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: 'Compétitions récentes (chairperson)' })).toBeNull();
+    const pages = screen.getByRole('group', { name: 'Compétitions' });
+    expect(
+      within(pages)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Remboursements dus']);
   });
 
   it('shows « Compétitions récentes (chairperson) » under « Compétitions » when enabled (#801)', async () => {
     countSpy(0);
     topTurnierSpy(true);
-    renderLayout();
+    renderLayout('/competitions');
     const link = await screen.findByRole('link', { name: 'Compétitions récentes (chairperson)' });
     expect(link).toHaveAttribute('href', '/chairperson-results');
-    const order = screen.getAllByRole('link').map((l) => l.textContent);
-    expect(order.indexOf('Compétitions récentes (chairperson)')).toBe(
-      order.indexOf('Compétitions') + 1,
-    );
   });
 
-  it('marks the current section as active, including its sub-pages', () => {
+  it('marks the current section, including its sub-pages', () => {
     countSpy(0);
     renderLayout('/users/42');
-    expect(screen.getByRole('link', { name: 'Utilisateurs' })).toHaveAttribute('data-active');
-    expect(screen.getByRole('link', { name: 'Clubs' })).not.toHaveAttribute('data-active');
-    // The dashboard is `/`: it must not light up for every page.
-    expect(screen.getByRole('link', { name: 'Tableau de bord' })).not.toHaveAttribute(
-      'data-active',
+    expect(screen.getByRole('link', { name: 'Personnes' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Clubs' })).not.toHaveAttribute('aria-current');
+    // The home page is `/`: it must not light up for every page.
+    expect(screen.getByRole('link', { name: 'À traiter' })).not.toHaveAttribute('data-active');
+  });
+
+  it('marks one current page when a section opens on its first child', () => {
+    countSpy(0);
+    renderLayout('/stats');
+    expect(screen.getByRole('link', { name: 'Chiffres' })).toHaveAttribute('data-active');
+    expect(screen.getByRole('link', { name: 'Chiffres' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Statistiques' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
   });
 
-  it('keeps the menu in a single list, in display order', () => {
-    expect(
-      NAV_ITEMS.flatMap((i) => ('children' in i ? i.children.map((c) => c.to) : [i.to])),
-    ).toEqual([
-      '/',
-      '/users',
-      '/clubs',
-      '/competitions',
-      '/chairperson-results',
-      '/tracks',
-      '/moderation',
-      '/license-claims',
-      '/license-renewals',
-      '/refunds-due',
-      '/announcements',
-      '/committees',
-      '/disciplines',
-      '/audit-log',
-      '/health-data-access-log',
-      '/stats',
-      '/usage',
-    ]);
+  it('gives access to every list page of the router', () => {
+    const inMenu = new Set(
+      NAV_SECTIONS.flatMap((s) => [s, ...(s.children ?? [])]).map((p) => p.to),
+    );
+    const root = router.routes.find((route) => route.path === '/');
+    const listPages = (root?.children ?? [])
+      .map((route) => `/${route.path ?? ''}`)
+      .filter((path) => !/:id|\/new$|\/import$/.test(path));
+    expect(listPages.length).toBeGreaterThan(10);
+    expect(listPages.filter((path) => !inMenu.has(path))).toEqual([]);
   });
 
-  it('logs out from the header, revoking the refresh token (#680)', async () => {
+  it('logs out from the menu, revoking the refresh token (#680)', async () => {
     countSpy(0);
     const revoke = vi.spyOn(sdk, 'authControllerLogout').mockResolvedValue({
       data: { success: true, message: 'ok' },
@@ -240,9 +210,7 @@ describe('AppLayout', () => {
       user: { id: 'u1', email: 'a@x.fr', firstName: 'Ada', lastName: 'Admin', role: 'ADMIN' },
     });
     renderLayout();
-    // The header button (desktop) and the menu footer button (phone) share the action.
-    const [logout] = screen.getAllByRole('button', { name: 'Déconnexion' });
-    await user.click(logout);
+    await user.click(screen.getByRole('button', { name: 'Déconnexion' }));
     expect(await screen.findByText('login page')).toBeInTheDocument();
     expect(useSession.getState().user).toBeNull();
     expect(revoke).toHaveBeenCalledWith({ body: { refresh_token: 'r' } });

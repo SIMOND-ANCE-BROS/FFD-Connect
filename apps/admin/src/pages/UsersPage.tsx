@@ -50,10 +50,10 @@ export function UsersPage() {
   return (
     <Stack>
       <PageHeader
-        title="Utilisateurs"
+        title="Personnes"
         actions={
           <Button component={Link} to="/users/new">
-            Nouvel utilisateur
+            Créer un compte
           </Button>
         }
       />
@@ -69,7 +69,7 @@ export function UsersPage() {
         rowHref={(u) => `/users/${u.id}`}
         toolbar={
           <TextInput
-            label="Rechercher un utilisateur"
+            label="Rechercher une personne"
             placeholder="Nom, prénom ou email"
             maw={{ sm: 360 }}
             value={search}
@@ -78,17 +78,15 @@ export function UsersPage() {
         }
         loading={users.isPending}
         error={
-          users.isError && apiErrorMessage(users.error, 'Impossible de charger les utilisateurs.')
+          users.isError && apiErrorMessage(users.error, 'Impossible de charger les personnes.')
         }
         summary={
           <Text size="sm" c="dimmed">
-            {total} utilisateur{total > 1 ? 's' : ''}
+            {total} personne{total > 1 ? 's' : ''}
           </Text>
         }
         empty={
-          <EmptyState title="Aucun utilisateur">
-            Aucun compte ne correspond à ces filtres.
-          </EmptyState>
+          <EmptyState title="Aucune personne">Aucun compte ne correspond à ces filtres.</EmptyState>
         }
         renderCard={(u) => (
           <RecordCard

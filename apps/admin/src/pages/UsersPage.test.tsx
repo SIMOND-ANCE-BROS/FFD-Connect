@@ -90,7 +90,7 @@ describe('UsersPage', () => {
     vi.spyOn(sdk, 'adminControllerListUsers').mockResolvedValue(page(2) as never);
     renderPage();
     const link = await screen.findByRole('link', { name: 'Martin Jeanne' });
-    expect(screen.getByRole('textbox', { name: 'Rechercher un utilisateur' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Rechercher une personne' })).toBeInTheDocument();
     await openColumnFilter(user, 'Inscription');
     expect(screen.getByRole('textbox', { name: 'Opérateur : Inscription' })).toHaveValue(
       'avant le',
@@ -104,7 +104,7 @@ describe('UsersPage', () => {
     vi.spyOn(sdk, 'adminControllerListUsers').mockResolvedValue(page(2) as never);
     renderPage();
     expect(await screen.findByText('jeanne@x.fr')).toBeInTheDocument();
-    expect(screen.getByText('2 utilisateurs')).toBeInTheDocument();
+    expect(screen.getByText('2 personnes')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
   });
 
@@ -315,7 +315,7 @@ describe('UsersPage', () => {
         take: 50,
       },
     });
-    expect(screen.getByRole('textbox', { name: 'Rechercher un utilisateur' })).toHaveValue('mar');
+    expect(screen.getByRole('textbox', { name: 'Rechercher une personne' })).toHaveValue('mar');
     expect(screen.getByRole('columnheader', { name: 'Nom' })).toHaveAttribute(
       'aria-sort',
       'descending',
