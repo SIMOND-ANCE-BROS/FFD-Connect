@@ -1,5 +1,6 @@
 // Side-effect : configure le client OpenAPI généré (baseUrl + auth + refresh).
 import "../../../api/client";
+import { Directory, type File } from "expo-file-system";
 import {
   cacheDirectory,
   deleteAsync,
@@ -76,6 +77,58 @@ export async function deleteExportFile(): Promise<void> {
 // share sheet was open) before another account signs in on the device.
 onSessionEnd(deleteExportFile);
 
+async function fetchMyData(): Promise<string> {
+  const { data, error } = await usersControllerExportMyData();
+  if (error || !data) {
+    throw new Error("EXPORT_FAILED");
+  }
+  return JSON.stringify(data, null, 2);
+}
+
+/** « Documents »: Android 11 and later refuse the root of « Download ». */
+const DOCUMENTS_FOLDER_URI =
+  "content://com.android.externalstorage.documents/document/primary%3ADocuments";
+
+/**
+ * Android only (#926): writes the export in a folder the user picks. The share
+ * sheet has no such choice there, unlike « Enregistrer dans Fichiers » on iOS.
+ * The copy belongs to the user: no purge ever removes it, and nothing goes
+ * through the cache. False when the user closes the folder picker.
+ * Throws "SAVE_FAILED" when the folder refuses the file.
+ */
+export async function saveMyDataOnPhone(): Promise<boolean> {
+  const contents = await fetchMyData();
+
+  let folder: Directory;
+  try {
+    folder = await Directory.pickDirectoryAsync(DOCUMENTS_FOLDER_URI);
+  } catch (error) {
+    if ((error as { code?: string }).code === "ERR_PICKER_CANCELLED") {
+      return false;
+    }
+    throw error;
+  }
+
+  let file: File | null = null;
+  try {
+    file = folder.createFile(
+      "ffd-connect-mes-donnees.json",
+      "application/json",
+    );
+    await file.write(contents);
+    return true;
+  } catch (error) {
+    logger.warn("Could not save the data export", error);
+    // No truncated copy left behind under the name of a complete export.
+    try {
+      file?.delete();
+    } catch (deleteError) {
+      logger.warn("Could not delete the incomplete export", deleteError);
+    }
+    throw new Error("SAVE_FAILED");
+  }
+}
+
 /**
  * Export RGPD (portabilité, art. 20) : télécharge les données personnelles,
  * les écrit en JSON dans le cache puis ouvre la feuille de partage iOS/Android
@@ -84,10 +137,7 @@ onSessionEnd(deleteExportFile);
  * (≥ 30 s après le partage, #926), sinon au prochain lancement / fin de session.
  */
 export async function exportAndShareMyData(): Promise<void> {
-  const { data, error } = await usersControllerExportMyData();
-  if (error || !data) {
-    throw new Error("EXPORT_FAILED");
-  }
+  const contents = await fetchMyData();
 
   // A purge armed by a previous share must not delete the file this export is
   // about to rewrite while its target is still reading it (#926).
@@ -99,7 +149,7 @@ export async function exportAndShareMyData(): Promise<void> {
   }
 
   try {
-    await writeAsStringAsync(EXPORT_FILE_URI, JSON.stringify(data, null, 2));
+    await writeAsStringAsync(EXPORT_FILE_URI, contents);
     await Sharing.shareAsync(EXPORT_FILE_URI, {
       mimeType: "application/json",
       dialogTitle: "Exporter mes données FFD Connect",

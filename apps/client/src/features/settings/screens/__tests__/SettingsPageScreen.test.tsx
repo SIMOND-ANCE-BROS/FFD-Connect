@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import React from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import type { SettingsPageId } from "../../utils/settingsPages";
 import { SettingsPageScreen } from "../SettingsPageScreen";
 
@@ -105,8 +105,10 @@ jest.mock("../../components/DeleteAccountModal", () => {
   };
 });
 const mockExport = jest.fn();
+const mockSave = jest.fn();
 jest.mock("../../services/PrivacyService", () => ({
   exportAndShareMyData: () => mockExport() as unknown,
+  saveMyDataOnPhone: () => mockSave() as unknown,
 }));
 
 const navigation = { navigate: jest.fn(), goBack: jest.fn() };
@@ -254,6 +256,61 @@ describe("SettingsPageScreen", () => {
         "Erreur",
         expect.stringContaining("L'export a échoué"),
       );
+    });
+
+    describe("on Android (#926)", () => {
+      beforeEach(() => {
+        jest.replaceProperty(Platform, "OS", "android");
+      });
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      const choose = async (label: string) => {
+        await renderPage("privacy");
+        await fireEvent.press(
+          screen.getByTestId("settings-export-data-button"),
+        );
+        const buttons = (Alert.alert as jest.Mock).mock.calls[0][2] as {
+          text: string;
+          onPress?: () => void;
+        }[];
+        await act(async () =>
+          buttons.find((b) => b.text === label)?.onPress?.(),
+        );
+      };
+
+      it("shares the export", async () => {
+        mockExport.mockResolvedValueOnce(undefined);
+        await choose("Partager");
+        expect(mockExport).toHaveBeenCalledTimes(1);
+        expect(mockSave).not.toHaveBeenCalled();
+      });
+
+      it("saves the export and says so", async () => {
+        mockSave.mockResolvedValueOnce(true);
+        await choose("Enregistrer");
+        expect(mockExport).not.toHaveBeenCalled();
+        expect(Alert.alert).toHaveBeenLastCalledWith(
+          "Données enregistrées",
+          expect.any(String),
+        );
+      });
+
+      it("stays silent when the folder picker is closed", async () => {
+        mockSave.mockResolvedValueOnce(false);
+        await choose("Enregistrer");
+        expect(Alert.alert).toHaveBeenCalledTimes(1);
+      });
+
+      it("suggests another folder when the file cannot be saved", async () => {
+        mockSave.mockRejectedValueOnce(new Error("SAVE_FAILED"));
+        await choose("Enregistrer");
+        expect(Alert.alert).toHaveBeenLastCalledWith(
+          "Erreur",
+          expect.stringContaining("Choisissez-en un autre"),
+        );
+      });
     });
 
     it("confirms before opening the account deletion", async () => {
