@@ -6,6 +6,7 @@ import { AppButton } from "../../components/AppButton";
 import { AppText } from "../../components/AppText";
 import { getSessionGeneration } from "../../api/tokenStore";
 import { useTheme } from "../../context/ThemeContext";
+import { useCguStore } from "../../stores/cgu.store";
 import { acceptCgu, CguSubject, needsCguAcceptance } from "./cguConsent";
 import { currentCguSubject } from "./cguSubject";
 import { LEGAL_DOCUMENTS } from "./legalContent";
@@ -40,9 +41,11 @@ export const CguAcceptanceModal = ({
   const insets = useSafeAreaInsets();
   // Who is asked; null = nobody (state unknown, accepted, or not eligible).
   const [pending, setPending] = useState<CguSubject | null>(null);
+  const setSettled = useCguStore((s) => s.setSettled);
 
   useEffect(() => {
     setPending(null);
+    setSettled(false);
     if (!active) return;
     // The identity may change while the check is in flight: a stale answer
     // must never ask the next session.
@@ -54,17 +57,19 @@ export const CguAcceptanceModal = ({
         const generation = getSessionGeneration();
         const subject = await currentCguSubject();
         if (!subject || !(await needsCguAcceptance(subject, generation))) {
+          if (run.current) setSettled(true);
           return;
         }
         if (run.current) setPending(subject);
       } catch {
         // Unreadable state: never block the app, asked again next launch.
+        if (run.current) setSettled(true);
       }
     })();
     return () => {
       run.current = false;
     };
-  }, [active, isGuest]);
+  }, [active, isGuest, setSettled]);
 
   if (!active || pending === null) return null;
 
@@ -72,6 +77,7 @@ export const CguAcceptanceModal = ({
 
   const handleAccept = () => {
     setPending(null);
+    setSettled(true);
     void acceptCgu(pending);
   };
 
