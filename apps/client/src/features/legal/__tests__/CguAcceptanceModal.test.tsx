@@ -35,10 +35,15 @@ beforeEach(async () => {
   accept.mockResolvedValue("saved");
 });
 
-const Gate = (props: { active?: boolean; isGuest?: boolean }) => (
+const Gate = (props: {
+  active?: boolean;
+  isGuest?: boolean;
+  onDecline?: () => void;
+}) => (
   <CguAcceptanceModal
     active={props.active ?? true}
     isGuest={props.isGuest ?? true}
+    onDecline={props.onDecline ?? jest.fn()}
   />
 );
 
@@ -82,6 +87,17 @@ describe("CguAcceptanceModal", () => {
       name: "Accepter les conditions générales d'utilisation",
     });
     expect(accept.props.testID).toBe("cgu-accept-button");
+  });
+
+  it("refuser ferme la modale sans rien enregistrer (#1417)", async () => {
+    const onDecline = jest.fn();
+    const { findByTestId, queryByTestId } = await render(
+      <Gate onDecline={onDecline} />,
+    );
+    await fireEvent.press(await findByTestId("cgu-decline-button"));
+    expect(onDecline).toHaveBeenCalledTimes(1);
+    expect(queryByTestId("cgu-accept-button")).toBeNull();
+    expect(await AsyncStorage.getItem("cgu_accepted_version")).toBeNull();
   });
 
   describe("par compte (#894)", () => {

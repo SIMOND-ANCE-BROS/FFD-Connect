@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
+import { useIsOnline } from "../../../hooks/useIsOnline";
 
 interface Props {
   isLoading: boolean;
@@ -20,6 +21,7 @@ export const WdsfStatusView = ({
   onRetry,
 }: Props) => {
   const { theme } = useTheme();
+  const isOnline = useIsOnline();
   if (isLoading) {
     return (
       <View style={styles.container} testID="wdsf-loading">
@@ -35,11 +37,12 @@ export const WdsfStatusView = ({
     return (
       <View style={styles.container} testID="wdsf-unavailable">
         <AppText variant="h3" align="center" color={theme.text}>
-          WDSF indisponible
+          {isOnline ? "WDSF indisponible" : "Pas de connexion"}
         </AppText>
         <AppText variant="body" align="center" color={theme.textSecondary}>
-          Les données internationales ne répondent pas pour le moment. Réessayez
-          dans une minute.
+          {isOnline
+            ? "Les données internationales ne répondent pas pour le moment. Réessayez dans une minute."
+            : "Vérifiez votre connexion : les données internationales se chargeront à son retour."}
         </AppText>
         <AppButton title="Réessayer" onPress={onRetry} />
       </View>

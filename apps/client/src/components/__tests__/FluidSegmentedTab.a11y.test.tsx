@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 import {
   FluidSegmentedTab,
+  getSegmentFontSize,
   SEGMENT_TEXT_MAX_SCALE,
 } from "../FluidSegmentedTab";
 
@@ -101,5 +102,26 @@ describe("FluidSegmentedTab accessibility", () => {
     const label = getByText("À venir");
     expect(label.props.allowFontScaling).not.toBe(false);
     expect(label.props.maxFontSizeMultiplier).toBe(SEGMENT_TEXT_MAX_SCALE);
+    // Android can shrink a fitting label down to 4pt with it (#1416).
+    expect(label.props.adjustsFontSizeToFit).toBeUndefined();
+  });
+});
+
+describe("getSegmentFontSize (#1416)", () => {
+  const status = ["À venir", "En cours", "Passées"];
+
+  it("keeps the normal size while the longest label fits", () => {
+    expect(getSegmentFontSize(status, 110, 1)).toBe(16);
+    expect(getSegmentFontSize(status, 0, 1)).toBe(16);
+  });
+
+  it("never draws a label under 11pt, whatever the system text size", () => {
+    for (const fontScale of [1, 1.3, 2]) {
+      const scale = Math.min(fontScale, SEGMENT_TEXT_MAX_SCALE);
+      const long = getSegmentFontSize(["Organisation"], 70, fontScale);
+      expect(long * scale).toBeCloseTo(11);
+      const usual = getSegmentFontSize(status, 104, fontScale);
+      expect(usual * scale).toBeGreaterThanOrEqual(16);
+    }
   });
 });

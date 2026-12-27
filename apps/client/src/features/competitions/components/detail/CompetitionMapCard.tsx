@@ -13,6 +13,54 @@ interface CompetitionMapCardProps {
   details: Competition;
 }
 
+const open = (url: string) => Linking.openURL(url);
+
+/**
+ * Android lists the installed map apps itself for a `geo:` link (or opens the
+ * default one). iOS has no such chooser: the app offers its own.
+ */
+function openDirections(lat: number, lng: number, title: string) {
+  const label = encodeURIComponent(title);
+  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+
+  if (Platform.OS === "android") {
+    open(`geo:0,0?q=${lat},${lng}(${label})`)
+      // No map app installed: the browser shows the place.
+      .catch(() => open(googleMapsUrl))
+      .catch(() => {});
+    return;
+  }
+
+  Alert.alert(
+    "Choisir une application GPS",
+    "Laquelle souhaitez-vous utiliser ?",
+    [
+      {
+        text: "Apple Maps",
+        onPress: () => {
+          open(`maps://0,0?q=${label}&ll=${lat},${lng}`).catch(() => {});
+        },
+      },
+      {
+        text: "Google Maps",
+        onPress: () => {
+          open(googleMapsUrl).catch(() => {});
+        },
+      },
+      {
+        text: "Waze",
+        onPress: () => {
+          open(`https://waze.com/ul?ll=${lat},${lng}&navigate=yes`).catch(
+            () => {},
+          );
+        },
+      },
+      { text: "Annuler", style: "cancel" },
+    ],
+    { cancelable: true },
+  );
+}
+
 export function CompetitionMapCard({
   currentTheme,
   details,
@@ -20,9 +68,10 @@ export function CompetitionMapCard({
   // Fallback shown when the map image fails to load, instead of a grey box.
   const [mapFailed, setMapFailed] = useState(false);
 
-  if (!details.latitude || !details.longitude) return null;
+  const { latitude, longitude } = details;
+  if (!latitude || !longitude) return null;
 
-  const mapUrl = venueMapUrl(details.latitude, details.longitude);
+  const mapUrl = venueMapUrl(latitude, longitude);
 
   return (
     <View style={[styles.mapCard, { backgroundColor: currentTheme.surface }]}>
@@ -85,50 +134,8 @@ export function CompetitionMapCard({
         <AppButton
           title="S'y rendre"
           variant="outline"
-          accessibilityHint="Choisir une application GPS pour l'itinéraire"
-          onPress={() => {
-            const lat = details.latitude;
-            const lng = details.longitude;
-            const label = details.title;
-
-            const options = [
-              {
-                text: Platform.OS === "ios" ? "Apple Maps" : "Google Maps",
-                onPress: () => {
-                  const url = Platform.select({
-                    ios: `maps://0,0?q=${label}&ll=${lat},${lng}`,
-                    android: `geo:0,0?q=${lat},${lng}(${label})`,
-                  });
-                  if (url) Linking.openURL(url).catch(() => {});
-                },
-              },
-              {
-                text: "Google Maps",
-                onPress: () => {
-                  const url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-                  Linking.openURL(url).catch(() => {});
-                },
-              },
-              {
-                text: "Waze",
-                onPress: () => {
-                  const url = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
-                  Linking.openURL(url).catch(() => {});
-                },
-              },
-              {
-                text: "Annuler",
-                style: "cancel" as const,
-              },
-            ];
-
-            Alert.alert(
-              "Choisir une application GPS",
-              "Laquelle souhaitez-vous utiliser ?",
-              options,
-              { cancelable: true },
-            );
-          }}
+          accessibilityHint="Ouvre l'itinéraire dans une application GPS"
+          onPress={() => openDirections(latitude, longitude, details.title)}
           style={styles.fullWidth}
         />
       </View>

@@ -2,6 +2,7 @@ import { isDanceFamily, type DanceFamily } from "@ffd-connect/shared";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Linking } from "react-native";
 import api from "../../../services/api";
 import { queryKeys } from "../../../services/queryKeys";
 import { createLogger } from "../../../utils/logger";
@@ -230,19 +231,28 @@ export const useCompetitionsLogic = () => {
     longitude: number;
   } | null>(null);
 
+  const readLocation = useCallback(async () => {
+    const position = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+    setUserLocation({
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+    });
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const fetchLocation = async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        let { status } = await Location.getForegroundPermissionsAsync();
+        // Asked once: a refusal is not questioned again at each launch, only
+        // from the distance filter (enableLocation).
+        if (status === Location.PermissionStatus.UNDETERMINED) {
+          ({ status } = await Location.requestForegroundPermissionsAsync());
+        }
         if (status !== Location.PermissionStatus.GRANTED || cancelled) return;
-        const position = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        setUserLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        });
+        await readLocation();
       } catch {
         // Permission refusée ou erreur — on reste à null (dégradation gracieuse)
       }
@@ -251,7 +261,27 @@ export const useCompetitionsLogic = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [readLocation]);
+
+  /** Asked for by the user, from the distance filter. */
+  const enableLocation = useCallback(async () => {
+    try {
+      const { status, canAskAgain } =
+        await Location.getForegroundPermissionsAsync();
+      if (status !== Location.PermissionStatus.GRANTED) {
+        // The system no longer shows its dialog: only its settings can help.
+        if (!canAskAgain) {
+          await Linking.openSettings();
+          return;
+        }
+        const answer = await Location.requestForegroundPermissionsAsync();
+        if (answer.status !== Location.PermissionStatus.GRANTED) return;
+      }
+      await readLocation();
+    } catch {
+      // No position: the filter keeps offering to turn it on.
+    }
+  }, [readLocation]);
 
   // États liés au profil — toujours mis à jour ensemble dans loadSettings
   // Regroupés pour éviter les re-renders en cascade (au lieu de 4 setState séparés)
@@ -599,6 +629,7 @@ export const useCompetitionsLogic = () => {
       setStatusFilter,
       setSearchQuery,
       setMaxDistanceKm,
+      enableLocation,
       setDatePeriod,
       setDateFrom,
       setDateTo,
