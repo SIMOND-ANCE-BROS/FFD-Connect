@@ -73,6 +73,11 @@ const LICENSE_NUMBER = "TEST-LICENSEE-001";
 const CATEGORY = "Latin";
 /** La licence doit rester valide pendant toute la durée des validations. */
 const LICENSE_VALID_UNTIL = new Date("2030-12-31");
+/**
+ * Fictitious adult: this licence number encodes no birth date, and an unknown
+ * age counts as a minor (Google Wallet would be refused to the reviewers).
+ */
+const BIRTH_DATE = new Date("1990-01-01");
 
 /** ADMIN principal + tous les autres rôles, dans l'ordre de l'enum. */
 const MAIN_ROLE = UserRole.ADMIN;
@@ -189,6 +194,7 @@ async function main() {
     clubName: club.name,
     category: CATEGORY,
     ageGroup: "Adulte",
+    birthDate: BIRTH_DATE,
     isStoreReview: true,
     // Un compte de validation désactivé = rejet du store.
     disabledAt: null,
