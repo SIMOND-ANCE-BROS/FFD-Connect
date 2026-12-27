@@ -1,6 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
-import { Text, TouchableOpacity } from "react-native";
+import { StyleSheet, Text, TouchableOpacity } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { expectSiblingBackdrop } from "../../__tests__/mocks/modalA11y";
 import { useTheme } from "../../context/ThemeContext";
 import { FilterSheet } from "../FilterSheet";
@@ -52,6 +53,19 @@ describe("FilterSheet", () => {
     await fireEvent.press(getByLabelText("Filtre Latines"));
     expect(onFilter).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps its close button clear of a navigation bar on the side (#1416)", async () => {
+    jest
+      .mocked(useSafeAreaInsets)
+      .mockReturnValue({ top: 24, right: 48, bottom: 0, left: 0 });
+    const { getByTestId } = await renderSheet();
+    expect(
+      StyleSheet.flatten(getByTestId("filter-sheet-card").props.style),
+    ).toMatchObject({ paddingLeft: 20, paddingRight: 68 });
+    jest
+      .mocked(useSafeAreaInsets)
+      .mockReturnValue({ top: 0, right: 0, bottom: 0, left: 0 });
   });
 
   it("closes when the backdrop or the close button is tapped", async () => {

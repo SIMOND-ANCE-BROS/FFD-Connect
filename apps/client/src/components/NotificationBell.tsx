@@ -57,13 +57,14 @@ export const NotificationBell = ({
           style={[styles.badge, { backgroundColor: theme.danger }]}
           testID="notification-bell-badge"
         >
-          {/* Fixed 16pt circle: cap Dynamic Type so the digit stays inside
+          {/* Fixed 18pt pill: cap Dynamic Type so the digit stays inside
               (the count is spoken through the button label). */}
           <AppText
             variant="caption"
             color="#fff"
             style={styles.badgeText}
-            maxFontSizeMultiplier={1.2}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.1}
           >
             {unread > 9 ? "9+" : String(unread)}
           </AppText>
@@ -86,15 +87,15 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 2,
     right: 2,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     paddingHorizontal: 3,
     alignItems: "center",
     justifyContent: "center",
   },
   badgeText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "700",
     lineHeight: 14,
   },
