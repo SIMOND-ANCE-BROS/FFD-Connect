@@ -413,3 +413,67 @@ li + li > .app-request {
 [data-combobox-selected] .app-search-detail {
   color: inherit;
 }
+
+/*
+ * Sign-in (#1434): the blue of the menu on the left, the form on the page. On a
+ * phone the blue becomes the header.
+ */
+.app-login {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  background: var(--app-canvas);
+}
+
+.app-login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: calc(16px + env(safe-area-inset-top)) 20px 16px;
+  background: var(--app-header-bg);
+  color: var(--mantine-color-white);
+}
+
+.app-login-mark {
+  width: 80px;
+  height: 80px;
+}
+
+.app-login-main {
+  padding: 32px 20px calc(32px + env(safe-area-inset-bottom));
+}
+
+.app-login-form {
+  max-width: 24rem;
+  margin: 0 auto;
+}
+
+@media (min-width: 48em) {
+  .app-login {
+    grid-template-columns: minmax(18rem, 2fr) 3fr;
+    grid-template-rows: none;
+  }
+
+  .app-login-brand {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: calc(32px + env(safe-area-inset-top)) 32px 32px;
+  }
+
+  /* As large as the panel allows, on its bottom edge like a dance floor. */
+  .app-login-mark {
+    align-self: center;
+    width: min(100%, 28rem, 60dvh);
+    height: auto;
+  }
+
+  .app-login-main {
+    display: grid;
+    align-items: center;
+  }
+
+  .app-login-form {
+    width: 100%;
+  }
+}
