@@ -64,23 +64,27 @@ const rejected = {
 
 const ok = (data: unknown) => ({ data, error: undefined });
 
-function renderPage(item: object) {
+function renderPage(item: object, queue: string[] = [], route = '/license-renewals/r1') {
   const detail = vi
     .spyOn(sdk, 'adminLicenseRenewalsControllerDetail')
     .mockResolvedValue(ok(item) as never);
-  vi.spyOn(sdk, 'adminLicenseRenewalsControllerList').mockResolvedValue(
-    ok({ data: [], meta: { total: 0, skip: 0, take: 1, hasMore: false } }) as never,
+  const list = vi.spyOn(sdk, 'adminLicenseRenewalsControllerList').mockResolvedValue(
+    ok({
+      data: queue.map((id) => ({ ...pending, id })),
+      meta: { total: queue.length, skip: 0, take: 2, hasMore: false },
+    }) as never,
   );
   renderWithProviders(
     <>
       <Notifications />
       <Routes>
         <Route path="/license-renewals/:id" element={<LicenseRenewalDetailPage />} />
+        <Route path="/" element={<p>home page</p>} />
       </Routes>
     </>,
-    { route: '/license-renewals/r1' },
+    { route },
   );
-  return { detail };
+  return { detail, list };
 }
 
 describe('LicenseRenewalDetailPage', () => {
@@ -93,11 +97,14 @@ describe('LicenseRenewalDetailPage', () => {
     const file = vi.spyOn(sdk, 'adminLicenseRenewalsControllerDocumentFile');
     renderPage(pending);
     expect(await screen.findByRole('heading', { name: 'Eva Martin' })).toBeInTheDocument();
-    expect(screen.getAllByText(/Indices lus automatiquement, à vérifier/).length).toBe(2);
+    expect(screen.getByText(/Indices lus automatiquement, à vérifier/)).toBeInTheDocument();
     expect(screen.getByText('Aptitude lue : non')).toBeInTheDocument();
     expect(screen.getByText('Médecin lu : Dr Durand')).toBeInTheDocument();
-    expect(screen.getByText('Numéro lu : FFD-777')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Afficher le document' })).toHaveLength(2);
+    expect(screen.getByRole('cell', { name: 'FFD-777' })).toBeInTheDocument();
+    expect(screen.getByText('Le numéro lu est différent de celui de l’app.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Afficher le document' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Attestation de licence' }));
+    expect(screen.getByRole('button', { name: 'Afficher le document' })).toBeInTheDocument();
     expect(file).not.toHaveBeenCalled();
     expect(screen.getByText(/Refusée · soumise le 01\/09\/2025/)).toBeInTheDocument();
   });
@@ -108,13 +115,11 @@ describe('LicenseRenewalDetailPage', () => {
       .spyOn(sdk, 'adminLicenseRenewalsControllerApprove')
       .mockResolvedValue(ok({ ...pending, status: 'APPROVED', renewsUntil: null }) as never);
     expect(await screen.findByLabelText('Numéro de licence')).toHaveValue('FFD-123');
-    await user.click(screen.getByRole('button', { name: 'Approuver' }));
-    const dialog = await screen.findByRole('dialog');
     expect(
-      within(dialog).getByText('La licence n° FFD-123 sera renouvelée jusqu’au 31/08/2027.'),
+      screen.getByText('Approuver renouvelle la licence n° FFD-123 jusqu’au 31/08/2027.'),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByText(/Le numéro passera/)).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(approve).toHaveBeenCalledWith({ path: { id: 'r1' }, body: {} }));
   });
 
@@ -131,7 +136,9 @@ describe('LicenseRenewalDetailPage', () => {
       within(dialog).getByText('La licence n° FFD-778 sera renouvelée jusqu’au 31/08/2027.'),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Le numéro passera de FFD-123 à FFD-778.')).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Changer le numéro et approuver' }),
+    );
     await waitFor(() =>
       expect(approve).toHaveBeenCalledWith({
         path: { id: 'r1' },
@@ -143,12 +150,41 @@ describe('LicenseRenewalDetailPage', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull());
   });
 
+  it('confirms a number read automatically when the account has no licence yet', async () => {
+    renderPage({ ...pending, user: { ...pending.user, license: null } });
+    const approve = vi
+      .spyOn(sdk, 'adminLicenseRenewalsControllerApprove')
+      .mockResolvedValue(ok({ ...pending, status: 'APPROVED' }) as never);
+    expect(await screen.findByLabelText('Numéro de licence')).toHaveValue('FFD-777');
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer le numéro de licence ?' });
+    expect(approve).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer et approuver' }));
+    await waitFor(() =>
+      expect(approve).toHaveBeenCalledWith({
+        path: { id: 'r1' },
+        body: { licenseNumber: 'FFD-777' },
+      }),
+    );
+  });
+
+  it('keeps the keyboard focus when opening and leaving the refusal', async () => {
+    renderPage(pending);
+    await user.click(await screen.findByRole('button', { name: 'Refuser' }));
+    expect(screen.getByRole('radio', { name: 'Document illisible' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByRole('button', { name: 'Refuser' })).toHaveFocus();
+  });
+
   it('cannot refuse without a reason, and warns against any medical detail', async () => {
     renderPage(pending);
     const reject = vi
       .spyOn(sdk, 'adminLicenseRenewalsControllerReject')
       .mockResolvedValue(ok(rejected) as never);
-    const refuse = await screen.findByRole('button', { name: 'Refuser' });
+    expect(await screen.findByRole('button', { name: 'Approuver' })).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Refuser' }));
+    const refuse = screen.getByRole('button', { name: 'Confirmer le refus' });
     expect(refuse).toBeDisabled();
     expect(screen.getByText(/Ne saisissez aucun détail médical/)).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Certificat trop ancien' }));
@@ -158,8 +194,6 @@ describe('LicenseRenewalDetailPage', () => {
       '  Merci de déposer un certificat récent  ',
     );
     await user.click(refuse);
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     await waitFor(() =>
       expect(reject).toHaveBeenCalledWith({
         path: { id: 'r1' },
@@ -181,7 +215,9 @@ describe('LicenseRenewalDetailPage', () => {
     await fill(user, number, 'FFD-999');
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Changer le numéro et approuver' }),
+    );
     expect(
       await within(dialog).findByText('Ce numéro de licence est déjà attribué à un autre compte.'),
     ).toBeInTheDocument();
@@ -195,10 +231,47 @@ describe('LicenseRenewalDetailPage', () => {
       error: { statusCode: 409, message: 'Cette demande a déjà été traitée.' },
     } as never);
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     expect(await screen.findByText('Cette demande a déjà été traitée.')).toBeInTheDocument();
     await waitFor(() => expect(detail).toHaveBeenCalledTimes(2));
+  });
+
+  it('opens the next pending request after a decision, with the filters of the list', async () => {
+    const { detail, list } = renderPage(
+      pending,
+      ['r1', 'r2'],
+      '/license-renewals/r1?f.name=contains%3Aeva',
+    );
+    vi.spyOn(sdk, 'adminLicenseRenewalsControllerApprove').mockResolvedValue(
+      ok({ ...pending, status: 'APPROVED' }) as never,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    // The decided request may still be in the list: it is never opened again.
+    await waitFor(() => expect(detail).toHaveBeenLastCalledWith({ path: { id: 'r2' } }));
+    expect(list).toHaveBeenCalledWith({
+      query: expect.objectContaining({ status: 'PENDING', take: 20, skip: 0 }),
+    });
+    expect(JSON.stringify(list.mock.calls)).toContain('eva');
+    expect(await screen.findByRole('button', { name: 'Approuver' })).toBeInTheDocument();
+  });
+
+  it('goes back to the home page once the queue is empty', async () => {
+    renderPage(pending, ['r1']);
+    vi.spyOn(sdk, 'adminLicenseRenewalsControllerApprove').mockResolvedValue(
+      ok({ ...pending, status: 'APPROVED' }) as never,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText('home page')).toBeInTheDocument();
+  });
+
+  it('stays on the decided request when the queue cannot be read', async () => {
+    const { list } = renderPage(pending);
+    list.mockResolvedValue({ data: undefined, error: { statusCode: 500 } } as never);
+    vi.spyOn(sdk, 'adminLicenseRenewalsControllerReject').mockResolvedValue(ok(rejected) as never);
+    await user.click(await screen.findByRole('button', { name: 'Refuser' }));
+    await user.click(screen.getByRole('radio', { name: 'Certificat trop ancien' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmer le refus' }));
+    expect(await screen.findByText('Motif : Certificat trop ancien')).toBeInTheDocument();
+    expect(screen.queryByText('home page')).toBeNull();
   });
 
   it('a decided request is read-only: decision, reason, comment, no document', async () => {
