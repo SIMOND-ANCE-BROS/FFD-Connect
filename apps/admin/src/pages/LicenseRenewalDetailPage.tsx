@@ -236,12 +236,12 @@ function LicenceCheck({ r }: { r: AdminLicenseRenewalDetailDto }) {
         <Title order={2} size="h4">
           Licence
         </Title>
-        <Table withRowBorders={false} verticalSpacing={4} horizontalSpacing={0}>
+        <Table withRowBorders={false} verticalSpacing={4} horizontalSpacing="xs">
           <Table.Thead>
             <Table.Tr>
               <Table.Td />
               <Table.Th>Dans l’app</Table.Th>
-              {read && <Table.Th>Lu sur l’attestation</Table.Th>}
+              {read && <Table.Th>Attestation</Table.Th>}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
