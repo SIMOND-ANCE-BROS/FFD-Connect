@@ -1,5 +1,5 @@
-import { readBytes, readText } from './files';
-import { csvLengthError } from './resultsImport';
+import { readBytes } from './files';
+import { CSV_TOO_LONG_MESSAGE, csvLengthError, MAX_RESULTS_CSV_LENGTH } from './resultsImport';
 import { archiveSizeError } from './topturnierImport';
 
 /** What a file holding results turned out to be (#1421). */
@@ -9,11 +9,24 @@ export type ResultsFile =
 
 export type Recognition = { file: ResultsFile } | { error: string };
 
-const SPREADSHEET = /\.(xlsx?|xlsm|ods|numbers)$/i;
+const SPREADSHEET = /\.(xlsx?|xlsm|xlsb|ods|numbers)$/i;
+const OTHER_DOCUMENT = /\.(pdf|html?|rtf|docx?|odt|pptx?)$/i;
 const UNKNOWN =
   'Format non reconnu : il faut un tableau CSV ou l’archive .zip d’un export TopTurnier.';
 
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+
+/**
+ * Excel on a French Windows writes its plain CSV in windows-1252: read as
+ * UTF-8, every accented name would be published damaged.
+ */
+function decodeText(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
 
 /**
  * Tells a CSV table from a TopTurnier archive by the content, not the name: an
@@ -28,6 +41,7 @@ export async function recogniseResultsFile(file: File): Promise<Recognition> {
         'Ce fichier est un classeur : enregistrez la feuille au format CSV, puis déposez ce CSV.',
     };
   }
+  if (OTHER_DOCUMENT.test(file.name)) return { error: UNKNOWN };
   if (file.size === 0) return { error: 'Ce fichier est vide.' };
   try {
     if (isZip(await readBytes(file.slice(0, 4)))) {
@@ -38,9 +52,10 @@ export async function recogniseResultsFile(file: File): Promise<Recognition> {
     }
     // Neither text nor an archive (PDF, picture): NUL bytes show up early.
     const head = await readBytes(file.slice(0, 4096));
-    if (head.includes(0) || /\.(pdf|html?|rtf|docx?)$/i.test(file.name)) return { error: UNKNOWN };
-    // UTF-8 takes at most 4 bytes a character: no need to read a huge file.
-    const text = await readText(file.slice(0, 400_000));
+    if (head.includes(0)) return { error: UNKNOWN };
+    // At most 3 bytes a character: over that size, no need to read it all.
+    if (file.size > MAX_RESULTS_CSV_LENGTH * 3) return { error: CSV_TOO_LONG_MESSAGE };
+    const text = decodeText(await readBytes(file));
     const tooLong = csvLengthError(text);
     if (tooLong) return { error: tooLong };
     if (text.trim() === '') return { error: 'Ce fichier est vide.' };
@@ -52,6 +67,7 @@ export async function recogniseResultsFile(file: File): Promise<Recognition> {
 
 /** The one file of a drop or a selection, or why it cannot be used. */
 export async function recogniseDrop(files: readonly File[]): Promise<Recognition> {
+  if (files.length === 0) return { error: 'Aucun fichier reçu : déposez un fichier.' };
   if (files.length === 1) return recogniseResultsFile(files[0]);
   if (files.some((f) => /^index\.html?$/i.test(f.name))) {
     return {

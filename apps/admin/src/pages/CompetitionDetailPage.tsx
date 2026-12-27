@@ -255,8 +255,9 @@ function EventsResults({ competitionId, past }: { competitionId: string; past: b
           Épreuves
         </Title>
         <Text size="sm" c="dimmed">
-          Pour corriger un import, déposez le fichier corrigé : les lignes sont mises à jour. Une
-          ligne en trop se retire en supprimant d'abord les résultats importés de l'épreuve.
+          Pour corriger un classement, un club ou un statut, déposez le fichier corrigé : les lignes
+          sont mises à jour. Pour corriger un nom, un dossard ou un tour, supprimez d'abord les
+          résultats importés de l'épreuve, sinon l'ancienne ligne resterait affichée.
         </Text>
         {done && (
           <Alert

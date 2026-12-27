@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { type UserEvent } from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
+import * as resultsFile from '../lib/resultsFile';
+import type { Recognition } from '../lib/resultsFile';
 import { MAX_RESULTS_CSV_LENGTH } from '../lib/resultsImport';
 import { createTestQueryClient, fill, renderWithProviders, setupUser } from '../test/render';
 import { CompetitionDetailPage } from './CompetitionDetailPage';
@@ -290,6 +292,52 @@ describe('CompetitionDetailPage', () => {
       ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Enregistrer les résultats' })).toBeNull();
       expect(screen.getByTestId('results-drop')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Vérifier à nouveau' })).toBeNull();
+    });
+
+    it('takes the same file name again once corrected', async () => {
+      renderPage();
+      const send = vi
+        .spyOn(sdk, 'competitionsControllerImportResults')
+        .mockResolvedValue(ok(report()) as never);
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      await user.upload(fileInput(), csvFile(' '));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/vide/);
+      // A browser fires no change event while the input keeps the same name.
+      expect(fileInput().value).toBe('');
+      await user.upload(fileInput(), csvFile());
+      await screen.findByRole('table', { name: 'Aperçu de l’import' });
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('only checks the last file given, however long the first one takes to read', async () => {
+      let first: (value: Recognition) => void = () => undefined;
+      vi.spyOn(resultsFile, 'recogniseDrop').mockReturnValueOnce(
+        new Promise((resolve) => (first = resolve)),
+      );
+      renderPage();
+      const send = vi
+        .spyOn(sdk, 'competitionsControllerImportResults')
+        .mockResolvedValue(ok(report()) as never);
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      await user.upload(fileInput(), csvFile('old', 'ancien.csv'));
+      await user.upload(fileInput(), csvFile());
+      await screen.findByRole('table', { name: 'Aperçu de l’import' });
+      await act(async () => first({ file: { kind: 'csv', name: 'ancien.csv', text: 'old' } }));
+      expect(screen.getByText('resultats.csv')).toBeInTheDocument();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('says so when a dropped file cannot be read', async () => {
+      renderPage();
+      const entry = {
+        isFile: true,
+        file: (_ok: unknown, fail: (e: Error) => void) => fail(new Error('gone')),
+      };
+      fireEvent.drop(await screen.findByTestId('results-drop'), {
+        dataTransfer: { files: [], items: [{ webkitGetAsEntry: () => entry }] },
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent('Lecture du fichier impossible.');
     });
 
     it('refuses a file over 80 000 characters without sending it', async () => {
