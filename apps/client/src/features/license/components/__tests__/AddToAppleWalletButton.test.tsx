@@ -1,7 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 import { ThemeContext } from "../../../../context/ThemeContext";
-import { useAppleWalletPass } from "../../hooks/useAppleWalletPass";
+import { useWalletPass } from "../../hooks/useWalletPass";
 import {
   ADD_TO_APPLE_WALLET_LABEL,
   AddToAppleWalletButton,
@@ -10,14 +10,14 @@ import {
 } from "../AddToAppleWalletButton";
 import type { LicenseUser } from "../LicenseCard";
 
-jest.mock("../../hooks/useAppleWalletPass", () => ({
-  useAppleWalletPass: jest.fn(),
+jest.mock("../../hooks/useWalletPass", () => ({
+  useWalletPass: jest.fn(),
 }));
 jest.mock("react-native-reanimated", () =>
   require("../../../../__tests__/mocks/mockReanimated"),
 );
 
-const mockHook = useAppleWalletPass as jest.Mock;
+const mockHook = useWalletPass as jest.Mock;
 const addToWallet = jest.fn().mockResolvedValue(undefined);
 
 const themeMock = {
@@ -86,7 +86,7 @@ describe("AddToAppleWalletButton", () => {
   it("passes the snapshot flag to the hook", async () => {
     setHook();
     await renderButton(true);
-    expect(mockHook).toHaveBeenCalledWith(license, {
+    expect(mockHook).toHaveBeenCalledWith("apple", license, {
       servedFromSnapshot: true,
     });
   });

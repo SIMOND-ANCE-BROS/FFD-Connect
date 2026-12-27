@@ -379,6 +379,17 @@ class EnvironmentVariables {
   @IsOptional()
   WALLET_APPLE_TEAM_ID?: string;
 
+  // Pass Google Wallet de la licence (#165). Les deux sont requises, avec
+  // QR_SIGNING_SECRET ; une seule absente ou invalide ⇒ fonctionnalité
+  // désactivée (503 + `googleWalletAvailable: false`), le backend démarre.
+  @IsString()
+  @IsOptional()
+  WALLET_GOOGLE_ISSUER_ID?: string;
+
+  @IsString()
+  @IsOptional()
+  WALLET_GOOGLE_SERVICE_ACCOUNT_JSON?: string;
+
   // Reverse-proxy hops trusted to compute the client IP (`trust proxy`, #182).
   // Unset: 1 in production (Container Apps ingress), 0 elsewhere.
   @IsInt()

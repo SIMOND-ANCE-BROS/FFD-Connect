@@ -145,16 +145,20 @@ export const userDisciplineSelect = {
   ...userDisciplineRowsSelect,
 } as const;
 
-/** Licence + profil de discipline de son titulaire (carte de licence, #552). */
+/**
+ * Licence + profil de discipline de son titulaire (carte de licence, #552) et
+ * sa date de naissance (pass Google Wallet réservé aux majeurs, #165).
+ */
 export const licenseWithHolderDisciplineSelect = {
   ...licenseBaseSelect,
-  user: { select: userDisciplineSelect },
+  user: { select: { ...userDisciplineSelect, birthDate: true } },
 } as const;
 
 /**
- * Champs d'une licence nécessaires au pass Apple Wallet (#162) : contenu du
- * pass + nom et discipline(s) pratiquée(s) du titulaire (#552). Rien d'autre
- * (minimisation).
+ * Champs d'une licence nécessaires aux pass Apple et Google Wallet (#162,
+ * #165) : contenu du pass, nom et discipline(s) pratiquée(s) du titulaire
+ * (#552), et sa date de naissance (Google réservé aux majeurs, jamais écrite
+ * sur le pass). Rien d'autre (minimisation).
  */
 export const licenseWalletPassSelect = {
   id: true,
@@ -162,7 +166,12 @@ export const licenseWalletPassSelect = {
   validUntil: true,
   category: true,
   user: {
-    select: { firstName: true, lastName: true, ...userDisciplineSelect },
+    select: {
+      firstName: true,
+      lastName: true,
+      birthDate: true,
+      ...userDisciplineSelect,
+    },
   },
 } as const;
 

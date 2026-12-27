@@ -12,6 +12,7 @@ import { UsersService } from "./../src/users/users.service";
 import { IdentifierThrottlerGuard } from "./../src/common/guards/identifier-throttler.guard";
 import { LicenseRenewalService } from "./../src/licenses/license-renewal.service";
 import { AppleWalletPassService } from "./../src/licenses/wallet/apple-wallet-pass.service";
+import { GoogleWalletPassService } from "./../src/licenses/wallet/google-wallet-pass.service";
 import { NotificationPreferencesService } from "./../src/notifications/notification-preferences.service";
 import { NotificationsService } from "./../src/notifications/notifications.service";
 import { HelloAssoService } from "./../src/payment/hello-asso.service";
@@ -63,6 +64,7 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
     submitRenewalRequest: jest.fn(),
   };
   const walletPass = { issueDownloadToken: jest.fn() };
+  const googleWalletPass = { createSaveUrl: jest.fn() };
   const RENEWAL_ID = "44444444-4444-4444-8444-444444444444";
   // PNG signature + padding: passes the certificate type and size checks.
   const png = Buffer.concat([
@@ -122,6 +124,8 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
         .useValue(renewal)
         .overrideProvider(AppleWalletPassService)
         .useValue(walletPass)
+        .overrideProvider(GoogleWalletPassService)
+        .useValue(googleWalletPass)
         .overrideProvider(CompetitionRegistrationService)
         .useValue(registrations)
         .overrideProvider(PartnershipService)
@@ -254,6 +258,16 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
           .post("/api/v1/licenses/my/wallet/apple")
           .set("Authorization", `Bearer ${token}`),
       service: () => walletPass.issueDownloadToken,
+      ok: 201,
+    },
+    // #165: same QR in the Google pass.
+    {
+      name: "POST /licenses/my/wallet/google",
+      send: (token: string) =>
+        request(app.getHttpServer() as Parameters<typeof request>[0])
+          .post("/api/v1/licenses/my/wallet/google")
+          .set("Authorization", `Bearer ${token}`),
+      service: () => googleWalletPass.createSaveUrl,
       ok: 201,
     },
     // #760: the renewal request can be read, never written, by support.

@@ -13305,6 +13305,10 @@
                           "type": "boolean",
                           "description": "Vrai si le serveur peut produire le pass Apple Wallet : l'app n'affiche le bouton « Ajouter à Apple Wallet » que dans ce cas."
                         },
+                        "googleWalletAvailable": {
+                          "type": "boolean",
+                          "description": "Vrai si le serveur peut produire le pass Google Wallet et si le titulaire est majeur : l'app n'affiche le bouton « Ajouter à Google Wallet » que dans ce cas."
+                        },
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
@@ -14162,6 +14166,50 @@
           }
         },
         "summary": "Télécharge le pass Apple Wallet",
+        "tags": ["licenses"]
+      }
+    },
+    "/licenses/my/wallet/google": {
+      "post": {
+        "description": "Enregistre chez Google le pass de la licence de l'utilisateur connecté (ou le met à jour s'il existe déjà), puis renvoie le lien à ouvrir pour l'ajouter à Google Wallet. Réservé aux licenciés majeurs.",
+        "operationId": "GoogleWalletController_createSaveLink",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Lien émis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleWalletPassLinkDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non authentifié"
+          },
+          "403": {
+            "description": "Titulaire mineur ou date de naissance inconnue, ou accès support (« se connecter en tant que »)"
+          },
+          "404": {
+            "description": "Aucune licence pour ce compte"
+          },
+          "422": {
+            "description": "Licence expirée"
+          },
+          "429": {
+            "description": "Trop de demandes"
+          },
+          "503": {
+            "description": "Fonctionnalité non configurée, signature des QR désactivée, ou Google indisponible"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Lien d'ajout de ma licence à Google Wallet",
         "tags": ["licenses"]
       }
     },
@@ -33613,6 +33661,11 @@
                       "description": "Vrai si le serveur peut produire le pass Apple Wallet (pass configuré et QR signés) : l'app n'affiche le bouton « Ajouter à Apple Wallet » que dans ce cas. Toujours faux pendant un accès support.",
                       "example": true
                     },
+                    "googleWalletAvailable": {
+                      "type": "boolean",
+                      "description": "Vrai si le serveur peut produire le pass Google Wallet (pass configuré et QR signés) et si le titulaire est majeur : l'app n'affiche le bouton « Ajouter à Google Wallet » que dans ce cas. Toujours faux pendant un accès support.",
+                      "example": true
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
@@ -41980,6 +42033,17 @@
           }
         },
         "required": ["url", "path", "expiresAt"]
+      },
+      "GoogleWalletPassLinkDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Lien Google à ouvrir sur le téléphone pour ajouter le pass à Google Wallet.",
+            "example": "https://pay.google.com/gp/v/save/eyJhbGciOiJSUzI1NiJ9…"
+          }
+        },
+        "required": ["url"]
       },
       "WdsfState": {
         "type": "string",

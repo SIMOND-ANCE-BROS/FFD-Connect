@@ -25,6 +25,7 @@ import {
 } from "./account-deletion.service";
 import { LicenseQrService } from "../licenses/qr/license-qr.service";
 import { AppleWalletPassGenerator } from "../licenses/wallet/apple-wallet-pass.generator";
+import { GoogleWalletPassService } from "../licenses/wallet/google-wallet-pass.service";
 import { UsersService } from "./users.service";
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
 
@@ -121,6 +122,10 @@ describe("UsersService", () => {
           useValue: { isAvailable: () => true },
         },
         {
+          provide: GoogleWalletPassService,
+          useValue: { isAvailableFor: () => true },
+        },
+        {
           provide: RenewalDocumentFileCleaner,
           useValue: renewalDocumentFiles,
         },
@@ -214,6 +219,7 @@ describe("UsersService", () => {
         ...license,
         qrCode: "signed:FFD-1",
         appleWalletAvailable: true,
+        googleWalletAvailable: true,
       });
     });
 
@@ -231,6 +237,7 @@ describe("UsersService", () => {
         ...license,
         qrCode: null,
         appleWalletAvailable: false,
+        googleWalletAvailable: false,
       });
     });
 

@@ -33,6 +33,8 @@ export interface LicenseUser {
    * the offline snapshot so the button stays visible (disabled) offline.
    */
   appleWalletAvailable?: boolean;
+  /** Same for Google Wallet, whose pass the server keeps to adults (#166). */
+  googleWalletAvailable?: boolean;
 }
 
 export interface LicenseConfig {

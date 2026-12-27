@@ -971,6 +971,7 @@ describe("useLicenseLogic", () => {
         validUntil: "2030-08-31",
         qrCode: "signed-qr",
         appleWalletAvailable: true,
+        googleWalletAvailable: true,
       },
       wdsf: { min: "10012345", federation: "FFD" },
     });
@@ -1009,6 +1010,7 @@ describe("useLicenseLogic", () => {
           licenseNumber: "FFD-42",
           qrCode: "signed-qr",
           appleWalletAvailable: true,
+          googleWalletAvailable: true,
           lastName: "Curie",
         });
       },

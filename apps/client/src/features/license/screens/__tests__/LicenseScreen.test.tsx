@@ -112,6 +112,10 @@ jest.mock("../../components/AddToAppleWalletButton", () => ({
   },
 }));
 
+jest.mock("../../components/AddToGoogleWalletButton", () => ({
+  AddToGoogleWalletButton: () => null,
+}));
+
 // Mock Reanimated & Gesture Handler
 jest.mock("react-native-reanimated", () =>
   require("../../../../__tests__/mocks/mockReanimated"),
