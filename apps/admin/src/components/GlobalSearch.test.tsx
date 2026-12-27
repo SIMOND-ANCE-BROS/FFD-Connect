@@ -89,7 +89,7 @@ describe('GlobalSearch', () => {
     for (const kind of ['Personnes', 'Clubs', 'Compétitions']) {
       expect(screen.getByText(kind)).toBeInTheDocument();
     }
-    expect(screen.getByRole('status')).toHaveTextContent('4 résultats');
+    expect(screen.getByRole('status')).toHaveTextContent('4 résultats. Entrée ouvre Zoé Martin');
   });
 
   it('opens the first answer with Enter and empties the field', async () => {
@@ -128,8 +128,35 @@ describe('GlobalSearch', () => {
       users: ['1', '2', '3', '4', '5'].map((id) => person(id)),
     });
     await fill(user, field(), 'zoé & co');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('5 résultats'));
     await user.click(await option(/Voir toutes les personnes/));
     expect(where()).toBe(`/users?q=${encodeURIComponent('zoé & co')}`);
+  });
+
+  it('says when older competitions are left out', async () => {
+    searchSpy({
+      ...NOTHING,
+      competitions: ['1', '2', '3', '4', '5'].map((id) => ({ ...FOUND.competitions[0], id })),
+    });
+    await fill(user, field(), 'trophée');
+    expect(await screen.findByText(/Les cinq plus récentes/)).toBeInTheDocument();
+  });
+
+  it('opens the first answer again once reopened', async () => {
+    searchSpy(FOUND);
+    await fill(user, field(), 'zoe');
+    await option(/Zoé Danse/);
+    await user.keyboard('{Escape}');
+    expect(field()).toHaveAttribute('aria-expanded', 'false');
+    await user.click(field());
+    await option(/Zoé Danse/);
+    await user.keyboard('{Enter}');
+    expect(where()).toBe('/users/u1');
+  });
+
+  it('stays closed while nothing is typed', async () => {
+    await user.click(field());
+    expect(field()).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('says when nothing matches', async () => {
@@ -157,5 +184,14 @@ describe('GlobalSearch', () => {
   it('takes the focus with Ctrl K', async () => {
     await user.keyboard('{Control>}k{/Control}');
     await waitFor(() => expect(field()).toHaveFocus());
+  });
+
+  it('leaves Ctrl K alone while a dialog is open', async () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    await user.keyboard('{Control>}k{/Control}');
+    expect(field()).not.toHaveFocus();
+    dialog.remove();
   });
 });

@@ -1,12 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { type UserEvent } from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
 import * as resultsFile from '../lib/resultsFile';
 import type { Recognition } from '../lib/resultsFile';
 import { MAX_RESULTS_CSV_LENGTH } from '../lib/resultsImport';
 import { createTestQueryClient, fill, renderWithProviders, setupUser } from '../test/render';
+import { competitionQuery } from '../api/queries';
 import { CompetitionDetailPage } from './CompetitionDetailPage';
 
 const CSV = 'epreuve;tour;classement;couple\nLatines Adultes Avancé;Finale;1;Martin / Durand';
@@ -84,12 +85,15 @@ function renderPage() {
   const queryClient = createTestQueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   renderWithProviders(
-    <Routes>
-      <Route path="/competitions/:id" element={<CompetitionDetailPage />} />
-    </Routes>,
+    <>
+      <Link to="/competitions/comp-2">another competition</Link>
+      <Routes>
+        <Route path="/competitions/:id" element={<CompetitionDetailPage />} />
+      </Routes>
+    </>,
     { route: '/competitions/comp-1', queryClient },
   );
-  return { program, invalidate };
+  return { program, invalidate, queryClient };
 }
 
 const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -226,6 +230,21 @@ describe('CompetitionDetailPage', () => {
   describe('from one file (#1421)', () => {
     const csvFile = (text = CSV, name = 'resultats.csv') =>
       new File([text], name, { type: 'text/csv' });
+
+    it('forgets a checked file when another competition is opened (#1423)', async () => {
+      const { queryClient } = renderPage();
+      vi.spyOn(sdk, 'competitionsControllerImportResults').mockResolvedValue(ok(report()) as never);
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      // Already read: no skeleton comes between the two pages.
+      const first = queryClient.getQueryData(competitionQuery('comp-1').queryKey);
+      queryClient.setQueryData(competitionQuery('comp-2').queryKey, first);
+      await user.upload(fileInput(), csvFile());
+      await screen.findByRole('button', { name: 'Enregistrer les résultats' });
+
+      await user.click(screen.getByRole('link', { name: 'another competition' }));
+      expect(screen.getByRole('heading', { name: 'Open de Lyon' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Enregistrer les résultats' })).toBeNull();
+    });
 
     it('checks a CSV file at once, and saves it only on « Enregistrer »', async () => {
       const { invalidate } = renderPage();

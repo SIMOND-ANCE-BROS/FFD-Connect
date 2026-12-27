@@ -23,6 +23,8 @@ const MIN_SEARCH = 2;
 /** Rows of each kind returned by the API: that many may hide others. */
 const API_TAKE = 5;
 const RETRY = 'retry';
+/** Tells when a dialog is open over the page. */
+const OPEN_DIALOG = '[aria-modal="true"]';
 
 interface Entry {
   /** Path of the page it opens; also the option value. */
@@ -35,12 +37,19 @@ interface Entry {
 interface EntryGroup {
   label: string;
   entries: Entry[];
+  /** More records may match: link to the list that shows them all, if any. */
+  more?: Entry;
+  /** Said instead when no list can be searched. */
+  hint?: string;
 }
 
 const details = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(', ');
 
 function groupsOf(found: AdminSearchResultDto, search: string): EntryGroup[] {
   const listed = `?q=${encodeURIComponent(search)}`;
+  const manyUsers = found.users.length >= API_TAKE;
+  const manyClubs = found.clubs.length >= API_TAKE;
+  const manyCompetitions = found.competitions.length >= API_TAKE;
   const groups: EntryGroup[] = [
     {
       label: 'Personnes',
@@ -50,6 +59,9 @@ function groupsOf(found: AdminSearchResultDto, search: string): EntryGroup[] {
         detail: details(u.licenseNumber && `licence ${u.licenseNumber}`, u.clubName) || u.email,
         disabled: u.disabled,
       })),
+      more: manyUsers
+        ? { to: `/users${listed}`, label: 'Voir toutes les personnes trouvées' }
+        : undefined,
     },
     {
       label: 'Clubs',
@@ -58,6 +70,7 @@ function groupsOf(found: AdminSearchResultDto, search: string): EntryGroup[] {
         label: c.name,
         disabled: c.disabled,
       })),
+      more: manyClubs ? { to: `/clubs${listed}`, label: 'Voir tous les clubs trouvés' } : undefined,
     },
     {
       label: 'Compétitions',
@@ -66,14 +79,11 @@ function groupsOf(found: AdminSearchResultDto, search: string): EntryGroup[] {
         label: c.title,
         detail: details(competitionDates(c), c.city),
       })),
+      hint: manyCompetitions
+        ? 'Les cinq plus récentes. Précisez le titre ou la ville pour les autres.'
+        : undefined,
     },
   ];
-  if (found.users.length >= API_TAKE) {
-    groups[0].entries.push({ to: `/users${listed}`, label: 'Voir toutes les personnes trouvées' });
-  }
-  if (found.clubs.length >= API_TAKE) {
-    groups[1].entries.push({ to: `/clubs${listed}`, label: 'Voir tous les clubs trouvés' });
-  }
   return groups.filter((g) => g.entries.length > 0);
 }
 
@@ -105,15 +115,36 @@ export function GlobalSearch() {
   const count = groups.reduce((sum, g) => sum + g.entries.length, 0);
 
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
-  const { selectFirstOption, resetSelectedOption } = combobox;
+  const { dropdownOpened, selectFirstOption, resetSelectedOption } = combobox;
   // Enter opens the first answer without reaching for the arrows. The combobox
   // store changes on every render: it stays out of the dependencies.
   useEffect(() => {
-    if (count > 0) selectFirstOption();
-    else resetSelectedOption();
-  }, [count, debounced]);
+    if (!dropdownOpened || count === 0) {
+      resetSelectedOption();
+      return undefined;
+    }
+    // The rows are in the page only once the dropdown has opened.
+    const timer = setTimeout(selectFirstOption, 0);
+    return () => clearTimeout(timer);
+  }, [dropdownOpened, count, debounced]);
 
-  useHotkeys([['mod+K', () => inputRef.current?.focus()]], []);
+  // Not from a dialog: leaving the page would lose what is typed in it.
+  useHotkeys(
+    [
+      [
+        'mod+K',
+        () => {
+          if (!document.querySelector(OPEN_DIALOG)) inputRef.current?.focus();
+        },
+      ],
+    ],
+    [],
+  );
+
+  const openFor = (typed: string) => {
+    if (typed.trim().length >= MIN_SEARCH) combobox.openDropdown();
+    else combobox.closeDropdown();
+  };
 
   const pick = (value: string) => {
     if (value === RETRY) {
@@ -130,7 +161,11 @@ export function GlobalSearch() {
   if (searching) status = 'Recherche en cours';
   else if (failed) status = 'La recherche n’a pas abouti';
   else if (settled && found.data) {
-    status = count === 0 ? 'Aucun résultat' : `${count} résultat${count > 1 ? 's' : ''}`;
+    // The first answer is selected without the arrows: say what Enter opens.
+    status =
+      count === 0
+        ? 'Aucun résultat'
+        : `${count} résultat${count > 1 ? 's' : ''}. Entrée ouvre ${groups[0].entries[0].label}`;
   }
 
   return (
@@ -149,10 +184,10 @@ export function GlobalSearch() {
             value={text}
             onChange={(e) => {
               setText(e.currentTarget.value);
-              combobox.openDropdown();
+              openFor(e.currentTarget.value);
             }}
-            onFocus={() => combobox.openDropdown()}
-            onClick={() => combobox.openDropdown()}
+            onFocus={() => openFor(text)}
+            onClick={() => openFor(text)}
             onBlur={() => combobox.closeDropdown()}
             rightSectionWidth={72}
             rightSectionPointerEvents="none"
@@ -182,7 +217,7 @@ export function GlobalSearch() {
             )}
             {groups.map((group) => (
               <Combobox.Group key={group.label} label={group.label}>
-                {group.entries.map((entry) => (
+                {[...group.entries, ...(group.more ? [group.more] : [])].map((entry) => (
                   <Combobox.Option key={entry.to} value={entry.to}>
                     <Group justify="space-between" wrap="nowrap" gap="xs">
                       <Box miw={0}>
@@ -203,6 +238,7 @@ export function GlobalSearch() {
                     </Group>
                   </Combobox.Option>
                 ))}
+                {group.hint && <Combobox.Empty>{group.hint}</Combobox.Empty>}
               </Combobox.Group>
             ))}
           </Combobox.Options>

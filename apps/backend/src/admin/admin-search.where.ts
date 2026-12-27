@@ -38,6 +38,28 @@ export const clubSearchWhere = (words: string[]): Prisma.ClubWhereInput => ({
   AND: words.map((word) => ({ nameSearch: contains(foldSearchText(word)) })),
 });
 
+/**
+ * Puts first the labels that start with the search, then those that contain it
+ * whole, then the other matches; the given order is kept within each. Matching
+ * word by word is loose: « Club A » is in every « Club … a… ».
+ */
+export function byRelevance<T>(
+  rows: T[],
+  search: string,
+  labelsOf: (row: T) => string[],
+): T[] {
+  const wanted = foldSearchText(search.trim().replace(/\s+/g, " "));
+  const rank = (row: T): number => {
+    const labels = labelsOf(row).map(foldSearchText);
+    if (labels.some((label) => label.startsWith(wanted))) return 0;
+    return labels.some((label) => label.includes(wanted)) ? 1 : 2;
+  };
+  return rows
+    .map((row) => ({ row, rank: rank(row) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ row }) => row);
+}
+
 /** Title or city. The city has no folded copy: its accents count. */
 export const competitionSearchWhere = (
   words: string[],

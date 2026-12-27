@@ -6,6 +6,7 @@ import {
   adminSearchUserSelect,
 } from "../utils/prisma-selects";
 import {
+  byRelevance,
   clubSearchWhere,
   competitionSearchWhere,
   searchWords,
@@ -15,6 +16,8 @@ import type { AdminSearchResultDto } from "./dto/admin-search.dto";
 
 /** Rows returned for each kind of record. */
 export const ADMIN_SEARCH_TAKE = 5;
+/** People and clubs read to pick the closest ones from. */
+export const ADMIN_SEARCH_CANDIDATES = 100;
 
 /**
  * Search field of every back-office page (#1423): people, clubs and
@@ -31,13 +34,13 @@ export class AdminSearchQueryService {
       this.prisma.user.findMany({
         where: userSearchWhere(words),
         orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
-        take: ADMIN_SEARCH_TAKE,
+        take: ADMIN_SEARCH_CANDIDATES,
         select: adminSearchUserSelect,
       }),
       this.prisma.club.findMany({
         where: clubSearchWhere(words),
         orderBy: [{ name: "asc" }, { id: "asc" }],
-        take: ADMIN_SEARCH_TAKE,
+        take: ADMIN_SEARCH_CANDIDATES,
         select: adminSearchClubSelect,
       }),
       this.prisma.competition.findMany({
@@ -48,13 +51,23 @@ export class AdminSearchQueryService {
         select: adminSearchCompetitionSelect,
       }),
     ]);
+    const closestUsers = byRelevance(users, q, (u) => [
+      `${u.firstName} ${u.lastName}`,
+      `${u.lastName} ${u.firstName}`,
+      u.email,
+      ...(u.license ? [u.license.number] : []),
+    ]).slice(0, ADMIN_SEARCH_TAKE);
+    const closestClubs = byRelevance(clubs, q, (c) => [c.name]).slice(
+      0,
+      ADMIN_SEARCH_TAKE,
+    );
     return {
-      users: users.map(({ license, disabledAt, ...user }) => ({
+      users: closestUsers.map(({ license, disabledAt, ...user }) => ({
         ...user,
         licenseNumber: license?.number ?? null,
         disabled: disabledAt !== null,
       })),
-      clubs: clubs.map(({ disabledAt, ...club }) => ({
+      clubs: closestClubs.map(({ disabledAt, ...club }) => ({
         ...club,
         disabled: disabledAt !== null,
       })),

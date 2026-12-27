@@ -10,10 +10,11 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { PrismaService } from "../prisma/prisma.service";
 import { AdminSearchController } from "./admin-search.controller";
 import {
+  ADMIN_SEARCH_CANDIDATES,
   ADMIN_SEARCH_TAKE,
   AdminSearchQueryService,
 } from "./admin-search.query-service";
-import { searchWords } from "./admin-search.where";
+import { byRelevance, searchWords } from "./admin-search.where";
 
 describe("Back-office search (#1423)", () => {
   let prisma: MockPrismaService;
@@ -44,12 +45,33 @@ describe("Back-office search (#1423)", () => {
   });
 
   it("bounds each kind of record", async () => {
-    await service.search("martin");
-    for (const model of [prisma.user, prisma.club, prisma.competition]) {
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      id: `c${i}`,
+      name: `Club ${i} a`,
+      disabledAt: null,
+    }));
+    prisma.club.findMany.mockResolvedValue(many as never);
+    expect((await service.search("club a")).clubs).toHaveLength(
+      ADMIN_SEARCH_TAKE,
+    );
+    for (const model of [prisma.user, prisma.club]) {
       expect(model.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ take: ADMIN_SEARCH_TAKE }),
+        expect.objectContaining({ take: ADMIN_SEARCH_CANDIDATES }),
       );
     }
+    expect(prisma.competition.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: ADMIN_SEARCH_TAKE }),
+    );
+  });
+
+  it("puts the closest names first, whatever the accents", () => {
+    const names = ["Alpha Club Danse", "Danse à Club", "Clûb D", "Mon club d"];
+    expect(byRelevance(names, " club  d", (n) => [n])).toEqual([
+      "Clûb D",
+      "Alpha Club Danse",
+      "Mon club d",
+      "Danse à Club",
+    ]);
   });
 
   it("queries nothing when no word is left", async () => {
