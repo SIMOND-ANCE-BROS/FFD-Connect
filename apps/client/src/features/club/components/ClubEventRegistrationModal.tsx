@@ -11,8 +11,8 @@ import {
 } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { SheetView } from "../../../components/SheetView";
 import { useTheme } from "../../../context/ThemeContext";
-import { useSheetInsets } from "../../../hooks/useSheetInsets";
 import { Event } from "../../competitions/context/CompetitionContext";
 import { ClubMember } from "../services/ClubService";
 import { formatDiscipline } from "@ffd-connect/shared";
@@ -40,7 +40,6 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
   isSaving = false,
 }) => {
   const { theme } = useTheme();
-  const sheetInsets = useSheetInsets();
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [partnerName, setPartnerName] = useState("");
 
@@ -84,12 +83,8 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <View
-        style={[
-          styles.container,
-          sheetInsets,
-          { backgroundColor: theme.background },
-        ]}
+      <SheetView
+        style={{ backgroundColor: theme.background }}
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
       >
@@ -237,15 +232,12 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
             style={styles.fullWidth}
           />
         </View>
-      </View>
+      </SheetView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",

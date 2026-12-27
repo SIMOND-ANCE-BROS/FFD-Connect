@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Modal, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { AppModal } from "../../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton } from "../../components/AppButton";
 import { AppText } from "../../components/AppText";
@@ -80,7 +81,7 @@ export const CguAcceptanceModal = ({
   };
 
   return (
-    <Modal
+    <AppModal
       visible
       transparent
       animationType="slide"
@@ -158,7 +159,7 @@ export const CguAcceptanceModal = ({
           />
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 

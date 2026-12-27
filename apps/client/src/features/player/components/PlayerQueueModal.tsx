@@ -3,12 +3,12 @@ import { GripVertical, Trash2, X } from "lucide-react-native";
 import React from "react";
 import {
   AccessibilityActionEvent,
-  Modal,
   Pressable,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import DraggableFlatList, {
   RenderItemParams,
   ScaleDecorator as ScaleDecoratorBase,
@@ -177,7 +177,7 @@ export const PlayerQueueModal = ({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={isQueueVisible}
       transparent
       animationType="slide"
@@ -252,6 +252,6 @@ export const PlayerQueueModal = ({
           )}
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </AppModal>
   );
 };

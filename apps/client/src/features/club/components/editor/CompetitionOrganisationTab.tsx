@@ -3,7 +3,6 @@ import { Copy, QrCode, Trophy, Users, X } from "lucide-react-native";
 import React, { useRef } from "react";
 import {
   Alert,
-  Modal,
   ScrollView,
   Switch,
   TextInput,
@@ -11,6 +10,7 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
+import { AppModal } from "../../../../components/AppModal";
 import QRCode from "react-native-qrcode-svg";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
@@ -350,7 +350,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
       </ScrollView>
 
       {/* Layout Item Modal */}
-      <Modal
+      <AppModal
         visible={showLayoutModal}
         transparent
         animationType="slide"
@@ -720,10 +720,10 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
             </View>
           </DialogKeyboardView>
         </View>
-      </Modal>
+      </AppModal>
 
       {/* Volunteer Access Modal */}
-      <Modal
+      <AppModal
         visible={!!volunteerToken}
         transparent
         animationType="fade"
@@ -812,7 +812,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
             </View>
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </>
   );
 };

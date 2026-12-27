@@ -1,12 +1,7 @@
 import { Check } from "lucide-react-native";
 import React from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
@@ -33,7 +28,7 @@ export const SpaceSheet = ({
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="slide"
@@ -115,7 +110,7 @@ export const SpaceSheet = ({
           })}
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 
