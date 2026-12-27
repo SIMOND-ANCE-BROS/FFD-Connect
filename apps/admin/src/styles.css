@@ -361,3 +361,30 @@ li + li > .app-request {
     opacity: 1;
   }
 }
+
+/* Records (#1420): label and value pairs, in as many columns as fit. */
+.app-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+/* Two short columns on a phone rather than one long one. */
+@media (max-width: 47.99em) {
+  .app-facts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 16px;
+  }
+}
+
+.app-facts dt {
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.app-facts dd {
+  margin: 4px 0 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
