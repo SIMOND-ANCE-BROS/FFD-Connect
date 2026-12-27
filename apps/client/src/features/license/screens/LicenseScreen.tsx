@@ -4,7 +4,6 @@ import { AlertCircle, Share, User, WifiOff } from "lucide-react-native";
 import React, { useCallback, useRef, useState } from "react";
 import {
   Animated,
-  Modal,
   Platform,
   Pressable,
   StatusBar,
@@ -14,6 +13,7 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -514,7 +514,7 @@ export const LicenseScreen: React.FC = () => {
         origin={addWdsfOrigin}
       />
 
-      <Modal
+      <AppModal
         visible={state.showQr}
         transparent={true}
         animationType="fade"
@@ -565,7 +565,7 @@ export const LicenseScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </SafeAreaView>
   );
 };

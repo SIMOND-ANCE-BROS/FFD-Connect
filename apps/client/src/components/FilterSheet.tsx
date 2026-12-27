@@ -2,17 +2,14 @@ import { RotateCcw, X } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
   Keyboard,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { AppModal } from "./AppModal";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "./AppText";
 import { radii } from "../constants/radii";
 import { useTheme } from "../context/ThemeContext";
@@ -38,37 +35,7 @@ export const FilterSheet = ({
   title = "Filtres",
   activeCount = 0,
   children,
-}: FilterSheetProps) => (
-  <Modal
-    visible={visible}
-    transparent
-    animationType="slide"
-    onRequestClose={onClose}
-  >
-    {/* Insets of the modal's own window: on Android they can differ from those
-        of the app behind it (navigation bar on the side in landscape). */}
-    <SafeAreaProvider>
-      <FilterSheetContent
-        visible={visible}
-        onClose={onClose}
-        onReset={onReset}
-        title={title}
-        activeCount={activeCount}
-      >
-        {children}
-      </FilterSheetContent>
-    </SafeAreaProvider>
-  </Modal>
-);
-
-const FilterSheetContent = ({
-  visible,
-  onClose,
-  onReset,
-  title,
-  activeCount,
-  children,
-}: Required<FilterSheetProps>) => {
+}: FilterSheetProps) => {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   // Hauteur du clavier : la carte reste ancrée en bas (son fond court derrière
@@ -90,7 +57,12 @@ const FilterSheetContent = ({
   }, [visible]);
 
   return (
-    <>
+    <AppModal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
       {/* Fond et carte sont frères : un Pressable englobant la carte serait
           lu par VoiceOver comme un seul élément et masquerait les filtres. */}
       <View style={styles.root}>
@@ -109,8 +81,6 @@ const FilterSheetContent = ({
             styles.card,
             {
               backgroundColor: theme.surface,
-              paddingLeft: 20 + insets.left,
-              paddingRight: 20 + insets.right,
               // Above the home indicator (never a hardcoded inset).
               paddingBottom:
                 keyboardHeight > 0
@@ -174,7 +144,7 @@ const FilterSheetContent = ({
           </TouchableOpacity>
         </View>
       </View>
-    </>
+    </AppModal>
   );
 };
 
@@ -189,8 +159,8 @@ const styles = StyleSheet.create({
   card: {
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
+    paddingHorizontal: 20,
     paddingTop: 16,
-    // Marges latérales : dynamiques (barre de navigation), voir le JSX.
     // paddingBottom est dynamique (= hauteur du clavier) — voir le JSX.
     maxHeight: "92%",
   },

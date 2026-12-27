@@ -107,7 +107,6 @@ jest.mock("lucide-react-native", () => {
 jest.mock("react-native-safe-area-context", () => {
   const MockReact = require("react");
   return {
-    SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
     SafeAreaView: ({ children }: { children: React.ReactNode }) =>
       MockReact.createElement("SafeAreaView", {}, children),
     useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
