@@ -103,9 +103,10 @@ export async function saveMyDataOnPhone(): Promise<boolean> {
   try {
     folder = await Directory.pickDirectoryAsync(DOCUMENTS_FOLDER_URI);
   } catch (error) {
-    if ((error as { code?: string }).code === "ERR_PICKER_CANCELLED") {
+    // By message: the code comes from a Kotlin class name, which R8 renames in
+    // the store builds.
+    if (error instanceof Error && /cancell?ed by the user/i.test(error.message))
       return false;
-    }
     throw error;
   }
 
