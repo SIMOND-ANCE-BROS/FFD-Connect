@@ -55,4 +55,4 @@ La décision tient : une table à part, sans relation avec `Competition`. Son co
 - `WorkshopSyncService` lit tout le calendrier (danses latines et standards), puis en retire ce que la catégorie des compétitions liste. La table garde son nom, `Workshop`, pour rester sur une migration additive ; une colonne `type` porte le type donné par le calendrier.
 - `GET /federal-events` renvoie tous ces événements avec leur type. `GET /workshops` ne renvoie que les stages, pour l'onglet « Stages » des applications déjà installées.
 - L'onglet s'appelle « Événements » et propose une puce par type présent. Aucun type n'est écrit dans le code.
-- Si la catégorie des compétitions ne liste rien, la copie s'arrête : sans elle, les compétitions passeraient pour d'autres événements.
+- Si la liste des compétitions à venir est vide ou incomplète, la copie s'arrête : sans elle, les compétitions passeraient pour d'autres événements.

@@ -58,8 +58,10 @@ export class WorkshopSyncService {
     );
     // An unknown category lists nothing, without an error: every competition
     // would then pass for another event.
-    if (competitions.items.length === 0) {
-      throw new Error("no competition listed, cannot tell the other events");
+    // So would the nearest ones if a page failed before the list reached today.
+    const last = competitions.items.at(-1);
+    if (!last || !(competitions.complete || isOver(last.startAt))) {
+      throw new Error("competitions not all listed, cannot tell other events");
     }
     const competitionIds = new Set(competitions.items.map((i) => i["@id"]));
     const calendar = await this.ffdApi.list(null, MAX_PAGES);

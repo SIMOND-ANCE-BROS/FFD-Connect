@@ -124,6 +124,26 @@ describe("WorkshopSyncService (#1344)", () => {
     expect(prisma.workshop.deleteMany).not.toHaveBeenCalled();
   });
 
+  it("copies nothing when the competitions to come are cut short", async () => {
+    const answer = (startAt: string) =>
+      api.list.mockImplementation((category: string | null) =>
+        Promise.resolve(
+          category === null
+            ? { items: [item("1")], complete: true }
+            : { items: [item("competition", { startAt })], complete: false },
+        ),
+      );
+    api.details.mockResolvedValue(item("1"));
+    answer(inDays(30));
+    await expect(service.sync()).resolves.toBeNull();
+    expect(prisma.workshop.upsert).not.toHaveBeenCalled();
+
+    // Cut in the past: every competition to come was read.
+    answer(inDays(-30));
+    await service.sync();
+    expect(savedIds()).toEqual(["/federal_actions/1"]);
+  });
+
   it("removes an event withdrawn from the part of the calendar it read", async () => {
     const removedWhere = () =>
       prisma.workshop.deleteMany.mock.calls.map(([args]) => args?.where);

@@ -27,8 +27,15 @@ describe("Events of the federal calendar (#1344, #1443, integration, real DB)", 
     const at = (days: number) => new Date(Date.now() + days * DAY_MS);
     await prisma.workshop.createMany({
       data: [
-        { title: "Loin", startsAt: at(20), endsAt: at(21) },
-        { title: "Proche", startsAt: at(2), endsAt: null, city: "Lyon" },
+        { title: "Loin", type: "Stage", startsAt: at(20), endsAt: at(21) },
+        {
+          title: "Proche",
+          type: "Stage",
+          startsAt: at(2),
+          endsAt: null,
+          city: "Lyon",
+        },
+        { title: "Sans type", startsAt: at(6), endsAt: null },
         { title: "Commencé", type: "Stage", startsAt: at(-3), endsAt: at(1) },
         { title: "Juges", type: "Formation", startsAt: at(5), endsAt: null },
         { title: "Fini", startsAt: at(-9), endsAt: at(-8) },
@@ -69,9 +76,10 @@ describe("Events of the federal calendar (#1344, #1443, integration, real DB)", 
       ]),
     ).toEqual([
       ["Commencé", "Stage"],
-      ["Proche", null],
+      ["Proche", "Stage"],
       ["Juges", "Formation"],
-      ["Loin", null],
+      ["Sans type", null],
+      ["Loin", "Stage"],
     ]);
   });
 });

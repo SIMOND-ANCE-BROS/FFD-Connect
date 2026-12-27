@@ -28,15 +28,7 @@ export class WorkshopQueryService {
   findUpcoming(): Promise<WorkshopDto[]> {
     return this.prisma.workshop.findMany({
       where: {
-        AND: [
-          notOver(),
-          {
-            OR: [
-              { type: null },
-              { type: { contains: "stage", mode: "insensitive" } },
-            ],
-          },
-        ],
+        AND: [notOver(), { type: { contains: "stage", mode: "insensitive" } }],
       },
       select: workshopSelect,
       orderBy: [{ startsAt: "asc" }, { id: "asc" }],
