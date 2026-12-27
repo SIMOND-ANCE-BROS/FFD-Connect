@@ -8,6 +8,7 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  ScrollView,
   StatusBar,
   TouchableOpacity,
   View,
@@ -17,6 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
+import { useShortLandscape } from "../../../hooks/useShortLandscape";
 import { announce } from "../../../utils/announce";
 import { RootStackParamList } from "../../../navigation/types";
 import { audioPlayerStyles as styles } from "../components/audio-player.styles";
@@ -49,6 +51,7 @@ type AudioPlayerScreenProps = NativeStackScreenProps<
 export const AudioPlayerScreen = ({ navigation }: AudioPlayerScreenProps) => {
   const { theme: currentTheme, isDark } = useTheme();
   const { state, actions } = useAudioPlayerLogic();
+  const isLandscape = useShortLandscape();
   const { role, isGuest } = useAuthStore();
   const setCurrentTrack = usePlayerStore((s) => s.setCurrentTrack);
   // Éditeur de clashs : `null` = fermé, sinon le mode dans lequel il s'ouvre.
@@ -152,6 +155,116 @@ export const AudioPlayerScreen = ({ navigation }: AudioPlayerScreenProps) => {
     );
   }
 
+  const artwork = (
+    <PlayerArtwork
+      currentTheme={currentTheme}
+      isDark={isDark}
+      artwork={state.currentTrack.artwork}
+      isBpmVisible={state.isBpmVisible && !isLandscape}
+    />
+  );
+
+  const controls = (
+    <>
+      <PlayerTrackInfo
+        currentTheme={currentTheme}
+        isDark={isDark}
+        currentTrack={state.currentTrack}
+        isLiked={state.isLiked}
+        isBpmVisible={state.isBpmVisible}
+        toggleLike={actions.toggleLike}
+        setIsBpmVisible={actions.setIsBpmVisible}
+      />
+
+      {state.isBpmVisible && (
+        <PlayerBpmControls
+          currentTheme={currentTheme}
+          isDark={isDark}
+          bpm={state.bpm}
+          bpmDiff={state.bpmDiff}
+          minMpm={state.minMpm}
+          maxMpm={state.maxMpm}
+          changeBpm={actions.changeBpm}
+          resetBpm={actions.resetBpm}
+          locked={state.isTempoLocked}
+          onToggleLock={actions.toggleTempoLock}
+          unit={tempoUnit}
+        />
+      )}
+
+      <PlayerProgress
+        currentTheme={currentTheme}
+        isDark={isDark}
+        progress={state.progress}
+        seekTo={actions.seekTo}
+        style={state.currentTrack.style}
+        clashTimecodes={state.currentTrack.clashTimecodes}
+        mpm={state.currentTrack.baseBpm}
+      />
+
+      <View style={styles.playerActionsRow}>
+        {canEditClashes && (
+          <TouchableOpacity
+            onPress={() => setClashEditorMode("edit")}
+            accessibilityRole="button"
+            accessibilityLabel="Éditer les appels du paso doble"
+            accessibilityHint="Ouvre l'éditeur des timecodes des appels (admin)"
+            testID="paso-edit-clashes-button"
+            style={styles.clashEditButton}
+          >
+            <SlidersHorizontal size={16} color={currentTheme.textSecondary} />
+            <AppText variant="caption" color={currentTheme.textSecondary}>
+              Éditer les appels
+            </AppText>
+          </TouchableOpacity>
+        )}
+        {canProposeClashes && (
+          <TouchableOpacity
+            onPress={() => setClashEditorMode("propose")}
+            accessibilityRole="button"
+            accessibilityLabel="Proposer les clashs du paso doble"
+            accessibilityHint="Ouvre l'éditeur pour placer les clashs et les proposer aux administrateurs"
+            testID="paso-propose-clashes-button"
+            style={styles.clashEditButton}
+          >
+            <SlidersHorizontal size={16} color={currentTheme.textSecondary} />
+            <AppText variant="caption" color={currentTheme.textSecondary}>
+              Proposer les clashs
+            </AppText>
+          </TouchableOpacity>
+        )}
+        {canPropose && (
+          <TouchableOpacity
+            onPress={() => setCorrectionVisible(true)}
+            ref={correctionButtonRef}
+            accessibilityRole="button"
+            accessibilityLabel="Signaler ou proposer une correction"
+            accessibilityHint="Propose aux administrateurs une correction du titre, de l'artiste, de la danse ou du MPM"
+            testID="player-propose-correction-button"
+            style={styles.clashEditButton}
+          >
+            <Flag size={16} color={currentTheme.textSecondary} />
+            <AppText variant="caption" color={currentTheme.textSecondary}>
+              Signaler / proposer une correction
+            </AppText>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <PlayerControls
+        currentTheme={currentTheme}
+        isShuffle={state.isShuffle}
+        isPlaying={state.isPlaying}
+        repeatMode={state.repeatMode}
+        toggleShuffle={actions.toggleShuffle}
+        handlePrev={actions.handlePrev}
+        handleNext={actions.handleNext}
+        togglePlayback={actions.togglePlayback}
+        toggleRepeat={actions.toggleRepeat}
+      />
+    </>
+  );
+
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: currentTheme.background }]}
@@ -195,111 +308,25 @@ export const AudioPlayerScreen = ({ navigation }: AudioPlayerScreenProps) => {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.content}>
-        <PlayerArtwork
-          currentTheme={currentTheme}
-          isDark={isDark}
-          artwork={state.currentTrack.artwork}
-          isBpmVisible={state.isBpmVisible}
-        />
-
-        <PlayerTrackInfo
-          currentTheme={currentTheme}
-          isDark={isDark}
-          currentTrack={state.currentTrack}
-          isLiked={state.isLiked}
-          isBpmVisible={state.isBpmVisible}
-          toggleLike={actions.toggleLike}
-          setIsBpmVisible={actions.setIsBpmVisible}
-        />
-
-        {state.isBpmVisible && (
-          <PlayerBpmControls
-            currentTheme={currentTheme}
-            isDark={isDark}
-            bpm={state.bpm}
-            bpmDiff={state.bpmDiff}
-            minMpm={state.minMpm}
-            maxMpm={state.maxMpm}
-            changeBpm={actions.changeBpm}
-            resetBpm={actions.resetBpm}
-            locked={state.isTempoLocked}
-            onToggleLock={actions.toggleTempoLock}
-            unit={tempoUnit}
-          />
-        )}
-
-        <PlayerProgress
-          currentTheme={currentTheme}
-          isDark={isDark}
-          progress={state.progress}
-          seekTo={actions.seekTo}
-          style={state.currentTrack.style}
-          clashTimecodes={state.currentTrack.clashTimecodes}
-          mpm={state.currentTrack.baseBpm}
-        />
-
-        <View style={styles.playerActionsRow}>
-          {canEditClashes && (
-            <TouchableOpacity
-              onPress={() => setClashEditorMode("edit")}
-              accessibilityRole="button"
-              accessibilityLabel="Éditer les appels du paso doble"
-              accessibilityHint="Ouvre l'éditeur des timecodes des appels (admin)"
-              testID="paso-edit-clashes-button"
-              style={styles.clashEditButton}
-            >
-              <SlidersHorizontal size={16} color={currentTheme.textSecondary} />
-              <AppText variant="caption" color={currentTheme.textSecondary}>
-                Éditer les appels
-              </AppText>
-            </TouchableOpacity>
-          )}
-          {canProposeClashes && (
-            <TouchableOpacity
-              onPress={() => setClashEditorMode("propose")}
-              accessibilityRole="button"
-              accessibilityLabel="Proposer les clashs du paso doble"
-              accessibilityHint="Ouvre l'éditeur pour placer les clashs et les proposer aux administrateurs"
-              testID="paso-propose-clashes-button"
-              style={styles.clashEditButton}
-            >
-              <SlidersHorizontal size={16} color={currentTheme.textSecondary} />
-              <AppText variant="caption" color={currentTheme.textSecondary}>
-                Proposer les clashs
-              </AppText>
-            </TouchableOpacity>
-          )}
-          {canPropose && (
-            <TouchableOpacity
-              onPress={() => setCorrectionVisible(true)}
-              ref={correctionButtonRef}
-              accessibilityRole="button"
-              accessibilityLabel="Signaler ou proposer une correction"
-              accessibilityHint="Propose aux administrateurs une correction du titre, de l'artiste, de la danse ou du MPM"
-              testID="player-propose-correction-button"
-              style={styles.clashEditButton}
-            >
-              <Flag size={16} color={currentTheme.textSecondary} />
-              <AppText variant="caption" color={currentTheme.textSecondary}>
-                Signaler / proposer une correction
-              </AppText>
-            </TouchableOpacity>
-          )}
+      {/* On its side, a phone has no height for the artwork above the
+          controls: they sit side by side, and the controls scroll. */}
+      {isLandscape ? (
+        <View style={styles.contentLandscape}>
+          <View style={styles.artworkLandscape}>{artwork}</View>
+          <ScrollView
+            style={styles.backgroundFill}
+            contentContainerStyle={styles.controlsLandscape}
+            testID="audio-player-landscape-controls"
+          >
+            {controls}
+          </ScrollView>
         </View>
-
-        <PlayerControls
-          currentTheme={currentTheme}
-          isShuffle={state.isShuffle}
-          isPlaying={state.isPlaying}
-          repeatMode={state.repeatMode}
-          toggleShuffle={actions.toggleShuffle}
-          handlePrev={actions.handlePrev}
-          handleNext={actions.handleNext}
-          togglePlayback={actions.togglePlayback}
-          toggleRepeat={actions.toggleRepeat}
-        />
-      </View>
+      ) : (
+        <View style={styles.content}>
+          {artwork}
+          {controls}
+        </View>
+      )}
 
       <PlayerQueueModal
         currentTheme={currentTheme}

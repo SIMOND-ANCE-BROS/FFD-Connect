@@ -50,7 +50,7 @@ export const SettingsSecuritySection: React.FC<
             { borderTopColor: theme.border },
           ]}
         >
-          <View style={styles.rowLeft}>
+          <View style={[styles.rowLeft, styles.rowLeftFlexible]}>
             <View
               style={[
                 styles.iconBox,
@@ -61,7 +61,11 @@ export const SettingsSecuritySection: React.FC<
             </View>
             <AppText
               variant="body"
-              style={[styles.rowLabel, { color: theme.text }]}
+              style={[
+                styles.rowLabel,
+                styles.rowTextContent,
+                { color: theme.text },
+              ]}
             >
               {isFaceId ? "Connexion avec Face ID" : "Connexion biométrique"}
             </AppText>

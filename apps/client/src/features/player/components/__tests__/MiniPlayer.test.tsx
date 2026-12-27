@@ -7,6 +7,11 @@ const mockTogglePlayback = jest.fn().mockResolvedValue(undefined);
 const mockResetPlayer = jest.fn().mockResolvedValue(undefined);
 const mockNavigate = jest.fn();
 
+let mockShortLandscape = false;
+jest.mock("../../../../hooks/useShortLandscape", () => ({
+  useShortLandscape: () => mockShortLandscape,
+}));
+
 jest.mock("../../../../context/ThemeContext", () => ({
   useTheme: () => ({
     theme: {
@@ -53,6 +58,20 @@ describe("MiniPlayer", () => {
 
     expect(getByText("Track Title")).toBeTruthy();
     expect(getByText("Samba • Artist")).toBeTruthy();
+  });
+
+  it("shrinks beside the tab bar on a phone held sideways (#1427)", async () => {
+    mockShortLandscape = true;
+    const { getByLabelText, queryByText } = await render(
+      <MiniPlayer currentRouteName="Home" />,
+    );
+    expect(queryByText("Track Title")).toBeNull();
+    // Still opens the player and still pauses.
+    await fireEvent.press(getByLabelText(/^Lecteur, Track Title/));
+    expect(mockNavigate).toHaveBeenCalledWith("AudioPlayer");
+    await fireEvent.press(getByLabelText("Lecture"));
+    expect(mockTogglePlayback).toHaveBeenCalled();
+    mockShortLandscape = false;
   });
 
   it("renders artwork when available", async () => {

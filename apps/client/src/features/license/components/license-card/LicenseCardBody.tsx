@@ -128,6 +128,8 @@ const PhotoPlaceholder: React.FC<{
         <AppText
           variant="h2"
           weight="bold"
+          numberOfLines={1}
+          maxFontSizeMultiplier={LICENSE_CARD_TEXT_MAX_SCALE}
           style={[styles.photoInitials, { color: config.headerTextColor }]}
         >
           {initials}

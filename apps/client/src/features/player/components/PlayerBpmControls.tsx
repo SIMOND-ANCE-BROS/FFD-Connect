@@ -242,7 +242,7 @@ export const PlayerBpmControls = ({
               { color: currentTheme.primary },
             ]}
           >
-            RESET
+            Rétablir
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
