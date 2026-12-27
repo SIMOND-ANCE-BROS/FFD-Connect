@@ -20,7 +20,7 @@ import {
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ListSkeleton } from '../components/ListStates';
 import {
@@ -33,13 +33,14 @@ import type {
   ClubRegistrationMode,
   PaymentProvider,
 } from '../api/generated/types.gen';
-import { auditQuery, clubQuery, ensureOk, unwrap } from '../api/queries';
-import { ChangeSummary } from '../components/ChangeSummary';
+import { clubQuery, ensureOk, unwrap } from '../api/queries';
+import { AdminHistory } from '../components/AdminHistory';
 import { ClubDisciplinesCard } from '../components/ClubDisciplinesCard';
+import { ConfirmChangesModal } from '../components/ConfirmChangesModal';
 import { LinkMemberModal } from '../components/LinkMemberModal';
+import { BlockFormActions, FactList, RecordBlock } from '../components/RecordBlock';
+import { RecordTabs } from '../components/RecordTabs';
 import { StoreReviewBlockedModal, StoreReviewNotice } from '../components/StoreReview';
-import { apiErrorMessage } from '../lib/apiError';
-import { ACTION_LABELS } from '../lib/auditLabels';
 import {
   extraRoleLabels,
   PAYMENT_PROVIDER_LABELS,
@@ -51,7 +52,7 @@ import {
 import { protectedActionError, type ProtectedAction } from '../lib/storeReview';
 import { formatParisDateTime, formatParisDay } from '../lib/parisDate';
 
-interface ClubForm {
+interface ClubFields {
   name: string;
   registrationMode: ClubRegistrationMode;
   paymentProvider: PaymentProvider;
@@ -94,36 +95,80 @@ const PAYMENT_PROVIDER_OPTIONS = (Object.keys(PAYMENT_PROVIDER_LABELS) as Paymen
   (value) => ({ value, label: PAYMENT_PROVIDER_LABELS[value] }),
 );
 
+/** Name, registrations and payment; starts from the values shown when it opens. */
+function ClubForm({
+  club,
+  onReview,
+  onCancel,
+}: {
+  club: AdminClubDetailDto;
+  onReview: (changes: Partial<ClubFields>) => void;
+  onCancel: () => void;
+}) {
+  const [initial] = useState<ClubFields>(() => ({
+    name: club.name,
+    registrationMode: club.registrationMode,
+    paymentProvider: club.paymentProvider,
+  }));
+  const form = useForm<ClubFields>({
+    initialValues: initial,
+    validate: { name: (v) => (v.trim().length >= 2 ? null : 'Nom trop court') },
+  });
+  const submit = form.onSubmit((v) => {
+    const changes: Partial<ClubFields> = {};
+    if (v.name.trim() !== initial.name) changes.name = v.name.trim();
+    if (v.registrationMode !== initial.registrationMode)
+      changes.registrationMode = v.registrationMode;
+    if (v.paymentProvider !== initial.paymentProvider) changes.paymentProvider = v.paymentProvider;
+    if (Object.keys(changes).length) onReview(changes);
+    else onCancel();
+  });
+  return (
+    <form onSubmit={submit}>
+      <Stack gap="md">
+        <SimpleGrid cols={{ base: 1, sm: 3 }}>
+          <TextInput label="Nom du club" withAsterisk {...form.getInputProps('name')} />
+          <Select
+            label="Mode d'inscription"
+            allowDeselect={false}
+            data={MODE_OPTIONS}
+            {...form.getInputProps('registrationMode')}
+          />
+          <Select
+            label="Paiement en ligne"
+            description="Connecteur utilisé pour encaisser les places"
+            allowDeselect={false}
+            data={PAYMENT_PROVIDER_OPTIONS}
+            {...form.getInputProps('paymentProvider')}
+          />
+        </SimpleGrid>
+        <BlockFormActions onCancel={onCancel} />
+      </Stack>
+    </form>
+  );
+}
+
+/** Changes waiting for the confirmation; `close` ends the edition. */
+interface PendingSave {
+  changes: Partial<ClubFields>;
+  close: () => void;
+}
+
 export function ClubDetailPage() {
   const { id = '' } = useParams();
+  // Another club starts afresh: no draft or open dialog carries over.
+  return <ClubRecord key={id} id={id} />;
+}
+
+function ClubRecord({ id }: { id: string }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const club = useQuery(clubQuery(id));
-  const history = useQuery(auditQuery({ targetType: 'CLUB', targetId: id, skip: 0, take: 20 }));
-  const [pending, setPending] = useState<Partial<ClubForm> | null>(null);
+  const [pending, setPending] = useState<PendingSave | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [blocked, setBlocked] = useState<ProtectedAction | null>(null);
-
-  const form = useForm<ClubForm>({
-    initialValues: {
-      name: '',
-      registrationMode: 'MEMBERS_AUTO_CONFIRM',
-      paymentProvider: 'HELLOASSO',
-    },
-    validate: { name: (v) => (v.trim().length >= 2 ? null : 'Nom trop court') },
-  });
-  const { setValues } = form;
-  useEffect(() => {
-    if (club.data) {
-      setValues({
-        name: club.data.name,
-        registrationMode: club.data.registrationMode,
-        paymentProvider: club.data.paymentProvider,
-      });
-    }
-  }, [club.data, setValues]);
 
   const applyUpdate = (updated: AdminClubDetailDto) => {
     qc.setQueryData(clubQuery(id).queryKey, updated);
@@ -132,14 +177,15 @@ export function ClubDetailPage() {
   };
 
   const save = useMutation({
-    mutationFn: (body: Partial<ClubForm>) =>
-      unwrap(adminControllerUpdateClub({ path: { id }, body })),
-    onSuccess: (updated) => {
+    mutationFn: ({ changes }: PendingSave) =>
+      unwrap(adminControllerUpdateClub({ path: { id }, body: changes })),
+    onSuccess: (updated, { close }) => {
       applyUpdate(updated);
       // A rename rewrites the club name on every member.
       void qc.invalidateQueries({ queryKey: ['admin', 'users'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'user'] });
       setPending(null);
+      close();
       notifications.show({ color: 'green', message: 'Club mis à jour' });
     },
   });
@@ -193,124 +239,45 @@ export function ClubDetailPage() {
   // Counts only come with a 409; a network or server failure keeps the retry button.
   const deleteBlockers = remove.isError ? usageLines(remove.error) : [];
 
-  const onSubmit = form.onSubmit((v) => {
-    const changes: Partial<ClubForm> = {};
-    if (v.name.trim() !== c.name) changes.name = v.name.trim();
-    if (v.registrationMode !== c.registrationMode) changes.registrationMode = v.registrationMode;
-    if (v.paymentProvider !== c.paymentProvider) changes.paymentProvider = v.paymentProvider;
-    if (Object.keys(changes).length) {
-      save.reset();
-      setPending(changes);
-    }
-  });
-
   const closeDelete = () => {
     setDeleteOpen(false);
     remove.reset();
   };
 
-  return (
-    <Stack>
-      <BackToList listPath="/clubs" />
-      <Group justify="space-between">
-        <Group>
-          <PageHeader title={c.name} />
-          {disabled && (
-            <Badge color="red" variant="light">
-              Désactivé
-            </Badge>
-          )}
-        </Group>
-        <Button variant="light" color={disabled ? 'green' : 'red'} onClick={openStatus}>
-          {disabled ? 'Réactiver le club' : 'Désactiver le club'}
-        </Button>
-      </Group>
-      {storeReview && <StoreReviewNotice target="club" />}
-      {disabled && (
-        <Alert color="red" title="Club désactivé">
-          Depuis le {formatParisDateTime(c.disabledAt)}, ses comptes Club ne peuvent plus se
-          connecter. Ses licenciés ne sont pas affectés.
-        </Alert>
-      )}
-      <Card withBorder>
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <Text size="sm">Création : {formatParisDay(c.createdAt)}</Text>
-          <Text size="sm">
-            Paiement en ligne : {paymentProviderLabel(c.paymentProvider)}
-            {paymentConfigured(c) !== null &&
-              (paymentConfigured(c) ? ' (configuré)' : ' (non configuré)')}
-          </Text>
-          <Text size="sm">
-            Membres : {c.memberCount} · comptes Club : {c.clubAccountCount}
-          </Text>
-          <Text size="sm">
-            Comité :{' '}
-            <Anchor component={Link} to="/committees" size="sm">
-              {c.committee?.name ?? 'aucun, à rattacher'}
-            </Anchor>
-          </Text>
-        </SimpleGrid>
-      </Card>
+  const configured = paymentConfigured(c);
+  const payment = `${paymentProviderLabel(c.paymentProvider)}${
+    configured === null ? '' : configured ? ' (configuré)' : ' (non configuré)'
+  }`;
 
-      <form onSubmit={onSubmit}>
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <TextInput label="Nom du club" withAsterisk {...form.getInputProps('name')} />
-          <Select
-            label="Mode d'inscription"
-            allowDeselect={false}
-            data={MODE_OPTIONS}
-            {...form.getInputProps('registrationMode')}
+  const profile = (
+    <>
+      <RecordBlock
+        title="Nom, inscriptions et paiement"
+        form={(close) => (
+          <ClubForm
+            club={c}
+            onCancel={close}
+            onReview={(changes) => {
+              save.reset();
+              setPending({ changes, close });
+            }}
           />
-          <Select
-            label="Paiement en ligne"
-            description="Connecteur utilisé pour encaisser les places"
-            allowDeselect={false}
-            data={PAYMENT_PROVIDER_OPTIONS}
-            {...form.getInputProps('paymentProvider')}
-          />
-        </SimpleGrid>
-        <Group mt="md">
-          <Button type="submit">Enregistrer</Button>
-        </Group>
-      </form>
-
+        )}
+      >
+        <FactList
+          facts={[
+            { label: 'Nom du club', value: c.name },
+            { label: "Mode d'inscription", value: REGISTRATION_MODE_LABELS[c.registrationMode] },
+            { label: 'Paiement en ligne', value: payment },
+          ]}
+        />
+      </RecordBlock>
       <ClubDisciplinesCard clubId={id} />
+    </>
+  );
 
-      <Card withBorder style={{ borderColor: 'var(--mantine-color-red-6)' }}>
-        <Stack gap="xs">
-          <Title order={2} size="h4" c="red">
-            Zone dangereuse
-          </Title>
-          {blocking.length ? (
-            <>
-              <Text size="sm">Ce club ne peut pas être supprimé, il compte encore :</Text>
-              <List size="sm">
-                {blocking.map((line) => (
-                  <List.Item key={line}>{line}</List.Item>
-                ))}
-              </List>
-            </>
-          ) : (
-            <Text size="sm">Ce club est vide : il peut être supprimé définitivement.</Text>
-          )}
-          <Group>
-            <Button
-              color="red"
-              variant="outline"
-              disabled={blocking.length > 0 && !storeReview}
-              onClick={openDelete}
-            >
-              Supprimer le club
-            </Button>
-            {blocking.length > 0 && !disabled && (
-              <Button variant="light" color="red" onClick={openStatus}>
-                Désactiver à la place
-              </Button>
-            )}
-          </Group>
-        </Stack>
-      </Card>
-
+  const members = (
+    <>
       <Group justify="space-between">
         <Title order={2} size="h4">
           Membres
@@ -327,47 +294,49 @@ export function ClubDetailPage() {
         </Group>
       </Group>
       {c.members.length ? (
-        <Table>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Nom</Table.Th>
-              <Table.Th>Email</Table.Th>
-              <Table.Th>Rôle</Table.Th>
-              <Table.Th>Statut</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {c.members.map((m) => (
-              <Table.Tr key={m.id}>
-                <Table.Td>
-                  <Anchor component={Link} to={`/users/${m.id}`}>
-                    {m.lastName} {m.firstName}
-                  </Anchor>
-                </Table.Td>
-                <Table.Td>{m.email}</Table.Td>
-                <Table.Td>
-                  <Group gap={4}>
-                    {ROLE_LABELS[m.role]}
-                    {extraRoleLabels(m.extraRoles).map((l) => (
-                      <Badge key={l} variant="outline" size="sm">
-                        {l}
-                      </Badge>
-                    ))}
-                  </Group>
-                </Table.Td>
-                <Table.Td>
-                  {m.disabledAt ? (
-                    <Badge color="red" variant="light">
-                      Désactivé
-                    </Badge>
-                  ) : (
-                    'Actif'
-                  )}
-                </Table.Td>
+        <Table.ScrollContainer minWidth={560}>
+          <Table>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Nom</Table.Th>
+                <Table.Th>Email</Table.Th>
+                <Table.Th>Rôle</Table.Th>
+                <Table.Th>Statut</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+            </Table.Thead>
+            <Table.Tbody>
+              {c.members.map((m) => (
+                <Table.Tr key={m.id}>
+                  <Table.Td>
+                    <Anchor component={Link} to={`/users/${m.id}`}>
+                      {m.lastName} {m.firstName}
+                    </Anchor>
+                  </Table.Td>
+                  <Table.Td>{m.email}</Table.Td>
+                  <Table.Td>
+                    <Group gap={4}>
+                      {ROLE_LABELS[m.role]}
+                      {extraRoleLabels(m.extraRoles).map((l) => (
+                        <Badge key={l} variant="outline" size="sm">
+                          {l}
+                        </Badge>
+                      ))}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    {m.disabledAt ? (
+                      <Badge color="red" variant="light">
+                        Désactivé
+                      </Badge>
+                    ) : (
+                      'Actif'
+                    )}
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
       ) : (
         <Text size="sm" c="dimmed">
           Aucun membre.
@@ -378,27 +347,105 @@ export function ClubDetailPage() {
           Liste limitée aux {c.members.length} premiers membres.
         </Text>
       )}
+    </>
+  );
 
-      <Title order={2} size="h4">
-        Historique admin
-      </Title>
-      {history.isError ? (
-        <Alert color="red">Impossible de charger l'historique.</Alert>
-      ) : history.data?.data.length ? (
-        history.data.data.map((h) => (
-          <Card key={h.id} withBorder p="xs">
-            <Text size="sm" fw={500}>
-              {formatParisDateTime(h.createdAt)} — {ACTION_LABELS[h.action] ?? h.action} par{' '}
-              {h.actorName ?? 'admin supprimé'}
-            </Text>
-            {h.after && <ChangeSummary before={h.before ?? {}} after={h.after} />}
-          </Card>
-        ))
-      ) : (
-        <Text size="sm" c="dimmed">
-          Aucune modification admin.
+  const access = (
+    <Card withBorder>
+      <Stack gap="md" align="flex-start">
+        <Title order={2} size="h4">
+          {disabled ? 'Réactiver ou supprimer' : 'Désactiver ou supprimer'}
+        </Title>
+        <Text size="sm">
+          La désactivation coupe la connexion des comptes Club et se défait à tout moment ; les
+          licenciés ne sont pas affectés. La suppression est définitive.
         </Text>
+        {blocking.length ? (
+          <>
+            <Text size="sm">Ce club ne peut pas être supprimé, il compte encore :</Text>
+            <List size="sm">
+              {blocking.map((line) => (
+                <List.Item key={line}>{line}</List.Item>
+              ))}
+            </List>
+          </>
+        ) : (
+          <Text size="sm">Ce club est vide : il peut être supprimé définitivement.</Text>
+        )}
+        <Group gap="xs">
+          {(blocking.length === 0 || disabled) && (
+            <Button variant="light" color={disabled ? 'green' : 'red'} onClick={openStatus}>
+              {disabled ? 'Réactiver le club' : 'Désactiver le club'}
+            </Button>
+          )}
+          <Button
+            color="red"
+            variant="outline"
+            disabled={blocking.length > 0 && !storeReview}
+            onClick={openDelete}
+          >
+            Supprimer le club
+          </Button>
+          {blocking.length > 0 && !disabled && (
+            <Button variant="light" color="red" onClick={openStatus}>
+              Désactiver à la place
+            </Button>
+          )}
+        </Group>
+      </Stack>
+    </Card>
+  );
+
+  return (
+    <Stack>
+      <BackToList listPath="/clubs" />
+      <PageHeader
+        title={c.name}
+        badges={
+          disabled && (
+            <Badge color="red" variant="light">
+              Désactivé
+            </Badge>
+          )
+        }
+      />
+      {storeReview && <StoreReviewNotice target="club" />}
+      {disabled && (
+        <Alert color="red" title="Club désactivé">
+          Depuis le {formatParisDateTime(c.disabledAt)}, ses comptes Club ne peuvent plus se
+          connecter. Ses licenciés ne sont pas affectés.
+        </Alert>
       )}
+      <Card withBorder>
+        <FactList
+          facts={[
+            { label: 'Membres', value: c.memberCount },
+            { label: 'Comptes Club', value: c.clubAccountCount },
+            {
+              label: 'Comité',
+              value: (
+                <Anchor component={Link} to="/committees" fw={500}>
+                  {c.committee?.name ?? 'Aucun, à rattacher'}
+                </Anchor>
+              ),
+            },
+            { label: 'Création', value: formatParisDay(c.createdAt) },
+          ]}
+        />
+      </Card>
+      <RecordTabs
+        label="Parties de la fiche"
+        tabs={[
+          { value: 'profil', label: 'Profil', content: profile },
+          { value: 'membres', label: 'Membres', content: members },
+          { value: 'acces', label: 'Accès et suppression', content: access },
+          {
+            value: 'historique',
+            label: 'Historique',
+            content: <AdminHistory targetType="CLUB" id={c.id} />,
+          },
+        ]}
+      />
 
       <StoreReviewBlockedModal target="club" action={blocked} onClose={() => setBlocked(null)} />
 
@@ -408,39 +455,25 @@ export function ClubDetailPage() {
         onClose={() => setLinkOpen(false)}
       />
 
-      <Modal
-        opened={pending !== null}
-        onClose={() => setPending(null)}
-        title="Confirmer les modifications"
-      >
-        {pending && (
-          <Stack>
-            <ChangeSummary
-              before={Object.fromEntries(
-                Object.keys(pending).map((k) => [k, c[k as keyof ClubForm]]),
-              )}
-              after={Object.fromEntries(Object.entries(pending))}
-            />
-            {pending.name !== undefined && (
-              <Text size="sm">
-                Le nouveau nom sera reporté sur les fiches des membres, leurs licences et les
-                compétitions organisées par ce club.
-              </Text>
-            )}
-            {save.isError && (
-              <Alert color="red">{apiErrorMessage(save.error, "Échec de l'enregistrement")}</Alert>
-            )}
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setPending(null)}>
-                Annuler
-              </Button>
-              <Button loading={save.isPending} onClick={() => save.mutate(pending)}>
-                Confirmer
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
+      <ConfirmChangesModal
+        changes={
+          pending && {
+            before: Object.fromEntries(
+              Object.keys(pending.changes).map((k) => [k, c[k as keyof ClubFields]]),
+            ),
+            after: { ...pending.changes },
+          }
+        }
+        note={
+          pending?.changes.name !== undefined
+            ? 'Le nouveau nom sera reporté sur les fiches des membres, leurs licences et les compétitions organisées par ce club.'
+            : undefined
+        }
+        error={save.error}
+        saving={save.isPending}
+        onCancel={() => setPending(null)}
+        onConfirm={() => pending && save.mutate(pending)}
+      />
 
       <Modal
         opened={statusOpen}

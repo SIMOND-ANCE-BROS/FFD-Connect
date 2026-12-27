@@ -55,6 +55,14 @@ function renderPage() {
   );
 }
 
+const openTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
+const editBlock = async (title: string) =>
+  user.click(await screen.findByRole('button', { name: `Modifier : ${title}` }));
+const editRoles = async () => {
+  await openTab('Accès au compte');
+  await editBlock('Rôles');
+};
+
 // Residual explicit timeout (#257): each test drives a whole Mantine form (render,
 // async reference data, several full re-renders) and the first one of the file also
 // pays the cold render of the Mantine tree. Under a loaded full-suite run that still
@@ -144,6 +152,9 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
         error: undefined,
       })) as never);
     renderPage();
+    await screen.findByRole('tab', { name: 'Historique' });
+    expect(list).not.toHaveBeenCalled();
+    await openTab('Historique');
     expect(
       await screen.findByRole('heading', { name: 'Qui a consulté ses données de santé' }),
     ).toBeInTheDocument();
@@ -162,6 +173,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
 
   it('shows a legacy category instead of a blank select', async () => {
     renderPage();
+    await editBlock('Parcours sportif');
     expect(await screen.findByDisplayValue('Latines (valeur historique)')).toBeInTheDocument();
   });
 
@@ -171,6 +183,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
+    await editBlock('Identité et club');
     const lastName = await screen.findByLabelText(/^Nom/);
     await fill(user, lastName, 'Durand');
     await user.click(screen.getByRole('button', { name: /enregistrer/i }));
@@ -194,6 +207,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
+    await editBlock('Parcours sportif');
     const standard = await screen.findByLabelText('Niveau Standards', { selector: 'input' });
     expect(screen.getByLabelText('Niveau Latines', { selector: 'input' })).toHaveValue('Débutant');
     await pickOption(user, standard, 'Débutant');
@@ -213,13 +227,14 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
-    await screen.findByLabelText('Niveau Latines', { selector: 'input' });
+    await screen.findByText('Niveau Latines');
     expect(screen.queryByText(/Ancien niveau unique/)).not.toBeInTheDocument();
   });
 
   it('blocks the save when a required name is cleared', async () => {
     const patch = vi.spyOn(sdk, 'adminControllerUpdateUser');
     renderPage();
+    await editBlock('Identité et club');
     await user.clear(await screen.findByLabelText(/^Nom/));
     await user.click(screen.getByRole('button', { name: /enregistrer/i }));
     expect(await screen.findByText('Obligatoire')).toBeInTheDocument();
@@ -233,6 +248,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
+    await editRoles();
     // Mantine keeps each Select's listbox mounted in jsdom, labelled by the same
     // label, so target the input itself.
     expect(await screen.findByLabelText('Rôle', { selector: 'input' })).toBeDisabled();
@@ -336,7 +352,9 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
 
   it('shows an unrecorded last login as "inconnue", not "jamais"', async () => {
     renderPage();
-    expect(await screen.findByText(/Dernière connexion :\s*inconnue/)).toBeInTheDocument();
+    expect((await screen.findByText('Dernière connexion')).nextSibling).toHaveTextContent(
+      'Inconnue',
+    );
     expect(screen.queryByText(/jamais/)).toBeNull();
   });
 
@@ -346,6 +364,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
+    await openTab('Accès au compte');
     await user.click(await screen.findByRole('button', { name: 'Désactiver' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/déconnecté immédiatement/);
@@ -364,6 +383,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
+    await openTab('Accès au compte');
     await user.click(await screen.findByRole('button', { name: 'Réactiver' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Réactiver' }),
@@ -388,6 +408,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       response: new Response(null, { status: 204 }),
     } as never);
     renderPage();
+    await openTab('Accès au compte');
     await user.click(await screen.findByRole('button', { name: 'Supprimer le compte' }));
     const dialog = await screen.findByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: 'Supprimer définitivement' });
@@ -411,6 +432,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       response: new Response(null, { status: 400 }),
     } as never);
     renderPage();
+    await openTab('Accès au compte');
     await user.click(await screen.findByRole('button', { name: 'Supprimer le compte' }));
     const dialog = await screen.findByRole('dialog');
     await fill(user, within(dialog).getByLabelText(/recopiez l'email/i), 'jeanne@x.fr');
@@ -426,7 +448,8 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
-    expect(await screen.findByText(/Dernière connexion/)).toBeInTheDocument();
+    await openTab('Accès au compte');
+    expect(await screen.findByText(/votre propre compte/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Désactiver' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Supprimer le compte' })).toBeNull();
   });
@@ -438,6 +461,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       response: undefined,
     } as never);
     renderPage();
+    await openTab('Accès au compte');
     await user.click(await screen.findByRole('button', { name: 'Supprimer le compte' }));
     const dialog = await screen.findByRole('dialog');
     await fill(user, within(dialog).getByLabelText(/recopiez l'email/i), 'jeanne@x.fr');
@@ -459,6 +483,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       response: new Response(null, { status: 204 }),
     } as never);
     renderPage();
+    await openTab('Accès au compte');
     await user.click(await screen.findByRole('button', { name: 'Désactiver' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Désactiver' }),
@@ -488,12 +513,14 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       expect(
         await screen.findByText('Compte de validation App Store / Google Play'),
       ).toBeInTheDocument();
+      await editBlock('Identité et club');
       expect(screen.getByRole('button', { name: /enregistrer/i })).toBeEnabled();
     });
 
     it('explains instead of deleting', async () => {
       const remove = vi.spyOn(sdk, 'adminControllerDeleteUser');
       renderPage();
+      await openTab('Accès au compte');
       await user.click(await screen.findByRole('button', { name: 'Supprimer le compte' }));
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent(
@@ -507,6 +534,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
     it('explains instead of disabling', async () => {
       const setStatus = vi.spyOn(sdk, 'adminControllerSetUserStatus');
       renderPage();
+      await openTab('Accès au compte');
       await user.click(await screen.findByRole('button', { name: 'Désactiver' }));
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent(/il ne peut pas être désactivé/);
@@ -524,6 +552,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
         error: undefined,
       } as never);
       renderPage();
+      await openTab('Accès au compte');
       await user.click(await screen.findByRole('button', { name: 'Réactiver' }));
       await user.click(
         within(await screen.findByRole('dialog')).getByRole('button', { name: 'Réactiver' }),
@@ -546,6 +575,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
         response: new Response(null, { status: 403 }),
       } as never);
       renderPage();
+      await openTab('Accès au compte');
       await user.click(await screen.findByRole('button', { name: 'Supprimer le compte' }));
       const dialog = await screen.findByRole('dialog');
       await fill(user, within(dialog).getByLabelText(/recopiez l'email/i), 'jeanne@x.fr');
@@ -560,6 +590,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
+    await editRoles();
     await user.click(await screen.findByRole('checkbox', { name: 'Club' }));
     await user.click(screen.getByRole('button', { name: /enregistrer/i }));
     const dialog = await screen.findByRole('dialog');
@@ -570,6 +601,7 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
 
   it('does not offer the main role as an extra role', async () => {
     renderPage();
+    await editRoles();
     await screen.findByRole('checkbox', { name: 'Club' });
     expect(screen.queryByRole('checkbox', { name: 'Licencié' })).not.toBeInTheDocument();
   });
@@ -586,7 +618,115 @@ describe('UserDetailPage', { timeout: 15_000 }, () => {
       error: undefined,
     } as never);
     renderPage();
+    await editRoles();
     expect(await screen.findByRole('checkbox', { name: 'Admin' })).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: 'Club' })).toBeEnabled();
+  });
+
+  describe('read first, edited block by block (#1420)', () => {
+    it('opens without any field, then edits one block only and focuses its first field', async () => {
+      renderPage();
+      await screen.findByRole('heading', { name: 'Identité et club' });
+      expect(screen.queryByRole('textbox')).toBeNull();
+      await editBlock('Identité et club');
+      expect(screen.getByLabelText(/^Prénom/)).toHaveFocus();
+      expect(screen.queryByLabelText('Niveau Latines', { selector: 'input' })).toBeNull();
+    });
+
+    it('drops the draft on « Annuler » and hands the focus back', async () => {
+      const patch = vi.spyOn(sdk, 'adminControllerUpdateUser');
+      renderPage();
+      await editBlock('Identité et club');
+      await fill(user, screen.getByLabelText(/^Nom/), 'Durand');
+      await user.click(screen.getByRole('button', { name: 'Annuler' }));
+      const edit = screen.getByRole('button', { name: 'Modifier : Identité et club' });
+      expect(edit).toHaveFocus();
+      await user.click(edit);
+      expect(screen.getByLabelText(/^Nom/)).toHaveValue('Martin');
+      expect(patch).not.toHaveBeenCalled();
+    });
+
+    it('goes back to reading when nothing changed, and once saved', async () => {
+      vi.spyOn(sdk, 'adminControllerUpdateUser').mockResolvedValue({
+        data: { ...detail, lastName: 'Durand' },
+        error: undefined,
+      } as never);
+      renderPage();
+      await editBlock('Identité et club');
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await editBlock('Identité et club');
+      await fill(user, screen.getByLabelText(/^Nom/), 'Durand');
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+      expect(await screen.findByRole('heading', { name: 'Jeanne Durand' })).toBeInTheDocument();
+      expect(screen.queryByRole('textbox')).toBeNull();
+    });
+
+    it('keeps the draft of a block while another one is saved', async () => {
+      const patch = vi.spyOn(sdk, 'adminControllerUpdateUser').mockResolvedValue({
+        data: { ...detail, lastName: 'Durand' },
+        error: undefined,
+      } as never);
+      renderPage();
+      await editBlock('Parcours sportif');
+      await pickOption(
+        user,
+        screen.getByLabelText('Niveau Standards', { selector: 'input' }),
+        'Débutant',
+      );
+      await editBlock('Identité et club');
+      const block = screen.getByRole('region', { name: 'Identité et club' });
+      await fill(user, within(block).getByLabelText(/^Nom/), 'Durand');
+      await user.click(within(block).getByRole('button', { name: 'Enregistrer' }));
+      await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+      await screen.findByRole('heading', { name: 'Jeanne Durand' });
+      expect(patch).toHaveBeenLastCalledWith({ path: { id: 'u1' }, body: { lastName: 'Durand' } });
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+      // Never the old name again: only what this block changed.
+      expect(patch).toHaveBeenLastCalledWith({
+        path: { id: 'u1' },
+        body: { competitionLevelStandard: 'Débutant' },
+      });
+    });
+
+    it('keeps the draft and says why when the save is refused', async () => {
+      vi.spyOn(sdk, 'adminControllerUpdateUser').mockResolvedValue({
+        data: undefined,
+        error: { message: 'Club introuvable' },
+        response: new Response(null, { status: 400 }),
+      } as never);
+      renderPage();
+      await editBlock('Identité et club');
+      await fill(user, screen.getByLabelText(/^Nom/), 'Durand');
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+      expect(await within(dialog).findByText('Club introuvable')).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+      expect(screen.getByLabelText(/^Nom/)).toHaveValue('Durand');
+    });
+
+    it('stays readable, without editing levels, when the choices cannot be loaded', async () => {
+      vi.spyOn(sdk, 'adminControllerReferenceData').mockResolvedValue({
+        data: undefined,
+        error: { message: 'x' },
+      } as never);
+      renderPage();
+      expect(await screen.findByText(/listes de choix n'ont pas pu/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Modifier : Parcours sportif' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Modifier : Identité et club' })).toBeEnabled();
+    });
+
+    it('says when the history cannot be loaded', async () => {
+      vi.spyOn(sdk, 'adminControllerAuditLog').mockResolvedValue({
+        data: undefined,
+        error: { message: 'x' },
+      } as never);
+      renderPage();
+      await openTab('Historique');
+      expect(await screen.findByText("Impossible de charger l'historique.")).toBeInTheDocument();
+    });
   });
 });
