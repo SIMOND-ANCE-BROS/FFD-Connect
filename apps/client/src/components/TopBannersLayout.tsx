@@ -28,8 +28,8 @@ interface TopBannersLayoutProps {
  *
  * The element tree is identical whatever banners are shown, so toggling one
  * never remounts the navigator (navigation state kept).
- * Caveat: a `<Modal>` rendered by a screen inherits the overridden inset; no
- * modal currently relies on the top inset.
+ * Caveat: a `<Modal>` rendered by a screen inherits the overridden inset. The
+ * modals that need the real ones measure them themselves (AppModal, SheetView).
  */
 export const TopBannersLayout = ({ children }: TopBannersLayoutProps) => {
   // Visibility is decided here, once, and passed down: the banners never

@@ -6,13 +6,13 @@ import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   View,
   type ViewInstance,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -202,7 +202,7 @@ export const ClubSoloTeamsScreen = () => {
         </AppText>
       </TouchableOpacity>
 
-      <Modal
+      <AppModal
         visible={createModalVisible}
         transparent
         animationType="fade"
@@ -302,7 +302,7 @@ export const ClubSoloTeamsScreen = () => {
             </View>
           </DialogKeyboardView>
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 };

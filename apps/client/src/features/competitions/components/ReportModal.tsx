@@ -14,8 +14,8 @@ import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { FilterChip } from "../../../components/FilterChip";
 import { FluidSegmentedTab } from "../../../components/FluidSegmentedTab";
+import { SheetView } from "../../../components/SheetView";
 import { useTheme } from "../../../context/ThemeContext";
-import { useSheetInsets } from "../../../hooks/useSheetInsets";
 import {
   DESCRIPTION_MAX_LENGTH,
   REPORT_AREAS,
@@ -65,7 +65,6 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   onClose,
 }) => {
   const { theme } = useTheme();
-  const sheetInsets = useSheetInsets();
   const { state, actions } = useReportModalLogic({
     visible,
     initialType,
@@ -122,146 +121,148 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       presentationStyle="pageSheet"
       onRequestClose={actions.handleClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={[
-          styles.container,
-          sheetInsets,
-          { backgroundColor: theme.background },
-        ]}
+      <SheetView
+        style={{ backgroundColor: theme.background }}
         testID="report-sheet"
       >
-        <View style={[styles.header, { borderBottomColor: theme.border }]}>
-          <AppText
-            variant="h3"
-            color={theme.text}
-            style={styles.headerTitle}
-            accessibilityRole="header"
-          >
-            {copy.title}
-          </AppText>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Fermer"
-            accessibilityHint="Ferme le formulaire et garde votre message"
-            onPress={actions.handleClose}
-            style={styles.iconButton}
-            testID="report-close-button"
-          >
-            <X size={24} color={theme.text} />
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView
-          contentContainerStyle={styles.content}
-          // Without it the first tap on « Envoyer » only closes the keyboard.
-          keyboardShouldPersistTaps="handled"
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.container}
         >
-          <FluidSegmentedTab
-            activeValue={type === "BUG" ? "bug" : "feature"}
-            onChange={(value) =>
-              actions.setType(value === "feature" ? "FEATURE" : "BUG")
-            }
-            options={TYPE_OPTIONS}
-            testID="report-type"
-          />
-
-          <View>
-            <AppText variant="body" weight="600" style={styles.label}>
-              {copy.question}
+          <View style={[styles.header, { borderBottomColor: theme.border }]}>
+            <AppText
+              variant="h3"
+              color={theme.text}
+              style={styles.headerTitle}
+              accessibilityRole="header"
+            >
+              {copy.title}
             </AppText>
-            <TextInput
-              accessibilityLabel={copy.question}
-              accessibilityHint={copy.hint}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: theme.surface,
-                  borderColor: theme.border,
-                  color: theme.text,
-                },
-              ]}
-              placeholder={copy.placeholder}
-              placeholderTextColor={theme.placeholder}
-              multiline
-              maxLength={DESCRIPTION_MAX_LENGTH}
-              value={description}
-              onChangeText={actions.setDescription}
-              textAlignVertical="top"
-              testID="report-desc-input"
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Fermer"
+              accessibilityHint="Ferme le formulaire et garde votre message"
+              onPress={actions.handleClose}
+              style={styles.iconButton}
+              testID="report-close-button"
+            >
+              <X size={24} color={theme.text} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            contentContainerStyle={styles.content}
+            // Without it the first tap on « Envoyer » only closes the keyboard.
+            keyboardShouldPersistTaps="handled"
+          >
+            <FluidSegmentedTab
+              activeValue={type === "BUG" ? "bug" : "feature"}
+              onChange={(value) =>
+                actions.setType(value === "feature" ? "FEATURE" : "BUG")
+              }
+              options={TYPE_OPTIONS}
+              testID="report-type"
             />
-          </View>
 
-          <View>
-            <AppText variant="body" weight="600" style={styles.label}>
-              Où dans l&apos;app ?{" "}
-              <AppText variant="caption" color={theme.textSecondary}>
-                Facultatif
-              </AppText>
-            </AppText>
-            <View style={styles.chips}>
-              {REPORT_AREAS.map((area) => (
-                <FilterChip
-                  key={area.value}
-                  label={area.label}
-                  selected={module === area.value}
-                  onPress={() =>
-                    actions.setModule(module === area.value ? null : area.value)
-                  }
-                  accessibilityHint="Indique la partie de l'app concernée"
-                  testID={`report-area-${area.value}`}
-                />
-              ))}
-            </View>
-          </View>
-
-          {type === "BUG" && (
             <View>
               <AppText variant="body" weight="600" style={styles.label}>
-                À quel point ça vous gêne ?{" "}
+                {copy.question}
+              </AppText>
+              <TextInput
+                accessibilityLabel={copy.question}
+                accessibilityHint={copy.hint}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                    color: theme.text,
+                  },
+                ]}
+                placeholder={copy.placeholder}
+                placeholderTextColor={theme.placeholder}
+                multiline
+                maxLength={DESCRIPTION_MAX_LENGTH}
+                value={description}
+                onChangeText={actions.setDescription}
+                textAlignVertical="top"
+                testID="report-desc-input"
+              />
+            </View>
+
+            <View>
+              <AppText variant="body" weight="600" style={styles.label}>
+                Où dans l&apos;app ?{" "}
                 <AppText variant="caption" color={theme.textSecondary}>
                   Facultatif
                 </AppText>
               </AppText>
               <View style={styles.chips}>
-                {SEVERITIES.map(({ label, value }) => (
+                {REPORT_AREAS.map((area) => (
                   <FilterChip
-                    key={value}
-                    label={label}
-                    selected={severity === value}
+                    key={area.value}
+                    label={area.label}
+                    selected={module === area.value}
                     onPress={() =>
-                      actions.setSeverity(severity === value ? null : value)
+                      actions.setModule(
+                        module === area.value ? null : area.value,
+                      )
                     }
-                    accessibilityHint="Indique la gravité du problème"
-                    testID={`report-severity-${value.toLowerCase()}`}
+                    accessibilityHint="Indique la partie de l'app concernée"
+                    testID={`report-area-${area.value}`}
                   />
                 ))}
               </View>
             </View>
-          )}
 
-          <AppText variant="caption" color={theme.textSecondary}>
-            Votre identifiant de compte, la version de l&apos;app, le modèle du
-            téléphone et le journal technique récent sont envoyés avec votre
-            message.
-          </AppText>
+            {type === "BUG" && (
+              <View>
+                <AppText variant="body" weight="600" style={styles.label}>
+                  À quel point ça vous gêne ?{" "}
+                  <AppText variant="caption" color={theme.textSecondary}>
+                    Facultatif
+                  </AppText>
+                </AppText>
+                <View style={styles.chips}>
+                  {SEVERITIES.map(({ label, value }) => (
+                    <FilterChip
+                      key={value}
+                      label={label}
+                      selected={severity === value}
+                      onPress={() =>
+                        actions.setSeverity(severity === value ? null : value)
+                      }
+                      accessibilityHint="Indique la gravité du problème"
+                      testID={`report-severity-${value.toLowerCase()}`}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
 
-          <AppButton
-            title="Envoyer"
-            loading={isSubmitting}
-            disabled={!state.canSubmit}
-            onPress={() => {
-              actions.handleSubmit().catch(() => {});
-            }}
-            testID="report-submit-button"
-            accessibilityHint={
-              state.canSubmit
-                ? "Envoie votre message à l'équipe"
-                : "Écrivez d'abord votre message"
-            }
-          />
-        </ScrollView>
-      </KeyboardAvoidingView>
+            <AppText variant="caption" color={theme.textSecondary}>
+              Votre identifiant de compte, la version de l&apos;app, le modèle
+              du téléphone et le journal technique récent sont envoyés avec
+              votre message.
+            </AppText>
+
+            <AppButton
+              title="Envoyer"
+              loading={isSubmitting}
+              disabled={!state.canSubmit}
+              onPress={() => {
+                actions.handleSubmit().catch(() => {});
+              }}
+              testID="report-submit-button"
+              accessibilityHint={
+                state.canSubmit
+                  ? "Envoie votre message à l'équipe"
+                  : "Écrivez d'abord votre message"
+              }
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SheetView>
     </Modal>
   );
 };

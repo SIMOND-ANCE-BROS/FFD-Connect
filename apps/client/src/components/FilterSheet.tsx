@@ -2,13 +2,13 @@ import { RotateCcw, X } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
   Keyboard,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "./AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "./AppText";
 import { radii } from "../constants/radii";
@@ -57,7 +57,7 @@ export const FilterSheet = ({
   }, [visible]);
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="slide"
@@ -144,7 +144,7 @@ export const FilterSheet = ({
           </TouchableOpacity>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 
