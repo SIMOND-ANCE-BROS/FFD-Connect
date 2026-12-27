@@ -123,7 +123,10 @@ describe("UsersService", () => {
         },
         {
           provide: GoogleWalletPassService,
-          useValue: { isAvailableFor: () => true },
+          useValue: {
+            isAvailableFor: () => true,
+            findLicenseToErase: () => Promise.resolve(null),
+          },
         },
         {
           provide: RenewalDocumentFileCleaner,

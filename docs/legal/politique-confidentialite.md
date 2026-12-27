@@ -131,9 +131,11 @@ votre licence change (renouvellement, nouvelle date de validité), ajoutez à no
 le pass depuis l'application.
 
 **Retirer le pass** : vous pouvez le supprimer à tout moment depuis l'application
-Wallet de votre téléphone. FFD Connect ne peut pas effacer un pass déjà présent sur
-votre appareil : **la suppression de votre compte FFD Connect ne retire pas le
-pass**, c'est à vous de le supprimer dans Wallet (voir
+Wallet de votre téléphone. À la suppression de votre compte FFD Connect, le pass
+**Google Wallet** est vidé de vos données chez Google (il reste une carte vide). FFD
+Connect ne peut pas effacer un pass **Apple Wallet** déjà présent sur votre appareil.
+Dans les deux cas, **la suppression du compte ne retire pas la carte de votre
+téléphone** : c'est à vous de la supprimer dans Wallet (voir
 [suppression du compte](./suppression-compte.md)).
 
 Le pass est un justificatif pratique généré par FFD Connect, projet indépendant :

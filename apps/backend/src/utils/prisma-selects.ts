@@ -175,6 +175,12 @@ export const licenseWalletPassSelect = {
   },
 } as const;
 
+/** Holder's age of a licence, before emptying its Google Wallet pass. */
+export const googleWalletHolderSelect = {
+  id: true,
+  user: { select: { birthDate: true } },
+} as const;
+
 /**
  * Jours d'une compétition (début, fin éventuelle) : borne l'heure de scan
  * déclarée par un check-in hors ligne rejoué (#24).
