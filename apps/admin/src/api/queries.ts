@@ -18,6 +18,7 @@ import {
   adminLicenseClaimsControllerList,
   adminLicenseRenewalsControllerDetail,
   adminLicenseRenewalsControllerList,
+  adminSearchControllerSearch,
   adminStatsControllerGet,
   adminRefundsDueControllerList,
   adminUsageControllerGet,
@@ -178,6 +179,13 @@ export async function ensureOk(
     throw error ?? new Error('Requête refusée');
   }
 }
+
+/** People, clubs and competitions for the search field of every page (#1423). */
+export const globalSearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: ['admin', 'search', q],
+    queryFn: () => unwrap(adminSearchControllerSearch({ query: { q } })),
+  });
 
 export const clubsQuery = (q: ClubsFilter) =>
   queryOptions({

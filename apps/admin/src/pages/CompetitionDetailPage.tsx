@@ -352,6 +352,12 @@ function EventsResults({ competitionId, past }: { competitionId: string; past: b
 
 export function CompetitionDetailPage() {
   const { id = '' } = useParams();
+  // Another competition starts afresh: a results file checked for one must
+  // never be saved on the next.
+  return <CompetitionRecord key={id} id={id} />;
+}
+
+function CompetitionRecord({ id }: { id: string }) {
   const competition = useQuery(competitionQuery(id));
 
   if (competition.isError) {

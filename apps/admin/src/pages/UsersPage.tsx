@@ -70,7 +70,7 @@ export function UsersPage() {
         toolbar={
           <TextInput
             label="Rechercher une personne"
-            placeholder="Nom, prénom ou email"
+            placeholder="Nom, email ou n° de licence"
             maw={{ sm: 360 }}
             value={search}
             onChange={(e) => setSearch(e.currentTarget.value)}

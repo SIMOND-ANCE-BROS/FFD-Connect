@@ -127,7 +127,7 @@ describe('UsersPage', () => {
     const spy = vi.spyOn(sdk, 'adminControllerListUsers').mockResolvedValue(page(1) as never);
     renderPage();
     await screen.findByText('jeanne@x.fr');
-    await fill(user, screen.getByPlaceholderText(/nom, prénom ou email/i), 'mar');
+    await fill(user, screen.getByPlaceholderText(/nom, email ou n° de licence/i), 'mar');
     await waitFor(() =>
       expect(spy).toHaveBeenLastCalledWith({
         query: expect.objectContaining({ search: 'mar', skip: 0 }),
@@ -236,7 +236,7 @@ describe('UsersPage', () => {
       vi.spyOn(sdk, 'adminControllerListUsers').mockResolvedValue(page(2) as never);
       renderPage();
       expect(await screen.findByText('jeanne@x.fr')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText(/nom, prénom ou email/i)).toBeVisible();
+      expect(screen.getByPlaceholderText(/nom, email ou n° de licence/i)).toBeVisible();
       const toggle = screen.getByRole('button', { name: 'Filtres' });
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await user.click(toggle);
@@ -269,7 +269,7 @@ describe('UsersPage', () => {
         }),
       );
       // The search is always visible: it never counts as a folded filter.
-      await fill(user, screen.getByPlaceholderText(/nom, prénom ou email/i), 'mar');
+      await fill(user, screen.getByPlaceholderText(/nom, email ou n° de licence/i), 'mar');
       expect(screen.getByRole('button', { name: 'Filtres (1)' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Réinitialiser les filtres (1)' }));
       expect(await screen.findByRole('button', { name: 'Filtres' })).toBeInTheDocument();

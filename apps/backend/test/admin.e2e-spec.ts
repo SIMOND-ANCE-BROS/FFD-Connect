@@ -24,6 +24,7 @@ const ADMIN_ROUTES: Array<
   ["post", "/api/v1/admin/clubs/00000000-0000-4000-8000-000000000000/status"],
   ["delete", "/api/v1/admin/clubs/00000000-0000-4000-8000-000000000000"],
   ["get", "/api/v1/admin/audit-log"],
+  ["get", "/api/v1/admin/search?q=ab"],
   ["get", "/api/v1/admin/users"],
   ["get", "/api/v1/admin/users/00000000-0000-4000-8000-000000000000"],
   ["patch", "/api/v1/admin/users/00000000-0000-4000-8000-000000000000"],
@@ -216,6 +217,22 @@ describe("Admin routes (e2e) — role matrix", () => {
       .post("/api/v1/admin/clubs")
       .send({ name: "   " })
       .expect(400);
+  });
+
+  it("searches from two characters on, and never queries below (#1423)", async () => {
+    currentRole = UserRole.ADMIN;
+    for (const query of ["", "?q=", "?q=%20a%20", `?q=${"a".repeat(101)}`]) {
+      await request(server()).get(`/api/v1/admin/search${query}`).expect(400);
+    }
+    expect(prisma.competition.findMany).not.toHaveBeenCalled();
+
+    prisma.user.findMany.mockResolvedValueOnce([]);
+    prisma.club.findMany.mockResolvedValueOnce([]);
+    prisma.competition.findMany.mockResolvedValueOnce([]);
+    const res = await request(server())
+      .get("/api/v1/admin/search?q=ab")
+      .expect(200);
+    expect(res.body).toEqual({ users: [], clubs: [], competitions: [] });
   });
 
   it("the former club-accounts route is gone", async () => {
