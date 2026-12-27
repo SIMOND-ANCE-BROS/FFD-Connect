@@ -27,7 +27,7 @@ async function fillIdentity() {
   await fill(user, screen.getByLabelText(/^Nom de famille/), 'Martin');
 }
 
-const submit = () => user.click(screen.getByRole('button', { name: /créer l'utilisateur/i }));
+const submit = () => user.click(screen.getByRole('button', { name: /créer le compte/i }));
 
 // Residual explicit timeout (#257): each test drives a whole Mantine form (render,
 // async reference data, several full re-renders) and the first one of the file also

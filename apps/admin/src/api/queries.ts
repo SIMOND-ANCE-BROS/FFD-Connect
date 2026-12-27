@@ -43,6 +43,7 @@ import type {
   AdminLicenseRenewalsControllerListData,
   AdminRefundsDueControllerListData,
   AdminTracksControllerListData,
+  CompetitionsControllerFindAllData,
   HealthDataAccessLogControllerListData,
   TrackCorrectionsControllerListData,
 } from './generated/types.gen';
@@ -396,7 +397,9 @@ export const userNameQuery = (id: string) =>
  * API side). Same rule as moderation: no refetch on focus or reconnect, no
  * retry (scale-to-zero backend).
  */
-export const competitionsQuery = (q: { skip: number; take: number }) =>
+export const competitionsQuery = (
+  q: Pick<NonNullable<CompetitionsControllerFindAllData['query']>, 'skip' | 'take' | 'period'>,
+) =>
   queryOptions({
     queryKey: ['admin', 'competitions', 'list', q],
     queryFn: async () => {
