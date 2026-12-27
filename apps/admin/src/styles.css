@@ -438,6 +438,7 @@ li + li > .app-request {
 .app-login-mark {
   width: 80px;
   height: 80px;
+  object-fit: contain;
 }
 
 .app-login-main {

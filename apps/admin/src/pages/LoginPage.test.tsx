@@ -94,6 +94,7 @@ describe('LoginPage', () => {
     renderLogin();
     await submit();
     expect(await screen.findByText(/identifiants incorrects/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/mot de passe/i, { selector: 'input' })).toHaveFocus();
   });
 
   it('reports an unavailable server (not a password error) on network failure', async () => {
@@ -148,6 +149,7 @@ describe('LoginPage', () => {
     await submit();
     expect(screen.getByRole('status')).toHaveTextContent('La connexion se fera dès qu’il répond.');
     expect(login).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/email/i)).toHaveAttribute('readonly');
     wake();
     expect(await screen.findByText('home page')).toBeInTheDocument();
     expect(login).toHaveBeenCalledTimes(1);

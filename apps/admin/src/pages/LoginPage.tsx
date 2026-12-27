@@ -38,6 +38,7 @@ export function LoginPage() {
   /** Settles once the server answers; the sign-in waits for it. */
   const wakeUp = useRef<Promise<unknown>>(Promise.resolve());
   const mounted = useRef(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const form = useForm({ initialValues: { email: '', password: '' } });
 
   // Scale-to-zero backend: wake it before the user submits (60-120 s worst case).
@@ -53,6 +54,11 @@ export function LoginPage() {
       mounted.current = false;
     };
   }, []);
+
+  // The button loses the focus while it loads: a refusal gives it to the field to correct.
+  useEffect(() => {
+    if (error && !submitting) passwordRef.current?.focus();
+  }, [error, submitting]);
 
   const onSubmit = form.onSubmit(async ({ email, password }) => {
     setError(null);
@@ -109,6 +115,8 @@ export function LoginPage() {
               type="email"
               size="md"
               autoComplete="username"
+              // What was sent stays what is shown while the server wakes up.
+              readOnly={submitting}
               inputMode="email"
               required
               withAsterisk={false}
@@ -117,7 +125,9 @@ export function LoginPage() {
             <PasswordInput
               label="Mot de passe"
               size="md"
+              ref={passwordRef}
               autoComplete="current-password"
+              readOnly={submitting}
               required
               withAsterisk={false}
               visibilityToggleButtonProps={{
