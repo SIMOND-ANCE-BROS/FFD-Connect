@@ -446,6 +446,14 @@ jest.mock("expo-device", () => ({
 }));
 
 jest.mock("expo-location", () => ({
+  PermissionStatus: {
+    GRANTED: "granted",
+    DENIED: "denied",
+    UNDETERMINED: "undetermined",
+  },
+  getForegroundPermissionsAsync: jest
+    .fn()
+    .mockResolvedValue({ status: "undetermined", canAskAgain: true }),
   requestForegroundPermissionsAsync: jest
     .fn()
     .mockResolvedValue({ status: "denied" }),

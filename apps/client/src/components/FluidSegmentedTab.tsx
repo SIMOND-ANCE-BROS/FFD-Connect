@@ -6,6 +6,7 @@ import {
   LayoutChangeEvent,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useTheme } from "../context/ThemeContext";
@@ -28,6 +29,33 @@ interface FluidSegmentedTabProps {
 /** Largest text scale of a segment label (fixed-height capsule, #22). */
 export const SEGMENT_TEXT_MAX_SCALE = 1.3;
 
+const LABEL_FONT_SIZE = appTheme.typography.body.fontSize;
+/** Smallest size a label is drawn at; past it, the label is cut with « … ». */
+const MIN_LABEL_FONT_SIZE = 11;
+/** Rounded-up average advance of a DM Sans glyph, in em. */
+const GLYPH_WIDTH_EM = 0.6;
+
+/**
+ * Font size at which the longest label fits its segment, the same for every
+ * segment. Computed rather than left to `adjustsFontSizeToFit`: on Android
+ * that one can shrink a label that fits down to an unreadable 4pt (#1416).
+ */
+export function getSegmentFontSize(
+  labels: string[],
+  tabWidth: number,
+  fontScale: number,
+): number {
+  const longest = Math.max(1, ...labels.map((label) => label.length));
+  if (tabWidth <= 0) return LABEL_FONT_SIZE;
+  // The system scale is applied on top of the size returned here.
+  const scale = Math.min(fontScale, SEGMENT_TEXT_MAX_SCALE);
+  const fitting = Math.max(
+    tabWidth / (longest * GLYPH_WIDTH_EM),
+    MIN_LABEL_FONT_SIZE,
+  );
+  return Math.min(LABEL_FONT_SIZE, fitting / scale);
+}
+
 const GradientBackground = ({ borderRadius }: { borderRadius: number }) => (
   <LinearGradient
     colors={appTheme.gradients.primary}
@@ -49,10 +77,21 @@ export const FluidSegmentedTab: React.FC<FluidSegmentedTabProps> = ({
   const animationsEnabledRef = useRef(animationsEnabled);
   animationsEnabledRef.current = animationsEnabled;
   const [containerWidth, setContainerWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
 
   const tabWidth = useMemo(
     () => containerWidth / options.length,
     [containerWidth, options.length],
+  );
+  const labelSize = useMemo(
+    () => ({
+      fontSize: getSegmentFontSize(
+        options.map((o) => o.label),
+        tabWidth,
+        fontScale,
+      ),
+    }),
+    [options, tabWidth, fontScale],
   );
   const activeIndex = useMemo(
     () => options.findIndex((o) => o.value === activeValue),
@@ -203,11 +242,14 @@ export const FluidSegmentedTab: React.FC<FluidSegmentedTabProps> = ({
                       variant="body"
                       weight={isActive ? "600" : "normal"}
                       numberOfLines={1}
-                      adjustsFontSizeToFit
                       // Fixed 40pt segment: grows with the system text size,
                       // capped so the label still fits (#22, large text).
                       maxFontSizeMultiplier={SEGMENT_TEXT_MAX_SCALE}
-                      style={[styles.labelText, { color: textColor }]}
+                      style={[
+                        styles.labelText,
+                        labelSize,
+                        { color: textColor },
+                      ]}
                     >
                       {opt.label}
                     </AppText>

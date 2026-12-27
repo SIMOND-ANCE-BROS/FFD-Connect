@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act } from "@testing-library/react-native";
+import { act, within } from "@testing-library/react-native";
 import React from "react";
 import { useTheme } from "../../../../context/ThemeContext";
 import { useAuthStore } from "../../../../stores/auth.store";
@@ -13,6 +13,11 @@ import { useAudioPlayerLogic } from "../../hooks/useAudioPlayerLogic";
 import { AudioPlayerScreen } from "../AudioPlayerScreen";
 
 // Mock Logic Hook
+let mockShortLandscape = false;
+jest.mock("../../../../hooks/useShortLandscape", () => ({
+  useShortLandscape: () => mockShortLandscape,
+}));
+
 jest.mock("../../hooks/useAudioPlayerLogic");
 
 // Inline ThemeContext Mock for stability
@@ -123,6 +128,17 @@ describe("AudioPlayerScreen", () => {
       expect(mockActions.handleNext).toHaveBeenCalled();
       expect(mockActions.toggleRepeat).toHaveBeenCalled();
       expect(mockActions.openQueue).toHaveBeenCalled();
+    });
+
+    it("keeps the controls reachable on a phone held sideways (#1427)", async () => {
+      mockShortLandscape = true;
+      const { getByTestId } = await render(
+        <AudioPlayerScreen {...createTestProps()} />,
+      );
+      const controls = within(getByTestId("audio-player-landscape-controls"));
+      await fireEvent.press(controls.getByTestId("audio-player-play-button"));
+      expect(mockActions.togglePlayback).toHaveBeenCalled();
+      mockShortLandscape = false;
     });
 
     it("controls BPM shortcuts when panel is visible", async () => {

@@ -9,6 +9,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useTheme } from "../context/ThemeContext";
+import { useAuthRepository } from "../features/auth/context/AuthContext";
 import { useAuthStore } from "../stores/auth.store";
 import { useAuthReturnStore } from "../stores/authReturn.store";
 import { analytics } from "../services/analytics";
@@ -91,6 +92,7 @@ export const AppNavigator = () => {
     impersonating,
     role,
   } = useAuthStore();
+  const auth = useAuthRepository();
   const authReturnTarget = useAuthReturnStore((s) => s.target);
   const clearAuthReturn = useAuthReturnStore((s) => s.clear);
   const [currentRouteName, setCurrentRouteName] = useState<string | undefined>(
@@ -398,6 +400,12 @@ export const AppNavigator = () => {
         <CguAcceptanceModal
           active={isLoggedIn === true && !impersonating}
           isGuest={isGuest}
+          onDecline={() => {
+            auth
+              .logout()
+              .then(refreshAuth)
+              .catch(() => {});
+          }}
         />
         {/* Avis de mise à jour de la politique de confidentialité (#734) —
           information non bloquante, comptes connectés seulement. */}

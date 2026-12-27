@@ -95,12 +95,13 @@ propre ou relèvent d'une obligation légale :
   conservée à des fins de sécurité, sans vos données de profil.
 - **Journaux techniques** : conservés **12 mois** pour la sécurité et le diagnostic
   du service, puis supprimés.
-- **Pass Apple Wallet / Google Wallet** : si vous avez ajouté votre licence à
-  l'application Wallet de votre téléphone, ce pass **n'est pas supprimé** avec
-  votre compte. Il est conservé sur votre appareil par Apple ou Google, hors de
-  portée de FFD Connect : **retirez-le vous-même** en ouvrant le pass dans
-  l'application Wallet (Apple Wallet ou Google Wallet) et en choisissant de le
-  supprimer.
+- **Pass Apple Wallet** : si vous avez ajouté votre licence à Apple Wallet, ce
+  pass **n'est pas supprimé** avec votre compte. Il est conservé sur votre
+  appareil, hors de portée de FFD Connect : **retirez-le vous-même** en ouvrant
+  le pass dans Wallet et en choisissant de le supprimer.
+- **Pass Google Wallet** : FFD Connect demande à Google de **vider** le pass
+  (nom, numéro de licence, dates et QR code effacés). Il ne reste qu'une carte
+  vide « Compte supprimé », à retirer vous-même dans Google Wallet.
 - **Sauvegardes** : la base de données est sauvegardée automatiquement. Vos données
   peuvent y subsister au plus **7 jours** après la suppression, le temps que ces
   sauvegardes soient remplacées. Elles ne servent qu'à restaurer le service en cas

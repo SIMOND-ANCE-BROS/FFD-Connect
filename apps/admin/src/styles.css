@@ -15,6 +15,128 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/* No header from the tablet up: the page itself stays clear of the status bar. */
+@media (min-width: 48em) {
+  .app-main {
+    padding-top: calc(var(--mantine-spacing-lg) + env(safe-area-inset-top));
+  }
+}
+
+/* Menu (#1418): white on the brand blue, the current page on a lighter band. */
+.app-nav {
+  background: var(--app-header-bg);
+  color: var(--mantine-color-white);
+}
+
+.app-nav :focus-visible {
+  outline: 2px solid var(--mantine-color-white);
+  outline-offset: -2px;
+}
+
+.app-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 2.5rem;
+  padding: 8px 12px;
+  border-radius: var(--mantine-radius-md);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.app-nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.app-nav-link[data-active] {
+  color: var(--mantine-color-white);
+  font-weight: 700;
+}
+
+.app-nav-link[aria-current='page'] {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.app-nav-link-sub {
+  min-height: 2.25rem;
+  padding: 6px 12px 6px 24px;
+}
+
+.app-nav-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-nav-badge {
+  flex: none;
+  min-width: 1.5rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mantine-color-white);
+  color: var(--mantine-color-ffd-8);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* A request (#1419): the decision stays in view while the document scrolls. */
+@media (min-width: 62em) {
+  .app-review-side {
+    position: sticky;
+    top: var(--mantine-spacing-lg);
+    max-height: calc(100dvh - 2 * var(--mantine-spacing-lg));
+    overflow-y: auto;
+  }
+}
+
+.app-document {
+  height: max(24rem, calc(100dvh - 18rem));
+}
+
+/* Home (#1418): one line per request, the whole line opens it. */
+.app-request {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+li + li > .app-request {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+
+.app-request:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.app-request:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.app-request-action {
+  color: var(--mantine-color-anchor);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 700;
+}
+
+@media (max-width: 47.99em) {
+  .app-request {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .app-request-text {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Numbers line up in tables and counters. */
 .mantine-Table-table,
 .app-tabular {
@@ -162,7 +284,7 @@ body {
     min-height: 2.75rem;
   }
 
-  .mantine-NavLink-root {
+  .app-nav-link {
     min-height: 2.75rem;
   }
 
@@ -238,4 +360,56 @@ body {
   .app-inline-edit-pencil {
     opacity: 1;
   }
+}
+
+/* Records (#1420): label and value pairs, in as many columns as fit. */
+.app-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+
+/* Two short columns on a phone rather than one long one. */
+@media (max-width: 47.99em) {
+  .app-facts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 16px;
+  }
+}
+
+.app-facts dt {
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.app-facts dd {
+  margin: 4px 0 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Drop area of a results file (#1421). */
+.app-drop {
+  border: 2px dashed var(--mantine-color-default-border);
+  background: transparent;
+}
+
+.app-drop[data-over] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-default-hover);
+}
+
+/* Receives the focus between two steps, without being a control. */
+.app-focus-region:focus {
+  outline: none;
+}
+
+/* Second line of a search answer (#1423): dimmed, except on the blue selected row. */
+.app-search-detail {
+  color: var(--mantine-color-dimmed);
+}
+
+[data-combobox-selected] .app-search-detail {
+  color: inherit;
 }

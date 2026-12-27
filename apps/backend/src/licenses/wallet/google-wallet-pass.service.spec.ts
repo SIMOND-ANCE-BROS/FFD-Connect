@@ -184,6 +184,58 @@ describe("GoogleWalletPassService", () => {
     await result;
   });
 
+  describe("once the account is deleted", () => {
+    it("empties the pass: no name, number, dates or QR left", async () => {
+      const { service } = configured();
+      await service.createSaveUrl("u1", NOW);
+      const licenseId = await service.findLicenseToErase("u1");
+      expect(licenseId).toBe(makeLicense().id);
+      await service.erasePass(licenseId as string);
+
+      const left = google.objects.get(objectId);
+      expect(left).toMatchObject({ id: objectId, state: "INACTIVE" });
+      expect(left).not.toHaveProperty("barcode");
+      expect(left).not.toHaveProperty("textModulesData");
+      expect(JSON.stringify(left)).not.toMatch(/Camille|Exemple|FFD-000001/);
+    });
+
+    it("creates nothing for a pass that was never added", async () => {
+      const { service } = configured();
+      await service.erasePass(makeLicense().id);
+      expect(google.objects.size).toBe(0);
+      expect(Sentry.captureException).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a minor", makeLicense(MINOR)],
+      ["an unknown birth date", makeLicense(null)],
+      ["no licence", null],
+    ])("has nothing to erase for %s", async (_, license) => {
+      findUnique.mockResolvedValue(license);
+      const { service } = configured();
+      await expect(service.findLicenseToErase("u1")).resolves.toBeNull();
+    });
+
+    it("does nothing while the feature is off", async () => {
+      const { service } = setUp(QR_ENV);
+      await expect(service.findLicenseToErase("u1")).resolves.toBeNull();
+      await service.erasePass(makeLicense().id);
+      expect(findUnique).not.toHaveBeenCalled();
+      expect(google.calls).toEqual([]);
+    });
+
+    it("reports a failure, by licence id only, without throwing", async () => {
+      google.failures.set("PUT genericObject", 500);
+      const { service } = configured();
+      await expect(
+        service.erasePass(makeLicense().id),
+      ).resolves.toBeUndefined();
+      expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error), {
+        extra: { licenseId: makeLicense().id },
+      });
+    });
+  });
+
   it("stops calling Google after repeated failures", async () => {
     google.failures.set("POST token", 500);
     const { service } = configured();

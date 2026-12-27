@@ -17,6 +17,11 @@ jest.mock("../../../../utils/logger", () => ({
   }),
 }));
 
+let mockIsOnline = true;
+jest.mock("../../../../hooks/useIsOnline", () => ({
+  useIsOnline: () => mockIsOnline,
+}));
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Minimal Result factory */
@@ -80,6 +85,28 @@ describe("useLiveResultsLogic", () => {
     });
 
     expect(result.current.state.sections).toHaveLength(0);
+  });
+
+  it("reads the results again when the network returns (#1404)", async () => {
+    mockIsOnline = false;
+    mockGetResults.mockRejectedValueOnce(new Error("Network Error"));
+    const { result, rerender } = await renderHook(() =>
+      useLiveResultsLogic({ competitionId: "comp-1" }),
+    );
+    await waitFor(() => expect(result.current.state.loadFailed).toBe(true));
+
+    mockGetResults.mockResolvedValue([makeResult()]);
+    mockIsOnline = true;
+    await rerender({});
+    await waitFor(() => expect(result.current.state.sections).toHaveLength(1));
+    expect(result.current.state.loadFailed).toBe(false);
+
+    // Loaded: a later cut does not read a past competition again.
+    mockIsOnline = false;
+    await rerender({});
+    mockIsOnline = true;
+    await rerender({});
+    expect(mockGetResults).toHaveBeenCalledTimes(2);
   });
 
   // ── 2. Groups results by round into sections ─────────────────────────────────

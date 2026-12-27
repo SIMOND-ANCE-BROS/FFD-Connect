@@ -153,6 +153,79 @@ describe("Admin list filters (integration, real DB)", () => {
     expect(body.data.map((u) => u.lastName)).toEqual(["MARTIN"]);
   });
 
+  describe("search field of every page (#1423)", () => {
+    const clubId = randomUUID();
+    const competitionId = randomUUID();
+
+    interface Found {
+      users: { lastName: string; licenseNumber: string | null }[];
+      clubs: { name: string }[];
+      competitions: { title: string; city: string | null }[];
+    }
+    const find = async (q: string): Promise<Found> => {
+      const res = await request(server())
+        .get("/api/v1/admin/search")
+        .query({ q })
+        .set("Authorization", `Bearer ${adminToken}`)
+        .expect(200);
+      return res.body as Found;
+    };
+
+    beforeAll(async () => {
+      await prisma.club.create({
+        data: { id: clubId, name: `Étoile ${marker}` },
+      });
+      await prisma.competition.create({
+        data: {
+          id: competitionId,
+          title: `Trophée d'été ${marker}`,
+          date: new Date("2027-06-12T08:00:00.000Z"),
+          city: "Lyon",
+          location: "Lyon",
+        },
+      });
+    });
+
+    afterAll(async () => {
+      await prisma.competition.delete({ where: { id: competitionId } });
+      await prisma.club.delete({ where: { id: clubId } });
+    });
+
+    it("finds a person by first and last name, in any order, without accents", async () => {
+      for (const q of [`zoe martin ${marker}`, `${marker} MARTIN Zoé`]) {
+        expect((await find(q)).users.map((u) => u.lastName)).toEqual([
+          "MARTIN",
+        ]);
+      }
+      expect((await find(`zoe durand ${marker}`)).users).toEqual([]);
+    });
+
+    it("finds a person by licence number, in the list too", async () => {
+      const number = `FLT-${marker}`;
+      expect((await find(number.toLowerCase())).users).toEqual([
+        expect.objectContaining({ lastName: "MARTIN", licenseNumber: number }),
+      ]);
+      const res = await request(server())
+        .get("/api/v1/admin/users")
+        .query({ search: number })
+        .set("Authorization", `Bearer ${adminToken}`)
+        .expect(200);
+      const body = res.body as { data: { lastName: string }[] };
+      expect(body.data.map((u) => u.lastName)).toEqual(["MARTIN"]);
+    });
+
+    it("finds a club and a competition, by title or city", async () => {
+      expect((await find(`etoile ${marker}`)).clubs).toEqual([
+        { id: clubId, name: `Étoile ${marker}`, disabled: false },
+      ]);
+      for (const q of [`trophee ${marker}`, `lyon ${marker}`]) {
+        expect((await find(q)).competitions).toEqual([
+          expect.objectContaining({ id: competitionId, city: "Lyon" }),
+        ]);
+      }
+    });
+  });
+
   it("folds values like ffd_search_fold, on every unaccent rule and beyond (#566)", async () => {
     const latin = Array.from({ length: 0x24f - 0xa0 + 1 }, (_, i) =>
       String.fromCodePoint(0xa0 + i),

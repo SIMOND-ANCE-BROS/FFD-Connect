@@ -51,3 +51,12 @@ export function formatParisDateTime(value: DateInput): string {
   const date = parseInstant(value);
   return date ? `${parisDay.format(date)} ${parisTime.format(date)}` : NO_DATE;
 }
+
+/** Calendar days between two instants, both read in Paris. */
+export function parisDaysBetween(from: Date, to: Date): number {
+  const day = (date: Date) => {
+    const [d, m, y] = formatParisDay(date).split('/').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((day(to) - day(from)) / 86_400_000);
+}

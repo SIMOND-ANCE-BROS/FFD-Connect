@@ -4,7 +4,7 @@ import type {
   ProgramEventDto,
 } from '../api/generated/types.gen';
 import { formatDiscipline } from '@ffd-connect/shared';
-import { formatParisDay } from './parisDate';
+import { formatParisDay, parisDaysBetween, parseInstant } from './parisDate';
 
 /** A competition as the back-office lists it. */
 export interface CompetitionSummary {
@@ -40,6 +40,15 @@ export const COMPETITION_STATUS_BADGES: Record<string, { label: string; color: s
   PAST: { label: 'Terminée', color: 'gray' },
   CANCELLED: { label: 'Annulée', color: 'red' },
 };
+
+/** Held, and its last day is behind us in Paris: its results can be expected. */
+export function isHeld(
+  c: Pick<CompetitionSummary, 'date' | 'endDate' | 'status'>,
+  now: Date = new Date(),
+): boolean {
+  const lastDay = parseInstant(c.endDate ?? c.date);
+  return c.status !== 'CANCELLED' && lastDay !== null && parisDaysBetween(lastDay, now) > 0;
+}
 
 /** « 12/10/2026 », or « 12/10/2026 → 13/10/2026 » over several days; « — » when unknown. */
 export function competitionDates(c: { date: string | null; endDate: string | null }): string {
@@ -80,6 +89,15 @@ export function resultsStatusDetail(
   if (s.eventCount === 0) return 'Aucune épreuve';
   const events = s.eventsWithResults > 1 ? 'épreuves' : 'épreuve';
   return `${s.eventsWithResults} ${events} sur ${s.eventCount} avec résultats`;
+}
+
+/** « Toutes les épreuves ont leurs résultats », « 2 épreuves sur 3 sans résultats » (one page). */
+export function awaitingResultsLabel(
+  s: Pick<CompetitionResultsStatusDto, 'eventCount' | 'eventsWithResults'>,
+): string {
+  const missing = s.eventCount - s.eventsWithResults;
+  if (missing === 0) return 'Toutes les épreuves ont leurs résultats';
+  return `${missing} ${missing > 1 ? 'épreuves' : 'épreuve'} sur ${s.eventCount} sans résultats`;
 }
 
 /** « Aucun résultat », « 1 résultat », « 12 résultats » (one event). */

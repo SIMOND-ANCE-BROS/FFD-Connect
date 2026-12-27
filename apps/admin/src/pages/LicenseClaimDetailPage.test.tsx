@@ -1,10 +1,11 @@
 import { Notifications } from '@mantine/notifications';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { type UserEvent } from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
-import { renderWithProviders, setupUser } from '../test/render';
+import { licenseClaimQuery } from '../api/queries';
+import { createTestQueryClient, renderWithProviders, setupUser } from '../test/render';
 import { LicenseClaimDetailPage } from './LicenseClaimDetailPage';
 
 let user: UserEvent;
@@ -44,16 +45,23 @@ const held = {
 
 const ok = (data: unknown) => ({ data, error: undefined }) as never;
 
-function renderPage(item: object) {
+function renderPage(item: object, queue: string[] = [], queryClient = createTestQueryClient()) {
+  vi.spyOn(sdk, 'adminLicenseClaimsControllerList').mockResolvedValue(
+    ok({
+      data: queue.map((id) => ({ ...pending, id })),
+      meta: { total: queue.length, skip: 0, take: 2, hasMore: false },
+    }),
+  );
   const detail = vi.spyOn(sdk, 'adminLicenseClaimsControllerDetail').mockResolvedValue(ok(item));
   renderWithProviders(
     <>
       <Notifications />
       <Routes>
         <Route path="/license-claims/:id" element={<LicenseClaimDetailPage />} />
+        <Route path="/" element={<p>home page</p>} />
       </Routes>
     </>,
-    { route: '/license-claims/c1' },
+    { route: '/license-claims/c1', queryClient },
   );
   return detail;
 }
@@ -118,7 +126,8 @@ describe('LicenseClaimDetailPage', () => {
       .spyOn(sdk, 'adminLicenseClaimsControllerReject')
       .mockResolvedValue(ok({ ...pending, status: 'REJECTED', rejectionReason: 'ILLEGIBLE' }));
     renderPage(pending);
-    const refuse = await screen.findByRole('button', { name: 'Refuser' });
+    await user.click(await screen.findByRole('button', { name: 'Refuser' }));
+    const refuse = screen.getByRole('button', { name: 'Confirmer le refus' });
     expect(refuse).toBeDisabled();
     await user.click(screen.getByRole('radio', { name: 'Document illisible' }));
     await user.click(refuse);
@@ -126,14 +135,55 @@ describe('LicenseClaimDetailPage', () => {
     expect(reject).toHaveBeenCalledWith({ path: { id: 'c1' }, body: { reason: 'ILLEGIBLE' } });
   });
 
+  it('opens the next pending claim after a decision, then the home page', async () => {
+    vi.spyOn(sdk, 'adminLicenseClaimsControllerApprove').mockResolvedValue(
+      ok({ ...pending, status: 'APPROVED' }),
+    );
+    const detail = renderPage(pending, ['c2']);
+    detail.mockImplementation(({ path }) => Promise.resolve(ok({ ...pending, id: path.id })));
+    await user.click(await screen.findByRole('button', { name: 'Accepter' }));
+    await waitFor(() => expect(detail).toHaveBeenLastCalledWith({ path: { id: 'c2' } }));
+    await user.click(await screen.findByRole('button', { name: 'Accepter' }));
+    expect(await screen.findByText('home page')).toBeInTheDocument();
+  });
+
+  it('never keeps the document of the previous person on the next request', async () => {
+    Object.assign(URL, { createObjectURL: () => 'blob:a', revokeObjectURL: vi.fn() });
+    vi.spyOn(sdk, 'adminLicenseClaimsControllerFile').mockResolvedValue(
+      ok(new Blob(['x'], { type: 'image/jpeg' })),
+    );
+    vi.spyOn(sdk, 'adminLicenseClaimsControllerApprove').mockResolvedValue(
+      ok({ ...pending, status: 'APPROVED' }),
+    );
+    // The next request is already in cache: no loading state in between.
+    const queryClient = createTestQueryClient();
+    const second = {
+      ...pending,
+      id: 'c2',
+      user: { id: 'u9', firstName: 'Zoé', lastName: 'Petit' },
+    };
+    queryClient.setQueryData(licenseClaimQuery('c2').queryKey, second as never);
+    const detail = renderPage(pending, ['c2'], queryClient);
+    detail.mockImplementation(({ path }) =>
+      Promise.resolve(ok(path.id === 'c2' ? second : pending)),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Afficher le document' }));
+    expect(await screen.findByRole('img', { name: 'Attestation de licence' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Accepter' }));
+    expect(await screen.findByRole('heading', { name: 'Zoé Petit' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Attestation de licence' })).toBeNull();
+  });
+
   it('shows why a decision failed', async () => {
     vi.spyOn(sdk, 'adminLicenseClaimsControllerApprove').mockResolvedValue({
       data: undefined,
       error: { statusCode: 409, message: 'Cette demande a déjà été traitée.' },
     } as never);
-    renderPage(pending);
+    const detail = renderPage(pending);
     await user.click(await screen.findByRole('button', { name: 'Accepter' }));
     expect(await screen.findByText('Cette demande a déjà été traitée.')).toBeInTheDocument();
+    // Read again: the request may be decided, or the licence held by someone now.
+    await waitFor(() => expect(detail).toHaveBeenCalledTimes(2));
   });
 
   it('shows a decision taken, without the attestation', async () => {

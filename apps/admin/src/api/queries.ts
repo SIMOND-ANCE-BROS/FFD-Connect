@@ -18,6 +18,7 @@ import {
   adminLicenseClaimsControllerList,
   adminLicenseRenewalsControllerDetail,
   adminLicenseRenewalsControllerList,
+  adminSearchControllerSearch,
   adminStatsControllerGet,
   adminRefundsDueControllerList,
   adminUsageControllerGet,
@@ -43,6 +44,7 @@ import type {
   AdminLicenseRenewalsControllerListData,
   AdminRefundsDueControllerListData,
   AdminTracksControllerListData,
+  CompetitionsControllerFindAllData,
   HealthDataAccessLogControllerListData,
   TrackCorrectionsControllerListData,
 } from './generated/types.gen';
@@ -177,6 +179,13 @@ export async function ensureOk(
     throw error ?? new Error('Requête refusée');
   }
 }
+
+/** People, clubs and competitions for the search field of every page (#1423). */
+export const globalSearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: ['admin', 'search', q],
+    queryFn: () => unwrap(adminSearchControllerSearch({ query: { q } })),
+  });
 
 export const clubsQuery = (q: ClubsFilter) =>
   queryOptions({
@@ -396,7 +405,9 @@ export const userNameQuery = (id: string) =>
  * API side). Same rule as moderation: no refetch on focus or reconnect, no
  * retry (scale-to-zero backend).
  */
-export const competitionsQuery = (q: { skip: number; take: number }) =>
+export const competitionsQuery = (
+  q: Pick<NonNullable<CompetitionsControllerFindAllData['query']>, 'skip' | 'take' | 'period'>,
+) =>
   queryOptions({
     queryKey: ['admin', 'competitions', 'list', q],
     queryFn: async () => {

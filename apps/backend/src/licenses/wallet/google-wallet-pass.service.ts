@@ -1,12 +1,18 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from "@nestjs/common";
+import * as Sentry from "@sentry/nestjs";
 import { assessLegalAge } from "../../common/birth-date/legal-age.util";
 import { PrismaService } from "../../prisma/prisma.service";
 import { LicenseQrService } from "../qr/license-qr.service";
-import { buildGoogleWalletObject } from "./google-wallet-pass";
+import { googleWalletHolderSelect } from "../../utils/prisma-selects";
+import {
+  buildErasedGoogleWalletObject,
+  buildGoogleWalletObject,
+} from "./google-wallet-pass";
 import {
   GOOGLE_WALLET_UNAVAILABLE_MESSAGE,
   GoogleWalletClient,
@@ -21,6 +27,8 @@ export const GOOGLE_WALLET_ADULTS_ONLY_MESSAGE =
 /** Google Wallet pass of the caller's own license (#165). */
 @Injectable()
 export class GoogleWalletPassService {
+  private readonly logger = new Logger(GoogleWalletPassService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly licenseQrService: LicenseQrService,
@@ -62,5 +70,40 @@ export class GoogleWalletPassService {
     return this.client.createSaveUrl(
       buildGoogleWalletObject({ issuerId, license, qrMessage }),
     );
+  }
+
+  /**
+   * Licence whose pass must be emptied once this account is gone, to read
+   * BEFORE the deletion (it unlinks the licence). Null when there cannot be a
+   * pass: only adults may add one.
+   */
+  async findLicenseToErase(userId: string): Promise<string | null> {
+    if (!this.client.issuerId) return null;
+    const license = await this.prisma.license.findUnique({
+      where: { userId },
+      select: googleWalletHolderSelect,
+    });
+    const status = assessLegalAge(license?.user?.birthDate).status;
+    return license && status === "ADULT" ? license.id : null;
+  }
+
+  /**
+   * Empties the pass kept by Google (GDPR art. 17). Never throws: the account
+   * is already deleted; a failure is reported for a manual retry, naming the
+   * licence id only.
+   */
+  async erasePass(licenseId: string): Promise<void> {
+    const { issuerId } = this.client;
+    if (!issuerId) return;
+    try {
+      await this.client.overwriteStoredPass(
+        buildErasedGoogleWalletObject(issuerId, licenseId),
+      );
+    } catch (error) {
+      Sentry.captureException(error, { extra: { licenseId } });
+      this.logger.error(
+        `Google Wallet pass of licence ${licenseId} not emptied after an account deletion`,
+      );
+    }
   }
 }

@@ -15,6 +15,7 @@ import { AppText } from "../../../components/AppText";
 import { FilterChip } from "../../../components/FilterChip";
 import { FluidSegmentedTab } from "../../../components/FluidSegmentedTab";
 import { useTheme } from "../../../context/ThemeContext";
+import { useSheetInsets } from "../../../hooks/useSheetInsets";
 import {
   DESCRIPTION_MAX_LENGTH,
   REPORT_AREAS,
@@ -64,6 +65,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   onClose,
 }) => {
   const { theme } = useTheme();
+  const sheetInsets = useSheetInsets();
   const { state, actions } = useReportModalLogic({
     visible,
     initialType,
@@ -122,7 +124,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={[styles.container, { backgroundColor: theme.background }]}
+        style={[
+          styles.container,
+          sheetInsets,
+          { backgroundColor: theme.background },
+        ]}
+        testID="report-sheet"
       >
         <View style={[styles.header, { borderBottomColor: theme.border }]}>
           <AppText

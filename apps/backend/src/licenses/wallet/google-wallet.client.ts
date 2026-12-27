@@ -15,6 +15,7 @@ import {
 } from "./google-wallet.config";
 import {
   buildGoogleWalletClass,
+  ErasedGoogleWalletObject,
   GoogleWalletObject,
 } from "./google-wallet-pass";
 
@@ -29,6 +30,9 @@ const SCOPE = "https://www.googleapis.com/auth/wallet_object.issuer";
 
 /** Budget for the whole exchange (token, then up to four short calls). */
 const TIMEOUT_MS = 10_000;
+
+const objectPath = ({ id }: { id: string }) =>
+  `genericObject/${encodeURIComponent(id)}`;
 
 /** Carries only the step and the status, never what was sent or answered. */
 class GoogleWalletApiError extends Error {
@@ -81,14 +85,9 @@ export class GoogleWalletClient {
       throw new ServiceUnavailableException(GOOGLE_WALLET_UNAVAILABLE_MESSAGE);
     }
     try {
-      await this.circuitBreaker.fire("google-wallet", () => {
-        const signal = AbortSignal.timeout(TIMEOUT_MS);
-        return withTimeout(
-          this.storeObject(credentials, object, signal),
-          TIMEOUT_MS,
-          "google-wallet",
-        );
-      });
+      await this.guarded((signal) =>
+        this.storeObject(credentials, object, signal),
+      );
       return this.signSaveUrl(credentials, object);
     } catch (error) {
       // An open breaker was already reported when its failures happened.
@@ -103,13 +102,40 @@ export class GoogleWalletClient {
     }
   }
 
-  private async storeObject(
-    credentials: GoogleWalletCredentials,
-    object: GoogleWalletObject,
-    signal: AbortSignal,
+  /**
+   * Overwrites a stored pass with its emptied version. A pass that was never
+   * added (404) is fine; any other failure is thrown to the caller.
+   */
+  async overwriteStoredPass(object: ErasedGoogleWalletObject): Promise<void> {
+    const credentials = this.credentials;
+    if (!credentials) return;
+    await this.guarded(async (signal) => {
+      const send = await this.openSession(credentials, signal);
+      const { ok, status } = await send("PUT", objectPath(object), object);
+      if (!ok && status !== 404) {
+        throw new GoogleWalletApiError("object update", status);
+      }
+    });
+  }
+
+  private guarded(
+    exchange: (signal: AbortSignal) => Promise<void>,
   ): Promise<void> {
+    return this.circuitBreaker.fire("google-wallet", () =>
+      withTimeout(
+        exchange(AbortSignal.timeout(TIMEOUT_MS)),
+        TIMEOUT_MS,
+        "google-wallet",
+      ),
+    );
+  }
+
+  private async openSession(
+    credentials: GoogleWalletCredentials,
+    signal: AbortSignal,
+  ) {
     const token = await this.fetchAccessToken(credentials, signal);
-    const send = (method: "POST" | "PUT", path: string, body: object) =>
+    return (method: "POST" | "PUT", path: string, body: object) =>
       fetch(`${GOOGLE_WALLET_API}/${path}`, {
         method,
         headers: {
@@ -119,8 +145,15 @@ export class GoogleWalletClient {
         body: JSON.stringify(body),
         signal,
       });
-    const replace = () =>
-      send("PUT", `genericObject/${encodeURIComponent(object.id)}`, object);
+  }
+
+  private async storeObject(
+    credentials: GoogleWalletCredentials,
+    object: GoogleWalletObject,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const send = await this.openSession(credentials, signal);
+    const replace = () => send("PUT", objectPath(object), object);
 
     const replaced = await replace();
     if (replaced.ok) return;

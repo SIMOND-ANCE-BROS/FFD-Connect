@@ -1,60 +1,48 @@
-import { MantineProvider } from '@mantine/core';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
-import type { AdminStatsDto, AuditLogEntryDto } from '../api/generated/types.gen';
-import { useSession } from '../session/sessionStore';
-import { DashboardPage, keyFigures } from './DashboardPage';
+import type { AuditLogEntryDto } from '../api/generated/types.gen';
+import { renderWithProviders, setupUser } from '../test/render';
+import { DashboardPage } from './DashboardPage';
 
-const stats = {
-  generatedAt: '2026-10-11T10:00:00.000Z',
-  period: '12w',
-  bucket: 'week',
-  buckets: [],
-  users: {
-    total: 120,
-    byRole: { LICENSEE: 100, CLUB: 10, STAFF: 5, ADMIN: 5 },
-    neverLoggedIn: 7,
-    active7d: 42,
-    active30d: 80,
-    disabled: 2,
-    signups: [
-      { start: '2026-09-28', LICENSEE: 3, CLUB: 1, STAFF: 0, ADMIN: 0 },
-      { start: '2026-10-05', LICENSEE: 2, CLUB: 0, STAFF: 0, ADMIN: 0 },
-    ],
-  },
-  licences: {
-    valid: 90,
-    expiring30d: 4,
-    expiring60d: 9,
-    expired: 11,
-    renewalsPending: 2,
-    created: [],
-    clubs: [],
-    clubsWithoutClubAccount: 1,
-  },
-  competitions: {
-    byStatus: { UPCOMING: 3, LIVE: 1, PAST: 20, CANCELLED: 0 },
-    registrations: [],
-    pastConfirmed: 0,
-    pastCheckedIn: 0,
-    pastPaid: 0,
-  },
-  content: {
-    tracksByStatus: { READY: 0, PENDING: 0, ERROR: 0 },
-    tracksBlacklisted: 0,
-    correctionsPending: 0,
-    correctionsApproved: 0,
-    correctionsRejected: 0,
-    medianReviewHours: null,
-    corrections: [],
-    bugReports: [],
-    adminActions: [],
-  },
-} as unknown as AdminStatsDto;
+const ok = (data: unknown) => ({ data, error: undefined }) as never;
+const failure = { data: undefined, error: { statusCode: 500 } } as never;
+const page = (data: unknown[], total = data.length) =>
+  ok({ data, meta: { total, skip: 0, take: 20, hasMore: total > data.length } });
 
+const renewal = {
+  id: 'r1',
+  status: 'PENDING',
+  createdAt: '2026-12-02T10:00:00.000Z',
+  submittedAt: '2026-12-02T10:00:00.000Z',
+  user: { id: 'u1', firstName: 'Ana', lastName: 'Rey', license: null },
+  documents: [{ id: 'd1', type: 'MEDICAL_CERTIFICATE', createdAt: '2026-12-02T10:00:00.000Z' }],
+};
+const claim = {
+  id: 'k1',
+  status: 'PENDING',
+  licenseNumber: '00481200',
+  numberMatches: true,
+  nameMatches: true,
+  submittedAt: '2026-12-01T10:00:00.000Z',
+  user: { id: 'u2', firstName: 'Luc', lastName: 'Bel' },
+};
+const correction = {
+  id: 'm1',
+  reason: 'DANCE',
+  createdAt: '2026-12-03T10:00:00.000Z',
+  proposed: { title: null, artist: null, style: 'RUMBA', bpm: null, clashTimecodes: null },
+  track: { title: 'Vent du sud', artist: 'Orchestre Belleville' },
+};
+const competition = (id: string, title: string) => ({
+  id,
+  title,
+  date: '2026-12-20T00:00:00.000Z',
+  endDate: null,
+  location: null,
+  city: 'Lyon',
+  status: 'PAST',
+});
 const entry = (over: Partial<AuditLogEntryDto>): AuditLogEntryDto => ({
   id: 'a1',
   action: 'CLUB_CREATE',
@@ -66,158 +54,209 @@ const entry = (over: Partial<AuditLogEntryDto>): AuditLogEntryDto => ({
   ...over,
 });
 
-function mockApi({
-  pending = 0,
-  claims = 0,
-  renewals = 0,
-  audit = [entry({})],
-  statsError = false,
-}: {
-  pending?: number;
-  claims?: number;
-  renewals?: number;
-  audit?: AuditLogEntryDto[];
-  statsError?: boolean;
-} = {}) {
-  vi.spyOn(sdk, 'trackCorrectionsControllerPendingCount').mockResolvedValue({
-    data: { count: pending },
-    error: undefined,
-  } as never);
-  vi.spyOn(sdk, 'adminLicenseRenewalsControllerList').mockResolvedValue({
-    data: { data: [], meta: { total: renewals, skip: 0, take: 1, hasMore: false } },
-    error: undefined,
-  } as never);
-  vi.spyOn(sdk, 'adminLicenseClaimsControllerList').mockResolvedValue({
-    data: { data: [], meta: { total: claims, skip: 0, take: 1, hasMore: false } },
-    error: undefined,
-  } as never);
-  const statsSpy = vi
-    .spyOn(sdk, 'adminStatsControllerGet')
-    .mockResolvedValue(
-      (statsError
-        ? { data: undefined, error: { statusCode: 500 } }
-        : { data: stats, error: undefined }) as never,
-    );
-  const auditSpy = vi.spyOn(sdk, 'adminControllerAuditLog').mockResolvedValue({
-    data: { data: audit, meta: { total: audit.length, skip: 0, take: 5, hasMore: false } },
-    error: undefined,
-  } as never);
-  return { statsSpy, auditSpy };
+/** Everything answers, empty: each test overrides what it is about. */
+function mockApi() {
+  return {
+    renewals: vi.spyOn(sdk, 'adminLicenseRenewalsControllerList').mockResolvedValue(page([])),
+    claims: vi.spyOn(sdk, 'adminLicenseClaimsControllerList').mockResolvedValue(page([])),
+    corrections: vi.spyOn(sdk, 'trackCorrectionsControllerList').mockResolvedValue(page([])),
+    competitions: vi.spyOn(sdk, 'competitionsControllerFindAll').mockResolvedValue(page([])),
+    results: vi
+      .spyOn(sdk, 'adminCompetitionsControllerResultsStatusList')
+      .mockResolvedValue(ok([])),
+    refunds: vi.spyOn(sdk, 'adminRefundsDueControllerList').mockResolvedValue(page([])),
+    stats: vi
+      .spyOn(sdk, 'adminStatsControllerGet')
+      .mockResolvedValue(ok({ licences: { expiring30d: 0 } })),
+    audit: vi.spyOn(sdk, 'adminControllerAuditLog').mockResolvedValue(page([])),
+  };
 }
 
-function renderPage() {
-  return render(
-    <MantineProvider>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <MemoryRouter>
-          <DashboardPage />
-        </MemoryRouter>
-      </QueryClientProvider>
-    </MantineProvider>,
-  );
-}
+const requests = () => screen.getByRole('region', { name: 'Demandes' });
+const requestLinks = () =>
+  within(within(requests()).getByRole('list'))
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href'));
 
 describe('DashboardPage', () => {
+  let api: ReturnType<typeof mockApi>;
   beforeEach(() => {
     vi.restoreAllMocks();
-    useSession.getState().clear();
+    api = mockApi();
   });
 
-  it('greets the admin by first name', () => {
-    mockApi();
-    useSession.getState().setSession({
-      accessToken: 'a',
-      refreshToken: 'r',
-      user: { id: 'u1', email: 'a@x.fr', firstName: 'Ada', lastName: 'Admin', role: 'ADMIN' },
-    });
-    renderPage();
-    expect(screen.getByRole('heading', { name: 'Tableau de bord' })).toBeInTheDocument();
-    expect(screen.getByText('Bonjour Ada')).toBeInTheDocument();
+  function withRequests() {
+    api.renewals.mockResolvedValue(page([renewal]));
+    api.claims.mockResolvedValue(page([claim]));
+    api.corrections.mockResolvedValue(page([correction]));
+  }
+
+  it('lists the requests of the three queues together, the oldest first', async () => {
+    withRequests();
+    renderWithProviders(<DashboardPage />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '3 demandes attendent votre décision' }),
+    ).toBeInTheDocument();
+    expect(requestLinks()).toEqual([
+      '/license-claims/k1',
+      '/license-renewals/r1',
+      '/moderation/m1',
+    ]);
+    expect(within(requests()).getByText('Licence 00481200 ; numéro retrouvé, nom retrouvé'));
+    expect(api.renewals).toHaveBeenCalledWith({ query: { status: 'PENDING', skip: 0, take: 20 } });
   });
 
-  it('links each queue to its page, with what waits for a decision', async () => {
-    mockApi({ pending: 3, claims: 2, renewals: 0 });
-    renderPage();
-    const corrections = screen.getByRole('link', { name: /^Propositions de correction/ });
-    expect(corrections).toHaveAttribute('href', '/moderation');
-    expect(await within(corrections).findByText('3')).toBeInTheDocument();
-    expect(within(corrections).getByText('En attente de décision')).toBeInTheDocument();
-    const claims = screen.getByRole('link', { name: /^Preuves de licence/ });
-    expect(claims).toHaveAttribute('href', '/license-claims');
-    expect(await within(claims).findByText('2')).toBeInTheDocument();
-    const renewals = screen.getByRole('link', { name: /^Renouvellements de licence/ });
-    expect(renewals).toHaveAttribute('href', '/license-renewals');
-    expect(await within(renewals).findByText('Rien à traiter')).toBeInTheDocument();
-  });
-
-  it('shows the key figures of the shortest stats period', async () => {
-    const { statsSpy } = mockApi();
-    renderPage();
-    const section = screen.getByRole('region', { name: 'Chiffres clés' });
-    expect(await within(section).findByText('Comptes')).toBeInTheDocument();
-    expect(within(section).getByText('120')).toBeInTheDocument();
-    expect(statsSpy).toHaveBeenCalledWith({ query: { period: '12w' } });
-    expect(within(section).getByRole('link', { name: 'Voir les statistiques' })).toHaveAttribute(
-      'href',
-      '/stats',
+  it('filters by type, and keeps the filter in the URL', async () => {
+    withRequests();
+    const user = setupUser();
+    renderWithProviders(<DashboardPage />);
+    await user.click(await screen.findByRole('button', { name: 'Musiques (1)' }));
+    expect(requestLinks()).toEqual(['/moderation/m1']);
+    expect(screen.getByRole('button', { name: 'Musiques (1)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
+    await user.click(screen.getByRole('button', { name: 'Tout (3)' }));
+    expect(requestLinks()).toHaveLength(3);
   });
 
-  it('says the figures are unavailable when the stats fail', async () => {
-    mockApi({ statsError: true });
-    renderPage();
-    const section = screen.getByRole('region', { name: 'Chiffres clés' });
-    expect(await within(section).findByRole('alert')).toBeInTheDocument();
+  it('opens on the type named in the URL', async () => {
+    withRequests();
+    renderWithProviders(<DashboardPage />, { route: '/?type=renewals' });
+    await screen.findByRole('button', { name: 'Renouvellements (1)' });
+    expect(requestLinks()).toEqual(['/license-renewals/r1']);
   });
 
-  it('lists the 5 latest actions with their author', async () => {
-    const { auditSpy } = mockApi({
-      audit: [entry({}), entry({ id: 'a2', action: 'USER_DELETE', actorName: null })],
+  it('shows the queues that answered while another is still loading', async () => {
+    withRequests();
+    api.claims.mockReturnValue(new Promise<never>(() => undefined) as never);
+    renderWithProviders(<DashboardPage />);
+    expect(
+      await screen.findByText('Chargement en cours : preuves de licence…'),
+    ).toBeInTheDocument();
+    expect(requestLinks()).toEqual(['/license-renewals/r1', '/moderation/m1']);
+    expect(screen.getByRole('button', { name: 'Tout' })).toBeInTheDocument();
+  });
+
+  it('does not say everything is handled when only the chosen type is empty', async () => {
+    api.renewals.mockResolvedValue(page([renewal]));
+    renderWithProviders(<DashboardPage />, { route: '/?type=claims' });
+    expect(await screen.findByText('Aucune demande de ce type')).toBeInTheDocument();
+    expect(screen.queryByText('Tout est traité')).toBeNull();
+  });
+
+  it('says when everything is handled', async () => {
+    renderWithProviders(<DashboardPage />);
+    expect(await screen.findByText('Tout est traité')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Aucune demande à traiter' })).toBeInTheDocument();
+  });
+
+  it('keeps the other queues when one fails, without a misleading total', async () => {
+    withRequests();
+    api.claims.mockResolvedValue(failure);
+    const user = setupUser();
+    renderWithProviders(<DashboardPage />);
+    expect(await screen.findByText('Il manque : preuves de licence.')).toBeInTheDocument();
+    expect(requestLinks()).toEqual(['/license-renewals/r1', '/moderation/m1']);
+    expect(screen.getByRole('heading', { level: 1, name: 'À traiter' })).toBeInTheDocument();
+    expect(screen.queryByText('Tout est traité')).toBeNull();
+
+    expect(screen.getByRole('button', { name: 'Tout' })).toBeInTheDocument();
+
+    let answer: (value: never) => void = () => undefined;
+    api.claims.mockReturnValue(new Promise<never>((resolve) => (answer = resolve)) as never);
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    // While it is tried again, the other queues and the alert stay in place.
+    expect(requestLinks()).toEqual(['/license-renewals/r1', '/moderation/m1']);
+    expect(screen.getByText('Il manque : preuves de licence.')).toBeInTheDocument();
+    answer(page([claim]));
+    expect(
+      await screen.findByRole('heading', { name: '3 demandes attendent votre décision' }),
+    ).toBeInTheDocument();
+  });
+
+  it('links to the whole queue when it holds more than the page shows', async () => {
+    api.renewals.mockResolvedValue(page([renewal], 45));
+    renderWithProviders(<DashboardPage />);
+    expect(await screen.findByRole('link', { name: 'Voir les 45' })).toHaveAttribute(
+      'href',
+      '/license-renewals',
+    );
+    expect(
+      screen.getByRole('heading', { name: '45 demandes attendent votre décision' }),
+    ).toBeInTheDocument();
+  });
+
+  it('watches finished competitions without all their results, refunds and expiring licences', async () => {
+    api.competitions.mockResolvedValue(
+      page([competition('p1', 'Coupe du Rhône'), competition('p2', 'Open de Nantes')]),
+    );
+    api.results.mockResolvedValue(
+      ok([
+        { competitionId: 'p1', eventCount: 4, eventsWithResults: 1, resultsStatus: 'PARTIAL' },
+        { competitionId: 'p2', eventCount: 2, eventsWithResults: 2, resultsStatus: 'COMPLETE' },
+      ]),
+    );
+    api.refunds.mockResolvedValue(page([{}], 2));
+    api.stats.mockResolvedValue(ok({ licences: { expiring30d: 1 } }));
+    renderWithProviders(<DashboardPage />);
+    const watch = screen.getByRole('region', { name: 'À surveiller' });
+    expect(
+      await within(watch).findByRole('link', { name: 'Résultats à compléter : Coupe du Rhône' }),
+    ).toHaveAttribute('href', '/competitions/p1');
+    expect(within(watch).queryByText(/Open de Nantes/)).toBeNull();
+    expect(within(watch).getByRole('link', { name: '2 remboursements dus' })).toHaveAttribute(
+      'href',
+      '/refunds-due',
+    );
+    expect(
+      within(watch).getByRole('link', { name: '1 licence expire sous 30 jours' }),
+    ).toBeInTheDocument();
+    expect(api.competitions).toHaveBeenCalledWith({
+      query: { skip: 0, take: 10, period: 'PAST' },
     });
-    renderPage();
-    const section = screen.getByRole('region', { name: 'Activité récente' });
+  });
+
+  it('names three competitions at most, and counts the others', async () => {
+    const ids = ['p1', 'p2', 'p3', 'p4', 'p5'];
+    api.competitions.mockResolvedValue(page(ids.map((id) => competition(id, `Coupe ${id}`))));
+    api.results.mockResolvedValue(
+      ok(
+        ids.map((competitionId) => ({
+          competitionId,
+          eventCount: 2,
+          eventsWithResults: 0,
+          resultsStatus: 'NONE',
+        })),
+      ),
+    );
+    renderWithProviders(<DashboardPage />);
+    expect(
+      await screen.findByText('Résultats à compléter aussi pour 2 autres'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^Résultats à compléter/ })).toHaveLength(3);
+  });
+
+  it('does not claim there is nothing to watch when a source fails', async () => {
+    api.stats.mockResolvedValue(failure);
+    renderWithProviders(<DashboardPage />);
+    const watch = screen.getByRole('region', { name: 'À surveiller' });
+    expect(await within(watch).findByRole('alert')).toBeInTheDocument();
+    expect(within(watch).queryByText('Rien à signaler.')).toBeNull();
+  });
+
+  it('lists the latest changes with their author', async () => {
+    api.audit.mockResolvedValue(
+      page([entry({}), entry({ id: 'a2', action: 'USER_DELETE', actorName: null })]),
+    );
+    renderWithProviders(<DashboardPage />);
+    const section = screen.getByRole('region', { name: 'Derniers changements' });
     expect(await within(section).findByText('Création de club')).toBeInTheDocument();
-    expect(within(section).getByText('Ada Admin')).toBeInTheDocument();
-    expect(within(section).getByText("Suppression d'utilisateur")).toBeInTheDocument();
-    expect(within(section).getByText('Système')).toBeInTheDocument();
-    expect(auditSpy).toHaveBeenCalledWith({ query: { skip: 0, take: 5 } });
+    expect(within(section).getByText(/^Ada Admin, 11\/10\/2026/)).toBeInTheDocument();
+    expect(within(section).getByText(/^Système, /)).toBeInTheDocument();
     expect(within(section).getByRole('link', { name: 'Voir le journal' })).toHaveAttribute(
       'href',
       '/audit-log',
     );
-  });
-
-  it('says when no action was recorded yet', async () => {
-    mockApi({ audit: [] });
-    renderPage();
-    expect(await screen.findByText('Aucune action enregistrée')).toBeInTheDocument();
-  });
-
-  it('offers the shortcuts', () => {
-    mockApi();
-    renderPage();
-    expect(screen.getByRole('link', { name: 'Nouvel utilisateur' })).toHaveAttribute(
-      'href',
-      '/users/new',
-    );
-    expect(screen.getByRole('link', { name: 'Nouveau club' })).toHaveAttribute(
-      'href',
-      '/clubs/new',
-    );
-    expect(screen.getByRole('link', { name: 'Importer des musiques' })).toHaveAttribute(
-      'href',
-      '/tracks/import',
-    );
-  });
-});
-
-describe('keyFigures', () => {
-  it('counts live competitions as upcoming and sums the signups of the period', () => {
-    const figures = Object.fromEntries(keyFigures(stats).map((f) => [f.label, f.value]));
-    expect(figures['Compétitions à venir']).toBe(4);
-    expect(figures['Inscriptions sur 12 semaines']).toBe(6);
-    expect(figures['Licences expirant sous 30 jours']).toBe(4);
   });
 });

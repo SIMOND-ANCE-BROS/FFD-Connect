@@ -166,6 +166,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
     setStatusFilter,
     setSearchQuery,
     setMaxDistanceKm,
+    enableLocation,
     setDatePeriod,
     setDateFrom,
     setDateTo,
@@ -962,13 +963,25 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           testID="competitions-filter-distance-custom"
         />
         {!userLocation && (
-          <AppText
-            variant="caption"
-            color={theme.textSecondary}
-            style={styles.filterNote}
-          >
-            Activez la localisation pour filtrer par distance.
-          </AppText>
+          <>
+            <AppText
+              variant="caption"
+              color={theme.textSecondary}
+              style={styles.filterNote}
+            >
+              Activez la localisation pour filtrer par distance.
+            </AppText>
+            <AppButton
+              title="Activer la localisation"
+              variant="outline"
+              size="compact"
+              onPress={() => {
+                enableLocation().catch(() => {});
+              }}
+              testID="competitions-enable-location"
+              accessibilityHint="Demande l'accès à votre position"
+            />
+          </>
         )}
 
         {/* Période : presets + plage perso (calendrier) */}

@@ -1,10 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { type UserEvent } from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
+import * as resultsFile from '../lib/resultsFile';
+import type { Recognition } from '../lib/resultsFile';
 import { MAX_RESULTS_CSV_LENGTH } from '../lib/resultsImport';
 import { createTestQueryClient, fill, renderWithProviders, setupUser } from '../test/render';
+import { competitionQuery } from '../api/queries';
 import { CompetitionDetailPage } from './CompetitionDetailPage';
 
 const CSV = 'epreuve;tour;classement;couple\nLatines Adultes Avancé;Finale;1;Martin / Durand';
@@ -82,14 +85,21 @@ function renderPage() {
   const queryClient = createTestQueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   renderWithProviders(
-    <Routes>
-      <Route path="/competitions/:id" element={<CompetitionDetailPage />} />
-    </Routes>,
+    <>
+      <Link to="/competitions/comp-2">another competition</Link>
+      <Routes>
+        <Route path="/competitions/:id" element={<CompetitionDetailPage />} />
+      </Routes>
+    </>,
     { route: '/competitions/comp-1', queryClient },
   );
-  return { program, invalidate };
+  return { program, invalidate, queryClient };
 }
 
+const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+const openPaste = async () =>
+  user.click(await screen.findByRole('button', { name: 'Coller un tableau, colonnes du fichier' }));
+const saveButton = () => screen.getByRole('button', { name: 'Enregistrer les résultats' });
 const csvInput = () => screen.getByRole('textbox', { name: 'Contenu CSV' });
 const checkButton = () => screen.getByRole('button', { name: 'Vérifier' });
 const importButton = () => screen.getByRole('button', { name: 'Importer' });
@@ -105,16 +115,22 @@ describe('CompetitionDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Open de Lyon' })).toBeInTheDocument();
     expect(screen.getByText('Terminée')).toBeInTheDocument();
     expect(screen.getByText('Lieu : Lyon')).toBeInTheDocument();
-    // The column reference is folded above the text area.
-    await user.click(screen.getByRole('button', { name: 'Colonnes du fichier' }));
-    expect(screen.getByText('licences')).toBeInTheDocument();
     expect(await screen.findByText('Latines Adultes Avancé')).toBeInTheDocument();
-    expect(screen.getByText('ev-lat')).toBeInTheDocument();
     expect(screen.getByText('Standards Adultes')).toBeInTheDocument();
     // Results already imported, per event and in all (#846).
     expect(screen.getByText('12 résultats')).toBeInTheDocument();
-    expect(screen.getByText('Aucun résultat')).toBeInTheDocument();
-    expect(screen.getByText('1 épreuve sur 2 avec résultats')).toBeInTheDocument();
+    expect(screen.getByText('Résultats attendus')).toBeInTheDocument();
+    expect(screen.getByText('1 épreuve sur 2 sans résultats')).toBeInTheDocument();
+    // Only an event that has results can lose them.
+    expect(
+      screen.getAllByRole('button', { name: /^Supprimer les résultats importés/ }),
+    ).toHaveLength(1);
+    // The column reference and the internal identifiers are folded away.
+    expect(screen.queryByRole('textbox', { name: 'Contenu CSV' })).toBeNull();
+    expect(screen.queryByText('ev-lat')).toBeNull();
+    await openPaste();
+    expect(screen.getByText('licences')).toBeInTheDocument();
+    expect(screen.getByText('ev-lat')).toBeInTheDocument();
     expect(checkButton()).toBeDisabled();
     expect(importButton()).toBeDisabled();
   });
@@ -127,7 +143,8 @@ describe('CompetitionDetailPage', () => {
       .mockResolvedValueOnce(
         ok(report({ dryRun: false, relinked: null, anonymisedKept: null })) as never,
       );
-    await fill(user, await screen.findByRole('textbox', { name: 'Contenu CSV' }), CSV);
+    await openPaste();
+    await fill(user, csvInput(), CSV);
     expect(importButton()).toBeDisabled();
     await user.click(checkButton());
 
@@ -162,7 +179,8 @@ describe('CompetitionDetailPage', () => {
   it('needs a new dry run once the text changes', async () => {
     renderPage();
     vi.spyOn(sdk, 'competitionsControllerImportResults').mockResolvedValue(ok(report()) as never);
-    await fill(user, await screen.findByRole('textbox', { name: 'Contenu CSV' }), CSV);
+    await openPaste();
+    await fill(user, csvInput(), CSV);
     await user.click(checkButton());
     await waitFor(() => expect(importButton()).toBeEnabled());
     await user.type(csvInput(), ' ');
@@ -183,7 +201,8 @@ describe('CompetitionDetailPage', () => {
         ],
       },
     } as never);
-    await fill(user, await screen.findByRole('textbox', { name: 'Contenu CSV' }), CSV);
+    await openPaste();
+    await fill(user, csvInput(), CSV);
     await user.click(checkButton());
 
     expect(
@@ -201,38 +220,159 @@ describe('CompetitionDetailPage', () => {
       data: undefined,
       error: { statusCode: 503, message: 'Import des résultats indisponible' },
     } as never);
-    await fill(user, await screen.findByRole('textbox', { name: 'Contenu CSV' }), CSV);
+    await openPaste();
+    await fill(user, csvInput(), CSV);
     await user.click(checkButton());
     expect(await screen.findByText('Import des résultats indisponible')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Lignes en erreur' })).not.toBeInTheDocument();
   });
 
-  it('loads a picked .csv file into the text area', async () => {
-    renderPage();
-    await screen.findByRole('heading', { name: 'Open de Lyon' });
-    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
-    expect(input).not.toBeNull();
-    await user.upload(input!, new File([CSV], 'resultats.csv', { type: 'text/csv' }));
-    await waitFor(() => expect(csvInput()).toHaveValue(CSV));
-    expect(checkButton()).toBeEnabled();
-  });
+  describe('from one file (#1421)', () => {
+    const csvFile = (text = CSV, name = 'resultats.csv') =>
+      new File([text], name, { type: 'text/csv' });
 
-  it('refuses a file over 80 000 characters without sending it', async () => {
-    renderPage();
-    const send = vi.spyOn(sdk, 'competitionsControllerImportResults');
-    await screen.findByRole('heading', { name: 'Open de Lyon' });
-    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
-    const big = 'a'.repeat(MAX_RESULTS_CSV_LENGTH + 1);
-    await user.upload(input!, new File([big], 'gros.csv', { type: 'text/csv' }));
-    expect(await screen.findByText(/Fichier trop volumineux/)).toBeInTheDocument();
-    expect(csvInput()).toHaveValue('');
-    expect(checkButton()).toBeDisabled();
-    expect(send).not.toHaveBeenCalled();
+    it('forgets a checked file when another competition is opened (#1423)', async () => {
+      const { queryClient } = renderPage();
+      vi.spyOn(sdk, 'competitionsControllerImportResults').mockResolvedValue(ok(report()) as never);
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      // Already read: no skeleton comes between the two pages.
+      const first = queryClient.getQueryData(competitionQuery('comp-1').queryKey);
+      queryClient.setQueryData(competitionQuery('comp-2').queryKey, first);
+      await user.upload(fileInput(), csvFile());
+      await screen.findByRole('button', { name: 'Enregistrer les résultats' });
+
+      await user.click(screen.getByRole('link', { name: 'another competition' }));
+      expect(screen.getByRole('heading', { name: 'Open de Lyon' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Enregistrer les résultats' })).toBeNull();
+    });
+
+    it('checks a CSV file at once, and saves it only on « Enregistrer »', async () => {
+      const { invalidate } = renderPage();
+      const send = vi
+        .spyOn(sdk, 'competitionsControllerImportResults')
+        .mockResolvedValueOnce(ok(report()) as never)
+        .mockResolvedValueOnce(ok(report({ dryRun: false })) as never);
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      await user.upload(fileInput(), csvFile());
+      await screen.findByRole('table', { name: 'Aperçu de l’import' });
+      expect(screen.getByText(/Tableau CSV/, { selector: 'p' })).toHaveTextContent(
+        'resultats.csv : Tableau CSV',
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenLastCalledWith({
+        path: { id: 'comp-1' },
+        query: { dryRun: true },
+        body: { csv: CSV },
+      });
+      expect(invalidate).not.toHaveBeenCalledWith(RESULTS_STATUS_KEY);
+      await user.click(saveButton());
+      await screen.findByRole('table', { name: 'Bilan de l’import' });
+      expect(send).toHaveBeenLastCalledWith({
+        path: { id: 'comp-1' },
+        query: { dryRun: false },
+        body: { csv: CSV },
+      });
+      expect(invalidate).toHaveBeenCalledWith(PROGRAM_KEY);
+      expect(invalidate).toHaveBeenCalledWith(RESULTS_STATUS_KEY);
+      await user.click(screen.getByRole('button', { name: 'Ajouter un autre fichier' }));
+      expect(screen.getByRole('button', { name: 'Choisir un fichier' })).toBeInTheDocument();
+    });
+
+    it('accepts a dropped file, and forgets it on « Annuler »', async () => {
+      renderPage();
+      const send = vi
+        .spyOn(sdk, 'competitionsControllerImportResults')
+        .mockResolvedValue(ok(report()) as never);
+      fireEvent.drop(await screen.findByTestId('results-drop'), {
+        dataTransfer: { files: [csvFile()], items: [] },
+      });
+      await screen.findByRole('table', { name: 'Aperçu de l’import' });
+      await user.click(screen.getByRole('button', { name: 'Annuler' }));
+      expect(screen.getByTestId('results-drop')).toBeInTheDocument();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('lists the line errors of a refused file and offers no way to save it', async () => {
+      renderPage();
+      vi.spyOn(sdk, 'competitionsControllerImportResults').mockResolvedValue({
+        data: undefined,
+        error: {
+          statusCode: 400,
+          message: "Fichier de résultats invalide : rien n'a été importé",
+          errors: [{ line: 2, message: 'classement invalide' }],
+        },
+      } as never);
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      await user.upload(fileInput(), csvFile());
+      expect(
+        within(await screen.findByRole('table', { name: 'Lignes en erreur' })).getByRole('row', {
+          name: '2 classement invalide',
+        }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Enregistrer les résultats' })).toBeNull();
+      expect(screen.getByTestId('results-drop')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Vérifier à nouveau' })).toBeNull();
+    });
+
+    it('takes the same file name again once corrected', async () => {
+      renderPage();
+      const send = vi
+        .spyOn(sdk, 'competitionsControllerImportResults')
+        .mockResolvedValue(ok(report()) as never);
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      await user.upload(fileInput(), csvFile(' '));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/vide/);
+      // A browser fires no change event while the input keeps the same name.
+      expect(fileInput().value).toBe('');
+      await user.upload(fileInput(), csvFile());
+      await screen.findByRole('table', { name: 'Aperçu de l’import' });
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('only checks the last file given, however long the first one takes to read', async () => {
+      let first: (value: Recognition) => void = () => undefined;
+      vi.spyOn(resultsFile, 'recogniseDrop').mockReturnValueOnce(
+        new Promise((resolve) => (first = resolve)),
+      );
+      renderPage();
+      const send = vi
+        .spyOn(sdk, 'competitionsControllerImportResults')
+        .mockResolvedValue(ok(report()) as never);
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      await user.upload(fileInput(), csvFile('old', 'ancien.csv'));
+      await user.upload(fileInput(), csvFile());
+      await screen.findByRole('table', { name: 'Aperçu de l’import' });
+      await act(async () => first({ file: { kind: 'csv', name: 'ancien.csv', text: 'old' } }));
+      expect(screen.getByText('resultats.csv')).toBeInTheDocument();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('says so when a dropped file cannot be read', async () => {
+      renderPage();
+      const entry = {
+        isFile: true,
+        file: (_ok: unknown, fail: (e: Error) => void) => fail(new Error('gone')),
+      };
+      fireEvent.drop(await screen.findByTestId('results-drop'), {
+        dataTransfer: { files: [], items: [{ webkitGetAsEntry: () => entry }] },
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent('Lecture du fichier impossible.');
+    });
+
+    it('refuses a file over 80 000 characters without sending it', async () => {
+      renderPage();
+      const send = vi.spyOn(sdk, 'competitionsControllerImportResults');
+      await screen.findByRole('heading', { name: 'Open de Lyon' });
+      await user.upload(fileInput(), csvFile('a'.repeat(MAX_RESULTS_CSV_LENGTH + 1)));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Fichier trop volumineux/);
+      expect(send).not.toHaveBeenCalled();
+    });
   });
 
   it('refuses a pasted text over 80 000 characters', async () => {
     renderPage();
-    const input = await screen.findByRole('textbox', { name: 'Contenu CSV' });
+    await openPaste();
+    const input = csvInput();
     await fill(user, input, 'a'.repeat(MAX_RESULTS_CSV_LENGTH + 1));
     expect(screen.getByText(/Fichier trop volumineux/)).toBeInTheDocument();
     expect(checkButton()).toBeDisabled();
@@ -273,7 +413,7 @@ describe('CompetitionDetailPage', () => {
     const remove = vi.spyOn(sdk, 'competitionsControllerDeleteEventResults');
     await user.click(
       await screen.findByRole('button', {
-        name: 'Supprimer les résultats importés : Standards Adultes',
+        name: 'Supprimer les résultats importés : Latines Adultes Avancé',
       }),
     );
     await user.click(screen.getByRole('button', { name: 'Annuler' }));
@@ -330,15 +470,12 @@ describe('CompetitionDetailPage', () => {
         message: 'type d’épreuve non reconnu',
       },
     ];
-    const zip = () => new File(['PK'], 'export.zip', { type: 'application/zip' });
+    const zip = () => new File(['PK\x03\x04'], 'export.zip', { type: 'application/zip' });
 
     async function openTopTurnier() {
       renderPage();
       await screen.findByRole('heading', { name: 'Open de Lyon' });
-      await user.click(screen.getByRole('radio', { name: 'Export TopTurnier' }));
-      const input = document.querySelector<HTMLInputElement>('input[type="file"]');
-      expect(input).not.toBeNull();
-      return input!;
+      return fileInput();
     }
 
     it('checks the archive, shows the event mapping, then imports it', async () => {
@@ -347,16 +484,13 @@ describe('CompetitionDetailPage', () => {
         .spyOn(sdk, 'competitionsControllerImportTopTurnierResults')
         .mockResolvedValueOnce(ok({ ...report(), events: mapping }) as never)
         .mockResolvedValueOnce(ok({ ...report({ dryRun: false }), events: mapping }) as never);
-      const verify = screen.getByRole('button', { name: 'Vérifier l’export' });
-      const save = screen.getByRole('button', { name: 'Importer l’export' });
-      expect(verify).toBeDisabled();
       const file = zip();
       await user.upload(input, file);
-      expect(screen.getByText('export.zip')).toBeInTheDocument();
-      expect(save).toBeDisabled();
-      await user.click(verify);
 
       const table = await screen.findByRole('table', { name: 'Correspondance des épreuves' });
+      expect(screen.getByText(/Export TopTurnier/, { selector: 'p' })).toHaveTextContent(
+        'export.zip : Export TopTurnier',
+      );
       expect(screen.getByText('1 épreuve importée sur 3')).toBeInTheDocument();
       expect(
         within(table).getByRole('row', {
@@ -369,25 +503,21 @@ describe('CompetitionDetailPage', () => {
         ),
       ).toBeInTheDocument();
       expect(within(table).getByText('Non reconnue')).toBeInTheDocument();
-      expect(
-        screen.getByRole('table', { name: 'Aperçu de l’import TopTurnier' }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('table', { name: 'Aperçu de l’import' })).toBeInTheDocument();
       expect(send).toHaveBeenLastCalledWith({
         path: { id: 'comp-1' },
         query: { dryRun: true },
         body: { file },
       });
 
-      await user.click(save);
-      expect(
-        await screen.findByRole('table', { name: 'Bilan de l’import TopTurnier' }),
-      ).toBeInTheDocument();
+      await user.click(saveButton());
+      expect(await screen.findByRole('table', { name: 'Bilan de l’import' })).toBeInTheDocument();
       expect(send).toHaveBeenLastCalledWith({
         path: { id: 'comp-1' },
         query: { dryRun: false },
         body: { file },
       });
-      expect(save).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Enregistrer les résultats' })).toBeNull();
     });
 
     it('shows the refusal, its line errors and the mapping', async () => {
@@ -402,13 +532,12 @@ describe('CompetitionDetailPage', () => {
         },
       } as never);
       await user.upload(input, zip());
-      await user.click(screen.getByRole('button', { name: 'Vérifier l’export' }));
       expect(
         await screen.findByText("Fichier de résultats invalide : rien n'a été importé"),
       ).toBeInTheDocument();
       expect(screen.getByRole('table', { name: 'Lignes en erreur' })).toBeInTheDocument();
       expect(screen.getByText('Illisible')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Importer l’export' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Enregistrer les résultats' })).toBeNull();
     });
 
     it('shows a failed import with its mapping', async () => {
@@ -420,10 +549,10 @@ describe('CompetitionDetailPage', () => {
           error: { statusCode: 503, message: 'Import indisponible', events: mapping },
         } as never);
       await user.upload(input, zip());
-      await user.click(screen.getByRole('button', { name: 'Vérifier l’export' }));
       await screen.findByRole('table', { name: 'Correspondance des épreuves' });
-      await user.click(screen.getByRole('button', { name: 'Importer l’export' }));
+      await user.click(saveButton());
       expect(await screen.findByText('Import indisponible')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Réessayer' })).toBeEnabled();
       expect(
         screen.getByRole('table', { name: 'Correspondance des épreuves' }),
       ).toBeInTheDocument();
@@ -432,11 +561,10 @@ describe('CompetitionDetailPage', () => {
     it('refuses an archive over 10 MB without sending it', async () => {
       const input = await openTopTurnier();
       const send = vi.spyOn(sdk, 'competitionsControllerImportTopTurnierResults');
-      const big = new File(['x'], 'gros.zip', { type: 'application/zip' });
+      const big = new File(['PK\x03\x04'], 'gros.zip', { type: 'application/zip' });
       Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 });
       await user.upload(input, big);
       expect(await screen.findByRole('alert')).toHaveTextContent(/Archive trop volumineuse/);
-      expect(screen.getByRole('button', { name: 'Vérifier l’export' })).toBeDisabled();
       expect(send).not.toHaveBeenCalled();
     });
 
@@ -446,7 +574,9 @@ describe('CompetitionDetailPage', () => {
       async function openUrl() {
         renderPage();
         await screen.findByRole('heading', { name: 'Open de Lyon' });
-        await user.click(screen.getByRole('radio', { name: 'Adresse (temporaire)' }));
+        await user.click(
+          screen.getByRole('button', { name: 'Lire un export en ligne (temporaire)' }),
+        );
         return screen.getByRole('textbox', { name: /Adresse de l’export TopTurnier/ });
       }
 
@@ -506,12 +636,6 @@ describe('CompetitionDetailPage', () => {
         await user.type(input, 'x');
         expect(save).toBeDisabled();
       });
-    });
-
-    it('goes back to the CSV import', async () => {
-      await openTopTurnier();
-      await user.click(screen.getByRole('radio', { name: 'Fichier CSV' }));
-      expect(screen.getByRole('textbox', { name: 'Contenu CSV' })).toBeInTheDocument();
     });
   });
 });

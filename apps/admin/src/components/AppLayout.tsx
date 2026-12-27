@@ -1,24 +1,23 @@
 import {
   ActionIcon,
   AppShell,
-  Badge,
   Box,
   Burger,
   Button,
   Divider,
   Group,
   Image,
-  NavLink,
   ScrollArea,
   Stack,
   Text,
   useComputedColorScheme,
   useMantineColorScheme,
+  VisuallyHidden,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
-import { NavLink as RouterLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Fragment, useEffect, useRef } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
   pendingClaimsCountQuery,
   pendingCountQuery,
@@ -27,70 +26,122 @@ import {
 } from '../api/queries';
 import { useSession } from '../session/sessionStore';
 import { signOut } from '../session/sessionSync';
-
-/** Queues whose pending count is shown as a badge in the menu. */
-type Queue = 'moderation' | 'claims' | 'renewals';
+import { GlobalSearch } from './GlobalSearch';
 
 /** Optional pages, shown only when the API says they are available. */
 type Feature = 'topturnier';
 
-interface NavLeaf {
+interface NavPage {
   to: string;
   label: string;
-  queue?: Queue;
   feature?: Feature;
 }
 
-/** A section of the menu: a page, or a group of related pages. */
-type NavItem = NavLeaf | { label: string; children: readonly NavLeaf[] };
+interface NavSection extends NavPage {
+  /** Total of the pending requests, shown as a badge. */
+  badge?: 'requests';
+  /** Related pages, listed under the section while one of its pages is open. */
+  children?: readonly NavPage[];
+}
 
-/** Menu of the back-office, in display order: add a section with one line here. */
-export const NAV_ITEMS: readonly NavItem[] = [
-  { to: '/', label: 'Tableau de bord' },
-  { to: '/users', label: 'Utilisateurs' },
-  { to: '/clubs', label: 'Clubs' },
-  { to: '/competitions', label: 'Compétitions' },
-  // TEMPORARY (#801, with #787): only when the backend enables it.
+/**
+ * Menu of the back-office, in display order (#1418): one entry per daily task,
+ * its related pages as children. Every page of the router is in this list.
+ */
+export const NAV_SECTIONS: readonly NavSection[] = [
   {
-    to: '/chairperson-results',
-    label: 'Compétitions récentes (chairperson)',
-    feature: 'topturnier',
-  },
-  {
-    label: 'Musiques',
+    to: '/',
+    label: 'À traiter',
+    badge: 'requests',
     children: [
-      { to: '/tracks', label: 'Bibliothèque' },
-      { to: '/moderation', label: 'Modération', queue: 'moderation' },
+      { to: '/license-renewals', label: 'Renouvellements' },
+      { to: '/license-claims', label: 'Preuves de licence' },
+      { to: '/moderation', label: 'Modération des musiques' },
     ],
   },
-  { to: '/license-claims', label: 'Preuves de licence', queue: 'claims' },
-  { to: '/license-renewals', label: 'Renouvellements', queue: 'renewals' },
-  { to: '/refunds-due', label: 'Remboursements dus' },
+  { to: '/users', label: 'Personnes' },
+  { to: '/clubs', label: 'Clubs', children: [{ to: '/committees', label: 'Comités' }] },
+  {
+    to: '/competitions',
+    label: 'Compétitions',
+    children: [
+      { to: '/refunds-due', label: 'Remboursements dus' },
+      // TEMPORARY (#801, with #787): only when the backend enables it.
+      {
+        to: '/chairperson-results',
+        label: 'Compétitions récentes (chairperson)',
+        feature: 'topturnier',
+      },
+    ],
+  },
+  { to: '/tracks', label: 'Musiques' },
   { to: '/announcements', label: 'Annonces' },
-  { to: '/committees', label: 'Comités' },
-  { to: '/disciplines', label: 'Disciplines' },
-  { to: '/audit-log', label: "Journal d'audit" },
-  { to: '/health-data-access-log', label: 'Accès données de santé' },
-  { to: '/stats', label: 'Statistiques' },
-  { to: '/usage', label: "Usage de l'app" },
+  {
+    to: '/stats',
+    label: 'Chiffres',
+    children: [
+      { to: '/stats', label: 'Statistiques' },
+      { to: '/usage', label: "Usage de l'app" },
+    ],
+  },
+  {
+    to: '/disciplines',
+    label: 'Réglages et journaux',
+    children: [
+      { to: '/disciplines', label: 'Disciplines' },
+      { to: '/audit-log', label: "Journal d'audit" },
+      { to: '/health-data-access-log', label: 'Accès données de santé' },
+    ],
+  },
 ];
+
+/** Consulted now and then: set apart from the daily entries by a line. */
+const FIRST_OCCASIONAL_ENTRY = '/stats';
 
 const HEADER_HEIGHT = 'calc(3.5rem + env(safe-area-inset-top))';
 
-/**
- * Counter of a queue in the menu; nothing when the queue is empty. Brand
- * colour, not red: pending work is routine, red stays for errors (DESIGN.md).
- */
-const countBadge = (value: number) =>
-  value > 0 ? (
-    <Badge size="sm" color="ffd" circle={value < 10}>
-      {value}
-    </Badge>
-  ) : null;
+const isUnder = (pathname: string, to: string) =>
+  pathname === to || (to !== '/' && pathname.startsWith(`${to}/`));
 
-const isActive = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
+const isSectionOpen = (pathname: string, section: NavSection) =>
+  isUnder(pathname, section.to) ||
+  (section.children ?? []).some((page) => isUnder(pathname, page.to));
 
-const NAV_LINK_STYLE = { borderRadius: 'var(--mantine-radius-md)' };
+function MenuLink({
+  page,
+  current,
+  open = false,
+  sub = false,
+  badge = 0,
+  onClick,
+}: {
+  page: NavPage;
+  /** The page shown right now. */
+  current: boolean;
+  /** One of the section's pages is shown. */
+  open?: boolean;
+  sub?: boolean;
+  badge?: number;
+  onClick: () => void;
+}) {
+  return (
+    <Link
+      to={page.to}
+      className={sub ? 'app-nav-link app-nav-link-sub' : 'app-nav-link'}
+      data-active={current || open || undefined}
+      aria-current={current ? 'page' : undefined}
+      onClick={onClick}
+    >
+      <span className="app-nav-label">{page.label}</span>
+      {badge > 0 && (
+        <span className="app-nav-badge app-tabular">
+          {badge}
+          <VisuallyHidden> en attente</VisuallyHidden>
+        </span>
+      )}
+    </Link>
+  );
+}
 
 function ColorSchemeToggle() {
   const { setColorScheme } = useMantineColorScheme();
@@ -162,127 +213,147 @@ export function AppLayout() {
     topturnier: topTurnier.data?.enabled === true,
   };
 
-  const counts: Record<Queue, number> = {
-    moderation: pending.data?.count ?? 0,
-    claims: claims.data?.count ?? 0,
-    renewals: renewals.data?.count ?? 0,
-  };
+  // No total while a queue is unknown: a smaller number would look like the truth.
+  const known = [pending.data, claims.data, renewals.data];
+  const requests = known.every((d) => d !== undefined)
+    ? known.reduce((sum, d) => sum + (d?.count ?? 0), 0)
+    : 0;
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
   const logout = () => {
     signOut();
     navigate('/login', { replace: true });
   };
 
+  const brand = (
+    <Group gap="xs" wrap="nowrap" miw={0}>
+      <Image src="/icons/icon-192.png" alt="" w={30} h={30} radius="sm" />
+      <Box miw={0} lh={1.15}>
+        <Text fw={700} size="md" truncate>
+          FFD Connect
+        </Text>
+        <Text size="xs" c="rgba(255,255,255,0.75)" truncate>
+          Administration
+        </Text>
+      </Box>
+    </Group>
+  );
+
   return (
     <AppShell
-      header={{ height: HEADER_HEIGHT }}
+      // The header only carries the burger: on a computer the menu holds everything.
+      header={{ height: { base: HEADER_HEIGHT, sm: 0 } }}
       navbar={{
-        width: 240,
+        width: 248,
         breakpoint: 'sm',
         collapsed: { mobile: !navOpened },
       }}
       padding={{ base: 'sm', sm: 'lg' }}
     >
       <AppShell.Header
+        hiddenFrom="sm"
         withBorder={false}
         bg="var(--app-header-bg)"
         c="white"
         pt="env(safe-area-inset-top)"
         style={{ borderBottom: '1px solid rgba(255,255,255,0.15)' }}
       >
-        <Group h="100%" px={{ base: 'xs', sm: 'md' }} justify="space-between" wrap="nowrap">
-          <Group gap="xs" wrap="nowrap" miw={0}>
-            <Burger
-              opened={navOpened}
-              onClick={toggleNav}
-              hiddenFrom="sm"
-              size="sm"
-              color="white"
-              aria-label={navOpened ? 'Fermer le menu' : 'Ouvrir le menu'}
-              aria-expanded={navOpened}
-              aria-controls="admin-navbar"
-            />
-            <Image src="/icons/icon-192.png" alt="" w={30} h={30} radius="sm" />
-            <Box miw={0} lh={1.15}>
-              <Text fw={700} size="md" truncate>
-                FFD Connect
-              </Text>
-              <Text size="xs" c="rgba(255,255,255,0.75)" truncate>
-                Administration
-              </Text>
-            </Box>
-          </Group>
-          <Group gap="xs" wrap="nowrap">
-            <Text size="sm" visibleFrom="sm" c="rgba(255,255,255,0.85)">
-              {fullName}
-            </Text>
-            <ColorSchemeToggle />
-            <Button
-              variant="outline"
-              color="white"
-              size="xs"
-              visibleFrom="sm"
-              onClick={logout}
-              style={{ borderColor: 'rgba(255,255,255,0.45)' }}
-            >
-              Déconnexion
-            </Button>
-          </Group>
+        <Group h="100%" px="xs" gap="xs" wrap="nowrap">
+          <Burger
+            opened={navOpened}
+            onClick={toggleNav}
+            size="sm"
+            color="white"
+            aria-label={navOpened ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-expanded={navOpened}
+            aria-controls="admin-navbar"
+          />
+          {brand}
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar id="admin-navbar" aria-label="Menu principal" component="nav">
-        <AppShell.Section grow component={ScrollArea} p="sm">
+      <AppShell.Navbar
+        id="admin-navbar"
+        aria-label="Menu principal"
+        component="nav"
+        className="app-nav"
+        withBorder={false}
+      >
+        <AppShell.Section
+          visibleFrom="sm"
+          p="md"
+          pt="calc(var(--mantine-spacing-md) + env(safe-area-inset-top))"
+        >
+          {brand}
+        </AppShell.Section>
+        <AppShell.Section grow component={ScrollArea} px="sm" py={{ base: 'sm', sm: 0 }}>
           <Stack gap={2}>
-            {NAV_ITEMS.map((item) => {
-              const leaf = (l: NavLeaf) =>
-                l.feature && !features[l.feature] ? null : (
-                  <NavLink
-                    key={l.to}
-                    component={RouterLink}
-                    to={l.to}
-                    label={l.label}
-                    active={isActive(pathname, l.to)}
-                    rightSection={l.queue ? countBadge(counts[l.queue]) : undefined}
-                    onClick={closeNav}
-                    style={NAV_LINK_STYLE}
-                    fw={500}
-                  />
-                );
-              if (!('children' in item)) return leaf(item);
+            {NAV_SECTIONS.map((section) => {
+              const pages = (section.children ?? []).filter(
+                (page) => !page.feature || features[page.feature],
+              );
+              const open = isSectionOpen(pathname, section);
+              // A section that opens on its first child leaves « current page » to it.
+              const ownPage = !pages.some((page) => page.to === section.to);
               return (
-                <Box key={item.label} role="group" aria-labelledby={`nav-${item.label}`} mt={4}>
-                  <Text id={`nav-${item.label}`} size="sm" fw={500} px="sm" py={6}>
-                    {item.label}
-                  </Text>
-                  <Stack gap={2} pl="md">
-                    {item.children.map(leaf)}
-                  </Stack>
-                </Box>
+                <Fragment key={section.label}>
+                  {section.to === FIRST_OCCASIONAL_ENTRY && (
+                    <Divider my="xs" color="rgba(255,255,255,0.2)" />
+                  )}
+                  <MenuLink
+                    page={section}
+                    current={ownPage && isUnder(pathname, section.to)}
+                    open={open}
+                    badge={section.badge ? requests : 0}
+                    onClick={closeNav}
+                  />
+                  {open && pages.length > 0 && (
+                    <Stack gap={2} role="group" aria-label={section.label}>
+                      {pages.map((page) => (
+                        <MenuLink
+                          key={page.to}
+                          page={page}
+                          sub
+                          current={isUnder(pathname, page.to)}
+                          onClick={closeNav}
+                        />
+                      ))}
+                    </Stack>
+                  )}
+                </Fragment>
               );
             })}
           </Stack>
         </AppShell.Section>
         <AppShell.Section
-          hiddenFrom="sm"
           p="sm"
           pb="calc(var(--mantine-spacing-sm) + env(safe-area-inset-bottom))"
+          style={{ borderTop: '1px solid rgba(255,255,255,0.2)' }}
         >
-          <Divider mb="sm" />
-          <Group justify="space-between" wrap="nowrap">
-            <Text size="sm" c="dimmed" truncate>
+          <Group justify="space-between" wrap="nowrap" gap="xs">
+            <Text size="sm" truncate pl={4}>
               {fullName}
             </Text>
-            <Button variant="light" onClick={logout}>
-              Déconnexion
-            </Button>
+            <ColorSchemeToggle />
           </Group>
+          <Button
+            variant="outline"
+            color="white"
+            size="xs"
+            fullWidth
+            mt="xs"
+            onClick={logout}
+            style={{ borderColor: 'rgba(255,255,255,0.45)' }}
+          >
+            Déconnexion
+          </Button>
         </AppShell.Section>
       </AppShell.Navbar>
       <AppShell.Main
         bg="var(--app-canvas)"
+        className="app-main"
         pb="calc(var(--mantine-spacing-lg) + env(safe-area-inset-bottom))"
       >
         <Box maw={1400} mx="auto">
+          <GlobalSearch />
           <Outlet />
         </Box>
       </AppShell.Main>
