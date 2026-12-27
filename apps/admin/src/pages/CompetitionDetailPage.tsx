@@ -6,11 +6,9 @@ import {
   Button,
   Card,
   Code,
-  FileButton,
   Group,
   List,
   Modal,
-  SegmentedControl,
   Stack,
   Text,
   Textarea,
@@ -34,8 +32,8 @@ import { BackToList } from '../components/BackToList';
 import { CompetitionCommitteeCard } from '../components/CompetitionCommitteeCard';
 import { ListSkeleton } from '../components/ListStates';
 import { PageHeader } from '../components/PageHeader';
+import { ResultsFileImport } from '../components/ResultsFileImport';
 import { ImportError, ReportTable } from '../components/ResultsImportReport';
-import { TopTurnierImport } from '../components/TopTurnierImport';
 import { TopTurnierUrlImport } from '../components/TopTurnierUrlImport';
 import { apiErrorMessage } from '../lib/apiError';
 import {
@@ -43,48 +41,46 @@ import {
   competitionDates,
   eventLabel,
   resultCountLabel,
-  resultsStatusDetail,
+  awaitingResultsLabel,
 } from '../lib/competitions';
-import { readText } from '../lib/files';
 import { csvLengthError, deletionSummary, RESULTS_CSV_COLUMNS } from '../lib/resultsImport';
 
-type ImportMode = 'csv' | 'topturnier' | 'url';
-
 function ResultsImport({ competitionId }: { competitionId: string }) {
-  const [mode, setMode] = useState<ImportMode>('csv');
   return (
-    <Card withBorder>
+    <Card withBorder component="section" aria-labelledby="add-results">
       <Stack>
-        <Title order={2} size="h4">
-          Résultats
+        <Title order={2} size="h4" id="add-results">
+          Ajouter les résultats
         </Title>
-        <SegmentedControl
-          aria-label="Source des résultats"
-          value={mode}
-          onChange={(value) => setMode(value as ImportMode)}
-          data={[
-            { value: 'csv', label: 'Fichier CSV' },
-            { value: 'topturnier', label: 'Export TopTurnier' },
-            // TEMPORARY (#787), until the FFD gives access to its data (#651).
-            { value: 'url', label: 'Adresse (temporaire)' },
-          ]}
-          maw={560}
-        />
-        {mode === 'csv' && <CsvResultsImport competitionId={competitionId} />}
-        {mode === 'url' && (
-          <TopTurnierUrlImport
-            competitionId={competitionId}
-            renderReport={(report, title) => <ReportTable report={report} title={title} />}
-            renderError={(error, fallback) => <ImportError error={error} fallback={fallback} />}
-          />
-        )}
-        {mode === 'topturnier' && (
-          <TopTurnierImport
-            competitionId={competitionId}
-            renderReport={(report, title) => <ReportTable report={report} title={title} />}
-            renderError={(error, fallback) => <ImportError error={error} fallback={fallback} />}
-          />
-        )}
+        <ResultsFileImport competitionId={competitionId} />
+        {/* Rarer ways in, folded so that the file comes first. */}
+        <Accordion variant="contained" chevronPosition="left">
+          <Accordion.Item value="paste">
+            <Accordion.Control>
+              <Text size="sm" fw={500}>
+                Coller un tableau, colonnes du fichier
+              </Text>
+            </Accordion.Control>
+            <Accordion.Panel>
+              <CsvResultsImport competitionId={competitionId} />
+            </Accordion.Panel>
+          </Accordion.Item>
+          {/* TEMPORARY (#787), until the FFD gives access to its data (#651). */}
+          <Accordion.Item value="url">
+            <Accordion.Control>
+              <Text size="sm" fw={500}>
+                Lire un export en ligne (temporaire)
+              </Text>
+            </Accordion.Control>
+            <Accordion.Panel>
+              <TopTurnierUrlImport
+                competitionId={competitionId}
+                renderReport={(report, title) => <ReportTable report={report} title={title} />}
+                renderError={(error, fallback) => <ImportError error={error} fallback={fallback} />}
+              />
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion>
       </Stack>
     </Card>
   );
@@ -93,7 +89,6 @@ function ResultsImport({ competitionId }: { competitionId: string }) {
 function CsvResultsImport({ competitionId }: { competitionId: string }) {
   const qc = useQueryClient();
   const [csv, setCsv] = useState('');
-  const [fileError, setFileError] = useState<string | null>(null);
   const send = (text: string, dryRun: boolean) =>
     unwrap(
       competitionsControllerImportResults({
@@ -114,26 +109,9 @@ function CsvResultsImport({ competitionId }: { competitionId: string }) {
 
   const changeCsv = (text: string) => {
     setCsv(text);
-    setFileError(null);
     check.reset();
     save.reset();
   };
-  const pickFile = async (file: File | null) => {
-    if (!file) return;
-    try {
-      const text = await readText(file);
-      const tooLong = csvLengthError(text);
-      if (tooLong) {
-        changeCsv('');
-        setFileError(tooLong);
-        return;
-      }
-      changeCsv(text);
-    } catch {
-      setFileError('Lecture du fichier impossible.');
-    }
-  };
-
   const lengthError = csvLengthError(csv);
   const empty = csv.trim() === '';
   // « Importer » only sends the very text a dry run accepted.
@@ -143,30 +121,24 @@ function CsvResultsImport({ competitionId }: { competitionId: string }) {
   return (
     <Stack>
       <Text size="sm">
-        Collez le classement publié par l'organisateur (CSV, séparateur « ; » ou « , », ligne
-        d'en-tête obligatoire) ou choisissez le fichier, vérifiez-le, puis importez-le. Un fichier
-        invalide n'importe rien ; réimporter un fichier corrigé met les lignes à jour.
+        Collez le classement publié par l'organisateur (séparateur « ; » ou « , », ligne d'en-tête
+        obligatoire), vérifiez-le, puis importez-le. Un tableau invalide n'importe rien ; réimporter
+        un tableau corrigé met les lignes à jour.
       </Text>
-      {/* Reference for a first import; folded so the text area stays in view. */}
-      <Accordion variant="contained" chevronPosition="left">
-        <Accordion.Item value="columns">
-          <Accordion.Control>
-            <Text size="sm" fw={500}>
-              Colonnes du fichier
-            </Text>
-          </Accordion.Control>
-          <Accordion.Panel>
-            <List size="sm" spacing={2}>
-              {RESULTS_CSV_COLUMNS.map((c) => (
-                <List.Item key={c.name}>
-                  <Code>{c.name}</Code>
-                  {c.required ? '' : ' (facultative)'} : {c.help}
-                </List.Item>
-              ))}
-            </List>
-          </Accordion.Panel>
-        </Accordion.Item>
-      </Accordion>
+      <Stack gap={4}>
+        <Text size="sm" fw={500}>
+          Colonnes
+        </Text>
+        <List size="sm" spacing={2}>
+          {RESULTS_CSV_COLUMNS.map((c) => (
+            <List.Item key={c.name}>
+              <Code>{c.name}</Code>
+              {c.required ? '' : ' (facultative)'} : {c.help}
+            </List.Item>
+          ))}
+        </List>
+      </Stack>
+      <EventIdentifiers competitionId={competitionId} />
       <Textarea
         label="Contenu CSV"
         placeholder={
@@ -178,16 +150,9 @@ function CsvResultsImport({ competitionId }: { competitionId: string }) {
         styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
         value={csv}
         onChange={(e) => changeCsv(e.currentTarget.value)}
-        error={lengthError ?? fileError}
+        error={lengthError}
       />
       <Group>
-        <FileButton onChange={(f) => void pickFile(f)} accept=".csv,text/csv">
-          {(props) => (
-            <Button variant="default" {...props}>
-              Choisir un fichier .csv
-            </Button>
-          )}
-        </FileButton>
         <Button
           variant="light"
           disabled={empty || lengthError !== null}
@@ -228,13 +193,37 @@ function CsvResultsImport({ competitionId }: { competitionId: string }) {
   );
 }
 
+/** Identifiers for the `epreuve` column, only needed when two events share a name. */
+function EventIdentifiers({ competitionId }: { competitionId: string }) {
+  const program = useQuery(competitionProgramQuery(competitionId));
+  if (!program.data?.events.length) return null;
+  return (
+    <Stack gap={4}>
+      <Text size="sm" fw={500}>
+        Identifiants des épreuves
+      </Text>
+      <Text size="sm">
+        La colonne <Code>epreuve</Code> accepte le nom de l'épreuve, ou son identifiant si deux
+        épreuves portent le même nom.
+      </Text>
+      <List size="sm" spacing={2}>
+        {program.data.events.map((event) => (
+          <List.Item key={event.id}>
+            {eventLabel(event)} : <Code style={{ overflowWrap: 'anywhere' }}>{event.id}</Code>
+          </List.Item>
+        ))}
+      </List>
+    </Stack>
+  );
+}
+
 interface Deletion {
   eventId: string;
   label: string;
   summary: string;
 }
 
-function EventsResults({ competitionId }: { competitionId: string }) {
+function EventsResults({ competitionId, past }: { competitionId: string; past: boolean }) {
   const qc = useQueryClient();
   const program = useQuery(competitionProgramQuery(competitionId));
   const [target, setTarget] = useState<ProgramEventDto | null>(null);
@@ -266,9 +255,9 @@ function EventsResults({ competitionId }: { competitionId: string }) {
           Épreuves
         </Title>
         <Text size="sm" c="dimmed">
-          L'identifiant ou le nom d'une épreuve remplit la colonne <Code>epreuve</Code>. Pour
-          corriger un import, supprimez les résultats importés de l'épreuve puis réimportez le
-          fichier corrigé.
+          Pour corriger un classement, un club ou un statut, déposez le fichier corrigé : les lignes
+          sont mises à jour. Pour corriger un nom, un dossard ou un tour, supprimez d'abord les
+          résultats importés de l'épreuve, sinon l'ancienne ligne resterait affichée.
         </Text>
         {done && (
           <Alert
@@ -291,7 +280,7 @@ function EventsResults({ competitionId }: { competitionId: string }) {
         )}
         {program.data && program.data.events.length > 0 && (
           <Text size="sm" fw={500}>
-            {resultsStatusDetail({
+            {awaitingResultsLabel({
               eventCount: program.data.events.length,
               eventsWithResults: program.data.events.filter((e) => e.resultCount > 0).length,
             })}
@@ -308,29 +297,30 @@ function EventsResults({ competitionId }: { competitionId: string }) {
               <Stack gap={2} miw={0}>
                 <Group gap="xs">
                   <Text fw={500}>{eventLabel(event)}</Text>
-                  <Badge variant="light" color={event.resultCount > 0 ? 'green' : 'gray'}>
-                    {resultCountLabel(event.resultCount)}
+                  <Badge
+                    variant="light"
+                    color={event.resultCount > 0 ? 'green' : past ? 'orange' : 'gray'}
+                  >
+                    {event.resultCount === 0 && past
+                      ? 'Résultats attendus'
+                      : resultCountLabel(event.resultCount)}
                   </Badge>
-                  {event.locked && (
-                    <Badge size="xs" variant="light" color="gray">
-                      Inscriptions ou résultats
-                    </Badge>
-                  )}
                 </Group>
-                <Code style={{ overflowWrap: 'anywhere' }}>{event.id}</Code>
               </Stack>
-              <Button
-                variant="outline"
-                color="red"
-                size="xs"
-                aria-label={`Supprimer les résultats importés : ${eventLabel(event)}`}
-                onClick={() => {
-                  remove.reset();
-                  setTarget(event);
-                }}
-              >
-                Supprimer les résultats importés
-              </Button>
+              {event.resultCount > 0 && (
+                <Button
+                  variant="outline"
+                  color="red"
+                  size="xs"
+                  aria-label={`Supprimer les résultats importés : ${eventLabel(event)}`}
+                  onClick={() => {
+                    remove.reset();
+                    setTarget(event);
+                  }}
+                >
+                  Supprimer les résultats importés
+                </Button>
+              )}
             </Group>
           </Box>
         ))}
@@ -397,7 +387,7 @@ export function CompetitionDetailPage() {
         }
       />
       <ResultsImport competitionId={c.id} />
-      <EventsResults competitionId={c.id} />
+      <EventsResults competitionId={c.id} past={c.status === 'PAST'} />
       <CompetitionCommitteeCard competitionId={c.id} />
     </Stack>
   );

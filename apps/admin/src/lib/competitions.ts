@@ -91,6 +91,15 @@ export function resultsStatusDetail(
   return `${s.eventsWithResults} ${events} sur ${s.eventCount} avec résultats`;
 }
 
+/** « Toutes les épreuves ont leurs résultats », « 2 épreuves sur 3 sans résultats » (one page). */
+export function awaitingResultsLabel(
+  s: Pick<CompetitionResultsStatusDto, 'eventCount' | 'eventsWithResults'>,
+): string {
+  const missing = s.eventCount - s.eventsWithResults;
+  if (missing === 0) return 'Toutes les épreuves ont leurs résultats';
+  return `${missing} ${missing > 1 ? 'épreuves' : 'épreuve'} sur ${s.eventCount} sans résultats`;
+}
+
 /** « Aucun résultat », « 1 résultat », « 12 résultats » (one event). */
 export function resultCountLabel(count: number): string {
   if (count === 0) return 'Aucun résultat';
