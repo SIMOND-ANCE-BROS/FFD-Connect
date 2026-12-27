@@ -108,7 +108,13 @@ describe("saveMyDataOnPhone (#926)", () => {
   it("writes nothing when the folder picker is closed", async () => {
     exportMock.mockResolvedValue({ data: { ok: true } });
     pickMock.mockRejectedValue(
-      Object.assign(new Error("cancelled"), { code: "ERR_PICKER_CANCELLED" }),
+      // As thrown by a release build, where the class name is obfuscated.
+      Object.assign(
+        new Error(
+          "Call to function 'FileSystem.pickDirectoryAsync' has been rejected.\n→ Caused by: The file picker was cancelled by the user",
+        ),
+        { code: "ERR_B" },
+      ),
     );
 
     await expect(saveMyDataOnPhone()).resolves.toBe(false);
