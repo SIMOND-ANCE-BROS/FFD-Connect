@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, type ViewInstance } from "react-native";
+import { Alert, Platform, type ViewInstance } from "react-native";
 import type { RootStackParamList } from "../../../navigation/types";
 import { useNotificationPreferencesStore } from "../../../stores";
 import { useAuthStore } from "../../../stores/auth.store";
@@ -17,7 +17,10 @@ import { SettingsNotificationsSection } from "../components/SettingsNotification
 import { SettingsPageLayout } from "../components/SettingsPageLayout";
 import { SettingsPrivacySection } from "../components/SettingsPrivacySection";
 import { useSettingsLogic } from "../hooks/useSettingsLogic";
-import { exportAndShareMyData } from "../services/PrivacyService";
+import {
+  exportAndShareMyData,
+  saveMyDataOnPhone,
+} from "../services/PrivacyService";
 import { SETTINGS_PAGE_TITLES } from "../utils/settingsPages";
 
 type Props = NativeStackScreenProps<RootStackParamList, "SettingsPage">;
@@ -111,17 +114,50 @@ const PrivacyPage = () => {
   const deleteAccountRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(deleteVisible, deleteAccountRef);
 
-  const handleExportData = useCallback(() => {
+  const runExport = useCallback((exportData: () => Promise<void>) => {
     setExporting(true);
-    exportAndShareMyData()
-      .catch(() => {
+    exportData()
+      .catch((error: unknown) => {
         Alert.alert(
           "Erreur",
-          "L'export a échoué. Vérifiez votre connexion et réessayez.",
+          error instanceof Error && error.message === "SAVE_FAILED"
+            ? "Le fichier n'a pas pu être enregistré dans ce dossier. Choisissez-en un autre."
+            : "L'export a échoué. Vérifiez votre connexion et réessayez.",
         );
       })
       .finally(() => setExporting(false));
   }, []);
+
+  const handleExportData = useCallback(() => {
+    if (Platform.OS !== "android") {
+      runExport(exportAndShareMyData);
+      return;
+    }
+    // Android's share sheet offers no way to keep the file on the phone (#926).
+    Alert.alert(
+      "Exporter mes données",
+      "Pour l'enregistrer sur le téléphone, choisissez un dossier, par exemple Documents.",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Partager",
+          onPress: () => runExport(exportAndShareMyData),
+        },
+        {
+          text: "Enregistrer",
+          onPress: () =>
+            runExport(async () => {
+              if (await saveMyDataOnPhone()) {
+                Alert.alert(
+                  "Données enregistrées",
+                  "Le fichier « ffd-connect-mes-donnees.json » est dans le dossier choisi.",
+                );
+              }
+            }),
+        },
+      ],
+    );
+  }, [runExport]);
 
   const handleDeleteAccountPress = useCallback(() => {
     // Première confirmation légère — la modale exige ensuite le mot de passe.

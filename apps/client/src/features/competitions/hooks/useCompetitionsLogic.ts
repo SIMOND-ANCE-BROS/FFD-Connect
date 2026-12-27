@@ -1,10 +1,11 @@
 import { isDanceFamily, type DanceFamily } from "@ffd-connect/shared";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
 import api from "../../../services/api";
 import { queryKeys } from "../../../services/queryKeys";
+import { useCguStore } from "../../../stores/cgu.store";
 import { createLogger } from "../../../utils/logger";
 import {
   getEffectiveCompetitionStatus,
@@ -231,10 +232,14 @@ export const useCompetitionsLogic = () => {
     longitude: number;
   } | null>(null);
 
+  const locatedRef = useRef(false);
+  const termsSettled = useCguStore((s) => s.settled);
+
   const readLocation = useCallback(async () => {
     const position = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.Balanced,
     });
+    locatedRef.current = true;
     setUserLocation({
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
@@ -242,13 +247,16 @@ export const useCompetitionsLogic = () => {
   }, []);
 
   useEffect(() => {
+    if (locatedRef.current) return;
     let cancelled = false;
     const fetchLocation = async () => {
       try {
         let { status } = await Location.getForegroundPermissionsAsync();
         // Asked once: a refusal is not questioned again at each launch, only
         // from the distance filter (enableLocation).
+        // Not over the terms of use: this runs again once they are answered.
         if (status === Location.PermissionStatus.UNDETERMINED) {
+          if (!termsSettled || cancelled) return;
           ({ status } = await Location.requestForegroundPermissionsAsync());
         }
         if (status !== Location.PermissionStatus.GRANTED || cancelled) return;
@@ -261,7 +269,7 @@ export const useCompetitionsLogic = () => {
     return () => {
       cancelled = true;
     };
-  }, [readLocation]);
+  }, [readLocation, termsSettled]);
 
   /** Asked for by the user, from the distance filter. */
   const enableLocation = useCallback(async () => {
