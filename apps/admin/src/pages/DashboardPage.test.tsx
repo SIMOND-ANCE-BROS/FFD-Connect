@@ -127,6 +127,24 @@ describe('DashboardPage', () => {
     expect(requestLinks()).toEqual(['/license-renewals/r1']);
   });
 
+  it('shows the queues that answered while another is still loading', async () => {
+    withRequests();
+    api.claims.mockReturnValue(new Promise<never>(() => undefined) as never);
+    renderWithProviders(<DashboardPage />);
+    expect(
+      await screen.findByText('Chargement en cours : preuves de licence…'),
+    ).toBeInTheDocument();
+    expect(requestLinks()).toEqual(['/license-renewals/r1', '/moderation/m1']);
+    expect(screen.getByRole('button', { name: 'Tout' })).toBeInTheDocument();
+  });
+
+  it('does not say everything is handled when only the chosen type is empty', async () => {
+    api.renewals.mockResolvedValue(page([renewal]));
+    renderWithProviders(<DashboardPage />, { route: '/?type=claims' });
+    expect(await screen.findByText('Aucune demande de ce type')).toBeInTheDocument();
+    expect(screen.queryByText('Tout est traité')).toBeNull();
+  });
+
   it('says when everything is handled', async () => {
     renderWithProviders(<DashboardPage />);
     expect(await screen.findByText('Tout est traité')).toBeInTheDocument();
@@ -143,8 +161,15 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'À traiter' })).toBeInTheDocument();
     expect(screen.queryByText('Tout est traité')).toBeNull();
 
-    api.claims.mockResolvedValue(page([claim]));
+    expect(screen.getByRole('button', { name: 'Tout' })).toBeInTheDocument();
+
+    let answer: (value: never) => void = () => undefined;
+    api.claims.mockReturnValue(new Promise<never>((resolve) => (answer = resolve)) as never);
     await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    // While it is tried again, the other queues and the alert stay in place.
+    expect(requestLinks()).toEqual(['/license-renewals/r1', '/moderation/m1']);
+    expect(screen.getByText('Il manque : preuves de licence.')).toBeInTheDocument();
+    answer(page([claim]));
     expect(
       await screen.findByRole('heading', { name: '3 demandes attendent votre décision' }),
     ).toBeInTheDocument();

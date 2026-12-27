@@ -3,7 +3,7 @@ import { type UserEvent } from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
-import { renderWithProviders, setupUser } from '../test/render';
+import { renderWithProviders, setupUser, sleep } from '../test/render';
 import { pendingCountQuery } from '../api/queries';
 import { useSession } from '../session/sessionStore';
 import { router } from '../router';
@@ -107,6 +107,18 @@ describe('AppLayout', () => {
     for (const spy of [corrections, claims, renewals]) {
       await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
     }
+  });
+
+  it('shows no total while one of the queues is unknown', async () => {
+    countSpy(3);
+    claimsSpy(4);
+    const failing = vi
+      .spyOn(sdk, 'adminLicenseRenewalsControllerList')
+      .mockResolvedValue({ data: undefined, error: { statusCode: 500 } } as never);
+    renderLayout();
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    await sleep(0);
+    expect(screen.getByRole('link', { name: 'À traiter' })).toHaveTextContent(/^À traiter$/);
   });
 
   it('shows no badge when nothing is pending', async () => {

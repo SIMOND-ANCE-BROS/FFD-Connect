@@ -212,8 +212,11 @@ export function AppLayout() {
     topturnier: topTurnier.data?.enabled === true,
   };
 
-  const requests =
-    (pending.data?.count ?? 0) + (claims.data?.count ?? 0) + (renewals.data?.count ?? 0);
+  // No total while a queue is unknown: a smaller number would look like the truth.
+  const known = [pending.data, claims.data, renewals.data];
+  const requests = known.every((d) => d !== undefined)
+    ? known.reduce((sum, d) => sum + (d?.count ?? 0), 0)
+    : 0;
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
   const logout = () => {
     signOut();
@@ -273,7 +276,11 @@ export function AppLayout() {
         className="app-nav"
         withBorder={false}
       >
-        <AppShell.Section visibleFrom="sm" p="md">
+        <AppShell.Section
+          visibleFrom="sm"
+          p="md"
+          pt="calc(var(--mantine-spacing-md) + env(safe-area-inset-top))"
+        >
           {brand}
         </AppShell.Section>
         <AppShell.Section grow component={ScrollArea} px="sm" py={{ base: 'sm', sm: 0 }}>
@@ -341,6 +348,7 @@ export function AppLayout() {
       </AppShell.Navbar>
       <AppShell.Main
         bg="var(--app-canvas)"
+        className="app-main"
         pb="calc(var(--mantine-spacing-lg) + env(safe-area-inset-bottom))"
       >
         <Box maw={1400} mx="auto">

@@ -16,7 +16,7 @@ import { EmptyState, ListSkeleton } from '../components/ListStates';
 import { PageHeader } from '../components/PageHeader';
 import { UNAVAILABLE_MESSAGE } from '../lib/apiError';
 import { ACTION_LABELS } from '../lib/auditLabels';
-import { competitionDates, resultsStatusDetail } from '../lib/competitions';
+import { competitionDates, isHeld, resultsStatusDetail } from '../lib/competitions';
 import { formatParisDateTime } from '../lib/parisDate';
 import {
   claimRequest,
@@ -67,6 +67,7 @@ interface Queue {
   requests: PendingRequest[];
   total: number;
   isPending: boolean;
+  /** Nothing to show: the read failed, or is being tried again after a failure. */
   isError: boolean;
   isFetching: boolean;
   refetch: () => unknown;
@@ -79,18 +80,25 @@ function useQueues(): Record<RequestKind, Queue> {
   const claims = useQuery(licenseClaimsQuery(query));
   const corrections = useQuery(moderationListQuery(query));
   const queue = (
-    q: Pick<Queue, 'isPending' | 'isError' | 'isFetching' | 'refetch'>,
+    q: Pick<Queue, 'isPending' | 'isError' | 'isFetching' | 'refetch'> & {
+      errorUpdateCount: number;
+    },
     requests: PendingRequest[] = [],
     total = 0,
-  ): Queue => ({
-    // A failed refresh keeps the previous rows in cache: they may be decided already.
-    requests: q.isError ? [] : requests,
-    total: q.isError ? 0 : total,
-    isPending: q.isPending,
-    isError: q.isError,
-    isFetching: q.isFetching,
-    refetch: q.refetch,
-  });
+  ): Queue => {
+    // Retrying a query without data puts it back to « pending »: it stays a
+    // failed queue until it answers, so the alert and its button do not vanish.
+    const isError = q.isError || (q.isPending && q.errorUpdateCount > 0);
+    return {
+      // A failed refresh keeps the previous rows in cache: they may be decided already.
+      requests: isError ? [] : requests,
+      total: isError ? 0 : total,
+      isPending: q.isPending && !isError,
+      isError,
+      isFetching: q.isFetching,
+      refetch: q.refetch,
+    };
+  };
   return {
     renewals: queue(renewals, renewals.data?.data.map(renewalRequest), renewals.data?.meta.total),
     claims: queue(claims, claims.data?.data.map(claimRequest), claims.data?.meta.total),
@@ -140,7 +148,8 @@ function RequestList({
   const cut = shown.filter((k) => queues[k].total > queues[k].requests.length);
   const requests = oldestFirst(shown.flatMap((k) => queues[k].requests));
   const total = REQUEST_KIND_LIST.reduce((sum, k) => sum + queues[k].total, 0);
-  const loading = shown.some((k) => queues[k].isPending);
+  const waiting = shown.filter((k) => queues[k].isPending);
+  const known = REQUEST_KIND_LIST.every((k) => !queues[k].isPending && !queues[k].isError);
 
   const filter = (value: RequestKind | null, label: string, queue?: Queue) => (
     <Button
@@ -152,7 +161,13 @@ function RequestList({
       onClick={() => onKindChange(value)}
     >
       {label}
-      {queue ? (queue.isPending || queue.isError ? '' : ` (${queue.total})`) : ` (${total})`}
+      {queue
+        ? queue.isPending || queue.isError
+          ? ''
+          : ` (${queue.total})`
+        : known
+          ? ` (${total})`
+          : ''}
     </Button>
   );
 
@@ -178,10 +193,15 @@ function RequestList({
           </Button>
         </Alert>
       )}
-      {loading ? (
+      {waiting.length > 0 && requests.length === 0 ? (
         <ListSkeleton />
       ) : (
         <>
+          {waiting.length > 0 && (
+            <Text size="sm" c="dimmed" role="status">
+              {`Chargement en cours : ${waiting.map((k) => REQUEST_KINDS[k].filter.toLowerCase()).join(', ')}…`}
+            </Text>
+          )}
           {requests.length > 0 && (
             <Card withBorder padding={0}>
               <Stack gap={0} component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
@@ -192,7 +212,7 @@ function RequestList({
             </Card>
           )}
           {requests.length === 0 && failed.length === 0 && (
-            <EmptyState title="Tout est traité">
+            <EmptyState title={kind ? 'Aucune demande de ce type' : 'Tout est traité'}>
               Les nouvelles demandes apparaîtront ici, la plus ancienne en premier.
             </EmptyState>
           )}
@@ -213,7 +233,7 @@ function RequestList({
 /** Finished competitions whose results are missing, refunds owed, licences about to expire. */
 function Watchlist() {
   const finished = useQuery(competitionsQuery({ skip: 0, take: FINISHED_CHECKED, period: 'PAST' }));
-  const rows = finished.data?.rows ?? [];
+  const rows = (finished.data?.rows ?? []).filter((c) => isHeld(c));
   const results = useQuery(competitionsResultsStatusQuery(rows.map((c) => c.id)));
   const refunds = useQuery(refundsDueQuery({ skip: 0, take: 1 }));
   const stats = useQuery(statsQuery('12w'));
@@ -357,7 +377,7 @@ export function DashboardPage() {
         title={known ? queueTitle(all.reduce((sum, q) => sum + q.total, 0)) : 'À traiter'}
         description={known && oldest ? oldestSentence(oldest.since) : undefined}
       />
-      <Grid gutter="xl">
+      <Grid gutter={{ base: 'lg', lg: 'xl' }}>
         <Grid.Col span={{ base: 12, lg: 8 }}>
           <RequestList
             queues={queues}

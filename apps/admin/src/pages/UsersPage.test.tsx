@@ -105,7 +105,7 @@ describe('UsersPage', () => {
     renderPage();
     expect(await screen.findByText('jeanne@x.fr')).toBeInTheDocument();
     expect(screen.getByText('2 personnes')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Personnes' })).toBeInTheDocument();
   });
 
   it('shows the discipline in French', async () => {
@@ -142,7 +142,7 @@ describe('UsersPage', () => {
     } as never);
     renderPage();
     expect(await screen.findByText('x')).toBeInTheDocument();
-    expect(screen.queryByText(/\d+ utilisateurs?$/)).toBeNull();
+    expect(screen.queryByText(/\d+ personnes?$/)).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 

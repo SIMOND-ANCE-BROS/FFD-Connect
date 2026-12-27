@@ -15,6 +15,13 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/* No header from the tablet up: the page itself stays clear of the status bar. */
+@media (min-width: 48em) {
+  .app-main {
+    padding-top: calc(var(--mantine-spacing-lg) + env(safe-area-inset-top));
+  }
+}
+
 /* Menu (#1418): white on the brand blue, the current page on a lighter band. */
 .app-nav {
   background: var(--app-header-bg);

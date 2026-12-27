@@ -7,7 +7,7 @@ import { readingSummary } from './licenseClaims';
 import { formatLicenseValidUntil } from './licenseDate';
 import { DOCUMENT_LABELS } from './licenseRenewals';
 import { proposalSummary } from './moderation';
-import { formatParisDay, parseInstant } from './parisDate';
+import { parisDaysBetween, parseInstant } from './parisDate';
 
 /** The three queues an administrator decides on, shown together on the home page (#1418). */
 export type RequestKind = 'renewals' | 'claims' | 'corrections';
@@ -82,15 +82,6 @@ export function correctionRequest(c: TrackCorrectionAdminDto): PendingRequest {
 export function oldestFirst(requests: readonly PendingRequest[]): PendingRequest[] {
   const time = (r: PendingRequest) => parseInstant(r.since)?.getTime() ?? 0;
   return [...requests].sort((a, b) => time(a) - time(b));
-}
-
-/** Calendar days between two instants, both read in Paris. */
-function parisDaysBetween(from: Date, to: Date): number {
-  const day = (date: Date) => {
-    const [d, m, y] = formatParisDay(date).split('/').map(Number);
-    return Date.UTC(y, m - 1, d);
-  };
-  return Math.round((day(to) - day(from)) / 86_400_000);
 }
 
 /** « aujourd’hui », « hier », « depuis 4 jours »; nothing without a date. */
