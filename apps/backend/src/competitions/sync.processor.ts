@@ -13,7 +13,7 @@ import { FFD_SYNC_QUEUE } from "./sync-queue.config";
 export interface SyncResult {
   synced: number;
   failed: number;
-  /** Null when the workshops could not be read (#1344). */
+  /** Null when the other federal events could not be read (#1344). */
   workshops?: WorkshopSyncReport | null;
 }
 

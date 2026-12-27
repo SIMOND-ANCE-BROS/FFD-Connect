@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { HttpService } from "@nestjs/axios";
 import { ConfigService } from "@nestjs/config";
 import axios from "axios";
+import { of } from "rxjs";
 import {
   FfdDocumentTooLargeError,
   MAX_FFD_DOCUMENT_BYTES,
@@ -107,5 +108,29 @@ describe("FfdApiClient.downloadDocument (real HTTP)", () => {
     const data = await makeService().downloadDocument(`${baseUrl}/ok.pdf`);
 
     expect(data.toString()).toBe("%PDF-1.7 small");
+  });
+});
+
+describe("FfdApiClient.list", () => {
+  it.each([
+    ["Compétitions", "Compétitions"],
+    [null, null],
+  ])("asks for the category %s", async (category, asked) => {
+    const get = jest.fn((_url: string) =>
+      of({ status: 200, headers: {}, data: { "hydra:member": [] } }),
+    );
+    const client = new FfdApiClient(
+      { get } as unknown as HttpService,
+      {
+        get: (key: string) =>
+          key === "ffd.apiBaseUrl" ? "https://calendar.example" : undefined,
+      } as unknown as ConfigService,
+    );
+    await expect(client.list(category, 4)).resolves.toEqual({
+      items: [],
+      complete: true,
+    });
+    const { searchParams } = new URL(get.mock.calls[0][0]);
+    expect(searchParams.get("type.eventCategories.title")).toBe(asked);
   });
 });
