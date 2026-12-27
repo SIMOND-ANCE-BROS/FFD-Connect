@@ -1,5 +1,6 @@
 import { formatDiscipline } from "@ffd-connect/shared";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useIsOnline } from "../../../hooks/useIsOnline";
 import { eventAgeLabel } from "../../../utils/ageGroup";
 import { createLogger } from "../../../utils/logger";
 import {
@@ -101,6 +102,9 @@ export const useLiveResultsLogic = ({
   const [results, setResults] = useState<Result[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const loadFailedRef = useRef(false);
+  loadFailedRef.current = loadFailed;
+  const isOnline = useIsOnline();
 
   const loadResults = useCallback(async () => {
     setRefreshing(true);
@@ -118,6 +122,11 @@ export const useLiveResultsLogic = ({
   useEffect(() => {
     loadResults().catch(() => {});
   }, [loadResults]);
+
+  // Opened without network: read again as soon as the connection is back.
+  useEffect(() => {
+    if (isOnline && loadFailedRef.current) loadResults().catch(() => {});
+  }, [isOnline, loadResults]);
 
   useEffect(() => {
     // Every request keeps the scale-to-zero backend awake: only while live.

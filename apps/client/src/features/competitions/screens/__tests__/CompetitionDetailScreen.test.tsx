@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import type {
   MockComponentProps,
   MockFluidSegmentedTabProps,
@@ -626,6 +626,21 @@ describe("CompetitionDetailScreen", () => {
         expect.stringContaining("google.com/maps"),
       );
     }
+  });
+
+  it("lets Android list its own map apps (#1417)", async () => {
+    const os = jest.replaceProperty(Platform, "OS", "android");
+    mockUseLogic.mockReturnValue({ state: baseState, actions: baseActions });
+    const { getByText } = await render(
+      <CompetitionDetailScreen {...createTestProps()} />,
+    );
+    (Alert.alert as jest.Mock).mockClear();
+    await fireEvent.press(getByText("S'y rendre"));
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      expect.stringMatching(/^geo:0,0\?q=[\d.,-]+\([^ ]+\)$/),
+    );
+    os.restore();
   });
 
   it("shows the themed fallback when the static map tile fails to load", async () => {

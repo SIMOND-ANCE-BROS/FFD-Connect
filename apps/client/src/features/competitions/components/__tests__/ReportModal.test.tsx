@@ -5,7 +5,8 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import React from "react";
-import { Alert } from "react-native";
+import { Alert, Platform, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, ThemeContextType } from "../../../../context/ThemeContext";
 import { ReportService } from "../../services/ReportService";
 import { ReportModal } from "../ReportModal";
@@ -33,6 +34,21 @@ describe("ReportModal", () => {
       isDark: false,
     } as unknown as ThemeContextType);
     jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  it("stays clear of the Android system bars, in landscape too (#1416)", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    jest
+      .mocked(useSafeAreaInsets)
+      .mockReturnValue({ top: 24, right: 48, bottom: 0, left: 0 });
+    await render(<ReportModal visible onClose={jest.fn()} />);
+    expect(
+      StyleSheet.flatten(screen.getByTestId("report-sheet").props.style),
+    ).toMatchObject({ paddingTop: 24, paddingRight: 48 });
+    jest.restoreAllMocks();
+    jest
+      .mocked(useSafeAreaInsets)
+      .mockReturnValue({ top: 0, right: 0, bottom: 0, left: 0 });
   });
 
   it("cannot be sent while the message is empty", async () => {

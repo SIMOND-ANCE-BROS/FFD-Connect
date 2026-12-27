@@ -42,6 +42,10 @@ jest.mock("../../features/license/screens/LicenseClaimScreen", () => {
 jest.mock("../../features/player/components/MiniPlayer", () => ({
   MiniPlayer: () => null,
 }));
+jest.mock("../../features/auth/context/AuthContext", () => ({
+  ...jest.requireActual("../../features/auth/context/AuthContext"),
+  useAuthRepository: () => ({ logout: jest.fn() }),
+}));
 jest.mock("../../features/legal/CguAcceptanceModal", () => ({
   CguAcceptanceModal: () => null,
 }));

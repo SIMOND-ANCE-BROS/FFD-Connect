@@ -18,6 +18,8 @@ interface CguAcceptanceModalProps {
   active: boolean;
   /** Guest session: the acceptance belongs to the device, not an account. */
   isGuest: boolean;
+  /** The user refuses: ends the session, back to the login screen. */
+  onDecline: () => void;
 }
 
 /**
@@ -31,6 +33,7 @@ interface CguAcceptanceModalProps {
 export const CguAcceptanceModal = ({
   active,
   isGuest,
+  onDecline,
 }: CguAcceptanceModalProps) => {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -71,8 +74,20 @@ export const CguAcceptanceModal = ({
     void acceptCgu(pending);
   };
 
+  const handleDecline = () => {
+    setPending(null);
+    onDecline();
+  };
+
   return (
-    <Modal visible transparent animationType="slide">
+    <Modal
+      visible
+      transparent
+      animationType="slide"
+      // Android back button: a guest just leaves. An account is not signed
+      // out by a stray press, it has the button below.
+      onRequestClose={isGuest ? handleDecline : undefined}
+    >
       <View style={styles.backdrop}>
         <View
           style={[
@@ -128,6 +143,19 @@ export const CguAcceptanceModal = ({
             accessibilityLabel="Accepter les conditions générales d'utilisation"
             accessibilityHint="Enregistre votre acceptation et ferme la fenêtre"
           />
+          <AppButton
+            title="Refuser"
+            variant="secondary"
+            onPress={handleDecline}
+            style={styles.decline}
+            testID="cgu-decline-button"
+            accessibilityLabel="Refuser les conditions générales d'utilisation"
+            accessibilityHint={
+              isGuest
+                ? "Revient à l'écran de connexion"
+                : "Vous déconnecte et revient à l'écran de connexion"
+            }
+          />
         </View>
       </View>
     </Modal>
@@ -147,6 +175,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: { marginBottom: 4 },
+  decline: { marginTop: 8 },
   scroll: { marginVertical: 14 },
   scrollContent: { paddingBottom: 8 },
   section: { marginBottom: 14 },

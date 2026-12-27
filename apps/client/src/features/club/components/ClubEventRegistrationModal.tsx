@@ -12,6 +12,7 @@ import {
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
+import { useSheetInsets } from "../../../hooks/useSheetInsets";
 import { Event } from "../../competitions/context/CompetitionContext";
 import { ClubMember } from "../services/ClubService";
 import { formatDiscipline } from "@ffd-connect/shared";
@@ -39,6 +40,7 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
   isSaving = false,
 }) => {
   const { theme } = useTheme();
+  const sheetInsets = useSheetInsets();
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [partnerName, setPartnerName] = useState("");
 
@@ -83,7 +85,11 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
       onRequestClose={onClose}
     >
       <View
-        style={[styles.container, { backgroundColor: theme.background }]}
+        style={[
+          styles.container,
+          sheetInsets,
+          { backgroundColor: theme.background },
+        ]}
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
       >

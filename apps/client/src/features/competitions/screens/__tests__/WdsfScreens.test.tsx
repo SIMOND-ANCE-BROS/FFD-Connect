@@ -14,6 +14,11 @@ import { WDSF_LOADING_POLL_MS } from "../../hooks/useWdsf";
 import { WdsfEventScreen } from "../WdsfEventScreen";
 import { WdsfResultsScreen } from "../WdsfResultsScreen";
 
+let mockIsOnline = true;
+jest.mock("../../../../hooks/useIsOnline", () => ({
+  useIsOnline: () => mockIsOnline,
+}));
+
 jest.mock("../../../../services/api/wdsf-events-api", () => ({
   WdsfEventsApi: {
     getEvents: jest.fn(),
@@ -122,6 +127,15 @@ describe("WDSF screens", () => {
     api.getEvents.mockResolvedValue({ state: "READY", events: [paris] });
     await fireEvent.press(screen.getByText("Réessayer"));
     expect(await screen.findByText("Paris, France")).toBeTruthy();
+  });
+
+  it("blames the connection, not WDSF, while offline (#1417)", async () => {
+    mockIsOnline = false;
+    api.getEvents.mockResolvedValueOnce({ state: "UNAVAILABLE", events: [] });
+    const screen = await renderWithClient(list());
+    expect(await screen.findByText("Pas de connexion")).toBeTruthy();
+    expect(screen.queryByText("WDSF indisponible")).toBeNull();
+    mockIsOnline = true;
   });
 
   it("asks again while the server is still reading WDSF", async () => {
