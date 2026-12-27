@@ -14,7 +14,7 @@ export class WorkshopDto {
     type: String,
     format: "date-time",
     nullable: true,
-    description: "Null : stage d'un seul jour",
+    description: "Null : un seul jour",
   })
   endsAt!: Date | null;
 
@@ -30,4 +30,14 @@ export class WorkshopDto {
     description: "Page de l'organisateur",
   })
   url!: string | null;
+}
+
+export class FederalEventDto extends WorkshopDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: "Stage",
+    description: "Type donné par le calendrier fédéral",
+  })
+  type!: string | null;
 }

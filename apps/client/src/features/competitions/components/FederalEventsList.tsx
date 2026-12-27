@@ -1,6 +1,11 @@
 import { FlashList } from "@shopify/flash-list";
-import { useQuery } from "@tanstack/react-query";
-import { Calendar, ExternalLink, MapPin, UserRound } from "lucide-react-native";
+import {
+  Calendar,
+  ExternalLink,
+  MapPin,
+  Tag,
+  UserRound,
+} from "lucide-react-native";
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,11 +17,7 @@ import {
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
-import {
-  WorkshopsApi,
-  type WorkshopDto,
-} from "../../../services/api/workshops-api";
-import { queryKeys } from "../../../services/queryKeys";
+import type { FederalEventDto } from "../../../services/api/federal-events-api";
 import { joinA11yLabel } from "../../../utils/a11y";
 import {
   normalizeExternalUrl,
@@ -24,57 +25,69 @@ import {
 } from "../../../utils/externalUrl";
 import { useCompetitionRepository } from "../context/CompetitionContext";
 import { pollSyncCompletion } from "../hooks/useCompetitionsLogic";
+import { eventTypeOf, useFederalEvents } from "../hooks/useFederalEvents";
 import { formatParisRange } from "../utils/competitionCard";
 import { matchesSearch } from "../../../utils/searchText";
 
 interface Props {
   search: string;
+  /** Null: every type. A type gone from the calendar filters nothing. */
+  type: string | null;
   /** Height of the pinned header the list scrolls under. */
   topInset: number;
 }
 
-/** Upcoming workshops of the federal calendar (#1344): information only. */
-export const WorkshopsList = ({ search, topInset }: Props) => {
+/**
+ * Upcoming events of the federal calendar but the competitions (#1344, #1443):
+ * information only.
+ */
+export const FederalEventsList = ({ search, type, topInset }: Props) => {
   const { theme } = useTheme();
   const { syncCompetitions } = useCompetitionRepository();
-  const { data, isLoading, isError, isPaused, refetch } = useQuery({
-    queryKey: queryKeys.workshops,
-    queryFn: () => WorkshopsApi.getUpcoming(),
-    staleTime: 5 * 60_000,
-  });
+  const { data, types, isLoading, isError, isPaused, refetch } =
+    useFederalEvents();
+  const shownType = type !== null && types.includes(type) ? type : null;
   const [refreshing, setRefreshing] = useState(false);
 
-  const workshops = useMemo(
+  const events = useMemo(
     () =>
-      (data ?? []).filter(({ title, city, organizer }) =>
-        matchesSearch(search, title, city ?? "", organizer ?? ""),
+      (data ?? []).filter(
+        (event) =>
+          (shownType === null || eventTypeOf(event) === shownType) &&
+          matchesSearch(
+            search,
+            event.title,
+            event.city ?? "",
+            event.organizer ?? "",
+          ),
       ),
-    [data, search],
+    [data, search, shownType],
   );
 
-  // Pulling the list reads the federal calendar again, workshops included.
+  // Pulling the list reads the federal calendar again, these events included.
   const refresh = async () => {
     setRefreshing(true);
     try {
       const sync = await syncCompetitions();
       if (sync) await pollSyncCompletion(sync.jobId);
     } catch {
-      // The workshops already on the server are still worth reading.
+      // The events already on the server are still worth reading.
     }
     await refetch();
     setRefreshing(false);
   };
 
-  const renderItem = ({ item }: { item: WorkshopDto }) => {
+  const renderItem = ({ item }: { item: FederalEventDto }) => {
     const dates = formatParisRange(item.startsAt, item.endsAt);
     const url = normalizeExternalUrl(item.url);
     return (
       <TouchableOpacity
-        testID={`workshop-${item.id}`}
+        testID={`federal-event-${item.id}`}
         accessible
         accessibilityRole={url ? "link" : "text"}
         accessibilityLabel={joinA11yLabel([
           item.title,
+          item.type,
           dates,
           item.city,
           item.organizer,
@@ -93,6 +106,7 @@ export const WorkshopsList = ({ search, topInset }: Props) => {
         <AppText variant="h3" color={theme.text} numberOfLines={3}>
           {item.title}
         </AppText>
+        {item.type ? <InfoRow Icon={Tag} text={item.type} /> : null}
         <InfoRow Icon={Calendar} text={dates} />
         {item.city ? <InfoRow Icon={MapPin} text={item.city} /> : null}
         {item.organizer ? (
@@ -108,7 +122,7 @@ export const WorkshopsList = ({ search, topInset }: Props) => {
   const renderEmpty = () => {
     if (isLoading && !isPaused) {
       return (
-        <View style={styles.empty} testID="workshops-loading">
+        <View style={styles.empty} testID="federal-events-loading">
           <ActivityIndicator size="large" color={theme.primary} />
         </View>
       );
@@ -118,7 +132,7 @@ export const WorkshopsList = ({ search, topInset }: Props) => {
       return (
         <View style={styles.empty}>
           <AppText variant="body" align="center" color={theme.textSecondary}>
-            Impossible de charger les stages. Vérifiez votre connexion, puis
+            Impossible de charger les événements. Vérifiez votre connexion, puis
             réessayez.
           </AppText>
           <AppButton title="Réessayer" onPress={() => void refetch()} />
@@ -129,8 +143,10 @@ export const WorkshopsList = ({ search, topInset }: Props) => {
       <View style={styles.empty}>
         <AppText variant="body" align="center" color={theme.textSecondary}>
           {search.trim()
-            ? "Aucun stage ne correspond à cette recherche."
-            : "Aucun stage à venir dans le calendrier de la fédération."}
+            ? shownType
+              ? `Aucun événement de type « ${shownType} » ne correspond à cette recherche.`
+              : "Aucun événement ne correspond à cette recherche."
+            : "Aucun événement à venir dans le calendrier de la fédération."}
         </AppText>
       </View>
     );
@@ -138,9 +154,9 @@ export const WorkshopsList = ({ search, topInset }: Props) => {
 
   return (
     <FlashList
-      testID="workshops"
-      data={workshops}
-      keyExtractor={(item: WorkshopDto) => item.id}
+      testID="federal-events"
+      data={events}
+      keyExtractor={(item: FederalEventDto) => item.id}
       renderItem={renderItem}
       contentContainerStyle={{ paddingTop: topInset, paddingBottom: 16 }}
       showsVerticalScrollIndicator={false}

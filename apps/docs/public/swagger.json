@@ -32852,6 +32852,30 @@
         "tags": ["workshops"]
       }
     },
+    "/federal-events": {
+      "get": {
+        "description": "Endpoint public. Titre, type, dates, ville, organisateur et lien, du plus proche au plus lointain, 200 au plus. Ni inscription, ni résultat, aucune donnée personnelle.",
+        "operationId": "FederalEventsController_findUpcoming",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FederalEventDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Événements à venir du calendrier fédéral, hors compétitions",
+        "tags": ["federal-events"]
+      }
+    },
     "/disciplines": {
       "get": {
         "description": "Domaines (familles de danses de la fédération) dans l'ordre d'affichage, chacun avec ses capacités et ses disciplines actives. Public, sans authentification ; à garder en cache (Cache-Control : 1 h).",
@@ -45946,7 +45970,7 @@
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "Null : stage d'un seul jour"
+            "description": "Null : un seul jour"
           },
           "city": {
             "type": "string",
@@ -45964,6 +45988,49 @@
           }
         },
         "required": ["id", "title", "startsAt", "endsAt", "city", "organizer", "url"]
+      },
+      "FederalEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "example": "Stage de danses latines"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Null : un seul jour"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "example": "Lyon"
+          },
+          "organizer": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Page de l'organisateur"
+          },
+          "type": {
+            "type": "string",
+            "nullable": true,
+            "example": "Stage",
+            "description": "Type donné par le calendrier fédéral"
+          }
+        },
+        "required": ["id", "title", "startsAt", "endsAt", "city", "organizer", "url", "type"]
       },
       "DanceCatalogItemDto": {
         "type": "object",

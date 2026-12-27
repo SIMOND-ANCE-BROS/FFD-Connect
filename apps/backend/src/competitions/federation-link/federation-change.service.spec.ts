@@ -45,6 +45,16 @@ describe("FederationChangeService", () => {
     expect(entries.refresh).not.toHaveBeenCalled();
   });
 
+  it("creates no competition when the calendar could not be read", async () => {
+    prisma.competition.findUnique.mockResolvedValue(null);
+    workshops.sync.mockResolvedValue(null);
+    workshops.isWorkshop.mockResolvedValue(false);
+    await expect(
+      service.follow({ competition: "s", what: "calendrier" }),
+    ).rejects.toThrow("calendar not read");
+    expect(sync.syncCompetition).not.toHaveBeenCalled();
+  });
+
   it("does not turn a workshop into a competition (#1344)", async () => {
     prisma.competition.findUnique.mockResolvedValue(null);
     workshops.isWorkshop.mockResolvedValue(true);

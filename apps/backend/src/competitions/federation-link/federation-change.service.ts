@@ -30,8 +30,14 @@ export class FederationChangeService {
     const known = await this.localId(competition);
     if (!known) {
       // The calendar also announces its workshops, which are no competition.
-      await this.workshops.sync();
+      const report = await this.workshops.sync();
       if (await this.workshops.isWorkshop(ffdIdOf(competition))) return;
+      // Never a competition by default: it would open an entry list and notify.
+      if (report === null) {
+        throw new Error(
+          `Cannot tell what ${competition} is: calendar not read`,
+        );
+      }
     }
     if (what === "calendrier" || !known) {
       await this.sync.syncCompetition(ffdIdOf(competition));

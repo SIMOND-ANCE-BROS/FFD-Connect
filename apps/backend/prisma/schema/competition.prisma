@@ -298,14 +298,16 @@ model SeatBooking {
   @@index([refundOwedAt, id], map: "SeatBooking_refund_owed_idx", where: raw("(\"refundOwedAt\" IS NOT NULL)"))
 }
 
-/// Stage du calendrier fédéral (#1344, ADR-0028). Table à part, pas une compétition : ni
-/// épreuves, ni inscriptions, ni résultats. Écrite seulement par la synchronisation.
+/// Événement du calendrier fédéral autre qu'une compétition : stage, formation… (#1344, #1443,
+/// ADR-0028). Table à part : ni épreuves, ni inscriptions, ni résultats. Écrite seulement par
+/// la synchronisation. Le nom du modèle date du temps où il ne contenait que les stages.
 model Workshop {
   id        String    @id @default(uuid())
   ffdId     String    @unique
   title     String
+  type      String?   // Type donné par le calendrier (« Stage », « Formation »…)
   startsAt  DateTime
-  endsAt    DateTime? // Absent : stage d'un seul jour
+  endsAt    DateTime? // Absent : événement d'un seul jour
   city      String?
   organizer String?
   url       String?   // Page de l'organisateur
