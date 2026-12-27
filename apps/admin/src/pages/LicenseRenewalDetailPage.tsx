@@ -17,7 +17,8 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useParams } from 'react-router';
 import {
   adminLicenseRenewalsControllerApprove,
@@ -52,7 +53,7 @@ import {
   STATUS_BADGES,
 } from '../lib/licenseRenewals';
 import { formatParisDateTime, formatParisDay } from '../lib/parisDate';
-import { useOpenNextRequest } from '../lib/useOpenNextRequest';
+import { NEXT_REQUESTS_READ, useOpenNextRequest } from '../lib/useOpenNextRequest';
 
 type Decision = 'approve' | 'reject';
 
@@ -96,14 +97,15 @@ function RenewalReview({ id }: { id: string }) {
   const item = useQuery(licenseRenewalQuery(id));
 
   const openNext = useOpenNextRequest(
-    id,
     async () => {
       // Same column filters as the list the admin came from, pending ones only.
       const filters = readRenewalParams(new URLSearchParams(search)).filters;
       const page = await qc.fetchQuery(
-        licenseRenewalsQuery(listFilter({ status: 'PENDING', page: 1, filters, sort: null }, 2)),
+        licenseRenewalsQuery(
+          listFilter({ status: 'PENDING', page: 1, filters, sort: null }, NEXT_REQUESTS_READ),
+        ),
       );
-      return page.data.map((next) => next.id);
+      return page.data;
     },
     (next) => `/license-renewals/${next}${search}`,
   );
@@ -150,7 +152,7 @@ function RenewalReview({ id }: { id: string }) {
             setConflict(null);
             qc.setQueryData(licenseRenewalQuery(id).queryKey, updated);
             refreshAfterDecision();
-            void openNext();
+            void openNext(r);
           }}
           onConflict={(message) => {
             setConflict(message);
@@ -283,12 +285,10 @@ function DecisionForm({ r, onDecided, onConflict }: DecisionFormProps) {
   const [reason, setReason] = useState<RejectionReason | null>(null);
   const [comment, setComment] = useState('');
   const [refusing, setRefusing] = useState(false);
-  /** A new number replaces the current licence's: confirmed apart. */
+  /** A number that is new to the account, typed or read automatically: confirmed apart. */
   const [confirmNumber, setConfirmNumber] = useState(false);
   const firstReason = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (refusing) firstReason.current?.focus();
-  }, [refusing]);
+  const refuseButton = useRef<HTMLButtonElement>(null);
   const number = licenseNumber.trim();
   const current = r.user.license?.number ?? null;
   // Sent only when it changes the licence: omitted, the API keeps the current
@@ -337,12 +337,14 @@ function DecisionForm({ r, onDecided, onConflict }: DecisionFormProps) {
   const pending = decide.isPending;
   const approve = () => {
     decide.reset();
-    if (current && changesNumber) setConfirmNumber(true);
+    if (changesNumber) setConfirmNumber(true);
     else decide.mutate('approve');
   };
   const showRefusal = (shown: boolean) => {
     decide.reset();
-    setRefusing(shown);
+    // Rendered at once, so the focus follows to the panel that replaces this one.
+    flushSync(() => setRefusing(shown));
+    (shown ? firstReason : refuseButton).current?.focus();
   };
   const close = () => {
     if (!pending) setConfirmNumber(false);
@@ -431,6 +433,7 @@ function DecisionForm({ r, onDecided, onConflict }: DecisionFormProps) {
               <Button
                 color="red"
                 variant="light"
+                ref={refuseButton}
                 disabled={pending}
                 onClick={() => showRefusal(true)}
               >
@@ -446,18 +449,22 @@ function DecisionForm({ r, onDecided, onConflict }: DecisionFormProps) {
         closeOnEscape={!pending}
         closeOnClickOutside={!pending}
         withCloseButton={!pending}
-        title="Changer le numéro de licence ?"
+        title={current ? 'Changer le numéro de licence ?' : 'Confirmer le numéro de licence ?'}
       >
         <Stack>
           <Text size="sm">{`La licence n° ${number} sera renouvelée jusqu’au ${until}.`}</Text>
-          <Text size="sm" fw={500}>{`Le numéro passera de ${current} à ${number}.`}</Text>
+          <Text size="sm" fw={500}>
+            {current
+              ? `Le numéro passera de ${current} à ${number}.`
+              : 'Ce compte n’a pas encore de licence : vérifiez le numéro sur l’attestation.'}
+          </Text>
           {error}
           <Group justify="flex-end">
             <Button variant="default" disabled={pending} onClick={close}>
               Annuler
             </Button>
             <Button loading={pending} onClick={() => decide.mutate('approve')}>
-              Changer le numéro et approuver
+              {current ? 'Changer le numéro et approuver' : 'Confirmer et approuver'}
             </Button>
           </Group>
         </Stack>

@@ -179,9 +179,11 @@ describe('LicenseClaimDetailPage', () => {
       data: undefined,
       error: { statusCode: 409, message: 'Cette demande a déjà été traitée.' },
     } as never);
-    renderPage(pending);
+    const detail = renderPage(pending);
     await user.click(await screen.findByRole('button', { name: 'Accepter' }));
     expect(await screen.findByText('Cette demande a déjà été traitée.')).toBeInTheDocument();
+    // Read again: the request may be decided, or the licence held by someone now.
+    await waitFor(() => expect(detail).toHaveBeenCalledTimes(2));
   });
 
   it('shows a decision taken, without the attestation', async () => {

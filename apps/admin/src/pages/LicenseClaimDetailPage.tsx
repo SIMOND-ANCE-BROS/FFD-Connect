@@ -13,7 +13,8 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useParams } from 'react-router';
 import {
   adminLicenseClaimsControllerApprove,
@@ -24,7 +25,7 @@ import type { AdminLicenseClaimDetailDto, LicenseClaimTargetDto } from '../api/g
 import { licenseClaimQuery, licenseClaimsQuery, unwrap } from '../api/queries';
 import { PrivateDocumentViewer } from '../components/PrivateDocumentViewer';
 import { RequestReview } from '../components/RequestReview';
-import { apiErrorMessage } from '../lib/apiError';
+import { apiErrorMessage, isConflict } from '../lib/apiError';
 import {
   CLAIM_BADGES,
   CLAIM_REJECTION_LABELS,
@@ -34,7 +35,7 @@ import {
 } from '../lib/licenseClaims';
 import { formatLicenseValidUntil } from '../lib/licenseDate';
 import { formatParisDateTime } from '../lib/parisDate';
-import { useOpenNextRequest } from '../lib/useOpenNextRequest';
+import { NEXT_REQUESTS_READ, useOpenNextRequest } from '../lib/useOpenNextRequest';
 
 /** Where the claimed licence stands: what the decision will change. */
 function TargetLicence({ licence }: { licence: LicenseClaimTargetDto }) {
@@ -74,11 +75,13 @@ function ClaimReview({ id }: { id: string }) {
   const { search } = useLocation();
   const qc = useQueryClient();
   const item = useQuery(licenseClaimQuery(id));
+  const [conflict, setConflict] = useState<string | null>(null);
   const openNext = useOpenNextRequest(
-    id,
     async () => {
-      const page = await qc.fetchQuery(licenseClaimsQuery({ status: 'PENDING', skip: 0, take: 2 }));
-      return page.data.map((next) => next.id);
+      const page = await qc.fetchQuery(
+        licenseClaimsQuery({ status: 'PENDING', skip: 0, take: NEXT_REQUESTS_READ }),
+      );
+      return page.data;
     },
     (next) => `/license-claims/${next}${search}`,
   );
@@ -142,6 +145,7 @@ function ClaimReview({ id }: { id: string }) {
         </Card>
       }
     >
+      {conflict && <Alert color="orange">{conflict}</Alert>}
       <Card withBorder>
         <Stack gap="xs">
           <Title order={2} size="h4">
@@ -151,7 +155,21 @@ function ClaimReview({ id }: { id: string }) {
         </Stack>
       </Card>
       {claim.status === 'PENDING' ? (
-        <DecisionForm key={claim.id} claim={claim} onDecided={() => void openNext()} />
+        <DecisionForm
+          key={claim.id}
+          claim={claim}
+          onDecided={() => {
+            setConflict(null);
+            void openNext(claim);
+          }}
+          onConflict={(message) => {
+            // Decided meanwhile, or the licence changed hands: show what is true now.
+            setConflict(message);
+            void qc.invalidateQueries({ queryKey: licenseClaimQuery(id).queryKey });
+            void qc.invalidateQueries({ queryKey: ['admin', 'license-claims', 'list'] });
+            void qc.invalidateQueries({ queryKey: ['admin', 'license-claims', 'pending-count'] });
+          }}
+        />
       ) : (
         (claim.reviewedAt || claim.rejectionReason) && (
           <Card withBorder>
@@ -175,18 +193,18 @@ function ClaimReview({ id }: { id: string }) {
 function DecisionForm({
   claim,
   onDecided,
+  onConflict,
 }: {
   claim: AdminLicenseClaimDetailDto;
   onDecided: () => void;
+  onConflict: (message: string) => void;
 }) {
   const qc = useQueryClient();
   const [takeOver, setTakeOver] = useState(false);
   const [reason, setReason] = useState<ClaimRejectionReason | null>(null);
   const [refusing, setRefusing] = useState(false);
   const firstReason = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (refusing) firstReason.current?.focus();
-  }, [refusing]);
+  const refuseButton = useRef<HTMLButtonElement>(null);
   const holder = claim.licence?.holder ?? null;
 
   const decide = useMutation({
@@ -213,13 +231,18 @@ function DecisionForm({
       void qc.invalidateQueries({ queryKey: ['admin', 'users'] });
       onDecided();
     },
+    onError: (e) => {
+      if (isConflict(e)) onConflict(apiErrorMessage(e, 'Déjà traitée'));
+    },
   });
 
   const showRefusal = (shown: boolean) => {
     decide.reset();
-    setRefusing(shown);
+    // Rendered at once, so the focus follows to the panel that replaces this one.
+    flushSync(() => setRefusing(shown));
+    (shown ? firstReason : refuseButton).current?.focus();
   };
-  const error = decide.isError && (
+  const error = decide.isError && !isConflict(decide.error) && (
     <Alert color="red">{apiErrorMessage(decide.error, 'Décision impossible.')}</Alert>
   );
 
@@ -296,6 +319,7 @@ function DecisionForm({
               <Button
                 color="red"
                 variant="light"
+                ref={refuseButton}
                 disabled={decide.isPending}
                 onClick={() => showRefusal(true)}
               >

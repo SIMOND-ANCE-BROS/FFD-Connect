@@ -150,6 +150,32 @@ describe('LicenseRenewalDetailPage', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull());
   });
 
+  it('confirms a number read automatically when the account has no licence yet', async () => {
+    renderPage({ ...pending, user: { ...pending.user, license: null } });
+    const approve = vi
+      .spyOn(sdk, 'adminLicenseRenewalsControllerApprove')
+      .mockResolvedValue(ok({ ...pending, status: 'APPROVED' }) as never);
+    expect(await screen.findByLabelText('Numéro de licence')).toHaveValue('FFD-777');
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer le numéro de licence ?' });
+    expect(approve).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer et approuver' }));
+    await waitFor(() =>
+      expect(approve).toHaveBeenCalledWith({
+        path: { id: 'r1' },
+        body: { licenseNumber: 'FFD-777' },
+      }),
+    );
+  });
+
+  it('keeps the keyboard focus when opening and leaving the refusal', async () => {
+    renderPage(pending);
+    await user.click(await screen.findByRole('button', { name: 'Refuser' }));
+    expect(screen.getByRole('radio', { name: 'Document illisible' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByRole('button', { name: 'Refuser' })).toHaveFocus();
+  });
+
   it('cannot refuse without a reason, and warns against any medical detail', async () => {
     renderPage(pending);
     const reject = vi
@@ -222,7 +248,7 @@ describe('LicenseRenewalDetailPage', () => {
     // The decided request may still be in the list: it is never opened again.
     await waitFor(() => expect(detail).toHaveBeenLastCalledWith({ path: { id: 'r2' } }));
     expect(list).toHaveBeenCalledWith({
-      query: expect.objectContaining({ status: 'PENDING', take: 2, skip: 0 }),
+      query: expect.objectContaining({ status: 'PENDING', take: 20, skip: 0 }),
     });
     expect(JSON.stringify(list.mock.calls)).toContain('eva');
     expect(await screen.findByRole('button', { name: 'Approuver' })).toBeInTheDocument();
