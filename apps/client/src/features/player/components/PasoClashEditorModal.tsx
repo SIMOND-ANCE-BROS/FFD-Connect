@@ -460,6 +460,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   comment: {
+    fontFamily: "DMSans-Regular",
     borderWidth: 1,
     borderRadius: 10,
     padding: 10,

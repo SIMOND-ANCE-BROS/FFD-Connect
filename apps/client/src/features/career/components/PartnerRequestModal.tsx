@@ -209,6 +209,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderRadius: 8,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   actions: {

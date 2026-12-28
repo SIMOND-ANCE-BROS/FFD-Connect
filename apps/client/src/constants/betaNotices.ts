@@ -32,7 +32,7 @@ export const BETA_NOTICES = {
   competitions: {
     title: "Informations à titre indicatif",
     message:
-      "L'app n'est pas encore reliée aux inscriptions FFD : vos inscriptions n'apparaissent pas ici.",
+      "L'app n'est pas encore reliée aux inscriptions FFD : vos inscriptions n'apparaissent pas ici.",
   },
   license: {
     title: "Licence affichée à titre informatif",

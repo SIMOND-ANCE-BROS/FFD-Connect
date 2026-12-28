@@ -221,8 +221,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
   },
-  input: { flex: 1, paddingVertical: 10 },
+  input: { fontFamily: "DMSans-Regular", flex: 1, paddingVertical: 10 },
   // Stacked: side by side, the labels are wider than the card on a phone.
   buttons: { gap: 12, marginTop: 20 },
-  footnote: { marginTop: 12, fontSize: 13, textAlign: "center" },
+  footnote: {
+    fontFamily: "DMSans-Regular",
+    marginTop: 12,
+    fontSize: 13,
+    textAlign: "center",
+  },
 });

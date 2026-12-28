@@ -416,6 +416,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   closeButtonText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 24,
     fontWeight: "300",
   },
@@ -424,6 +425,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   policyText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 8,
@@ -432,6 +434,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   policyItem: {
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
     marginBottom: 4,
   },
@@ -452,6 +455,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   eyeButton: {
