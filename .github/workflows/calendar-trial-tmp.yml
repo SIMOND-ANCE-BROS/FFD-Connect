@@ -1,0 +1,48 @@
+# TEMPORARY: what the Android "new event" screen shows. Never merged; no app, no
+# secret, no real data.
+name: Calendar trial (temporary)
+on:
+  push:
+    branches: [claude/project-thread-6jj7gz]
+    paths:
+      - .github/workflows/calendar-trial-tmp.yml
+      - .github/scripts/calendar-trial.sh
+permissions:
+  contents: read
+concurrency:
+  group: calendar-trial
+  cancel-in-progress: true
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['android-30;google_apis', 'android-35;google_apis']
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin; IMG='system-images;${{ matrix.image }};x86_64'
+          for _ in 1 2 3; do (yes || true) | "$SDK/sdkmanager" --install "$IMG" emulator platform-tools > /dev/null && break; sleep 10; done
+          echo no | "$SDK/avdmanager" create avd -n trial -k "$IMG" -d pixel_5 --force
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/out"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd trial -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 -cores 3 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          for _ in $(seq 120); do [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+          sleep 15
+      - name: Trial
+        run: bash .github/scripts/calendar-trial.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: calendar-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/out
