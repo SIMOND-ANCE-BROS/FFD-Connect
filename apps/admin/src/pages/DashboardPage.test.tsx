@@ -60,6 +60,8 @@ function mockApi() {
     renewals: vi.spyOn(sdk, 'adminLicenseRenewalsControllerList').mockResolvedValue(page([])),
     claims: vi.spyOn(sdk, 'adminLicenseClaimsControllerList').mockResolvedValue(page([])),
     corrections: vi.spyOn(sdk, 'trackCorrectionsControllerList').mockResolvedValue(page([])),
+    photos: vi.spyOn(sdk, 'adminPartnerSearchControllerPhotos').mockResolvedValue(page([])),
+    reports: vi.spyOn(sdk, 'adminPartnerSearchControllerReports').mockResolvedValue(page([])),
     competitions: vi.spyOn(sdk, 'competitionsControllerFindAll').mockResolvedValue(page([])),
     results: vi
       .spyOn(sdk, 'adminCompetitionsControllerResultsStatusList')

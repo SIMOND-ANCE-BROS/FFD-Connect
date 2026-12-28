@@ -28,6 +28,17 @@ const claimsSpy = (total: number) =>
     error: undefined,
   } as never);
 
+/** Photos and reports of the partner search (#8), added up. */
+const partnersSpy = (photos: number, reports: number) => {
+  const page = (total: number) =>
+    ({
+      data: { data: [], meta: { total, skip: 0, take: 1, hasMore: total > 1 } },
+      error: undefined,
+    }) as never;
+  vi.spyOn(sdk, 'adminPartnerSearchControllerPhotos').mockResolvedValue(page(photos));
+  return vi.spyOn(sdk, 'adminPartnerSearchControllerReports').mockResolvedValue(page(reports));
+};
+
 /** #801: the optional chairperson page, enabled or not by the API. */
 const topTurnierSpy = (enabled: boolean) =>
   vi
@@ -57,6 +68,7 @@ describe('AppLayout', () => {
     user = setupUser();
     renewalsSpy(0);
     claimsSpy(0);
+    partnersSpy(0, 0);
     topTurnierSpy(false);
   });
 

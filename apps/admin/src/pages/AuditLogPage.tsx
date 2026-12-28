@@ -29,7 +29,7 @@ const TARGET_LINKS: Record<AuditLogEntryDto['targetType'], { path: string; label
     LICENSE_RENEWAL: { path: 'license-renewals', label: 'Voir la demande' },
     LICENSE_CLAIM: { path: 'license-claims', label: 'Voir la demande' },
     PARTNER_PHOTO: null,
-    PARTNER_REPORT: null,
+    PARTNER_REPORT: { path: 'partner-search/reports', label: 'Voir le signalement' },
     COMPETITION: { path: 'competitions', label: 'Voir la compétition' },
     DANCE_DOMAIN: null,
     DISCIPLINE: null,

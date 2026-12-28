@@ -1,6 +1,8 @@
 import type {
   AdminLicenseClaimListItemDto,
   AdminLicenseRenewalListItemDto,
+  AdminPartnerPhotoDto,
+  AdminPartnerReportDto,
   TrackCorrectionAdminDto,
 } from '../api/generated/types.gen';
 import { readingSummary } from './licenseClaims';
@@ -8,9 +10,10 @@ import { formatLicenseValidUntil } from './licenseDate';
 import { DOCUMENT_LABELS } from './licenseRenewals';
 import { proposalSummary } from './moderation';
 import { parisDaysBetween, parseInstant } from './parisDate';
+import { REPORT_REASON_LABELS } from './partnerSearch';
 
-/** The three queues an administrator decides on, shown together on the home page (#1418). */
-export type RequestKind = 'renewals' | 'claims' | 'corrections';
+/** The queues an administrator decides on, shown together on the home page (#1418). */
+export type RequestKind = 'renewals' | 'claims' | 'corrections' | 'photos' | 'reports';
 
 export const REQUEST_KINDS: Record<
   RequestKind,
@@ -19,6 +22,12 @@ export const REQUEST_KINDS: Record<
   renewals: { filter: 'Renouvellements', one: 'Renouvellement', listPath: '/license-renewals' },
   claims: { filter: 'Preuves de licence', one: 'Preuve de licence', listPath: '/license-claims' },
   corrections: { filter: 'Musiques', one: 'Correction de musique', listPath: '/moderation' },
+  photos: { filter: 'Photos', one: 'Photo à vérifier', listPath: '/partner-search' },
+  reports: {
+    filter: 'Signalements',
+    one: 'Signalement',
+    listPath: '/partner-search?tab=reports',
+  },
 };
 
 export const REQUEST_KIND_LIST = Object.keys(REQUEST_KINDS) as RequestKind[];
@@ -75,6 +84,28 @@ export function correctionRequest(c: TrackCorrectionAdminDto): PendingRequest {
     title: `${c.track.title}, ${c.track.artist}`,
     detail: proposalSummary(c.proposed, c.reason),
     since: c.createdAt,
+  };
+}
+
+export function photoRequest(p: AdminPartnerPhotoDto): PendingRequest {
+  return {
+    id: p.id,
+    kind: 'photos',
+    to: '/partner-search',
+    title: `${p.user.firstName} ${p.user.lastName}`,
+    detail: 'Recherche de partenaire',
+    since: p.createdAt,
+  };
+}
+
+export function reportRequest(r: AdminPartnerReportDto): PendingRequest {
+  return {
+    id: r.id,
+    kind: 'reports',
+    to: `/partner-search/reports/${r.id}`,
+    title: `${r.reported.firstName} ${r.reported.lastName}`,
+    detail: `Recherche de partenaire ; ${REPORT_REASON_LABELS[r.reason].toLowerCase()}`,
+    since: r.createdAt,
   };
 }
 
