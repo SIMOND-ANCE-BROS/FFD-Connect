@@ -17,29 +17,43 @@ dump() {
   adb exec-out cat /sdcard/u.xml | grep -oE '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | sort -u | grep -v '^$' | tr '\n' '|'
   echo
 }
-for tz in Europe/Paris America/Cayenne; do
-  adb root > /dev/null 2>&1; sleep 2; adb wait-for-device
+PKG=$(adb shell pm list packages | grep -E '(google.android|com.android).calendar$' | cut -d: -f2 | tr -d '\r' | head -1)
+tap() { # taps the first element whose text or description is $1
+  local XY
+  XY=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -iE "(text|content-desc)=\"($1)\"" | head -1 | grep -oE 'bounds="[^"]+"' | tr -c '0-9\n' ' ')
+  set -- $XY
+  [ $# -eq 4 ] && adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+# First launch: the app's own introduction.
+adb shell monkey -p "$PKG" 1 > /dev/null 2>&1; sleep 10
+for _ in 1 2 3 4 5 6; do
+  T=$(dump); echo "intro: ${T:0:120}"
+  echo "$T" | grep -qiE "next page|got it" || break
+  tap "next page|got it"; sleep 3
+done
+N=0
+one() { # name start end [timed zone]
+  adb shell am force-stop "$PKG"; adb logcat -c
+  local ALL=true ZONE=()
+  [ -n "${4:-}" ] && ALL=false ZONE=(--es eventTimezone "$4")
+  N=$((N + 1))
+  adb shell am start -a android.intent.action.INSERT -d content://com.android.calendar/events \
+    --es title "Essai$N" --ez allDay $ALL --el beginTime "$2" --el endTime "$3" --es eventLocation Lyon "${ZONE[@]}" > /dev/null 2>&1
+  sleep 7
+  T=$(dump); echo "-- $1: ${T:0:420}"
+  adb exec-out screencap -p > "$OUT/$N-$1.png"
+  tap "Save|Done"; sleep 3
+  echo "   saved: $(adb shell "content query --uri content://com.android.calendar/events --projection title:dtstart:dtend:allDay:eventTimezone --where \"title='Essai$N'\"")"
+  adb logcat -d | grep -A6 "FATAL EXCEPTION" | head -8
+}
+for tz in Europe/Paris America/Cayenne Pacific/Noumea; do
   adb shell cmd time_zone_detector set_auto_detection_enabled false > /dev/null 2>&1
   adb shell setprop persist.sys.timezone $tz
   adb shell cmd alarm set-timezone $tz > /dev/null 2>&1
-  adb shell am broadcast -a android.intent.action.TIMEZONE_CHANGED > /dev/null 2>&1
   echo "== $tz: $(adb shell date)"
-  for c in "utc-exclusive 2027-03-05T00:00Z 2027-03-08T00:00Z" "utc-inclusive 2027-03-05T00:00Z 2027-03-07T00:00Z" "noon 2027-03-05T12:00Z 2027-03-07T12:00Z" "oneday-exclusive 2027-03-05T00:00Z 2027-03-06T00:00Z" "oneday-noon 2027-03-05T12:00Z 2027-03-05T12:00Z"; do
-    set -- $c
-    for p in $(adb shell pm list packages | grep -iE '\.calendar$' | cut -d: -f2 | tr -d '\r'); do adb shell am force-stop "$p"; done
-    adb shell am start -W -a android.intent.action.INSERT -d content://com.android.calendar/events \
-      --es title Essai --ez allDay true --el beginTime "$(ms "$2")" --el endTime "$(ms "$3")" --es eventLocation Lyon --es eventTimezone UTC | grep -E "Activity|Error"
-    sleep 9
-    for _ in 1 2 3 4 5; do
-      T=$(dump)
-      echo "$T" | grep -qiE "Got it|Skip|Allow|Next|While using" || break
-      XY=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -iE '(text|content-desc)="(Got it|Skip|Allow|While using the app|Next|Next page)"' | head -1 | grep -oE 'bounds="[^"]+"' | tr -c '0-9\n' ' ')
-      set -- $1 $2 $3 $XY
-      [ $# -ge 7 ] && adb shell input tap $((($4 + $6) / 2)) $((($5 + $7) / 2))
-      echo "$T" | grep -qi "next page" && for _ in 1 2 3 4; do adb shell input swipe 950 1200 100 1200 150; sleep 1; done
-      sleep 3
-    done
-    echo "-- $1: $T"
-    adb exec-out screencap -p > "$OUT/${tz//\//-}-$1.png"
-  done
+  l() { echo $(($(TZ=$tz date -d "$1" +%s) * 1000)); }
+  one noon "$(l '2027-03-05 12:00')" "$(l '2027-03-07 12:00')"
+  one oneday-noon "$(l '2027-03-05 12:00')" "$(l '2027-03-05 12:00')"
+  one midnight-exclusive "$(l '2027-03-05 00:00')" "$(l '2027-03-08 00:00')"
+  one timed "$(ms 2027-03-05T09:00Z)" "$(ms 2027-03-05T17:00Z)" Europe/Paris
 done
