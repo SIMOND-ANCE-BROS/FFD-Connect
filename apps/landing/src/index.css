@@ -1166,9 +1166,6 @@ section:focus {
   .desktop-navigation {
     gap: 5px 20px;
   }
-  .header-cta {
-    padding-inline: 12px;
-  }
   .hero-photo {
     min-height: 525px;
     border-top-left-radius: 100px;
