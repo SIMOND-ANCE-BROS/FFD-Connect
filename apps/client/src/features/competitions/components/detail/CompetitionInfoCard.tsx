@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { AppText } from "../../../../components/AppText";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import type { Competition } from "../../context/CompetitionContext";
+import { formatVenueAddress } from "../../utils/venueAddress";
 import { styles } from "./competition-detail.styles";
 
 interface CompetitionInfoCardProps {
@@ -46,9 +47,7 @@ export function CompetitionInfoCard({
             Lieu
           </AppText>
           <AppText variant="body" color={currentTheme.text}>
-            {details.address ? `${details.address}, ` : ""}
-            {details.zipCode ? `${details.zipCode} ` : ""}
-            {details.city ?? details.location}
+            {formatVenueAddress(details)}
           </AppText>
         </View>
       </View>
