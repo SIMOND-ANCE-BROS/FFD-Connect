@@ -368,6 +368,7 @@
 .beta-questions summary {
   cursor: pointer;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 18px;
   list-style: none;
@@ -381,6 +382,7 @@
 }
 .beta-questions summary > span {
   font-size: 1.4rem;
+  line-height: 1;
   color: #007bbf;
   font-weight: 400;
 }

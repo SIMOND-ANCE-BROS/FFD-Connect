@@ -48,10 +48,7 @@ function renderPage(slug: Slug, base: string): string {
 
   return `<div class="legal">
       <header class="legal__header">
-        <a class="legal__brand" href="${base}">
-          <img src="${base}app-logo.png" alt="" width="28" height="28" />
-          <span>FFD Connect</span>
-        </a>
+        <a class="brand" href="${base}" aria-label="FFD Connect, accueil"><img src="${base}app-logo.png" alt="" width="32" height="32" /><span>FFD <b>Connect<span>.</span></b></span></a>
         <nav class="legal__nav" aria-label="Documents légaux">
           ${nav}
         </nav>
