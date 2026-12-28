@@ -34,25 +34,26 @@
   border-bottom: 1px solid var(--line);
 }
 
-.legal__nav {
+.legal__body .legal__nav {
+  margin-bottom: 2.5rem;
   display: flex;
   flex-wrap: wrap;
   gap: 1.25rem;
   font-size: 0.9rem;
 }
 
-.legal__nav a {
+.legal__body .legal__nav a {
   color: var(--fg-muted);
   text-decoration: none;
   padding-bottom: 2px;
   border-bottom: 1px solid transparent;
 }
 
-.legal__nav a:hover {
+.legal__body .legal__nav a:hover {
   color: var(--fg);
 }
 
-.legal__nav a[aria-current='page'] {
+.legal__body .legal__nav a[aria-current='page'] {
   color: var(--primary);
   border-bottom-color: var(--primary);
 }
