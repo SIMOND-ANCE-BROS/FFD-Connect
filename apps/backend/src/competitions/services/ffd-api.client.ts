@@ -13,7 +13,7 @@ import {
   MAX_FFD_DOCUMENT_BYTES,
 } from "./competition-events-deduction.service";
 
-/** Reads the federal calendar (competitions, workshops) and its documents. */
+/** Reads the federal calendar (competitions, other events) and its documents. */
 @Injectable()
 export class FfdApiClient {
   private readonly logger = new Logger(FfdApiClient.name);
@@ -37,26 +37,29 @@ export class FfdApiClient {
     return this.configService.get<number>("ffd.itemsPerPage") ?? 50;
   }
 
-  private listUrl(categoryTitle: string, page: number): string {
+  private listUrl(categoryTitle: string | null, page: number): string {
     const baseUrl = this.configService.get<string>("ffd.apiBaseUrl") ?? "";
     const apiPath = this.configService.get<string>("ffd.apiPath") ?? "";
     const danceFamilies = encodeURIComponent(
       this.configService.get<string>("ffd.danceFamilies") ?? "",
     );
-    const eventCategory = encodeURIComponent(categoryTitle);
+    const category =
+      categoryTitle === null
+        ? ""
+        : `&type.eventCategories.title=${encodeURIComponent(categoryTitle)}`;
 
     // Newest first, and NO `displayInAgenda`/`upcomingDate` filter so PAST
     // competitions are returned too (the agenda feed only exposes upcoming).
-    return `${baseUrl}${apiPath}?dance.subDanceFamilies.danceFamilies.slug%5B%5D=${danceFamilies}&type.eventCategories.title=${eventCategory}&order%5BstartAt%5D=desc&page=${page}&itemsPerPage=${this.itemsPerPage}`;
+    return `${baseUrl}${apiPath}?dance.subDanceFamilies.danceFamilies.slug%5B%5D=${danceFamilies}${category}&order%5BstartAt%5D=desc&page=${page}&itemsPerPage=${this.itemsPerPage}`;
   }
 
   /**
-   * Entries of one category of the calendar across pages (newest first),
+   * Entries of one category of the calendar (null: all) across pages (newest first),
    * bounded by `maxPages` rather than pulling the whole history every sync.
    * `complete` is false when that bound cut the list.
    */
   async list(
-    categoryTitle: string,
+    categoryTitle: string | null,
     maxPages: number,
   ): Promise<{ items: FFDCompetitionItem[]; complete: boolean }> {
     const items: FFDCompetitionItem[] = [];

@@ -2285,3 +2285,9 @@ export const workshopSelect = {
   organizer: true,
   url: true,
 } satisfies Prisma.WorkshopSelect;
+
+/** Any event of the federal calendar but a competition (#1443). */
+export const federalEventSelect = {
+  ...workshopSelect,
+  type: true,
+} satisfies Prisma.WorkshopSelect;

@@ -1,3 +1,4 @@
+import { ConfigService } from "@nestjs/config";
 import { PrismaClient } from "@prisma/client";
 import { mockDeep, mockReset } from "jest-mock-extended";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -25,9 +26,17 @@ describe("WorkshopSyncService (#1344)", () => {
   const service = new WorkshopSyncService(
     prisma as unknown as PrismaService,
     api as unknown as FfdApiClient,
+    { get: () => "Compétitions" } as unknown as ConfigService,
   );
   const calendar = (items: FFDCompetitionItem[], complete = true) => {
-    api.list.mockResolvedValue({ items, complete });
+    const competition = item("competition");
+    api.list.mockImplementation((category: string | null) =>
+      Promise.resolve(
+        category === null
+          ? { items: items.length ? [competition, ...items] : [], complete }
+          : { items: [competition], complete: true },
+      ),
+    );
     api.details.mockImplementation((id: string) =>
       Promise.resolve(items.find((i) => i["@id"] === id)),
     );
@@ -49,15 +58,18 @@ describe("WorkshopSyncService (#1344)", () => {
         company: { name: "Comité fictif" },
         communicationLink: "www.exemple.fr/stage",
         description: "Contact : une personne",
+        type: { title: " Stage " },
       }),
     ]);
     await service.sync();
 
-    expect(api.list).toHaveBeenCalledWith("Formations & stages", 2);
+    expect(api.list).toHaveBeenCalledWith("Compétitions", 4);
+    expect(api.list).toHaveBeenCalledWith(null, 4);
     const [{ create }] = prisma.workshop.upsert.mock.calls[0];
     expect(create).toEqual({
       ffdId: "/federal_actions/1",
       title: "Stage de latines",
+      type: "Stage",
       startsAt: expect.any(Date),
       endsAt: expect.any(Date),
       city: "Lyon",
@@ -83,27 +95,76 @@ describe("WorkshopSyncService (#1344)", () => {
     ]);
   });
 
-  it("leaves out the training courses of the same category", async () => {
+  it("keeps every type of event, but no competition (#1443)", async () => {
     calendar([
       item("stage", { type: { title: "Stage" } }),
       item("course", { type: { title: "Formation" } }),
+      item("untyped"),
     ]);
     await service.sync();
-    expect(savedIds()).toEqual(["/federal_actions/stage"]);
+    expect(savedIds()).toEqual([
+      "/federal_actions/stage",
+      "/federal_actions/course",
+      "/federal_actions/untyped",
+    ]);
+    expect(
+      prisma.workshop.upsert.mock.calls.map(([args]) => args.create.type),
+    ).toEqual(["Stage", "Formation", null]);
   });
 
-  it("removes a workshop withdrawn from a complete calendar only", async () => {
+  it("copies nothing when the competitions cannot be told apart", async () => {
+    api.list.mockImplementation((category: string | null) =>
+      Promise.resolve({
+        items: category === null ? [item("1")] : [],
+        complete: true,
+      }),
+    );
+    await expect(service.sync()).resolves.toBeNull();
+    expect(prisma.workshop.upsert).not.toHaveBeenCalled();
+    expect(prisma.workshop.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("copies nothing when the competitions to come are cut short", async () => {
+    const answer = (startAt: string) =>
+      api.list.mockImplementation((category: string | null) =>
+        Promise.resolve(
+          category === null
+            ? { items: [item("1")], complete: true }
+            : { items: [item("competition", { startAt })], complete: false },
+        ),
+      );
+    api.details.mockResolvedValue(item("1"));
+    answer(inDays(30));
+    await expect(service.sync()).resolves.toBeNull();
+    expect(prisma.workshop.upsert).not.toHaveBeenCalled();
+
+    // Cut in the past: every competition to come was read.
+    answer(inDays(-30));
+    await service.sync();
+    expect(savedIds()).toEqual(["/federal_actions/1"]);
+  });
+
+  it("removes an event withdrawn from the part of the calendar it read", async () => {
+    const removedWhere = () =>
+      prisma.workshop.deleteMany.mock.calls.map(([args]) => args?.where);
     calendar([item("1")]);
     await service.sync();
-    expect(prisma.workshop.deleteMany).toHaveBeenCalledWith({
-      where: expect.objectContaining({
+    expect(removedWhere()).toEqual([
+      expect.objectContaining({
         ffdId: { notIn: ["/federal_actions/1"] },
-      }) as object,
-    });
+        startsAt: { gt: undefined },
+      }),
+    ]);
 
     prisma.workshop.deleteMany.mockClear();
-    calendar([item("1")], false);
+    const last = item("2", { startAt: inDays(3) });
+    calendar([item("1"), last], false);
     await service.sync();
+    expect(removedWhere()).toEqual([
+      expect.objectContaining({ startsAt: { gt: new Date(last.startAt) } }),
+    ]);
+
+    prisma.workshop.deleteMany.mockClear();
     calendar([]);
     await service.sync();
     expect(prisma.workshop.deleteMany).not.toHaveBeenCalled();

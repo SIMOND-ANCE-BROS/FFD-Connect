@@ -45,7 +45,8 @@ import { RootStackParamList } from "../../../navigation/types";
 import type { WdsfPeriod } from "../../../services/api/wdsf-events-api";
 import { useWakeStore } from "../../../stores/wake.store";
 import { WdsfEventsList } from "../components/WdsfEventsList";
-import { WorkshopsList } from "../components/WorkshopsList";
+import { FederalEventsList } from "../components/FederalEventsList";
+import { FederalEventTypeFilter } from "../components/FederalEventTypeFilter";
 import { Competition } from "../context/CompetitionContext";
 import {
   CompetitionDatePeriod,
@@ -105,8 +106,8 @@ function formatDistance(km: number): string {
   return `~${Math.round(km)} km`;
 }
 
-/** French competitions, the WDSF international calendar, or the workshops. */
-type CompetitionSource = "FRANCE" | "WDSF" | "WORKSHOPS";
+/** French competitions, WDSF calendar, or the other federal events. */
+type CompetitionSource = "FRANCE" | "WDSF" | "EVENTS";
 
 const SOURCE_OPTIONS: {
   label: string;
@@ -124,9 +125,10 @@ const SOURCE_OPTIONS: {
     accessibilityLabel: "WDSF, compétitions internationales",
   },
   {
-    label: "Stages",
-    value: "WORKSHOPS",
-    accessibilityLabel: "Stages du calendrier de la fédération",
+    label: "Événements",
+    value: "EVENTS",
+    accessibilityLabel:
+      "Événements du calendrier de la fédération, hors compétitions",
   },
 ];
 
@@ -183,7 +185,8 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   const [source, setSource] = useState<CompetitionSource>("FRANCE");
   const [wdsfPeriod, setWdsfPeriod] = useState<WdsfPeriod>("upcoming");
   const [wdsfSearch, setWdsfSearch] = useState("");
-  const [workshopSearch, setWorkshopSearch] = useState("");
+  const [eventSearch, setEventSearch] = useState("");
+  const [eventType, setEventType] = useState<string | null>(null);
   const isFrance = source === "FRANCE";
 
   // Feuille de filtres avancés (discipline + style + distance + période)
@@ -638,13 +641,16 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
     </>
   );
 
-  const workshopFilters = (
-    <SearchBar
-      value={workshopSearch}
-      onChangeText={setWorkshopSearch}
-      placeholder="Rechercher un stage, une ville…"
-      testID="workshops-search"
-    />
+  const eventFilters = (
+    <>
+      <SearchBar
+        value={eventSearch}
+        onChangeText={setEventSearch}
+        placeholder="Rechercher un événement, une ville…"
+        testID="federal-events-search"
+      />
+      <FederalEventTypeFilter value={eventType} onChange={setEventType} />
+    </>
   );
 
   const pinnedFilters = (
@@ -690,8 +696,12 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             onOpen={(eventId) => navigation.navigate("WdsfEvent", { eventId })}
           />
         ) : null}
-        {source === "WORKSHOPS" ? (
-          <WorkshopsList search={workshopSearch} topInset={headerH} />
+        {source === "EVENTS" ? (
+          <FederalEventsList
+            search={eventSearch}
+            type={eventType}
+            topInset={headerH}
+          />
         ) : null}
         {isFrance ? (
           <>
@@ -850,7 +860,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         >
           {sourceTabs}
           {source === "WDSF" ? wdsfFilters : null}
-          {source === "WORKSHOPS" ? workshopFilters : null}
+          {source === "EVENTS" ? eventFilters : null}
           {isFrance ? pinnedFilters : null}
         </PinnedHeader>
       </View>

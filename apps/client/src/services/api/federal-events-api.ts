@@ -1,17 +1,17 @@
 // Side-effect: configures the generated OpenAPI client (baseUrl + auth + refresh).
 import "../../api/client";
 import {
-  workshopsControllerFindUpcoming,
-  type WorkshopDto,
+  federalEventsControllerFindUpcoming,
+  type FederalEventDto,
 } from "../../api/generated";
 import { ERROR_MESSAGES } from "../../constants/errorMessages";
 
-export type { WorkshopDto };
+export type { FederalEventDto };
 
-/** Workshops of the federal calendar (#1344). */
-export const WorkshopsApi = {
-  async getUpcoming(): Promise<WorkshopDto[]> {
-    const { data, error } = await workshopsControllerFindUpcoming();
+/** Events of the federal calendar, competitions aside (#1443). */
+export const FederalEventsApi = {
+  async getUpcoming(): Promise<FederalEventDto[]> {
+    const { data, error } = await federalEventsControllerFindUpcoming();
     if (error !== undefined || !Array.isArray(data)) {
       throw new Error(ERROR_MESSAGES.LOADING_FAILED);
     }

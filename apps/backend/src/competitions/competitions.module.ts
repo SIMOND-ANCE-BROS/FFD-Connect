@@ -40,6 +40,7 @@ import { FfdApiClient } from "./services/ffd-api.client";
 import { WorkshopQueryService } from "./workshops/workshop-query.service";
 import { WorkshopSyncService } from "./workshops/workshop-sync.service";
 import { WorkshopsController } from "./workshops/workshops.controller";
+import { FederalEventsController } from "./workshops/federal-events.controller";
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { WorkshopsController } from "./workshops/workshops.controller";
     AdminCompetitionsController,
     FederationLinkController,
     WorkshopsController,
+    FederalEventsController,
   ],
   providers: [
     CompetitionAccessService,

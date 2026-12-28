@@ -47,13 +47,39 @@ jest.mock("../../components/WdsfEventsList", () => {
   };
 });
 
-// The workshops have their own tests (WorkshopsList.test.tsx).
-jest.mock("../../components/WorkshopsList", () => {
+// The federal events have their own tests (FederalEventsList.test.tsx).
+jest.mock("../../components/FederalEventTypeFilter", () => {
   const MockReact = require("react");
   const { Text } = require("react-native");
   return {
-    WorkshopsList: ({ search }: { search: string }) =>
-      MockReact.createElement(Text, { testID: "workshops" }, search),
+    FederalEventTypeFilter: ({
+      onChange,
+    }: {
+      onChange: (type: string | null) => void;
+    }) =>
+      MockReact.createElement(
+        Text,
+        { onPress: () => onChange("Formation") },
+        "type-filter",
+      ),
+  };
+});
+jest.mock("../../components/FederalEventsList", () => {
+  const MockReact = require("react");
+  const { Text } = require("react-native");
+  return {
+    FederalEventsList: ({
+      search,
+      type,
+    }: {
+      search: string;
+      type: string | null;
+    }) =>
+      MockReact.createElement(
+        Text,
+        { testID: "federal-events" },
+        `${search}/${type}`,
+      ),
   };
 });
 
@@ -77,7 +103,11 @@ jest.mock("../../../../components/FluidSegmentedTab", () => {
         options.map((opt: { value: string; label: string }) =>
           MockReact.createElement(
             Text,
-            { key: opt.value, onPress: () => onChange(opt.value) },
+            {
+              key: opt.value,
+              testID: `tab-${opt.value}`,
+              onPress: () => onChange(opt.value),
+            },
             opt.label + (activeValue === opt.value ? " (Active)" : ""),
           ),
         ),
@@ -199,7 +229,7 @@ describe("CompetitionsScreen", () => {
     expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
   });
 
-  it("switches to the workshops, apart from the competitions (#1344)", async () => {
+  it("switches to the other federal events, apart from the competitions (#1443)", async () => {
     (useCompetitionsLogic as jest.Mock).mockReturnValue({
       state: mockState,
       actions: mockActions,
@@ -211,15 +241,21 @@ describe("CompetitionsScreen", () => {
         >)}
       />,
     );
-    await fireEvent.press(screen.getByText("Stages"));
+    await fireEvent.press(screen.getByTestId("tab-EVENTS"));
     expect(screen.queryByTestId("competitions-filter-button")).toBeNull();
     expect(screen.queryByTestId("competitions-search")).toBeNull();
-    await fireEvent.changeText(screen.getByTestId("workshops-search"), "lyon");
-    expect(screen.getByTestId("workshops")).toHaveTextContent("lyon");
+    await fireEvent.changeText(
+      screen.getByTestId("federal-events-search"),
+      "lyon",
+    );
+    await fireEvent.press(screen.getByText("type-filter"));
+    expect(screen.getByTestId("federal-events")).toHaveTextContent(
+      "lyon/Formation",
+    );
     expect(mockActions.setSearchQuery).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByText("FFD"));
-    expect(screen.queryByTestId("workshops")).toBeNull();
+    expect(screen.queryByTestId("federal-events")).toBeNull();
     expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
   });
 
@@ -229,11 +265,12 @@ describe("CompetitionsScreen", () => {
       actions: mockActions,
     });
 
-    const { getByText } = await render(
+    const { getByText, getAllByText } = await render(
       <CompetitionsScreen {...createTestProps()} />,
     );
 
-    expect(getByText("Événements")).toBeTruthy();
+    // The screen title and the tab of the other federal events.
+    expect(getAllByText("Événements")).toHaveLength(2);
     expect(getByText("Toutes (Active)")).toBeTruthy(); // Scope Tab
     expect(getByText("À venir (Active)")).toBeTruthy(); // Status Tab
   });

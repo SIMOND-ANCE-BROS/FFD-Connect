@@ -1,29 +1,28 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { ConfigService } from "@nestjs/config";
 import { getErrorMessage } from "../../utils/error.utils";
 import { normalizeExternalWebUrl } from "../../utils/url.utils";
 import type { FFDCompetitionItem } from "../interfaces/ffd-competition.interface";
 import { FfdApiClient } from "../services/ffd-api.client";
 import { isOver, notOver } from "./workshop-period";
 
-/**
- * Category of the workshops, as the federal calendar names it: another title
- * lists nothing, without an error. It also holds training courses (judges…).
- */
-const WORKSHOP_CATEGORY = "Formations & stages";
-/** Newest first: 100 workshops cover everything to come. */
-const MAX_PAGES = 2;
+/** Newest first: 200 entries cover everything to come. */
+const MAX_PAGES = 4;
 const BATCH_SIZE = 5;
 
 /** What the last read of the calendar gave: a count of 0 is not a failure. */
 export interface WorkshopSyncReport {
-  /** Entries of the category, past ones included. */
+  /** Entries of the calendar but the competitions, past ones included. */
   listed: number;
   synced: number;
   failed: number;
 }
 
-/** Copies the workshops to come of the federal calendar (#1344, ADR-0028). */
+/**
+ * Copies the events to come of the federal calendar, whatever their type, but
+ * the competitions, which have their own sync (#1344, #1443, ADR-0028).
+ */
 @Injectable()
 export class WorkshopSyncService {
   private readonly logger = new Logger(WorkshopSyncService.name);
@@ -31,6 +30,7 @@ export class WorkshopSyncService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ffdApi: FfdApiClient,
+    private readonly configService: ConfigService,
   ) {}
 
   /**
@@ -41,27 +41,32 @@ export class WorkshopSyncService {
     try {
       return await this.copyCalendar();
     } catch (error: unknown) {
-      this.logger.error(`Workshop sync failed: ${getErrorMessage(error)}`);
+      this.logger.error(`Federal event sync failed: ${getErrorMessage(error)}`);
       return null;
     }
   }
 
-  /** Whether this entry of the calendar is a known workshop. */
+  /** Whether this entry of the calendar is a known event, not a competition. */
   async isWorkshop(ffdId: string): Promise<boolean> {
     return (await this.prisma.workshop.count({ where: { ffdId } })) > 0;
   }
 
   private async copyCalendar(): Promise<WorkshopSyncReport> {
-    const { items, complete } = await this.ffdApi.list(
-      WORKSHOP_CATEGORY,
+    const competitions = await this.ffdApi.list(
+      this.configService.get<string>("ffd.eventCategory") ?? "",
       MAX_PAGES,
     );
-    if (items.length === 0) {
-      this.logger.warn(`Nothing in the category "${WORKSHOP_CATEGORY}"`);
+    // An unknown category lists nothing, without an error: every competition
+    // would then pass for another event.
+    // So would the nearest ones if a page failed before the list reached today.
+    const last = competitions.items.at(-1);
+    if (!last || !(competitions.complete || isOver(last.startAt))) {
+      throw new Error("competitions not all listed, cannot tell other events");
     }
-    const upcoming = items.filter(
-      (item) => isWorkshopType(item) && !isOver(item.startAt, item.endAt),
-    );
+    const competitionIds = new Set(competitions.items.map((i) => i["@id"]));
+    const calendar = await this.ffdApi.list(null, MAX_PAGES);
+    const items = calendar.items.filter((i) => !competitionIds.has(i["@id"]));
+    const upcoming = items.filter((i) => !isOver(i.startAt, i.endAt));
 
     let failed = 0;
     for (let i = 0; i < upcoming.length; i += BATCH_SIZE) {
@@ -72,23 +77,28 @@ export class WorkshopSyncService {
         if (result.status === "fulfilled") continue;
         failed++;
         this.logger.warn(
-          `Workshop not synced: ${getErrorMessage(result.reason)}`,
+          `Federal event not synced: ${getErrorMessage(result.reason)}`,
         );
       }
     }
 
-    // Withdrawn from the calendar. An empty answer proves nothing.
-    if (complete && items.length > 0) {
+    // Withdrawn from the calendar. An empty answer proves nothing, and a list
+    // cut short says nothing of what starts before its last entry.
+    if (calendar.items.length > 0) {
+      const readFrom = calendar.complete
+        ? undefined
+        : new Date(calendar.items[calendar.items.length - 1].startAt);
       await this.prisma.workshop.deleteMany({
         where: {
           ...notOver(),
+          startsAt: { gt: readFrom },
           ffdId: { notIn: upcoming.map((item) => item["@id"]) },
         },
       });
     }
     const synced = upcoming.length - failed;
     this.logger.log(
-      `Workshops: ${items.length} listed, ${synced} synced, ${failed} failed`,
+      `Federal events: ${items.length} listed, ${synced} synced, ${failed} failed`,
     );
     return { listed: items.length, synced, failed };
   }
@@ -103,14 +113,10 @@ export class WorkshopSyncService {
   }
 }
 
-/** An entry without a type is kept: the category already chose it. */
-function isWorkshopType({ type }: FFDCompetitionItem): boolean {
-  return !type?.title || /\bstages?\b/i.test(type.title);
-}
-
 function toWorkshop(details: FFDCompetitionItem) {
   return {
     title: details.title.trim(),
+    type: details.type?.title?.trim() || null,
     startsAt: new Date(details.startAt),
     endsAt: details.endAt ? new Date(details.endAt) : null,
     city: details.city?.trim() || null,

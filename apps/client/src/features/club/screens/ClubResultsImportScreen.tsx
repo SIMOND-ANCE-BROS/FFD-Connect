@@ -299,33 +299,6 @@ export const ClubResultsImportScreen = ({ navigation, route }: Props) => {
           </View>
         ) : null}
 
-        {events.length > 0 ? (
-          <View
-            style={[
-              styles.section,
-              styles.mt16,
-              { backgroundColor: theme.surface },
-            ]}
-            testID="results-import-events"
-          >
-            <AppText variant="body" weight="600" accessibilityRole="header">
-              {eventsSummary(events)}
-            </AppText>
-            {events.map((event) => (
-              <AppText
-                key={event.folder}
-                variant="caption"
-                color={
-                  event.status === "MATCHED" ? theme.text : theme.textSecondary
-                }
-                style={styles.mt4}
-              >
-                {eventLine(event)}
-              </AppText>
-            ))}
-          </View>
-        ) : null}
-
         {preview ? (
           <View
             style={[
@@ -384,6 +357,35 @@ export const ClubResultsImportScreen = ({ navigation, route }: Props) => {
                   {numberFormatter.format(row.value)}
                 </AppText>
               </View>
+            ))}
+          </View>
+        ) : null}
+
+        {/* Last: an archive lists many events, which would push the outcome
+            off the screen. */}
+        {events.length > 0 ? (
+          <View
+            style={[
+              styles.section,
+              styles.mt16,
+              { backgroundColor: theme.surface },
+            ]}
+            testID="results-import-events"
+          >
+            <AppText variant="body" weight="600" accessibilityRole="header">
+              {eventsSummary(events)}
+            </AppText>
+            {events.map((event) => (
+              <AppText
+                key={event.folder}
+                variant="caption"
+                color={
+                  event.status === "MATCHED" ? theme.text : theme.textSecondary
+                }
+                style={styles.mt4}
+              >
+                {eventLine(event)}
+              </AppText>
             ))}
           </View>
         ) : null}
