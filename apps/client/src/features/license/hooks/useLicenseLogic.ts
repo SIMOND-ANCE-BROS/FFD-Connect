@@ -15,6 +15,7 @@ import { ERROR_MESSAGES } from "../../../constants/errorMessages";
 import { useErrorHandler } from "../../../hooks/useErrorHandler";
 import { useLoadingState } from "../../../hooks/useLoadingState";
 import { isDeviceOffline } from "../../../utils/connectivity";
+import { PARIS_TIME_ZONE } from "../../../utils/parisDay";
 import { createLogger } from "../../../utils/logger";
 import { PDFAdapter, ShareAdapter } from "../../../utils/platform-adapters";
 import { useAuthRepository, UserRole } from "../../auth/context/AuthContext";
@@ -315,7 +316,10 @@ export const useLicenseLogic = (): {
               googleWalletAvailable:
                 profile.license?.googleWalletAvailable === true,
               birthDate: profile.birthDate
-                ? new Date(profile.birthDate).toLocaleDateString("fr-FR")
+                ? new Date(profile.birthDate).toLocaleDateString("fr-FR", {
+                    // Stored at midnight UTC: the day before, overseas.
+                    timeZone: PARIS_TIME_ZONE,
+                  })
                 : "--/--/----",
             };
             setFfdUser(mappedFfdUser);
@@ -334,6 +338,7 @@ export const useLicenseLogic = (): {
                     : d.toLocaleDateString("fr-FR", {
                         day: "numeric",
                         month: "long",
+                        timeZone: PARIS_TIME_ZONE,
                         year: "numeric",
                       });
                 };
@@ -501,6 +506,7 @@ export const useLicenseLogic = (): {
             return d.toLocaleDateString("fr-FR", {
               day: "numeric",
               month: "long",
+              timeZone: PARIS_TIME_ZONE,
               year: "numeric",
             });
           };
@@ -521,6 +527,7 @@ export const useLicenseLogic = (): {
                     : d.toLocaleDateString("fr-FR", {
                         day: "numeric",
                         month: "long",
+                        timeZone: PARIS_TIME_ZONE,
                         year: "numeric",
                       });
                 })()

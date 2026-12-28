@@ -83,6 +83,18 @@ export function formatParisDate(dateIso: string): string {
   });
 }
 
+/** "5 mars 2027" with a short month, on the Paris calendar. */
+export function formatParisShortDate(dateIso: string): string {
+  const date = new Date(dateIso);
+  if (Number.isNaN(date.getTime())) return dateIso;
+  return date.toLocaleDateString("fr-FR", {
+    timeZone: PARIS_TZ,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 /** "5 mars 2027" or "Du 5 au 7 mars 2027", on the Paris calendar. */
 export function formatParisRange(startIso: string, endIso?: string | null) {
   const format = (iso: string, options: Intl.DateTimeFormatOptions) =>

@@ -1,6 +1,7 @@
 import {
   deadlineLabel,
   formatParisDate,
+  formatParisShortDate,
   formatParisTime,
   getDeadlineDays,
   formatLiveDates,
@@ -217,5 +218,17 @@ describe("formatParisTime / formatParisDate (always Paris tz)", () => {
   it("uses the Paris calendar day (handles the midnight shift)", () => {
     // 23:30 UTC le 1er juillet = 01:30 le 2 juillet à Paris
     expect(formatParisDate("2026-07-01T23:30:00Z")).toContain("2 juillet 2026");
+  });
+});
+
+describe("formatParisShortDate (#1493)", () => {
+  it("gives the Paris day of a date stored at midnight in Paris", () => {
+    expect(formatParisShortDate("2027-02-05T23:00:00.000Z")).toBe(
+      "6 févr. 2027",
+    );
+  });
+
+  it("returns an unreadable date as is", () => {
+    expect(formatParisShortDate("bientôt")).toBe("bientôt");
   });
 });

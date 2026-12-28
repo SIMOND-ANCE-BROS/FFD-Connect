@@ -342,7 +342,7 @@ describe("PaymentService", () => {
       jest.spyOn(Logger.prototype, "error").mockImplementation(() => {});
 
       await expect(service.createCheckout("user-1", mockDto)).rejects.toThrow(
-        "Échec de l'initiation du paiement",
+        ServiceUnavailableException,
       );
       expect(seatHold.release).toHaveBeenCalledWith("booking-1");
     });
@@ -494,7 +494,7 @@ describe("PaymentService", () => {
         jest.spyOn(Logger.prototype, "error").mockImplementation(() => {});
 
         await expect(service.createCheckout("user-1", mockDto)).rejects.toThrow(
-          BadRequestException,
+          ServiceUnavailableException,
         );
         expect(seatHold.release).not.toHaveBeenCalled();
         expect(seatHold.replaceIntent).not.toHaveBeenCalled();

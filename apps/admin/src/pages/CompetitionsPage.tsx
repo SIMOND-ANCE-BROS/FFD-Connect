@@ -86,16 +86,15 @@ export function CompetitionsPage() {
       skip: (state.page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       ...(state.period !== 'ALL' && { period: state.period }),
+      // Under « En cours » only: the other periods keep them for the installed
+      // app versions (#1471).
+      ...((state.period === 'UPCOMING' || state.period === 'PAST') && { excludeLive: true }),
       ...(state.q && { search: state.q }),
     }),
     placeholderData: keepPreviousData,
   });
   const total = list.data?.total ?? 0;
-  // A competition under way comes with the other periods too, for the installed
-  // app versions (#1471): here it is listed under « En cours » only.
-  const rows = (list.data?.rows ?? []).filter(
-    (c) => state.period === 'ALL' || state.period === 'LIVE' || c.status !== 'LIVE',
-  );
+  const rows = list.data?.rows ?? [];
   const results = useQuery({
     ...competitionsResultsStatusQuery(rows.map((c) => c.id)),
     placeholderData: keepPreviousData,

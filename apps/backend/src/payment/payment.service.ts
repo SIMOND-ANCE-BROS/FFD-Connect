@@ -85,6 +85,12 @@ interface CheckoutContext {
   competitionId: string;
 }
 
+/** The provider could not be reached: nothing is lost, worth a retry (503). */
+const paymentUnavailable = (connector: PaymentConnector) =>
+  new ServiceUnavailableException(
+    `${connector.displayName} est momentanément indisponible. Réessayez dans quelques instants.`,
+  );
+
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
@@ -199,7 +205,7 @@ export class PaymentService {
         error instanceof Error ? error.stack : error,
       );
       await this.seatHoldService.release(booking.id);
-      throw new BadRequestException("Échec de l'initiation du paiement");
+      throw paymentUnavailable(checkout.connector);
     }
     return respond(intent, booking.expiresAt ?? now);
   }
@@ -252,7 +258,7 @@ export class PaymentService {
         error instanceof Error ? error.stack : error,
       );
       // The hold and its previous intent stay as they are.
-      throw new BadRequestException("Échec de l'initiation du paiement");
+      throw paymentUnavailable(checkout.connector);
     }
     const { replaced, expiresAt: newDeadline } =
       await this.seatHoldService.replaceIntent(
@@ -304,9 +310,7 @@ export class PaymentService {
     try {
       return await checkout.account.hasPaymentOnCheckout(intentId);
     } catch {
-      throw new ServiceUnavailableException(
-        `${checkout.connector.displayName} est momentanément indisponible. Réessayez dans quelques instants.`,
-      );
+      throw paymentUnavailable(checkout.connector);
     }
   }
 
