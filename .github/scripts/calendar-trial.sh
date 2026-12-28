@@ -4,6 +4,13 @@
 set -uo pipefail
 adb shell settings put global window_animation_scale 0
 adb shell pm list packages | grep -i calendar
+adb root > /dev/null 2>&1; sleep 2; adb wait-for-device
+SYNC='caller_is_syncadapter=true&account_name=essai&account_type=LOCAL'
+adb shell "content insert --uri 'content://com.android.calendar/calendars?$SYNC' --bind account_name:s:essai --bind account_type:s:LOCAL --bind name:s:essai --bind calendar_displayName:s:essai --bind calendar_color:i:255 --bind calendar_access_level:i:700 --bind ownerAccount:s:essai --bind visible:i:1 --bind sync_events:i:1"
+adb shell content query --uri content://com.android.calendar/calendars --projection _id:name:account_type
+for p in $(adb shell pm list packages | grep -iE '\.calendar$' | cut -d: -f2 | tr -d '\r'); do
+  for g in READ_CALENDAR WRITE_CALENDAR READ_CONTACTS GET_ACCOUNTS POST_NOTIFICATIONS; do adb shell pm grant "$p" android.permission.$g > /dev/null 2>&1; done
+done
 ms() { echo $(($(date -u -d "$1" +%s) * 1000)); }
 dump() {
   adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1
@@ -29,7 +36,8 @@ for tz in Europe/Paris America/Cayenne; do
       XY=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -iE '(text|content-desc)="(Got it|Skip|Allow|While using the app|Next|Next page)"' | head -1 | grep -oE 'bounds="[^"]+"' | tr -c '0-9\n' ' ')
       set -- $1 $2 $3 $XY
       [ $# -ge 7 ] && adb shell input tap $((($4 + $6) / 2)) $((($5 + $7) / 2))
-      sleep 4
+      echo "$T" | grep -qi "next page" && for _ in 1 2 3 4; do adb shell input swipe 950 1200 100 1200 150; sleep 1; done
+      sleep 3
     done
     echo "-- $1: $T"
     adb exec-out screencap -p > "$OUT/${tz//\//-}-$1.png"
