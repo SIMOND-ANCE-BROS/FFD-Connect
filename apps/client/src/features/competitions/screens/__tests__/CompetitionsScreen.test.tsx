@@ -408,6 +408,31 @@ describe("CompetitionsScreen", () => {
     expect(getByText("Inéligible")).toBeTruthy();
   });
 
+  it.each(["STAFF", "ADMIN"])(
+    "does not call a %s account ineligible: it never registers (#1465)",
+    async (role) => {
+      const closed = {
+        id: "c3",
+        title: "Closed",
+        date: "2099-03-12T09:00:00.000Z",
+        location: "Paris",
+        status: "UPCOMING",
+        isEligible: false,
+      };
+      (useCompetitionsLogic as jest.Mock).mockReturnValue({
+        state: { ...mockState, role, competitions: [closed] },
+        actions: mockActions,
+      });
+
+      const { getByText, queryByText } = await render(
+        <CompetitionsScreen {...createTestProps()} />,
+      );
+
+      expect(getByText("Closed")).toBeTruthy();
+      expect(queryByText("Inéligible")).toBeNull();
+    },
+  );
+
   it("message vide « Pour moi » (licencié) et « Les nôtres » (club)", async () => {
     // Licencié « Pour moi » à venir vide → rien d'ouvert à l'inscription.
     (useCompetitionsLogic as jest.Mock).mockReturnValue({

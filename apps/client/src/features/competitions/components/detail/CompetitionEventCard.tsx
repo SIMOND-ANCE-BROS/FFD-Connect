@@ -15,9 +15,13 @@ interface CompetitionEventCardProps {
   isRegistered: boolean;
   eligibility: { eligible: boolean; reason?: string };
   isOrganizer: boolean;
+  /** Dancer or guest: eligibility and own registration are shown. */
+  canEnter?: boolean;
   canSelfRegister: boolean | undefined;
-  /** Affiche le bouton « Résultats » à la place de l'UI d'inscription (PAST + LIVE). */
+  /** Shows the « Résultats » button (PAST + LIVE). */
   showResults: boolean;
+  /** Registration buttons; they stay beside the results on the first day. */
+  showRegistration?: boolean;
   /** Past event known to have no published result: said, not a dead end. */
   noResults?: boolean;
   onNavigateResults: () => void;
@@ -44,8 +48,10 @@ export function CompetitionEventCard({
   isRegistered,
   eligibility,
   isOrganizer,
+  canEnter = !isOrganizer,
   canSelfRegister,
   showResults,
+  showRegistration = !showResults,
   noResults = false,
   onNavigateResults,
   onRegister,
@@ -54,7 +60,7 @@ export function CompetitionEventCard({
   pendingAction,
   variantLabel,
 }: CompetitionEventCardProps) {
-  const showLicenceActions = !isOrganizer;
+  const showLicenceActions = canEnter;
   // A guest is not "not eligible": they just need an account first.
   const guestSignIn =
     showLicenceActions &&
@@ -72,10 +78,11 @@ export function CompetitionEventCard({
   ]);
   const showNotEligible =
     !eligibility.eligible &&
+    !isRegistered &&
     showLicenceActions &&
     !guestSignIn &&
-    // Nothing left to enter once the results take over.
-    !showResults;
+    // Nothing left to enter once registrations are over.
+    showRegistration;
 
   return (
     <View
@@ -176,7 +183,8 @@ export function CompetitionEventCard({
               accessibilityLabel={`Résultats : ${eventName}`}
               accessibilityHint="Ouvre les résultats de cette épreuve"
             />
-          ) : (
+          ) : null}
+          {showRegistration && (
             <>
               <AppButton
                 title="Inscrits"

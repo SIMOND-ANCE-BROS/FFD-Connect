@@ -798,7 +798,7 @@ export class TrackCorrectionsService {
       // Le commentaire libre de l'auteur n'est PAS recopié ici : une
       // notification n'est pas effacée avec le compte de l'auteur (RGPD) ;
       // l'admin le lit dans la file, d'où il disparaît à la suppression.
-      const body = `«${trackTitle}» — ${TrackCorrectionsService.summarize(reason, values)}`;
+      const body = `« ${trackTitle} » — ${TrackCorrectionsService.summarize(reason, values)}`;
       const data = { type: "TRACK_CORRECTION", correctionId, trackId };
       // Push (#38) : une proposition appelle une décision de modération.
       // UN seul appel pour tous les administrateurs — le fil est écrit en une
@@ -842,7 +842,8 @@ export class TrackCorrectionsService {
         : "votre proposition de suppression a été refusée"
       : `votre proposition de correction a été ${approved ? "validée" : "refusée"}`;
     const body =
-      `«${title}» : ${outcome}.` + (comment ? ` Commentaire : ${comment}` : "");
+      `« ${title} » : ${outcome}.` +
+      (comment ? ` Commentaire : ${comment}` : "");
     try {
       // Push (#38) : décision prise par un tiers sur SA proposition.
       await this.notificationsService.sendToUser(

@@ -1,3 +1,10 @@
+@font-face {
+  font-family: 'DM Sans';
+  src: url('./dm-sans.ttf') format('truetype');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
 /**
  * FFD-Connect theme for documentation
  * Aligné sur apps/client/src/theme/index.ts (palette + light/dark)
@@ -96,7 +103,7 @@
   --sl-color-gray-6: var(--ffd-slate-800);
 }
 
-/* Typo proche de l’app (DM Sans si dispo, sinon system) */
+/* DM Sans, servie par le site (#1463), sinon la police du système */
 :root {
   --sl-font: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --sl-font-system: 'DM Sans', ui-sans-serif, system-ui, sans-serif;

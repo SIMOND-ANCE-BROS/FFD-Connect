@@ -227,6 +227,25 @@ export const NOTIFICATION_CATALOG: Readonly<
     description: "Quand votre club envoie une annonce à ses membres.",
   },
 
+  // ── Partner search (#8): calls for the recipient's action → opt-out ────────
+  [NotificationType.PARTNER_SEARCH]: {
+    defaultEnabled: true,
+    configurable: true,
+    // Recipients hold a profile, reserved to licensees.
+    roles: [UserRole.LICENSEE],
+    label: "Recherche de partenaire",
+    description:
+      "Quand un choix est réciproque, qu'on vous écrit, ou qu'une de vos photos est vérifiée.",
+  },
+  [NotificationType.PARTNER_SEARCH_TO_REVIEW]: {
+    defaultEnabled: true,
+    configurable: true,
+    roles: [UserRole.ADMIN],
+    label: "Recherche de partenaire à modérer",
+    description:
+      "Quand une photo ou un signalement attend votre vérification (réservé aux administrateurs).",
+  },
+
   // ── Déclenchée par l'utilisateur lui-même → non réglable ───────────────────
   [NotificationType.DIAGNOSTIC_TEST]: {
     defaultEnabled: true,

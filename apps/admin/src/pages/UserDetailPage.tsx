@@ -42,7 +42,7 @@ import { BlockFormActions, FactList, RecordBlock } from '../components/RecordBlo
 import { RecordTabs } from '../components/RecordTabs';
 import { StoreReviewBlockedModal, StoreReviewNotice } from '../components/StoreReview';
 import { UserIdentifiers } from '../components/UserIdentifiers';
-import { extraRoleLabels, ROLE_LABELS } from '../lib/labels';
+import { extraRoleLabels, ROLE_LABELS, passportLabel } from '../lib/labels';
 import { changedFields, type EditableFields, withLegacy } from '../lib/diff';
 import { formatLicenseValidUntil } from '../lib/licenseDate';
 import { formatDiscipline } from '@ffd-connect/shared';
@@ -335,13 +335,19 @@ function UserRecord({ id }: { id: string }) {
                   <Select
                     label="Passeport Latine"
                     clearable
-                    data={reference.passportLevels}
+                    data={reference.passportLevels.map((value) => ({
+                      value,
+                      label: passportLabel(value),
+                    }))}
                     {...form.getInputProps('passportLevelLatin')}
                   />
                   <Select
                     label="Passeport Standard"
                     clearable
-                    data={reference.passportLevels}
+                    data={reference.passportLevels.map((value) => ({
+                      value,
+                      label: passportLabel(value),
+                    }))}
                     {...form.getInputProps('passportLevelStandard')}
                   />
                   <NumberInput
@@ -363,8 +369,14 @@ function UserRecord({ id }: { id: string }) {
             { label: "Classe d'âge", value: u.ageGroup ?? NONE },
             { label: 'Niveau Latines', value: u.competitionLevelLatin ?? NONE },
             { label: 'Niveau Standards', value: u.competitionLevelStandard ?? NONE },
-            { label: 'Passeport Latine', value: u.passportLevelLatin ?? NONE },
-            { label: 'Passeport Standard', value: u.passportLevelStandard ?? NONE },
+            {
+              label: 'Passeport Latine',
+              value: u.passportLevelLatin ? passportLabel(u.passportLevelLatin) : NONE,
+            },
+            {
+              label: 'Passeport Standard',
+              value: u.passportLevelStandard ? passportLabel(u.passportLevelStandard) : NONE,
+            },
             { label: 'Classement national', value: u.nationalRanking ?? NONE },
           ]}
         />

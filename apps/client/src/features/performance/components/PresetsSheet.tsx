@@ -347,7 +347,7 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
               <View style={styles.formActions}>
                 <AppButton
                   title="Annuler"
-                  variant="secondary"
+                  variant="ghost"
                   onPress={closeForm}
                   style={styles.formButton}
                   testID="performance-presets-form-cancel"
@@ -425,6 +425,7 @@ const styles = StyleSheet.create({
   input: {
     padding: 12,
     borderRadius: radii.md,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     borderWidth: 1,
   },

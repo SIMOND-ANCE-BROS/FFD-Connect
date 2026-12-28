@@ -5,6 +5,9 @@
 import * as Calendar from "expo-calendar/legacy";
 import { PermissionStatus } from "expo";
 import { Alert, Platform } from "react-native";
+import type { FederalEventDto } from "../../../services/api/federal-events-api";
+import { PARIS_TIME_ZONE, parisDayIndex } from "../../../utils/parisDay";
+import { formatVenueAddress } from "./venueAddress";
 
 /** Champs de la compétition nécessaires à la création d'événement calendrier. */
 export interface CalendarCompetitionDetails {
@@ -20,15 +23,103 @@ export interface CalendarCompetitionDetails {
 /** Durée par défaut de l'événement quand la compétition n'a pas d'heure de fin. */
 const DEFAULT_DURATION_MS = 8 * 60 * 60 * 1000;
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+interface CalendarEntry {
+  title: string;
+  startDate: Date;
+  endDate: Date;
+  allDay?: boolean;
+  location?: string;
+  notes?: string;
+  timeZone: string;
+}
+
 /**
- * Ajoute la compétition au calendrier de l'utilisateur (#298).
- *
- * Gère permission, choix du calendrier par défaut (modifiable), création de
- * l'événement (+8h par défaut) et le feedback utilisateur via Alert.
+ * Ajoute la compétition au calendrier de l'utilisateur (#298) : +8h par défaut.
  * Extrait de CompetitionDetailScreen pour être testable unitairement.
  */
 export async function addCompetitionToCalendar(
   details: CalendarCompetitionDetails,
+): Promise<void> {
+  const startDate = new Date(details.date);
+  await addToCalendar(
+    {
+      title: details.title,
+      startDate,
+      endDate: new Date(startDate.getTime() + DEFAULT_DURATION_MS),
+      location: details.address
+        ? formatVenueAddress(details)
+        : details.location,
+      notes: details.description ?? undefined,
+      timeZone: PARIS_TIME_ZONE,
+    },
+    "Cette compétition est déjà dans votre calendrier.",
+  );
+}
+
+/**
+ * Adds an event of the federal calendar (#1460), as whole days: the app only
+ * shows its dates. The days are those of Paris, whatever the phone's zone.
+ */
+export async function addFederalEventToCalendar(
+  event: Pick<
+    FederalEventDto,
+    "title" | "startsAt" | "endsAt" | "city" | "organizer" | "url"
+  >,
+): Promise<void> {
+  const first = parisDayIndex(new Date(event.startsAt));
+  const last = Math.max(
+    first,
+    event.endsAt ? parisDayIndex(new Date(event.endsAt)) : first,
+  );
+  await addToCalendar(
+    {
+      title: event.title,
+      ...wholeDays(first, last),
+      allDay: true,
+      location: event.city ?? undefined,
+      notes:
+        [event.organizer, event.url].filter(Boolean).join("\n") || undefined,
+    },
+    "Cet événement est déjà dans votre calendrier.",
+  );
+}
+
+/**
+ * Bounds of an all-day entry, from day indexes. Android wants UTC midnights
+ * and the day after the last one; iOS wants the phone's own days, last one
+ * included.
+ */
+function wholeDays(
+  first: number,
+  last: number,
+): Pick<CalendarEntry, "startDate" | "endDate" | "timeZone"> {
+  if (Platform.OS === "android") {
+    return {
+      startDate: new Date(first * MS_PER_DAY),
+      endDate: new Date((last + 1) * MS_PER_DAY),
+      timeZone: "UTC",
+    };
+  }
+  const localMidnight = (day: number) => {
+    const utc = new Date(day * MS_PER_DAY);
+    return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());
+  };
+  return {
+    startDate: localMidnight(first),
+    endDate: localMidnight(last),
+    timeZone: PARIS_TIME_ZONE,
+  };
+}
+
+/**
+ * Gère permission, choix du calendrier par défaut (modifiable), création de
+ * l'événement et le feedback utilisateur via Alert.
+ */
+async function addToCalendar(
+  entry: CalendarEntry,
+  alreadyAddedMessage: string,
 ): Promise<void> {
   try {
     const { status } = await Calendar.requestCalendarPermissionsAsync();
@@ -57,41 +148,28 @@ export async function addCompetitionToCalendar(
       return;
     }
 
-    const startDate = new Date(details.date);
-    const endDate = new Date(startDate.getTime() + DEFAULT_DURATION_MS);
-
     // Anti-doublon : si un événement de même titre existe déjà autour de la même
     // heure dans ce calendrier, on ne recrée pas (sinon chaque tap empile un
     // doublon). On fenêtre la recherche autour de l'heure de début.
     const existingEvents = await Calendar.getEventsAsync(
       [defaultCalendar.id],
-      new Date(startDate.getTime() - 60 * 1000),
-      endDate,
+      new Date(entry.startDate.getTime() - 60 * 1000),
+      new Date(entry.startDate.getTime() + DEFAULT_DURATION_MS),
     );
     const alreadyAdded = existingEvents.some(
       (event) =>
-        event.title === details.title &&
-        Math.abs(new Date(event.startDate).getTime() - startDate.getTime()) <
+        event.title === entry.title &&
+        Math.abs(
+          new Date(event.startDate).getTime() - entry.startDate.getTime(),
+        ) <
           60 * 1000,
     );
     if (alreadyAdded) {
-      Alert.alert(
-        "Déjà ajouté",
-        "Cette compétition est déjà dans votre calendrier.",
-      );
+      Alert.alert("Déjà ajouté", alreadyAddedMessage);
       return;
     }
 
-    await Calendar.createEventAsync(defaultCalendar.id, {
-      title: details.title,
-      startDate,
-      endDate,
-      location: details.address
-        ? `${details.address}, ${details.zipCode ?? ""} ${details.city ?? details.location}`
-        : details.location,
-      notes: details.description ?? undefined,
-      timeZone: "Europe/Paris",
-    });
+    await Calendar.createEventAsync(defaultCalendar.id, entry);
 
     Alert.alert("Succès", "Ajouté au calendrier");
   } catch {

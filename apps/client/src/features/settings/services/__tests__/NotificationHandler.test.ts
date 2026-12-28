@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/react-native";
 import * as Notifications from "expo-notifications";
 import { Alert, PermissionsAndroid, Platform } from "react-native";
 import type { MockNotificationMessage } from "../../../../__tests__/mocks/types";
+import { registerOpenConversation } from "../../../partner-search/utils/openConversation";
 import {
   handleBackgroundMessage,
   notificationHandler,
@@ -61,6 +62,26 @@ describe("NotificationHandler", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     onMessageHandler = null;
+  });
+
+  it("refreshes the open conversation instead of showing an alert (#8)", () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const refresh = jest.fn();
+    const close = registerOpenConversation("m1", refresh);
+    notificationHandler.setupNotificationListeners();
+    const push = (matchId: string) =>
+      onMessageHandler?.({
+        notification: { title: "Camille", body: "Nouveau message" },
+        data: { type: "PARTNER_SEARCH", matchId },
+      });
+
+    push("m1");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(alert).not.toHaveBeenCalled();
+    push("m2");
+    expect(alert).toHaveBeenCalledTimes(1);
+    close();
+    alert.mockRestore();
   });
 
   /**

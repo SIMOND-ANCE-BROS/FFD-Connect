@@ -36,7 +36,7 @@ describe("privacy policy in the app", () => {
       "accès officiel aux données de résultats de la FFD",
     );
     expect(section?.body).toContain("sinon par votre dossard");
-    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("26 décembre 2026");
+    expect(LEGAL_DOCUMENTS.privacy.updatedAt).toBe("28 décembre 2026");
   });
 
   it("says how a licence is proven and for how long the photo is kept (#987)", () => {
@@ -214,6 +214,28 @@ describe("couple requests in the privacy policy (#875)", () => {
     );
     expect(body("Durées de conservation")).not.toContain("refus comptés");
     expect(body("Vos droits (RGPD)")).toContain("vos demandes de couple");
+  });
+});
+
+describe("partner search in the privacy policy (#8)", () => {
+  it("states who sees what, the checks, the retention and the export", () => {
+    const body = (heading: string) =>
+      LEGAL_DOCUMENTS.privacy.sections.find((s) => s.heading === heading)?.body;
+    const section = body("Recherche de partenaire");
+    expect(section).toContain("réservée aux licenciés adultes");
+    expect(section).toContain(
+      "jamais votre nom complet, votre âge, votre club",
+    );
+    expect(section).toContain(
+      "vérifient chaque photo avant qu'elle soit visible",
+    );
+    expect(section).toContain("les 30 derniers messages");
+    expect(body("Durées de conservation")).toContain(
+      "discussion effacée 1 an après le dernier message",
+    );
+    expect(body("Vos droits (RGPD)")).toContain(
+      "votre recherche de partenaire",
+    );
   });
 });
 

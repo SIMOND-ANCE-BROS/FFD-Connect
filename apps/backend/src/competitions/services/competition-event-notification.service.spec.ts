@@ -78,7 +78,7 @@ describe("CompetitionEventNotificationService", () => {
       expect(userIds).toEqual(["u1"]);
       expect(type).toBe(NotificationType.NEW_COMPETITION);
       expect(title).toBe("Nouvelle compétition");
-      expect(body).toContain("«Open de Paris» est ouverte.");
+      expect(body).toContain("« Open de Paris » est ouverte.");
       expect(data).toEqual({
         competitionId: "comp-1",
         kind: NEW_COMPETITION_KIND,
@@ -350,7 +350,7 @@ describe("CompetitionEventNotificationService", () => {
       expect(type).toBe(NotificationType.COMPETITION_RESULTS);
       expect(title).toBe("Résultats disponibles");
       expect(body).toContain(
-        "Les résultats de «Open de Paris» sont disponibles.",
+        "Les résultats de « Open de Paris » sont disponibles.",
       );
       expect(data).toEqual({ competitionId: "comp-1", kind: RESULTS_KIND });
     });

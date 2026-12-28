@@ -52,6 +52,7 @@ export const styles = StyleSheet.create({
     borderWidth: 2,
   },
   changePhotoText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     fontWeight: "600",
   },
@@ -60,6 +61,7 @@ export const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   sectionTitle: {
+    fontFamily: "DMSans-Regular",
     fontSize: 13,
     fontWeight: "600",
     textTransform: "uppercase",
@@ -96,10 +98,12 @@ export const styles = StyleSheet.create({
     alignItems: "center",
   },
   rowLabel: {
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     fontWeight: "500",
   },
   rowSubtext: {
+    fontFamily: "DMSans-Regular",
     fontSize: 13,
     marginTop: 2,
   },
@@ -154,10 +158,12 @@ export const styles = StyleSheet.create({
     borderRadius: 5,
   },
   policyLabel: {
+    fontFamily: "DMSans-Regular",
     fontWeight: "600",
     marginBottom: 2,
   },
   policyDesc: {
+    fontFamily: "DMSans-Regular",
     fontSize: 13,
   },
   tabContainer: {

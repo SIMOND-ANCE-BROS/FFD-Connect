@@ -198,17 +198,17 @@ describe('TrackDetailPage', () => {
   it('asks before blacklisting, and sends the flag only', async () => {
     const update = vi.spyOn(sdk, 'tracksControllerUpdate').mockResolvedValue(ok({}) as never);
     renderPage();
-    await user.click(await screen.findByLabelText('Blacklister'));
-    const dialog = await screen.findByRole('dialog', { name: 'Blacklister la musique' });
+    await user.click(await screen.findByLabelText("Retirer de l'app"));
+    const dialog = await screen.findByRole('dialog', { name: "Retirer la musique de l'app" });
     expect(dialog).toHaveTextContent("retirée de la bibliothèque de l'app");
     expect(update).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole('button', { name: 'Blacklister' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Retirer' }));
     expect(update).toHaveBeenCalledWith({ path: { id: 't1' }, body: { blacklisted: true } });
   });
 
   it('no longer offers to mask the title (#560)', async () => {
     renderPage();
-    await screen.findByLabelText('Blacklister');
+    await screen.findByLabelText("Retirer de l'app");
     expect(screen.queryByLabelText('Masquer le titre')).not.toBeInTheDocument();
     expect(screen.queryByText('Titre masqué')).not.toBeInTheDocument();
   });
@@ -258,9 +258,11 @@ describe('TrackDetailPage', () => {
     expect(
       await within(dialog).findByText(/propositions de correction sont en attente/),
     ).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Blacklister à la place' }));
+    await user.click(
+      within(dialog).getByRole('button', { name: "La retirer de l'app à la place" }),
+    );
     expect(
-      await screen.findByRole('dialog', { name: 'Blacklister la musique' }),
+      await screen.findByRole('dialog', { name: "Retirer la musique de l'app" }),
     ).toBeInTheDocument();
   });
 
@@ -270,7 +272,7 @@ describe('TrackDetailPage', () => {
     expect(
       screen.getByRole('link', { name: '2 propositions en attente dans Modération' }),
     ).toHaveAttribute('href', '/moderation?track=t1');
-    expect(screen.getByRole('button', { name: 'Blacklister à la place' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: "La retirer de l'app à la place" })).toBeEnabled();
   });
 
   it('publishes a track left in error once an MPM is typed', async () => {
@@ -292,10 +294,10 @@ describe('TrackDetailPage', () => {
     );
     const title = await screen.findByLabelText('Titre');
     await fill(user, title, 'Nouveau titre');
-    await user.click(screen.getByLabelText('Blacklister'));
-    const dialog = await screen.findByRole('dialog', { name: 'Blacklister la musique' });
-    await user.click(within(dialog).getByRole('button', { name: 'Blacklister' }));
-    await waitFor(() => expect(screen.getByLabelText('Blacklister')).toBeChecked());
+    await user.click(screen.getByLabelText("Retirer de l'app"));
+    const dialog = await screen.findByRole('dialog', { name: "Retirer la musique de l'app" });
+    await user.click(within(dialog).getByRole('button', { name: 'Retirer' }));
+    await waitFor(() => expect(screen.getByLabelText("Retirer de l'app")).toBeChecked());
     expect(screen.getByLabelText('Titre')).toHaveValue('Nouveau titre');
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
   });
@@ -367,7 +369,9 @@ describe('TrackDetailPage', () => {
       await within(dialog).findByRole('link', { name: 'Voir les propositions dans Modération' }),
     ).toHaveAttribute('href', '/moderation?track=t1');
     expect(confirm).toBeDisabled();
-    expect(within(dialog).queryByRole('button', { name: 'Blacklister à la place' })).toBeNull();
+    expect(
+      within(dialog).queryByRole('button', { name: "La retirer de l'app à la place" }),
+    ).toBeNull();
     expect(remove).toHaveBeenCalledTimes(1);
   });
 

@@ -12,6 +12,10 @@ import {
   userRolesClubNameSelect,
   userRolesClubSelect,
 } from "../../utils/prisma-selects";
+import {
+  competitionSearchWhere,
+  searchWords,
+} from "../../admin/admin-search.where";
 import { parisMidnightInDays } from "../../admin/stats/stats-period";
 import { createPaginatedResponse } from "../../common/utils/pagination.util";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -108,23 +112,44 @@ const ACTIVE_REGISTRATION_STATUSES = [
 
 /**
  * Period of `GET /competitions`, with the same rule as the app
- * (`getEffectiveCompetitionStatus`): only LIVE is read from the stored status,
- * the rest comes from the date, because the stored status can be stale.
+ * (`getEffectiveCompetitionStatus`): the stored status can be stale (the FFD
+ * sync never moves it), so the dates decide. A competition is LIVE from its
+ * first to its last day in Paris (#1471), a cancelled one never is; a stored
+ * LIVE is kept.
+ *
+ * While it is under way it also stays where it was before: UPCOMING on its
+ * first day, PAST on the next ones. Installed app versions look for it there
+ * and drop it from LIVE; the current app and the back-office leave it out.
  */
 function periodWhere(
   period: CompetitionListPeriod | undefined,
   now: Date,
 ): Prisma.CompetitionWhereInput {
   if (!period) return {};
-  if (period === CompetitionListPeriod.LIVE) {
-    return { status: CompetitionStatus.LIVE };
-  }
   const today = parisMidnightInDays(now, 0);
-  return {
-    status: { not: CompetitionStatus.LIVE },
-    date:
-      period === CompetitionListPeriod.PAST ? { lt: today } : { gte: today },
-  };
+  switch (period) {
+    case CompetitionListPeriod.LIVE:
+      return {
+        OR: [
+          { status: CompetitionStatus.LIVE },
+          {
+            status: { not: CompetitionStatus.CANCELLED },
+            date: { lt: parisMidnightInDays(now, 1) },
+            OR: [{ date: { gte: today } }, { endDate: { gte: today } }],
+          },
+        ],
+      };
+    case CompetitionListPeriod.PAST:
+      return {
+        status: { not: CompetitionStatus.LIVE },
+        date: { lt: today },
+      };
+    case CompetitionListPeriod.UPCOMING:
+      return {
+        status: { not: CompetitionStatus.LIVE },
+        date: { gte: today },
+      };
+  }
 }
 
 const CACHE_TTL = 300; // 5 minutes
@@ -146,7 +171,11 @@ export class CompetitionQueryService {
     const { skip, take, period } = query;
     // Without an account there is no registration to filter on.
     const registeredUserId = query.registered ? userId : undefined;
-    const filterKey = `${period ? `:${period}` : ""}${registeredUserId ? ":registered" : ""}`;
+    const words = searchWords(query.search ?? "");
+    const searchKey = words.length
+      ? `:q=${encodeURIComponent(words.join(" ").toLowerCase())}`
+      : "";
+    const filterKey = `${period ? `:${period}` : ""}${registeredUserId ? ":registered" : ""}${searchKey}`;
     const cacheKey = `${CACHE_PREFIX}all:${userId ?? "public"}:${skip}:${take}${filterKey}`;
 
     const cached = await this.redisService.get(cacheKey);
@@ -165,6 +194,7 @@ export class CompetitionQueryService {
 
     const where: Prisma.CompetitionWhereInput = {
       ...periodWhere(period, new Date()),
+      ...(words.length > 0 && competitionSearchWhere(words)),
       ...(registeredUserId && {
         events: {
           some: {

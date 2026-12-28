@@ -7,6 +7,7 @@ export const mockTheme = {
   textSecondary: "#666666",
   placeholder: "#666666",
   primary: "#3b82f6",
+  primaryText: "#3b82f6",
   primaryFill: "#1d4ed8",
   onPrimary: "#ffffff",
   disabledFill: "#e2e8f0",

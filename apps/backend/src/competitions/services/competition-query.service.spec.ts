@@ -295,6 +295,7 @@ describe("CompetitionQueryService", () => {
       // 23:30 UTC is already the 24th in Paris.
       const NOW = new Date("2026-12-23T23:30:00.000Z");
       const PARIS_TODAY = new Date("2026-12-23T23:00:00.000Z");
+      const PARIS_TOMORROW = new Date("2026-12-24T23:00:00.000Z");
 
       beforeEach(() => {
         jest.useFakeTimers({ now: NOW });
@@ -309,10 +310,29 @@ describe("CompetitionQueryService", () => {
           { status: { not: "LIVE" }, date: { gte: PARIS_TODAY } },
           "asc",
         ],
-        [CompetitionListPeriod.LIVE, { status: "LIVE" }, "asc"],
+        [
+          CompetitionListPeriod.LIVE,
+          {
+            OR: [
+              { status: "LIVE" },
+              {
+                status: { not: "CANCELLED" },
+                date: { lt: PARIS_TOMORROW },
+                OR: [
+                  { date: { gte: PARIS_TODAY } },
+                  { endDate: { gte: PARIS_TODAY } },
+                ],
+              },
+            ],
+          },
+          "asc",
+        ],
         [
           CompetitionListPeriod.PAST,
-          { status: { not: "LIVE" }, date: { lt: PARIS_TODAY } },
+          {
+            status: { not: "LIVE" },
+            date: { lt: PARIS_TODAY },
+          },
           "desc",
         ],
       ])("%s: filters, counts and sorts", async (period, where, order) => {
@@ -371,6 +391,33 @@ describe("CompetitionQueryService", () => {
         });
         expect(mockRedisService.set).toHaveBeenCalledWith(
           "competitions:all:user-1:0:10:PAST:registered",
+          expect.any(String),
+          300,
+        );
+      });
+
+      it("search: every word in the title or the city, cached apart", async () => {
+        await service.findAll(undefined, {
+          skip: 0,
+          take: 10,
+          period: CompetitionListPeriod.UPCOMING,
+          search: "Trophée Nantes",
+        });
+
+        const word = (folded: string, typed: string) => ({
+          OR: [
+            { titleSearch: { contains: folded, mode: "insensitive" } },
+            { city: { contains: typed, mode: "insensitive" } },
+          ],
+        });
+        expect(mockPrismaService.competition.count).toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            date: { gte: PARIS_TODAY },
+            AND: [word("trophee", "Trophée"), word("nantes", "Nantes")],
+          }),
+        });
+        expect(mockRedisService.set).toHaveBeenCalledWith(
+          "competitions:all:public:0:10:UPCOMING:q=troph%C3%A9e%20nantes",
           expect.any(String),
           300,
         );

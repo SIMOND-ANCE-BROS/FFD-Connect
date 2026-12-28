@@ -123,7 +123,7 @@ function CorrectionReview({ id }: { id: string }) {
       }),
   });
 
-  // « Blacklister le titre » (#561): acts on the related track through the
+  // « Retirer de l'app » (#561): acts on the related track through the
   // same admin route as the track page (audited, reversible there).
   const blacklist = useMutation({
     mutationFn: (trackId: string) =>
@@ -135,7 +135,7 @@ function CorrectionReview({ id }: { id: string }) {
       void qc.invalidateQueries({ queryKey: ['admin', 'moderation', 'list'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'audit'] });
       setBlacklistOpen(false);
-      notifications.show({ color: 'green', message: 'Musique blacklistée' });
+      notifications.show({ color: 'green', message: "Musique retirée de l'app" });
     },
   });
   const closeBlacklist = () => {
@@ -182,7 +182,7 @@ function CorrectionReview({ id }: { id: string }) {
                 setBlacklistOpen(true);
               }}
             >
-              Blacklister le titre
+              Retirer de l'app
             </Button>
           )}
           <Badge size="lg" variant="light" color={badge.color}>
@@ -196,7 +196,7 @@ function CorrectionReview({ id }: { id: string }) {
         closeOnEscape={!blacklist.isPending}
         closeOnClickOutside={!blacklist.isPending}
         withCloseButton={!blacklist.isPending}
-        title="Blacklister le titre"
+        title="Retirer la musique de l'app"
       >
         <Stack>
           <Text size="sm">
@@ -217,7 +217,7 @@ function CorrectionReview({ id }: { id: string }) {
               loading={blacklist.isPending}
               onClick={() => !blacklist.isPending && blacklist.mutate(c.trackId)}
             >
-              Blacklister
+              Retirer
             </Button>
           </Group>
         </Stack>
@@ -478,8 +478,8 @@ function DecisionForm({ c, audioRef, onDecided, onConflict }: DecisionFormProps)
         <Stack>
           {confirm === 'approve' && deletion && (
             <Text size="sm">
-              « {c.track.title} » sera retirée de la bibliothèque de l'app (blacklistée, pas
-              supprimée). Les autres propositions en attente sur cette musique seront refusées.
+              « {c.track.title} » sera retirée de la bibliothèque de l'app (sans être supprimée).
+              Les autres propositions en attente sur cette musique seront refusées.
             </Text>
           )}
           {confirm === 'approve' &&

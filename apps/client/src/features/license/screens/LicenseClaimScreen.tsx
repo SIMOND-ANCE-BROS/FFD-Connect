@@ -303,7 +303,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  input: { flex: 1, fontSize: 16, paddingVertical: 14 },
+  input: {
+    fontFamily: "DMSans-Regular",
+    flex: 1,
+    fontSize: 16,
+    paddingVertical: 14,
+  },
   preview: { height: 260, borderRadius: 12, borderWidth: 1 },
   statusCard: {
     alignItems: "center",

@@ -1,3 +1,4 @@
+import { BackToList } from '../components/BackToList';
 import { PageHeader } from '../components/PageHeader';
 import { Alert, Anchor, Button, Select, Stack, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
@@ -82,6 +83,7 @@ export function NewClubPage() {
 
   return (
     <Stack maw={640}>
+      <BackToList listPath="/clubs" />
       <PageHeader title="Nouveau club" />
       {error && (
         <Alert color="red">

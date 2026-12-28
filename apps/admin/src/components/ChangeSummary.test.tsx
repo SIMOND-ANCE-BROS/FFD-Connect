@@ -89,7 +89,7 @@ describe('ChangeSummary', () => {
     // Retired flag (#560) still in old audit rows: not shown at all.
     expect(screen.queryByText('Titre masqué')).not.toBeInTheDocument();
     expect(screen.queryByText('titleMasked')).not.toBeInTheDocument();
-    expect(screen.getByText('Blacklistée')).toBeInTheDocument();
+    expect(screen.getByText("Retirée de l'app")).toBeInTheDocument();
     expect(screen.getByText('Statut')).toBeInTheDocument();
     expect(screen.getByText('Source')).toBeInTheDocument();
     expect(screen.getAllByText('Oui')).toHaveLength(1);

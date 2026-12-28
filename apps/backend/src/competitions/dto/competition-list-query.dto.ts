@@ -1,6 +1,12 @@
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsBoolean, IsEnum, IsOptional } from "class-validator";
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from "class-validator";
 import { PaginationParamsDto } from "../../common/dto/pagination-params.dto";
 
 /** Part of the calendar `GET /competitions` returns (#1205). */
@@ -35,4 +41,16 @@ export class CompetitionListQueryDto extends PaginationParamsDto {
   )
   @IsBoolean()
   registered?: boolean;
+
+  @ApiPropertyOptional({
+    description: "Titre ou ville : chaque mot doit s'y trouver.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  @Transform(({ value }: { value: unknown }) =>
+    // PostgreSQL refuses a NUL in text.
+    typeof value === "string" ? value.replaceAll("\0", "").trim() : value,
+  )
+  search?: string;
 }

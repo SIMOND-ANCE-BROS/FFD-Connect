@@ -1,6 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { AlertTriangle, Calendar as CalendarIcon } from "lucide-react-native";
+import {
+  AlertTriangle,
+  Calendar as CalendarIcon,
+  Share2,
+} from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -40,7 +44,11 @@ import { useCompetitionDetailLogic } from "../hooks/useCompetitionDetailLogic";
 import { resultEventLabel } from "../hooks/useLiveResultsLogic";
 import { useCurrentPartner } from "../../career/hooks/useCurrentPartner";
 import { addCompetitionToCalendar } from "../utils/addToCalendar";
-import { getShownCompetitionStatus } from "../utils/competitionCard";
+import { shareEvent } from "../utils/shareEvent";
+import {
+  getShownCompetitionStatus,
+  offersRegistration,
+} from "../utils/competitionCard";
 import { groupEvents } from "../utils/eventGroups";
 import { hasPlaceholderEvents } from "../utils/eventsSourceNotice";
 import { hasSeatsForSale } from "../utils/seatPlan";
@@ -141,30 +149,58 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
       onHeightChange={setHeaderH}
       left={<BackButton onPress={() => navigation.goBack()} />}
       right={
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Ajouter au calendrier"
-          accessibilityHint="Ajoute cette compétition à votre calendrier"
-          disabled={addingCalendar}
-          onPress={() => {
-            handleAddToCalendar().catch(() => {});
-          }}
-          style={[
-            styles.circleButton,
-            {
-              borderColor: currentTheme.border,
-              backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F5F5F5",
-              opacity: addingCalendar ? 0.5 : 1,
-            },
-          ]}
-          testID="competition-detail-calendar-button"
-        >
-          {addingCalendar ? (
-            <ActivityIndicator size="small" color={currentTheme.primary} />
-          ) : (
-            <CalendarIcon color={currentTheme.primary} size={22} />
-          )}
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Partager"
+            accessibilityHint="Envoie le nom, la date et le lieu de la compétition"
+            disabled={!state.details}
+            onPress={() => {
+              if (!state.details) return;
+              const { title, date, city, location } = state.details;
+              void shareEvent({
+                title,
+                startsAt: date,
+                place: city ?? location,
+              });
+            }}
+            style={[
+              styles.circleButton,
+              {
+                borderColor: currentTheme.border,
+                backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F5F5F5",
+                opacity: state.details ? 1 : 0.5,
+              },
+            ]}
+            testID="competition-detail-share-button"
+          >
+            <Share2 color={currentTheme.primary} size={20} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Ajouter au calendrier"
+            accessibilityHint="Ajoute cette compétition à votre calendrier"
+            disabled={addingCalendar}
+            onPress={() => {
+              handleAddToCalendar().catch(() => {});
+            }}
+            style={[
+              styles.circleButton,
+              {
+                borderColor: currentTheme.border,
+                backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F5F5F5",
+                opacity: addingCalendar ? 0.5 : 1,
+              },
+            ]}
+            testID="competition-detail-calendar-button"
+          >
+            {addingCalendar ? (
+              <ActivityIndicator size="small" color={currentTheme.primary} />
+            ) : (
+              <CalendarIcon color={currentTheme.primary} size={22} />
+            )}
+          </TouchableOpacity>
+        </View>
       }
     />
   );
@@ -207,12 +243,15 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
 
   const status = getShownCompetitionStatus(state.details);
   const showResults = status === "PAST" || status === "LIVE";
+  const showRegistration = offersRegistration(state.details);
   const isOrganizer = state.userRole === "CLUB";
+  // Staff and admins do not enter: no eligibility, no registration (#1472).
+  // One already registered (from a dancer profile) can still withdraw.
+  const canEnter = state.userRole === "LICENSEE" || state.isGuest;
   // Licensee filter: only offered when some event is actually closed.
   const showEligibleFilter =
-    !isOrganizer &&
-    !state.isGuest &&
-    !showResults &&
+    state.userRole === "LICENSEE" &&
+    showRegistration &&
     state.details.events.some((e) => !actions.isEligible(e).eligible);
   const visibleEvents =
     showEligibleFilter && eligibleOnly
@@ -427,8 +466,14 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                             )}
                             eligibility={actions.isEligible(event)}
                             isOrganizer={isOrganizer}
+                            canEnter={
+                              canEnter ||
+                              (!isOrganizer &&
+                                state.myRegistrations.includes(event.id))
+                            }
                             canSelfRegister={state.canSelfRegister}
                             showResults={showResults}
+                            showRegistration={showRegistration}
                             noResults={
                               state.eventIdsWithResults?.includes(event.id) ===
                               false

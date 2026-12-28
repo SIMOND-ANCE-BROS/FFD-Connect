@@ -21,6 +21,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
   pendingClaimsCountQuery,
   pendingCountQuery,
+  pendingPartnerCountQuery,
   pendingRenewalsCountQuery,
   topTurnierStatusQuery,
 } from '../api/queries';
@@ -57,6 +58,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { to: '/license-renewals', label: 'Renouvellements' },
       { to: '/license-claims', label: 'Preuves de licence' },
       { to: '/moderation', label: 'Modération des musiques' },
+      { to: '/partner-search', label: 'Recherche de partenaire' },
     ],
   },
   { to: '/users', label: 'Personnes' },
@@ -106,6 +108,17 @@ const isUnder = (pathname: string, to: string) =>
 const isSectionOpen = (pathname: string, section: NavSection) =>
   isUnder(pathname, section.to) ||
   (section.children ?? []).some((page) => isUnder(pathname, page.to));
+
+/**
+ * Browser tab title: the name of the menu page, the closest one for a record.
+ * Never the name of the person shown: it would stay in the browser history.
+ */
+export function documentTitle(pathname: string): string {
+  const page = NAV_SECTIONS.flatMap((section) => [...(section.children ?? []), section])
+    .filter(({ to }) => isUnder(pathname, to))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+  return page ? `${page.label} — FFD Connect` : 'FFD Connect — Administration';
+}
 
 function MenuLink({
   page,
@@ -192,6 +205,8 @@ export function AppLayout() {
   const { refetch: refetchRenewals } = renewals;
   const claims = useQuery(pendingClaimsCountQuery);
   const { refetch: refetchClaims } = claims;
+  const partners = useQuery(pendingPartnerCountQuery);
+  const { refetch: refetchPartners } = partners;
   // Refreshed on navigation (and invalidated after a decision), never polled:
   // every request wakes the scale-to-zero backend.
   const lastPath = useRef(pathname);
@@ -201,7 +216,15 @@ export function AppLayout() {
     void refetch();
     void refetchRenewals();
     void refetchClaims();
-  }, [pathname, refetch, refetchRenewals, refetchClaims]);
+    void refetchPartners();
+  }, [pathname, refetch, refetchRenewals, refetchClaims, refetchPartners]);
+  useEffect(() => {
+    document.title = documentTitle(pathname);
+    // Signing out leaves the layout: the login page keeps the general title.
+    return () => {
+      document.title = documentTitle('');
+    };
+  }, [pathname]);
   // On a phone the menu covers the page: any navigation (link, back button) closes it.
   useEffect(() => {
     closeNav();
@@ -214,7 +237,7 @@ export function AppLayout() {
   };
 
   // No total while a queue is unknown: a smaller number would look like the truth.
-  const known = [pending.data, claims.data, renewals.data];
+  const known = [pending.data, claims.data, renewals.data, partners.data];
   const requests = known.every((d) => d !== undefined)
     ? known.reduce((sum, d) => sum + (d?.count ?? 0), 0)
     : 0;

@@ -47,7 +47,7 @@ export const LicenseRenewalBanner: React.FC<LicenseRenewalBannerProps> = ({
     >
       <Hourglass size={20} color={theme.primary} />
       <View style={styles.textWrap}>
-        <AppText variant="body" weight="600" color={theme.primary}>
+        <AppText variant="body" weight="600" color={theme.primaryText}>
           {PENDING_MESSAGE}
         </AppText>
         <AppText variant="caption" color={theme.textSecondary}>

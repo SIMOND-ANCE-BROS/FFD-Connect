@@ -13,6 +13,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { AppButton } from "../../../components/AppButton";
+import { ScreenLoader } from "../../../components/ScreenLoader";
 import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
@@ -144,11 +145,7 @@ export const TrackCorrectionsReviewScreen = ({ navigation, route }: Props) => {
       </View>
     );
   } else if (isLoading) {
-    body = (
-      <View style={[styles.center, { paddingTop: headerH }]}>
-        <ActivityIndicator color={theme.primary} size="large" />
-      </View>
-    );
+    body = <ScreenLoader style={{ paddingTop: headerH }} />;
   } else if (isError) {
     body = (
       <View style={[styles.center, { paddingTop: headerH }]}>

@@ -12,6 +12,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { RenewalDocumentFileCleaner } from "../storage/renewal-document-file-cleaner.service";
 import {
   licenseClaimDocumentSelect,
+  partnerSearchPhotoFileSelect,
   licenseRenewalDocumentFileSelect,
 } from "../utils/prisma-selects";
 import { resultsPseudonymisationKey } from "../utils/results-pseudonym";
@@ -41,9 +42,11 @@ export const MAX_RENEWAL_DOCUMENTS_TO_PURGE = 200;
  * Cascades Prisma (schéma) : refreshTokens, passwordResetTokens,
  * deviceTokens, notificationPrefs, partnerships, soloTeamMemberships,
  * licenseRenewalRequests (et leurs licenseRenewalDocuments), licenseClaim,
- * parentalConsents.
+ * parentalConsents, recherche de partenaire (profil, photos, choix,
+ * discussions, blocages, signalements reçus, suspension ; #8).
  * SetNull : licence (reste propriété fédération), tracks soumis,
- * propositions de correction de musiques (auteur ET relecteur).
+ * propositions de correction de musiques (auteur ET relecteur), signalements
+ * envoyés dans la recherche de partenaire.
  * Propositions de correction de l'utilisateur : commentaire libre effacé
  * explicitement (texte potentiellement identifiant) ; les valeurs proposées
  * (titre, MPM…) portent sur la musique, pas sur la personne, et restent.
@@ -129,6 +132,12 @@ export class AccountDeletionService {
       where: { userId },
       select: licenseClaimDocumentSelect,
     });
+    // Photos of the partner search (#8): same container.
+    const photos = await this.prisma.partnerSearchPhoto.findMany({
+      where: { profile: { userId } },
+      select: partnerSearchPhotoFileSelect,
+      take: MAX_RENEWAL_DOCUMENTS_TO_PURGE,
+    });
     if (documents.length === MAX_RENEWAL_DOCUMENTS_TO_PURGE) {
       // Plafond atteint : des fichiers au-delà resteraient orphelins en
       // stockage. Pas d'identifiant utilisateur dans le log.
@@ -169,6 +178,7 @@ export class AccountDeletionService {
       [
         ...documents.map((d) => d.filePath),
         ...(claim?.documentPath ? [claim.documentPath] : []),
+        ...photos.flatMap((photo) => photo.filePath ?? []),
       ],
       "account-deletion",
     );

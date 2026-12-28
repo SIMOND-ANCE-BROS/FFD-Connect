@@ -136,7 +136,7 @@ export class CompetitionEventNotificationService {
       if (eligibleIds.length === 0) return;
 
       const title = "Nouvelle compétition";
-      const parts = [`«${competition.title}» est ouverte.`];
+      const parts = [`« ${competition.title} » est ouverte.`];
       if (competition.location) parts.push(competition.location);
       if (competition.date) {
         parts.push(competition.date.toISOString().slice(0, 10));
@@ -218,7 +218,7 @@ export class CompetitionEventNotificationService {
       if (claim.count === 0) return; // another import sent it
 
       const title = "Résultats disponibles";
-      const body = `Les résultats de «${competition.title}» sont disponibles.`;
+      const body = `Les résultats de « ${competition.title} » sont disponibles.`;
 
       try {
         // Push : ne touche que ceux qui ont dansé, et c'est ce qu'ils attendent.

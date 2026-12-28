@@ -286,7 +286,7 @@ export const ClubSoloTeamsScreen = () => {
               </View>
               <View style={styles.modalActions}>
                 <AppButton
-                  variant="secondary"
+                  variant="ghost"
                   onPress={closeCreateModal}
                   title="Annuler"
                 />
@@ -366,7 +366,13 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   modalBox: { width: "100%", maxWidth: 400, borderRadius: 16, padding: 24 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16 },
+  input: {
+    fontFamily: "DMSans-Regular",
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+  },
   modalTitle: { marginBottom: 16 },
   fieldLabel: { marginBottom: 4 },
   levelLabel: { marginBottom: 4, marginTop: 12 },

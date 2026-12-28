@@ -34,6 +34,11 @@ import {
   licenseBaseSelect,
   clubMembershipExportSelect,
   licenseClaimExportSelect,
+  partnerSearchBlockExportSelect,
+  partnerSearchChoiceExportSelect,
+  partnerSearchMessageExportSelect,
+  partnerSearchProfileExportSelect,
+  partnerSearchReportExportSelect,
   licenseRenewalRequestExportSelect,
   notificationPreferenceExportSelect,
   partnerRegistrationExportSelect,
@@ -199,6 +204,10 @@ const EXPORT_LIST_LIMITS = {
   // used around the clock, the list is reported as truncated.
   refreshTokens: 720,
   parentalConsents: 100,
+  partnerSearchMessagesSent: 1000,
+  partnerSearchChoicesMade: 500,
+  partnerSearchBlocksMade: 200,
+  partnerSearchReportsMade: 100,
   results: 1000,
   bugReports: 200,
   impersonationsReceived: 200,
@@ -663,6 +672,29 @@ export class UsersService {
         // Preuve de licence (#987) : l'état de la demande, sans le fichier ni
         // l'administrateur.
         licenseClaim: { select: licenseClaimExportSelect },
+        // Recherche de partenaire (#8) : son profil, ce qu'il a écrit et ses
+        // choix. Jamais les messages, le nom ni le choix d'une autre personne.
+        partnerSearchProfile: { select: partnerSearchProfileExportSelect },
+        partnerSearchMessagesSent: {
+          select: partnerSearchMessageExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerSearchMessagesSent,
+        },
+        partnerSearchChoicesMade: {
+          select: partnerSearchChoiceExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerSearchChoicesMade,
+        },
+        partnerSearchBlocksMade: {
+          select: partnerSearchBlockExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerSearchBlocksMade,
+        },
+        partnerSearchReportsMade: {
+          select: partnerSearchReportExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerSearchReportsMade,
+        },
         soloTeamMemberships: {
           select: soloTeamMembershipExportSelect,
           orderBy: { createdAt: "desc" },
@@ -717,6 +749,10 @@ export class UsersService {
             submittedTracks: true,
             refreshTokens: true,
             parentalConsents: true,
+            partnerSearchMessagesSent: true,
+            partnerSearchChoicesMade: true,
+            partnerSearchBlocksMade: true,
+            partnerSearchReportsMade: true,
           },
         },
       },

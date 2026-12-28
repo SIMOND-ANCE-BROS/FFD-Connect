@@ -59,7 +59,7 @@ function TitleBadges({ track, size }: { track: AdminTrackDto; size?: 'xs' }) {
     <>
       {track.blacklisted && (
         <Badge size={size} color="red" variant="light">
-          Blacklistée
+          Retirée
         </Badge>
       )}
     </>
@@ -121,7 +121,7 @@ export function TracksPage() {
         content: (
           <Stack gap="xs">
             <Checkbox
-              label="Blacklistées"
+              label="Retirées de l'app"
               checked={state.blacklisted}
               onChange={(e) => update({ blacklisted: e.currentTarget.checked })}
             />

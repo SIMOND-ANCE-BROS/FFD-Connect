@@ -155,7 +155,10 @@ export const CompetitionEventsTab: React.FC<Props> = ({
                   >
                     <AppText
                       variant="caption"
-                      style={[styles.fontSize10Bold, { color: theme.primary }]}
+                      style={[
+                        styles.fontSize10Bold,
+                        { color: theme.primaryText },
+                      ]}
                     >
                       SOLO
                     </AppText>
@@ -582,7 +585,7 @@ export const CompetitionEventsTab: React.FC<Props> = ({
             <View style={styles.actionBtns}>
               <AppButton
                 title="Annuler"
-                variant="secondary"
+                variant="ghost"
                 onPress={() => setShowEventModal(false)}
                 style={styles.flex1}
               />

@@ -16,7 +16,8 @@ export type RenewalDocumentCleanupContext =
   | "document-replaced"
   | "upload-rollback"
   | "retention-purge"
-  | "license-claim";
+  | "license-claim"
+  | "partner-photo";
 
 /**
  * Best-effort deletion of license renewal document files (medical

@@ -45,6 +45,7 @@ export const styles = StyleSheet.create({
   headerButton: {
     padding: 12,
   },
+  headerActions: { flexDirection: "row", gap: 8 },
   circleButton: {
     width: 44,
     height: 44,
