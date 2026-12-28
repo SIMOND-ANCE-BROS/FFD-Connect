@@ -368,6 +368,8 @@ module.exports = {
       // Android 16 ignores on large screens and that Play flags. iOS keeps
       // `orientation: "portrait"` above.
       "./plugins/withAndroidFreeOrientation.js",
+      // Android only: a push tapped after the system killed the app (#1490).
+      "./plugins/withAndroidEarlyPushTap.js",
       // use_modular_headers! pour Firebase/GoogleUtilities (EAS + prebuild)
       // Keep enabled even when Firebase plugin is off — Sentry/Firebase
       // packages are still in package.json so autolinking pulls their pods,

@@ -166,6 +166,8 @@ export const CareerScreen = ({ navigation }: Props) => {
 
       <ScrollView
         testID="career-scroll"
+        // Also rules the club form opened from here: one tap on its buttons.
+        keyboardShouldPersistTaps="handled"
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingTop: headerH }]}
         scrollEventThrottle={16}
