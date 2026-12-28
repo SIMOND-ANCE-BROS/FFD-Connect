@@ -8,8 +8,8 @@ import { CompetitionsPage } from './CompetitionsPage';
 const competition = (overrides: Record<string, unknown> = {}) => ({
   id: 'c1',
   title: 'Open de Lyon',
-  date: '2026-11-07T09:00:00.000Z',
-  endDate: '2026-11-08T18:00:00.000Z',
+  date: '2099-11-07T09:00:00.000Z',
+  endDate: '2099-11-08T18:00:00.000Z',
   location: 'Gymnase',
   city: 'Lyon',
   status: 'UPCOMING',
@@ -51,11 +51,11 @@ describe('CompetitionsPage', () => {
     const link = await screen.findByRole('link', { name: 'Open de Lyon' });
     expect(link).toHaveAttribute('href', '/competitions/c1');
     const table = screen.getByRole('table');
-    expect(within(table).getByText('07/11/2026 → 08/11/2026')).toBeInTheDocument();
+    expect(within(table).getByText('07/11/2099 → 08/11/2099')).toBeInTheDocument();
     expect(within(table).getByText('Gymnase, Lyon')).toBeInTheDocument();
     expect(within(table).getByText('À venir')).toBeInTheDocument();
     expect(screen.getByText('1 compétition')).toBeInTheDocument();
-    expect(list).toHaveBeenCalledWith({ query: { skip: 0, take: 50 } });
+    expect(list).toHaveBeenCalledWith({ query: { skip: 0, take: 50, period: 'UPCOMING' } });
   });
 
   it('pages through the list', async () => {
@@ -66,7 +66,26 @@ describe('CompetitionsPage', () => {
     renderPage();
     await screen.findByText('120 compétitions');
     await user.click(screen.getByRole('button', { name: '2' }));
-    expect(list).toHaveBeenLastCalledWith({ query: { skip: 50, take: 50 } });
+    expect(list).toHaveBeenLastCalledWith({ query: { skip: 50, take: 50, period: 'UPCOMING' } });
+  });
+
+  it('switches to the past ones, then to all, from the first page (#1464)', async () => {
+    const list = vi
+      .spyOn(sdk, 'competitionsControllerFindAll')
+      .mockResolvedValue(page([competition()], 120) as never);
+    const user = setupUser();
+    renderPage('/competitions?page=2');
+    await screen.findByText('120 compétitions');
+    await user.click(screen.getByRole('radio', { name: 'Terminées' }));
+    expect(list).toHaveBeenLastCalledWith({ query: { skip: 0, take: 50, period: 'PAST' } });
+    await user.click(screen.getByRole('radio', { name: 'Toutes' }));
+    expect(list).toHaveBeenLastCalledWith({ query: { skip: 0, take: 50 } });
+  });
+
+  it('opens on the period named in the URL, and says when it is empty', async () => {
+    vi.spyOn(sdk, 'competitionsControllerFindAll').mockResolvedValue(page([]) as never);
+    renderPage('/competitions?period=LIVE');
+    expect(await screen.findByText('Aucune compétition en cours')).toBeInTheDocument();
   });
 
   it('says when the list cannot be loaded', async () => {

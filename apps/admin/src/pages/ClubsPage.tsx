@@ -63,6 +63,7 @@ export function ClubsPage() {
     {
       key: 'name',
       minWidth: 180,
+      wrap: true,
       weight: 2,
       label: 'Club',
       required: true,
@@ -79,7 +80,7 @@ export function ClubsPage() {
     },
     {
       key: 'status',
-      minWidth: 100,
+      minWidth: 120,
       priority: 1,
       label: 'Statut',
       cell: (c) =>
@@ -117,14 +118,15 @@ export function ClubsPage() {
     },
     {
       key: 'payment',
-      minWidth: 110,
+      minWidth: 235,
       priority: 5,
       label: 'Paiement',
       cell: (c) => <PaymentBadge club={c} />,
     },
     {
       key: 'registrationMode',
-      minWidth: 130,
+      minWidth: 200,
+      wrap: true,
       priority: 3,
       label: 'Inscriptions',
       sortField: 'registrationMode',
@@ -133,7 +135,7 @@ export function ClubsPage() {
     },
     {
       key: 'createdAt',
-      minWidth: 110,
+      minWidth: 135,
       priority: 4,
       label: 'Création',
       sortField: 'createdAt',

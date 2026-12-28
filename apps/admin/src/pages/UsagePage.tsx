@@ -36,6 +36,9 @@ import {
   weekSpansMonthStart,
 } from '../lib/usage';
 
+/** People and actions are counted whole: no 0.75 on the axis. */
+const WHOLE_NUMBERS = { allowDecimals: false };
+
 const WEEK_OVERLAP_NOTE =
   'Identifiant renouvelé le 1er du mois : sur 7 jours à cheval sur deux mois, une installation peut compter deux fois.';
 const FOOTER =
@@ -194,6 +197,7 @@ function UsageContent({ u }: { u: AdminUsageDto }) {
                 h={200}
                 data={events}
                 dataKey="label"
+                yAxisProps={WHOLE_NUMBERS}
                 type="stacked"
                 series={EVENT_SERIES}
                 withLegend

@@ -15,8 +15,9 @@ import {
 import { EmptyState, ListSkeleton } from '../components/ListStates';
 import { PageHeader } from '../components/PageHeader';
 import { UNAVAILABLE_MESSAGE } from '../lib/apiError';
-import { ACTION_LABELS } from '../lib/auditLabels';
+import { ACTION_LABELS, VIEW_ACTIONS } from '../lib/auditLabels';
 import { competitionDates, isHeld, resultsStatusDetail } from '../lib/competitions';
+import { filtersQuery } from '../lib/listFilters';
 import { formatParisDateTime } from '../lib/parisDate';
 import {
   claimRequest,
@@ -36,6 +37,8 @@ import {
 /** Oldest requests read per queue: past it, the queue's own page takes over. */
 const QUEUE_SIZE = 20;
 const RECENT_CHANGES = 5;
+/** Consultations stay in the journal: they would push the real changes out of the list. */
+const CHANGES_ONLY = filtersQuery([{ field: 'action', op: 'notIn', value: [...VIEW_ACTIONS] }]);
 /** Latest finished competitions checked for missing results. */
 const FINISHED_CHECKED = 10;
 /** Of those, how many are named one by one. */
@@ -262,7 +265,7 @@ function Watchlist() {
       ? [
           {
             key: 'more-results',
-            to: '/competitions',
+            to: '/competitions?period=PAST',
             label: 'Voir les compétitions',
             detail: `Résultats à compléter aussi pour ${missing.length - MISSING_NAMED} autre${missing.length > MISSING_NAMED + 1 ? 's' : ''}`,
           },
@@ -321,7 +324,7 @@ function Watchlist() {
 }
 
 function RecentChanges() {
-  const log = useQuery(auditQuery({ skip: 0, take: RECENT_CHANGES }));
+  const log = useQuery(auditQuery({ ...CHANGES_ONLY, skip: 0, take: RECENT_CHANGES }));
   return (
     <Section
       title="Derniers changements"

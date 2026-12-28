@@ -1,5 +1,13 @@
 import type { AuditLogEntryDto } from '../api/generated/types.gen';
 
+/** Reads logged because they open personal data (#63): they change nothing. */
+export const VIEW_ACTIONS = [
+  'LICENSE_RENEWAL_VIEW',
+  'LICENSE_RENEWAL_DOCUMENT_VIEW',
+  'LICENSE_CLAIM_VIEW',
+  'LICENSE_CLAIM_DOCUMENT_VIEW',
+] as const satisfies readonly AuditLogEntryDto['action'][];
+
 export const ACTION_LABELS: Record<AuditLogEntryDto['action'], string> = {
   USER_UPDATE: 'Modification de fiche',
   CLUB_ACCOUNT_CREATE: 'Création de compte Club',
