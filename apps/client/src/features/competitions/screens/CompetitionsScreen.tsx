@@ -63,6 +63,7 @@ import {
   formatLiveDates,
   getDeadlineDays,
   getEffectiveCompetitionStatus,
+  getShownCompetitionStatus,
   shouldShowParisLabel,
 } from "../utils/competitionCard";
 import { styles } from "./CompetitionsScreen.styles";
@@ -293,8 +294,10 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
     // Statut EFFECTIF dérivé de la date (même source de vérité que le filtre) :
     // le `status` stocké peut être périmé (passé laissé en UPCOMING).
     const effectiveStatus = getEffectiveCompetitionStatus(item);
+    // Listed by its date, but said to be cancelled (#1500).
+    const shownStatus = getShownCompetitionStatus(item);
     const deadlineDays =
-      effectiveStatus === "UPCOMING"
+      shownStatus === "UPCOMING"
         ? getDeadlineDays(item.registrationDeadline)
         : null;
     const distanceLabel =
@@ -314,14 +317,14 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
       !state.isGuest &&
       role !== "CLUB" &&
       (!!item.isRegistered ||
-        (effectiveStatus === "UPCOMING" &&
+        (shownStatus === "UPCOMING" &&
           role === "LICENSEE" &&
           !item.isEligible));
     // One sentence for the whole card (the touchable merges its children):
     // title first so the reader — and Maestro text queries — find it.
     const cardA11yLabel = joinA11yLabel([
       item.title,
-      toSpokenCase(statusBadgeLabel(effectiveStatus)),
+      toSpokenCase(statusBadgeLabel(shownStatus)),
       role === "CLUB" && item.isOrganizedByMyClub
         ? "organisée par mon club"
         : null,
@@ -379,7 +382,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
                 </AppText>
               </View>
             )}
-            <StatusBadge status={effectiveStatus} />
+            <StatusBadge status={shownStatus} />
             {/* No "not registered" badge: the beta doesn't see registrations
                 made with the federation, so it would mislead registered dancers. */}
             {showRegistrationBadge && (
@@ -466,27 +469,26 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
               </AppText>
             </View>
 
-            {effectiveStatus === "UPCOMING" &&
-              (() => {
-                const days = getDeadlineDays(item.registrationDeadline);
-                if (days === null) return null;
-                return (
-                  <View style={styles.deadlineContainer}>
-                    <Clock
-                      size={14}
-                      color={days <= 3 ? theme.dangerText : theme.warningText}
-                    />
-                    <AppText
-                      variant="caption"
-                      weight="bold"
-                      color={days <= 3 ? theme.dangerText : theme.warningText}
-                      style={styles.deadlineText}
-                    >
-                      {deadlineLabel(days)}
-                    </AppText>
-                  </View>
-                );
-              })()}
+            {deadlineDays !== null && (
+              <View style={styles.deadlineContainer}>
+                <Clock
+                  size={14}
+                  color={
+                    deadlineDays <= 3 ? theme.dangerText : theme.warningText
+                  }
+                />
+                <AppText
+                  variant="caption"
+                  weight="bold"
+                  color={
+                    deadlineDays <= 3 ? theme.dangerText : theme.warningText
+                  }
+                  style={styles.deadlineText}
+                >
+                  {deadlineLabel(deadlineDays)}
+                </AppText>
+              </View>
+            )}
 
             <View style={styles.cardLocationContainer}>
               <MapPin size={16} color={theme.textSecondary} />
@@ -1164,6 +1166,7 @@ function statusBadgeLabel(status: string): string {
   if (status === "LIVE") return "EN COURS";
   if (status === "UPCOMING") return "À VENIR";
   if (status === "PAST") return "TERMINÉ";
+  if (status === "CANCELLED") return "ANNULÉE";
   return status;
 }
 
@@ -1174,7 +1177,7 @@ const StatusBadge = ({ status }: { status: string }) => {
   let color = theme.mutedFill;
   const label = statusBadgeLabel(status);
 
-  if (status === "LIVE") {
+  if (status === "LIVE" || status === "CANCELLED") {
     color = themeTokens.colors.error;
   } else if (status === "UPCOMING") {
     color = theme.secondary;

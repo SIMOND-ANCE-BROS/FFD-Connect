@@ -583,6 +583,28 @@ describe("CompetitionDetailScreen", () => {
     expect(handleUnregister).toHaveBeenCalled();
   });
 
+  it.each([[[]], [["e1"]]])(
+    "says that it is cancelled and offers no registration (#1500, registered: %j)",
+    async (myRegistrations: string[]) => {
+      mockUseLogic.mockReturnValue({
+        state: {
+          ...baseState,
+          details: { ...baseState.details, status: "CANCELLED" },
+          myRegistrations,
+        },
+        actions: baseActions,
+      });
+
+      const { getByText, queryByTestId } = await render(
+        <CompetitionDetailScreen {...createTestProps()} />,
+      );
+
+      expect(getByText("Cette compétition est annulée")).toBeTruthy();
+      expect(queryByTestId("register-event-e1")).toBeNull();
+      expect(queryByTestId("unregister-event-e1")).toBeNull();
+    },
+  );
+
   it("renders disabled state when not eligible", async () => {
     mockUseLogic.mockReturnValue({
       state: baseState,

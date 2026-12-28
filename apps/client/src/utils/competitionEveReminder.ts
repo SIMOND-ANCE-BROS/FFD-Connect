@@ -74,6 +74,21 @@ function remindersOf(
   return reminders;
 }
 
+/** Reminders left out because notifications were not allowed yet. */
+let waiting: { session: number; retry: () => Promise<void> }[] = [];
+
+/**
+ * To call once notifications are allowed: right after the first sign-in, the
+ * career is read before the dancer has answered the system's question (#1459).
+ */
+export async function planWaitingEveReminders(): Promise<void> {
+  const left = waiting;
+  waiting = [];
+  for (const { session, retry } of left) {
+    if (isSameSession(session)) await retry();
+  }
+}
+
 async function plan(
   registrations: readonly ReminderRegistration[],
   isStale: (reminderId: string) => boolean,
@@ -97,7 +112,10 @@ async function plan(
 
     // Never asks for the permission: nobody requested a reminder just now.
     const { status } = await Notifications.getPermissionsAsync();
-    if (status !== Notifications.PermissionStatus.GRANTED) return;
+    if (status !== Notifications.PermissionStatus.GRANTED) {
+      waiting.push({ session, retry: () => plan(registrations, isStale) });
+      return;
+    }
 
     for (const [identifier, { competition, at }] of wanted) {
       if (!isSameSession(session)) return;
@@ -132,6 +150,7 @@ async function plan(
 export function syncCompetitionEveReminders(
   registrations: readonly ReminderRegistration[],
 ): Promise<void> {
+  waiting = [];
   return plan(registrations, () => true);
 }
 

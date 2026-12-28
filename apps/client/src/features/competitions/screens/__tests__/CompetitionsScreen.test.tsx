@@ -408,6 +408,39 @@ describe("CompetitionsScreen", () => {
     expect(getByText("Inéligible")).toBeTruthy();
   });
 
+  it.each([
+    ["to come", 7],
+    ["past", -7],
+  ])("says that a competition %s is cancelled (#1500)", async (_when, days) => {
+    const inDays = (n: number) =>
+      new Date(Date.now() + n * 24 * 3600 * 1000).toISOString();
+    const cancelled = {
+      id: "c4",
+      title: "Open annulé",
+      date: inDays(days),
+      registrationDeadline: inDays(days - 2),
+      location: "Paris",
+      status: "CANCELLED",
+      isEligible: false,
+    };
+    (useCompetitionsLogic as jest.Mock).mockReturnValue({
+      state: { ...mockState, competitions: [cancelled] },
+      actions: mockActions,
+    });
+
+    const { getByText, getByRole, queryByText } = await render(
+      <CompetitionsScreen {...createTestProps()} />,
+    );
+
+    expect(getByText("ANNULÉE")).toBeTruthy();
+    expect(
+      getByRole("button", { name: /^Open annulé, annulée/i }),
+    ).toBeTruthy();
+    expect(queryByText("À VENIR")).toBeNull();
+    expect(queryByText("Inéligible")).toBeNull();
+    expect(queryByText(/^Inscriptions/)).toBeNull();
+  });
+
   it.each(["STAFF", "ADMIN"])(
     "does not call a %s account ineligible: it never registers (#1465)",
     async (role) => {

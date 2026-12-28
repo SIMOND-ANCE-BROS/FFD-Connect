@@ -78,6 +78,11 @@ export const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 16,
   },
+  // First in the page: same top margin as the card below.
+  cancelledBadge: {
+    marginTop: 16,
+    marginHorizontal: 16,
+  },
   infoCard: {
     margin: 16,
     padding: 16,
