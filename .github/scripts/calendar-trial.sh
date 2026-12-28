@@ -29,7 +29,10 @@ adb shell monkey -p "$PKG" 1 > /dev/null 2>&1; sleep 10
 for _ in 1 2 3 4 5 6; do
   T=$(dump); echo "intro: ${T:0:120}"
   echo "$T" | grep -qiE "next page|got it" || break
-  tap "next page|got it"; sleep 3
+  for _ in 1 2 3; do adb shell input swipe 950 1200 100 1200 200; sleep 1; done
+  dump | head -c 200
+  adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -iE 'got it|next page' | cut -c1-600
+  tap "got it"; sleep 3
 done
 N=0
 one() { # name start end [timed zone]
