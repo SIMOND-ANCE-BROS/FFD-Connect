@@ -456,7 +456,10 @@ export const userNameQuery = (id: string) =>
  * retry (scale-to-zero backend).
  */
 export const competitionsQuery = (
-  q: Pick<NonNullable<CompetitionsControllerFindAllData['query']>, 'skip' | 'take' | 'period'>,
+  q: Pick<
+    NonNullable<CompetitionsControllerFindAllData['query']>,
+    'skip' | 'take' | 'period' | 'search'
+  >,
 ) =>
   queryOptions({
     queryKey: ['admin', 'competitions', 'list', q],

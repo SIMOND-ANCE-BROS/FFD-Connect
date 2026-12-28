@@ -1,4 +1,4 @@
-import { Anchor, Badge, Pagination, SegmentedControl, Stack, Text } from '@mantine/core';
+import { Anchor, Badge, Pagination, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import type { CompetitionResultsStatusDto } from '../api/generated/types.gen';
@@ -16,6 +16,7 @@ import {
   type CompetitionSummary,
 } from '../lib/competitions';
 import { useListParams } from '../lib/useListParams';
+import { useUrlSearch } from '../lib/useUrlSearch';
 
 const PAGE_SIZE = 50;
 
@@ -32,20 +33,22 @@ const DEFAULT_PERIOD: Period = 'UPCOMING';
 interface CompetitionsUrlState {
   page: number;
   period: Period;
+  q: string;
 }
 
 const readParams = (params: URLSearchParams): CompetitionsUrlState => {
   const page = Number(params.get('page'));
   const period = PERIODS.find((p) => p.value === params.get('period'))?.value ?? DEFAULT_PERIOD;
-  return { page: Number.isInteger(page) && page > 1 ? page : 1, period };
+  return { page: Number.isInteger(page) && page > 1 ? page : 1, period, q: params.get('q') ?? '' };
 };
 
-/** Changing the period goes back to the first page. */
+/** Changing the period or the search goes back to the first page. */
 const writeParams = (current: URLSearchParams, patch: Partial<CompetitionsUrlState>) => {
-  const { period } = { ...readParams(current), ...patch };
+  const { period, q } = { ...readParams(current), ...patch };
   const page = patch.page ?? 1;
   return new URLSearchParams({
     ...(period !== DEFAULT_PERIOD && { period }),
+    ...(q && { q }),
     ...(page > 1 && { page: String(page) }),
   });
 };
@@ -77,11 +80,13 @@ function ResultsBadge({ status }: { status: CompetitionResultsStatusDto | undefi
 
 export function CompetitionsPage() {
   const [state, update] = useListParams(readParams, writeParams);
+  const [search, setSearch] = useUrlSearch(state.q, (q) => update({ q }, { replace: true }));
   const list = useQuery({
     ...competitionsQuery({
       skip: (state.page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       ...(state.period !== 'ALL' && { period: state.period }),
+      ...(state.q && { search: state.q }),
     }),
     placeholderData: keepPreviousData,
   });
@@ -152,6 +157,16 @@ export function CompetitionsPage() {
         rowHref={(c) => `/competitions/${c.id}`}
         sort={null}
         onSortChange={() => undefined}
+        toolbar={
+          <TextInput
+            aria-label="Rechercher une compétition"
+            maxLength={100}
+            placeholder="Titre ou ville"
+            maw={{ sm: 360 }}
+            value={search}
+            onChange={(e) => setSearch(e.currentTarget.value)}
+          />
+        }
         loading={list.isPending}
         error={
           list.isError && apiErrorMessage(list.error, 'Impossible de charger les compétitions.')
@@ -161,7 +176,11 @@ export function CompetitionsPage() {
             {total} compétition{total > 1 ? 's' : ''}
           </Text>
         }
-        empty={<EmptyState title={PERIODS.find((p) => p.value === state.period)!.empty} />}
+        empty={
+          <EmptyState title={PERIODS.find((p) => p.value === state.period)!.empty}>
+            {state.q && `Aucun titre ni aucune ville ne contient « ${state.q} ».`}
+          </EmptyState>
+        }
         renderCard={(c) => (
           <RecordCard
             to={`/competitions/${c.id}`}

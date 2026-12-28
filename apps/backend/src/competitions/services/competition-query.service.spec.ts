@@ -376,6 +376,33 @@ describe("CompetitionQueryService", () => {
         );
       });
 
+      it("search: every word in the title or the city, cached apart", async () => {
+        await service.findAll(undefined, {
+          skip: 0,
+          take: 10,
+          period: CompetitionListPeriod.UPCOMING,
+          search: "Trophée Nantes",
+        });
+
+        const word = (folded: string, typed: string) => ({
+          OR: [
+            { titleSearch: { contains: folded, mode: "insensitive" } },
+            { city: { contains: typed, mode: "insensitive" } },
+          ],
+        });
+        expect(mockPrismaService.competition.count).toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            date: { gte: PARIS_TODAY },
+            AND: [word("trophee", "Trophée"), word("nantes", "Nantes")],
+          }),
+        });
+        expect(mockRedisService.set).toHaveBeenCalledWith(
+          "competitions:all:public:0:10:UPCOMING:q=troph%C3%A9e%20nantes",
+          expect.any(String),
+          300,
+        );
+      });
+
       it("registered is ignored without an account", async () => {
         await service.findAll(undefined, {
           skip: 0,
