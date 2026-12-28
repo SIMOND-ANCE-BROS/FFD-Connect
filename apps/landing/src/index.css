@@ -193,9 +193,8 @@ section:focus {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: #f9fbfdf5;
+  background: #fffffff2;
   backdrop-filter: blur(16px);
-  border-bottom: 1px solid #d6e2ec85;
 }
 .header-inner {
   width: calc(100% - 80px);
@@ -258,9 +257,9 @@ section:focus {
   justify-content: center;
   gap: 9px;
   min-height: 44px;
-  padding: 10px 16px;
+  padding: 10px 20px;
   border: 1px solid #afc5d8;
-  border-radius: 5px;
+  border-radius: 22px 3px 22px 22px;
   color: var(--blue);
   font-size: 0.875rem;
   font-weight: 600;
@@ -337,8 +336,8 @@ section:focus {
 }
 .site-footer {
   padding-block: 38px 28px;
-  background: var(--navy);
-  color: #fff;
+  background: #f1f7fc;
+  color: var(--foreground);
   overflow: hidden;
 }
 .footer-top {
@@ -352,54 +351,33 @@ section:focus {
   flex-wrap: wrap;
   gap: 12px 30px;
   font-size: 0.875rem;
-  color: #c1d5e6;
+  color: var(--text-muted);
 }
-.footer-top nav a:hover {
-  color: var(--cyan);
-}
-.site-footer .brand b > span {
-  color: var(--cyan);
-}
-.footer-signature {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 280px;
-  padding-block: 48px;
-  isolation: isolate;
-}
-.footer-signature > p {
-  color: #e2eff9;
-  font-size: clamp(3.1rem, 6.3vw, 6rem);
-  font-weight: 500;
-  letter-spacing: -0.06em;
-  line-height: 1.05;
-}
-.footer-signature > p em {
-  color: var(--cyan);
+.site-footer nav a:hover {
+  color: var(--blue);
 }
 .footer-bottom {
   display: flex;
   align-items: start;
   justify-content: space-between;
   gap: 32px;
-  border-top: 1px solid #304c65;
+  margin-top: 32px;
+  border-top: 1px solid var(--border);
   padding-top: 24px;
 }
 .footer-bottom p {
   max-width: 660px;
   font-size: 0.75rem;
   line-height: 1.8;
-  color: #b1c8da;
+  color: var(--text-muted);
 }
 .footer-bottom nav {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 22px;
-  color: #b1c8da;
+  color: var(--text-muted);
   font-size: 0.75rem;
 }
-.site-footer a:focus-visible,
 .mobile-sheet a:focus-visible,
 .mobile-sheet button:focus-visible {
   outline-color: var(--cyan);
@@ -1337,13 +1315,6 @@ section:focus {
   .footer-top nav {
     gap: 10px 22px;
     font-size: 0.875rem;
-  }
-  .footer-signature {
-    min-height: 210px;
-    padding-block: 36px;
-  }
-  .footer-signature > p {
-    font-size: 2.875rem;
   }
   .footer-bottom {
     gap: 20px;
@@ -2979,8 +2950,14 @@ section:focus {
   display: none;
 }
 .docs-mobile-menu summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   cursor: pointer;
-  padding: 8px;
+}
+.docs-mobile-menu summary::-webkit-details-marker {
+  display: none;
 }
 .docs-mobile-menu nav {
   position: absolute;

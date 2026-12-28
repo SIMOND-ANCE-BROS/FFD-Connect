@@ -3,6 +3,7 @@ import { posix, resolve } from 'node:path';
 import { Marked, Renderer } from 'marked';
 import type { Plugin } from 'vite';
 import { validateDocumentation } from './documentation-validation';
+import { siteFooter, siteHeader } from './site-chrome-html';
 
 export type Audience = 'utilisateurs' | 'technique';
 export const audienceForPath = (path: string): Audience =>
@@ -207,13 +208,6 @@ export function renderMarkdown(doc: Doc, docs: Doc[], base: string) {
   });
   return { html, toc };
 }
-function header(base: string) {
-  const links = `<a href="${base}#modules">L’application</a><a href="${base}#profils">Pour qui ?</a><a href="${base}#roadmap">Le projet</a><a href="${base}documentation/" aria-current="page">Documentation</a>`;
-  return `<a class="skip-link" href="#contenu">Aller au contenu</a><header class="site-header"><div class="header-inner"><a href="${base}" class="brand"><img src="${base}app-logo.png" width="40" height="40" alt="" /><span>FFD <b>Connect<span>.</span></b></span></a><nav class="desktop-navigation" aria-label="Navigation principale">${links}</nav><a class="header-cta" href="${base}beta/">Rejoindre la bêta</a><details class="docs-mobile-menu"><summary>Menu</summary><nav aria-label="Navigation mobile">${links}<a href="${base}beta/">Rejoindre la bêta</a></nav></details></div></header>`;
-}
-function footer(base: string) {
-  return `<footer class="site-footer"><div class="section-width"><div class="footer-top"><a class="brand" href="${base}">FFD <b>Connect.</b></a><nav aria-label="Liens de pied de page"><a href="${base}documentation/">Documentation</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Faire un retour</a></nav></div><div class="footer-signature"><p>Le mouvement<br /><em>nous relie.</em></p></div><div class="footer-bottom"><p>© 2026 Gabin Simond · Projet indépendant, non affilié à la Fédération Française de Danse.</p><nav aria-label="Informations légales"><a href="${base}confidentialite/">Confidentialité</a><a href="${base}cgu/">CGU</a><a href="${base}mentions-legales/">Mentions légales</a><a href="${base}suppression-compte/">Suppression du compte</a></nav></div></div></footer>`;
-}
 function audienceNavigation(base: string, current?: Audience) {
   return `<nav class="doc-audiences" aria-label="Choisir une documentation"><a href="${base}documentation/">Toutes les ressources</a><a href="${base}documentation/utilisateurs/"${current === 'utilisateurs' ? ' aria-current="page"' : ''}>Utiliser FFD Connect</a><a href="${base}documentation/technique/"${current === 'technique' ? ' aria-current="page"' : ''}>Documentation technique</a></nav>`;
 }
@@ -289,9 +283,9 @@ export function renderIndex(docs: Doc[], base: string, audience?: Audience) {
     ? `<section id="articles" class="doc-directory"><div class="directory-heading"><div><p class="eyebrow">${users ? 'LES GUIDES D’UTILISATION' : 'LES RESSOURCES TECHNIQUES'}</p><h2>${users ? 'Que souhaitez-vous faire ?' : 'Trouver une référence.'}</h2></div><label class="doc-search"><input type="search" data-doc-search aria-label="${users ? 'Rechercher un guide utilisateur' : 'Rechercher un article technique'}" placeholder="${users ? 'Licence, club, compte…' : 'Architecture, API, installation…'}" /></label></div><p class="doc-directory-status" role="status" data-doc-count>${selected.length} articles · Mis à jour automatiquement avec le dépôt.</p><div class="directory-results">${selected.map((d) => `<a href="${base}documentation/${d.slug}/" data-doc-audience="${audienceForPath(d.path)}" data-search="${escapeHtml(d.title + ' ' + d.path + (users ? ' ' + d.markdown : ''))}"><span><small>${users ? 'Guide utilisateur' : escapeHtml(d.path.startsWith('docs/') ? d.path.split('/')[1].replace(/-/g, ' ') : 'Le projet')}</small><strong>${escapeHtml(d.title)}</strong></span><span aria-hidden="true">→</span></a>`).join('')}</div><p data-doc-empty hidden>Aucun guide ne correspond à cette recherche.</p></section>`
     : '';
   return (
-    header(base) +
+    siteHeader(base, { page: 'documentation' }) +
     `<main id="contenu" tabindex="-1" class="docs-main docs-compact section-width">${audienceNavigation(base, audience)}<div class="docs-heading"><p class="eyebrow">${!audience ? 'LES RESSOURCES FFD CONNECT' : users ? 'DOCUMENTATION UTILISATEURS' : 'DÉVELOPPEMENT & EXPLOITATION'}</p><h1>${title}</h1><p class="docs-lede">${lede}</p>${audience ? '<a class="text-link" href="#articles">Voir tous les articles de cet espace ↓</a>' : ''}</div>${users ? `<section class="doc-start"><div><p class="eyebrow">VOTRE PREMIÈRE VISITE</p><h2>Vous découvrez l’app ?</h2><p>Installer l’app, se connecter et comprendre les espaces.</p></div><a class="button button-primary" href="${base}documentation/utilisateurs/premiers-pas/">Commencer ici →</a></section>` : ''}<section class="docs-grid${!audience ? ' doc-portal-cards' : ''}" aria-label="${!audience ? 'Deux espaces de documentation' : users ? 'Choisir son parcours' : 'Repères techniques'}">${cardsHtml(cards, base)}</section>${directory}${audience !== 'technique' ? `<section class="doc-testing"><div><p class="eyebrow">PASSER À LA PRATIQUE</p><h2>Prêt à essayer ?</h2></div><div><p>La bêta est accessible via TestFlight sur iPhone et iPad, et le test fermé Google Play sur Android. La page d’inscription vous accompagne.</p><a href="${base}beta/" class="button button-primary">Rejoindre la bêta</a></div></section>` : ''}</main>` +
-    footer(base)
+    siteFooter(base)
   );
 }
 export function renderArticle(doc: Doc, docs: Doc[], base: string) {
@@ -312,9 +306,9 @@ export function renderArticle(doc: Doc, docs: Doc[], base: string) {
         ['contribuer', 'Contribuer'],
       ];
   return (
-    header(base) +
+    siteHeader(base, { page: 'documentation' }) +
     `<main id="contenu" tabindex="-1" class="section-width documentation-page">${audienceNavigation(base, audience)}<a class="text-link doc-back" href="${base}documentation/${audience}/">← ${users ? 'Les guides d’utilisation' : 'Les ressources techniques'}</a><div class="article-layout"><aside class="article-sidebar"><p class="eyebrow">${users ? 'GUIDES UTILISATEURS' : 'DOCUMENTATION TECHNIQUE'}</p><nav aria-label="Rubriques de documentation">${nav.map(([slug, title]) => `<a href="${base}documentation/${slug}/"${slug === doc.slug ? ' aria-current="page"' : ''}>${title}</a>`).join('')}</nav><a class="article-all" href="${base}documentation/${audience}/#articles">Tous les articles</a><a class="button button-outline" href="${base}beta/">Rejoindre la bêta</a></aside><div class="article-main"><header class="article-heading"><p class="eyebrow">${users ? 'UTILISER FFD CONNECT' : 'LE PROJET, CÔTÉ TECHNIQUE'}</p><h1>${escapeHtml(doc.title)}</h1><div class="article-sync"><p>${reviewLabel(doc)}</p></div></header>${toc.length ? `<details class="article-toc" open><summary>Dans cette page <span>${toc.length} sections</span></summary><nav aria-label="Sommaire de l’article">${toc.map((h) => `<a href="#${escapeHtml(h.id)}">${escapeHtml(h.title)}</a>`).join('')}</nav></details>` : ''}<article class="doc-prose">${html}</article><footer class="article-source"><p>Ce guide est généré automatiquement depuis le dépôt à chaque publication. Son contenu reste lisible sans JavaScript.</p><a href="${repo}/blob/staging/${doc.path}" target="_blank" rel="noreferrer">Voir le fichier source sur GitHub ↗</a></footer></div></div></main>` +
-    footer(base)
+    siteFooter(base)
   );
 }
 function renderDocument(template: string, body: string, title: string, base: string) {

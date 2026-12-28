@@ -138,7 +138,7 @@ export function SiteFooter() {
         <div className="footer-top">
           <Brand />
           <nav aria-label="Liens de pied de page">
-            <a href={sitePath('documentation')}>Documentation</a>
+            <a href={sitePath('documentation/')}>Documentation</a>
             <a href={repository} target="_blank" rel="noreferrer">
               GitHub
             </a>

@@ -34,7 +34,8 @@
   border-bottom: 1px solid var(--line);
 }
 
-.legal__nav {
+.legal__body .legal__nav {
+  margin-bottom: 2.5rem;
   display: flex;
   flex-wrap: wrap;
   gap: 1.25rem;
