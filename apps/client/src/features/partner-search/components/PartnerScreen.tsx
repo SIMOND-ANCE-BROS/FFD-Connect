@@ -1,10 +1,5 @@
 import React, { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  StatusBar,
-  StyleSheet,
-} from "react-native";
+import { StatusBar, StyleSheet } from "react-native";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -40,12 +35,7 @@ export function PartnerScreen({
       edges={["left", "right", "bottom"]}
     >
       <StatusBar barStyle={theme.statusBarStyle} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.fill}
-      >
-        {children(headerH)}
-      </KeyboardAvoidingView>
+      {children(headerH)}
       <PinnedHeader
         theme={theme}
         isDark={isDark}

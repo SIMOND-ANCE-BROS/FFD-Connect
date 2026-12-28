@@ -34,7 +34,7 @@ export const PartnerProfileScreen: React.FC<Props> = ({
     else navigation.goBack();
   });
   const facts = [
-    ["Niveau", card.levels.map(levelLabel).join("\n")],
+    ["Danses", card.levels.map(levelLabel).join("\n")],
     ["Rôle", ROLE_LABELS[card.danceRole]],
     ["Cherche", seekingLabel(card)],
     ["Objectif", GOAL_LABELS[card.goal]],

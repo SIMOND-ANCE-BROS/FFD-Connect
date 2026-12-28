@@ -354,6 +354,48 @@ describe("CompetitionQueryService", () => {
         );
       });
 
+      it.each([
+        [
+          CompetitionListPeriod.UPCOMING,
+          {
+            status: { not: "LIVE" },
+            date: { gte: PARIS_TODAY },
+            OR: [{ status: "CANCELLED" }, { date: { gte: PARIS_TOMORROW } }],
+          },
+        ],
+        [
+          CompetitionListPeriod.PAST,
+          {
+            status: { not: "LIVE" },
+            date: { lt: PARIS_TODAY },
+            OR: [
+              { status: "CANCELLED" },
+              { endDate: null },
+              { endDate: { lt: PARIS_TODAY } },
+            ],
+          },
+        ],
+      ])(
+        "%s without those under way, counted and cached apart (#1494)",
+        async (period, where) => {
+          await service.findAll(undefined, {
+            skip: 0,
+            take: 10,
+            period,
+            excludeLive: true,
+          });
+
+          expect(mockPrismaService.competition.count).toHaveBeenCalledWith({
+            where,
+          });
+          expect(mockRedisService.set).toHaveBeenCalledWith(
+            `competitions:all:public:0:10:${period}:no-live`,
+            expect.any(String),
+            300,
+          );
+        },
+      );
+
       it("without filter keeps the whole calendar, oldest first", async () => {
         await service.findAll();
 

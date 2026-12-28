@@ -458,7 +458,7 @@ export const userNameQuery = (id: string) =>
 export const competitionsQuery = (
   q: Pick<
     NonNullable<CompetitionsControllerFindAllData['query']>,
-    'skip' | 'take' | 'period' | 'search'
+    'skip' | 'take' | 'period' | 'excludeLive' | 'search'
   >,
 ) =>
   queryOptions({

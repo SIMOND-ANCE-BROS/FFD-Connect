@@ -7,7 +7,13 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import React from "react";
-import { Alert, type AlertButton } from "react-native";
+import {
+  Alert,
+  type AlertButton,
+  DeviceEventEmitter,
+  Dimensions,
+} from "react-native";
+import { KEYBOARD_TOOLBAR_SPACE } from "../../../../components/keyboardSpace";
 import {
   PartnerSearchApi,
   type PartnerSearchCardDto,
@@ -303,6 +309,28 @@ describe("PartnerConversationScreen (#8)", () => {
     expect(api.send).toHaveBeenLastCalledWith("m1", "Salut");
   });
 
+  it("keeps the message field above the keyboard toolbar (#1490)", async () => {
+    api.getMessages.mockResolvedValue(conversation());
+    await show(PartnerConversationScreen, { matchId: "m1" });
+    const view = await screen.findByTestId("partner-conversation-keyboard");
+    const { height } = Dimensions.get("window");
+    await fireEvent(view, "layout", {
+      persist: () => undefined,
+      nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+    });
+    await act(() => {
+      DeviceEventEmitter.emit("keyboardWillShow", {
+        duration: 0,
+        endCoordinates: { screenY: height - 300, height: 300 },
+      });
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("partner-conversation-keyboard")).toHaveStyle({
+        paddingBottom: 300 + KEYBOARD_TOOLBAR_SPACE,
+      }),
+    );
+  });
+
   it("offers no reply once it is over", async () => {
     api.getMessages.mockResolvedValue(conversation(true));
     await show(PartnerConversationScreen, { matchId: "m1" });
@@ -336,5 +364,29 @@ describe("MyPartnerProfileScreen (#8)", () => {
       heightCm: 180,
       visible: true,
     });
+  });
+
+  it("confirms the first save at the top, next to the photos (#1490)", async () => {
+    api.getMine.mockResolvedValue(mine({ profile: null }));
+    api.save.mockResolvedValue(undefined);
+    await show(MyPartnerProfileScreen);
+    await fireEvent.changeText(
+      await screen.findByTestId("partner-form-height"),
+      "1,80",
+    );
+    for (const choice of [
+      "style-LATIN",
+      "role-LEADER",
+      "seeking-FOLLOWER",
+      "goal-COMPETITION",
+      "region-Corse",
+    ]) {
+      await fireEvent.press(screen.getByTestId(`partner-form-${choice}`));
+    }
+    api.getMine.mockResolvedValue(mine());
+    await fireEvent.press(screen.getByTestId("partner-form-save"));
+    expect(await screen.findByTestId("partner-me-created")).toBeTruthy();
+    expect(screen.getByText("Mes photos")).toBeTruthy();
+    expect(screen.queryByTestId("partner-form-message")).toBeNull();
   });
 });

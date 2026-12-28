@@ -25,8 +25,11 @@ const RULES =
 /** My answers; mount it once they are loaded. */
 export function MyProfileForm({
   profile,
+  onCreated,
 }: {
   profile: PartnerSearchOwnProfileDto | null;
+  /** First save: the page grows above the form, so it speaks for me. */
+  onCreated: () => void;
 }) {
   const { theme } = useTheme();
   const { save } = useMyPartnerProfileActions();
@@ -53,14 +56,7 @@ export function MyProfileForm({
     }
     save
       .mutateAsync(result.body)
-      .then(() =>
-        say(
-          profile
-            ? "Profil enregistré."
-            : "Profil enregistré. Ajoutez maintenant vos photos, en haut de cette page.",
-          false,
-        ),
-      )
+      .then(() => (profile ? say("Profil enregistré.", false) : onCreated()))
       .catch((e: Error) => say(e.message, true));
   };
 

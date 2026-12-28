@@ -3,9 +3,6 @@ import { Mail, ShieldCheck } from "lucide-react-native";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StatusBar,
   StyleSheet,
   TextInput,
@@ -15,6 +12,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { FormScrollView } from "../../components/FormScrollView";
 import { AppButton } from "../../components/AppButton";
 import { AppText } from "../../components/AppText";
 import { BackButton } from "../../components/BackButton";
@@ -84,134 +82,128 @@ export const ParentalConsentScreen = ({
       edges={["left", "right"]}
     >
       <StatusBar barStyle={theme.statusBarStyle} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.flex}
+      <FormScrollView
+        contentContainerStyle={[styles.content, { paddingTop: headerH }]}
       >
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingTop: headerH }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {isLoading ? (
-            <ActivityIndicator
-              testID="parental-consent-loading"
-              color={theme.primary}
-              style={styles.loader}
+        {isLoading ? (
+          <ActivityIndicator
+            testID="parental-consent-loading"
+            color={theme.primary}
+            style={styles.loader}
+          />
+        ) : error || !consent ? (
+          <View style={styles.block}>
+            <AppText variant="body" color={theme.textSecondary}>
+              Impossible de charger l'état de l'accord parental.
+            </AppText>
+            <AppButton
+              testID="parental-consent-retry"
+              title="Réessayer"
+              onPress={() => {
+                void refetch();
+              }}
+              style={styles.button}
             />
-          ) : error || !consent ? (
-            <View style={styles.block}>
-              <AppText variant="body" color={theme.textSecondary}>
-                Impossible de charger l'état de l'accord parental.
+          </View>
+        ) : (
+          <View style={styles.block}>
+            <View style={styles.titleRow}>
+              <ShieldCheck size={24} color={theme.primary} />
+              <AppText
+                variant="h2"
+                color={theme.text}
+                style={styles.flex}
+                testID="parental-consent-title"
+                accessibilityRole="header"
+              >
+                {consentCopy(consent).title}
               </AppText>
-              <AppButton
-                testID="parental-consent-retry"
-                title="Réessayer"
-                onPress={() => {
-                  void refetch();
-                }}
-                style={styles.button}
-              />
             </View>
-          ) : (
-            <View style={styles.block}>
-              <View style={styles.titleRow}>
-                <ShieldCheck size={24} color={theme.primary} />
+            <AppText
+              variant="body"
+              color={theme.textSecondary}
+              testID="parental-consent-message"
+            >
+              {consentCopy(consent).message}
+            </AppText>
+
+            {canRequest ? (
+              <>
                 <AppText
-                  variant="h2"
-                  color={theme.text}
-                  style={styles.flex}
-                  testID="parental-consent-title"
-                  accessibilityRole="header"
+                  variant="caption"
+                  color={theme.textSecondary}
+                  style={styles.label}
                 >
-                  {consentCopy(consent).title}
+                  {consent.state === "PENDING"
+                    ? "RENVOYER LA DEMANDE (LE LIEN PRÉCÉDENT NE FONCTIONNERA PLUS)"
+                    : "E-MAIL D'UN PARENT OU REPRÉSENTANT LÉGAL"}
                 </AppText>
-              </View>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    { backgroundColor: inputBg, borderColor: theme.border },
+                  ]}
+                >
+                  <Mail size={20} color={theme.textSecondary} />
+                  <TextInput
+                    testID="parental-consent-email-input"
+                    accessibilityLabel="E-mail du représentant légal"
+                    accessibilityHint="Saisissez l'adresse e-mail d'un parent ou représentant légal"
+                    style={[styles.input, { color: theme.text }]}
+                    placeholder="parent@exemple.fr"
+                    placeholderTextColor={theme.textSecondary}
+                    value={parentEmail}
+                    onChangeText={setParentEmail}
+                    onSubmitEditing={submit}
+                    returnKeyType="send"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="off"
+                  />
+                </View>
+                <AppButton
+                  testID="parental-consent-submit"
+                  title={
+                    consent.state === "PENDING"
+                      ? "Renvoyer la demande"
+                      : "Envoyer la demande"
+                  }
+                  onPress={submit}
+                  loading={request.isPending}
+                  style={styles.button}
+                />
+              </>
+            ) : null}
+
+            {feedback ? (
               <AppText
                 variant="body"
-                color={theme.textSecondary}
-                testID="parental-consent-message"
+                testID="parental-consent-feedback"
+                color={
+                  feedback.kind === "error"
+                    ? theme.dangerText
+                    : theme.successText
+                }
+                accessibilityLiveRegion="polite"
               >
-                {consentCopy(consent).message}
+                {feedback.text}
               </AppText>
+            ) : null}
 
-              {canRequest ? (
-                <>
-                  <AppText
-                    variant="caption"
-                    color={theme.textSecondary}
-                    style={styles.label}
-                  >
-                    {consent.state === "PENDING"
-                      ? "RENVOYER LA DEMANDE (LE LIEN PRÉCÉDENT NE FONCTIONNERA PLUS)"
-                      : "E-MAIL D'UN PARENT OU REPRÉSENTANT LÉGAL"}
-                  </AppText>
-                  <View
-                    style={[
-                      styles.inputWrapper,
-                      { backgroundColor: inputBg, borderColor: theme.border },
-                    ]}
-                  >
-                    <Mail size={20} color={theme.textSecondary} />
-                    <TextInput
-                      testID="parental-consent-email-input"
-                      accessibilityLabel="E-mail du représentant légal"
-                      accessibilityHint="Saisissez l'adresse e-mail d'un parent ou représentant légal"
-                      style={[styles.input, { color: theme.text }]}
-                      placeholder="parent@exemple.fr"
-                      placeholderTextColor={theme.textSecondary}
-                      value={parentEmail}
-                      onChangeText={setParentEmail}
-                      onSubmitEditing={submit}
-                      returnKeyType="send"
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      autoComplete="off"
-                    />
-                  </View>
-                  <AppButton
-                    testID="parental-consent-submit"
-                    title={
-                      consent.state === "PENDING"
-                        ? "Renvoyer la demande"
-                        : "Envoyer la demande"
-                    }
-                    onPress={submit}
-                    loading={request.isPending}
-                    style={styles.button}
-                  />
-                </>
-              ) : null}
-
-              {feedback ? (
-                <AppText
-                  variant="body"
-                  testID="parental-consent-feedback"
-                  color={
-                    feedback.kind === "error"
-                      ? theme.dangerText
-                      : theme.successText
-                  }
-                  accessibilityLiveRegion="polite"
-                >
-                  {feedback.text}
-                </AppText>
-              ) : null}
-
-              <AppText
-                variant="caption"
-                color={theme.textSecondary}
-                style={styles.note}
-              >
-                Votre représentant légal reçoit un lien valable 7 jours. Il
-                l'ouvre dans son navigateur pour donner son accord, et pourra le
-                retirer à tout moment avec ce même lien. Son adresse n'est pas
-                conservée en clair.
-              </AppText>
-            </View>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+            <AppText
+              variant="caption"
+              color={theme.textSecondary}
+              style={styles.note}
+            >
+              Votre représentant légal reçoit un lien valable 7 jours. Il
+              l'ouvre dans son navigateur pour donner son accord, et pourra le
+              retirer à tout moment avec ce même lien. Son adresse n'est pas
+              conservée en clair.
+            </AppText>
+          </View>
+        )}
+      </FormScrollView>
 
       <PinnedHeader
         theme={theme}
