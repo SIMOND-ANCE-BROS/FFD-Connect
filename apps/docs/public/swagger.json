@@ -26630,6 +26630,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Titre ou ville : chaque mot doit s'y trouver.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

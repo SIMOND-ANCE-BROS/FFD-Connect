@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import * as sdk from '../api/generated/sdk.gen';
@@ -80,6 +80,21 @@ describe('CompetitionsPage', () => {
     expect(list).toHaveBeenLastCalledWith({ query: { skip: 0, take: 50, period: 'PAST' } });
     await user.click(screen.getByRole('radio', { name: 'Toutes' }));
     expect(list).toHaveBeenLastCalledWith({ query: { skip: 0, take: 50 } });
+  });
+
+  it('searches by title or city, within the period and from the first page', async () => {
+    const list = vi
+      .spyOn(sdk, 'competitionsControllerFindAll')
+      .mockResolvedValue(page([competition()], 120) as never);
+    const user = setupUser();
+    renderPage('/competitions?page=2');
+    await screen.findByText('120 compétitions');
+    await user.type(screen.getByRole('textbox', { name: 'Rechercher une compétition' }), 'nantes');
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith({
+        query: { skip: 0, take: 50, period: 'UPCOMING', search: 'nantes' },
+      }),
+    );
   });
 
   it('opens on the period named in the URL, and says when it is empty', async () => {

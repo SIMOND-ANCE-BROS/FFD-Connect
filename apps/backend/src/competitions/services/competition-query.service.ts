@@ -12,6 +12,10 @@ import {
   userRolesClubNameSelect,
   userRolesClubSelect,
 } from "../../utils/prisma-selects";
+import {
+  competitionSearchWhere,
+  searchWords,
+} from "../../admin/admin-search.where";
 import { parisMidnightInDays } from "../../admin/stats/stats-period";
 import { createPaginatedResponse } from "../../common/utils/pagination.util";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -167,7 +171,11 @@ export class CompetitionQueryService {
     const { skip, take, period } = query;
     // Without an account there is no registration to filter on.
     const registeredUserId = query.registered ? userId : undefined;
-    const filterKey = `${period ? `:${period}` : ""}${registeredUserId ? ":registered" : ""}`;
+    const words = searchWords(query.search ?? "");
+    const searchKey = words.length
+      ? `:q=${encodeURIComponent(words.join(" ").toLowerCase())}`
+      : "";
+    const filterKey = `${period ? `:${period}` : ""}${registeredUserId ? ":registered" : ""}${searchKey}`;
     const cacheKey = `${CACHE_PREFIX}all:${userId ?? "public"}:${skip}:${take}${filterKey}`;
 
     const cached = await this.redisService.get(cacheKey);
@@ -186,6 +194,7 @@ export class CompetitionQueryService {
 
     const where: Prisma.CompetitionWhereInput = {
       ...periodWhere(period, new Date()),
+      ...(words.length > 0 && competitionSearchWhere(words)),
       ...(registeredUserId && {
         events: {
           some: {
