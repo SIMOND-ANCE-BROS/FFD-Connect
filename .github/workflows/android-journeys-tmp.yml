@@ -93,6 +93,7 @@ jobs:
       fail-fast: false
       matrix:
         image: [google_apis]
+        part: [reminder, share, font]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     services:
@@ -112,6 +113,7 @@ jobs:
       NODE_ENV: development
       JWT_SECRET: emulator-journeys-only-not-a-real-secret
       APP: fr.ffdanse.connect.beta
+      PART: ${{ matrix.part }}
       MAESTRO_CLI_NO_ANALYTICS: 'true'
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
     steps:
@@ -175,9 +177,10 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: android-journeys-${{ matrix.image }}
+          name: android-journeys-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/out/*.log
+            ${{ runner.temp }}/emu.log
             ${{ runner.temp }}/out/shots
             ${{ runner.temp }}/out/tb-*.png
           if-no-files-found: ignore
