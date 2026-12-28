@@ -15,6 +15,8 @@ interface CompetitionEventCardProps {
   isRegistered: boolean;
   eligibility: { eligible: boolean; reason?: string };
   isOrganizer: boolean;
+  /** Dancer or guest: eligibility and own registration are shown. */
+  canEnter?: boolean;
   canSelfRegister: boolean | undefined;
   /** Shows the « Résultats » button (PAST + LIVE). */
   showResults: boolean;
@@ -46,6 +48,7 @@ export function CompetitionEventCard({
   isRegistered,
   eligibility,
   isOrganizer,
+  canEnter = !isOrganizer,
   canSelfRegister,
   showResults,
   showRegistration = !showResults,
@@ -57,7 +60,7 @@ export function CompetitionEventCard({
   pendingAction,
   variantLabel,
 }: CompetitionEventCardProps) {
-  const showLicenceActions = !isOrganizer;
+  const showLicenceActions = canEnter;
   // A guest is not "not eligible": they just need an account first.
   const guestSignIn =
     showLicenceActions &&

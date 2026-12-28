@@ -1161,7 +1161,7 @@ const ListFooter = ({
 
 /** Visible text of the status badge (also spoken in the card label). */
 function statusBadgeLabel(status: string): string {
-  if (status === "LIVE") return "EN DIRECT";
+  if (status === "LIVE") return "EN COURS";
   if (status === "UPCOMING") return "À VENIR";
   if (status === "PAST") return "TERMINÉ";
   return status;

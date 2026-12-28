@@ -459,6 +459,27 @@ describe("CompetitionDetailScreen", () => {
       expect(getByText("Débutant")).toBeTruthy();
     });
 
+    it.each<UserRole>(["STAFF", "ADMIN"])(
+      "says nothing about eligibility to a %s (#1472)",
+      async (userRole) => {
+        mockUseLogic.mockReturnValue({
+          state: { ...baseState, userRole, details: withLevels },
+          actions: {
+            ...baseActions,
+            isEligible: () => ({ eligible: false, reason: "NOT_ALLOWED" }),
+          },
+        });
+
+        const { getByText, queryByText, queryByTestId } = await render(
+          <CompetitionDetailScreen {...createTestProps()} />,
+        );
+
+        expect(getByText("Avancé")).toBeTruthy();
+        expect(queryByText("Non éligible")).toBeNull();
+        expect(queryByTestId("competition-detail-eligible-only")).toBeNull();
+      },
+    );
+
     it("explains an empty list when no event is open to the dancer", async () => {
       mockUseLogic.mockReturnValue({
         state: { ...baseState, details: withLevels },

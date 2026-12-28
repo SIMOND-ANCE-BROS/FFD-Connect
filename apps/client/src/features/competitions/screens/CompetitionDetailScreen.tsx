@@ -245,10 +245,11 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
   const showResults = status === "PAST" || status === "LIVE";
   const showRegistration = offersRegistration(state.details);
   const isOrganizer = state.userRole === "CLUB";
+  // Staff and admins never enter: no eligibility, no registration (#1472).
+  const canEnter = state.userRole === "LICENSEE" || state.isGuest;
   // Licensee filter: only offered when some event is actually closed.
   const showEligibleFilter =
-    !isOrganizer &&
-    !state.isGuest &&
+    state.userRole === "LICENSEE" &&
     showRegistration &&
     state.details.events.some((e) => !actions.isEligible(e).eligible);
   const visibleEvents =
@@ -464,6 +465,7 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                             )}
                             eligibility={actions.isEligible(event)}
                             isOrganizer={isOrganizer}
+                            canEnter={canEnter}
                             canSelfRegister={state.canSelfRegister}
                             showResults={showResults}
                             showRegistration={showRegistration}
