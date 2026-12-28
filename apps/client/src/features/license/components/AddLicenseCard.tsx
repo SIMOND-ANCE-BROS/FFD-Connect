@@ -85,7 +85,8 @@ export const AddLicenseCard: React.FC<AddLicenseCardProps> = ({
           <AppText
             maxFontSizeMultiplier={LICENSE_CARD_TEXT_MAX_SCALE}
             variant="caption"
-            style={{ color: theme.textSecondary }}
+            // textSecondary is below 4.5:1 on this header.
+            style={{ color: theme.onDisabled }}
           >
             Tirer pour ajouter
           </AppText>

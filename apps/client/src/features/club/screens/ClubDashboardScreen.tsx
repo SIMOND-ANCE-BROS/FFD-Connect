@@ -513,7 +513,7 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
                         variant="caption"
                         style={{
                           color: item.visible
-                            ? theme.primary
+                            ? theme.primaryText
                             : theme.textSecondary,
                         }}
                       >

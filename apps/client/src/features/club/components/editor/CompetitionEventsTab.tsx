@@ -155,7 +155,10 @@ export const CompetitionEventsTab: React.FC<Props> = ({
                   >
                     <AppText
                       variant="caption"
-                      style={[styles.fontSize10Bold, { color: theme.primary }]}
+                      style={[
+                        styles.fontSize10Bold,
+                        { color: theme.primaryText },
+                      ]}
                     >
                       SOLO
                     </AppText>
