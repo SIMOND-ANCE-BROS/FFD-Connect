@@ -295,6 +295,7 @@ describe("CompetitionQueryService", () => {
       // 23:30 UTC is already the 24th in Paris.
       const NOW = new Date("2026-12-23T23:30:00.000Z");
       const PARIS_TODAY = new Date("2026-12-23T23:00:00.000Z");
+      const PARIS_TOMORROW = new Date("2026-12-24T23:00:00.000Z");
 
       beforeEach(() => {
         jest.useFakeTimers({ now: NOW });
@@ -309,10 +310,29 @@ describe("CompetitionQueryService", () => {
           { status: { not: "LIVE" }, date: { gte: PARIS_TODAY } },
           "asc",
         ],
-        [CompetitionListPeriod.LIVE, { status: "LIVE" }, "asc"],
+        [
+          CompetitionListPeriod.LIVE,
+          {
+            OR: [
+              { status: "LIVE" },
+              {
+                status: { not: "CANCELLED" },
+                date: { lt: PARIS_TOMORROW },
+                OR: [
+                  { date: { gte: PARIS_TODAY } },
+                  { endDate: { gte: PARIS_TODAY } },
+                ],
+              },
+            ],
+          },
+          "asc",
+        ],
         [
           CompetitionListPeriod.PAST,
-          { status: { not: "LIVE" }, date: { lt: PARIS_TODAY } },
+          {
+            status: { not: "LIVE" },
+            date: { lt: PARIS_TODAY },
+          },
           "desc",
         ],
       ])("%s: filters, counts and sorts", async (period, where, order) => {

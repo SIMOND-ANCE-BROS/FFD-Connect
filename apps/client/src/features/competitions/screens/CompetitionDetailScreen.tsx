@@ -45,7 +45,10 @@ import { resultEventLabel } from "../hooks/useLiveResultsLogic";
 import { useCurrentPartner } from "../../career/hooks/useCurrentPartner";
 import { addCompetitionToCalendar } from "../utils/addToCalendar";
 import { shareEvent } from "../utils/shareEvent";
-import { getShownCompetitionStatus } from "../utils/competitionCard";
+import {
+  getShownCompetitionStatus,
+  offersRegistration,
+} from "../utils/competitionCard";
 import { groupEvents } from "../utils/eventGroups";
 import { hasPlaceholderEvents } from "../utils/eventsSourceNotice";
 import { hasSeatsForSale } from "../utils/seatPlan";
@@ -240,12 +243,15 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
 
   const status = getShownCompetitionStatus(state.details);
   const showResults = status === "PAST" || status === "LIVE";
+  const showRegistration = offersRegistration(state.details);
   const isOrganizer = state.userRole === "CLUB";
+  // Staff and admins do not enter: no eligibility, no registration (#1472).
+  // One already registered (from a dancer profile) can still withdraw.
+  const canEnter = state.userRole === "LICENSEE" || state.isGuest;
   // Licensee filter: only offered when some event is actually closed.
   const showEligibleFilter =
-    !isOrganizer &&
-    !state.isGuest &&
-    !showResults &&
+    state.userRole === "LICENSEE" &&
+    showRegistration &&
     state.details.events.some((e) => !actions.isEligible(e).eligible);
   const visibleEvents =
     showEligibleFilter && eligibleOnly
@@ -460,8 +466,14 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                             )}
                             eligibility={actions.isEligible(event)}
                             isOrganizer={isOrganizer}
+                            canEnter={
+                              canEnter ||
+                              (!isOrganizer &&
+                                state.myRegistrations.includes(event.id))
+                            }
                             canSelfRegister={state.canSelfRegister}
                             showResults={showResults}
+                            showRegistration={showRegistration}
                             noResults={
                               state.eventIdsWithResults?.includes(event.id) ===
                               false

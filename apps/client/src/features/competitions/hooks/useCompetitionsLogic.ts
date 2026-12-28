@@ -48,6 +48,13 @@ export async function pollSyncCompletion(
 }
 
 export type CompetitionScope = "ALL" | "FOR_ME";
+/** Start of the last day: a competition under way still falls in a range (#1471). */
+function lastDayTime(comp: { date: string; endDate?: string | null }): number {
+  const start = new Date(comp.date).getTime();
+  const end = comp.endDate ? new Date(comp.endDate).getTime() : start;
+  return Number.isNaN(end) ? start : Math.max(start, end);
+}
+
 export type CompetitionStatusFilter = "UPCOMING" | "LIVE" | "PAST";
 /** Fenêtre de dates (toujours vers l'avant à partir d'aujourd'hui). */
 export type CompetitionDatePeriod =
@@ -421,10 +428,7 @@ export const useCompetitionsLogic = () => {
       // correction date) ET de « Passées » (par l'égalité de statut stockée).
       // Même source de vérité que le badge de la carte
       // (getEffectiveCompetitionStatus) et que le filtre `period` du serveur.
-      if (
-        getEffectiveCompetitionStatus(comp.status, comp.date, startOfToday) !==
-        statusFilter
-      ) {
+      if (getEffectiveCompetitionStatus(comp) !== statusFilter) {
         return false;
       }
 
@@ -454,7 +458,7 @@ export const useCompetitionsLogic = () => {
         if (!Number.isNaN(compTime)) {
           if (dateUpperBound !== null && compTime > dateUpperBound)
             return false;
-          if (dateLowerBound !== null && compTime < dateLowerBound)
+          if (dateLowerBound !== null && lastDayTime(comp) < dateLowerBound)
             return false;
         }
       }
@@ -466,7 +470,7 @@ export const useCompetitionsLogic = () => {
           if (dateFrom) {
             const f = new Date(dateFrom);
             f.setHours(0, 0, 0, 0);
-            if (compTime < f.getTime()) return false;
+            if (lastDayTime(comp) < f.getTime()) return false;
           }
           if (dateTo) {
             const t = new Date(dateTo);
