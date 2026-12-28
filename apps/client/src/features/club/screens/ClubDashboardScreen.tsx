@@ -41,6 +41,10 @@ import { announce } from "../../../utils/announce";
 import { createLogger } from "../../../utils/logger";
 import { useAuthRepository } from "../../auth/context/AuthContext";
 import { useClubCompetitions } from "../hooks/useClubCompetitions";
+import {
+  useClubActiveCouplesCount,
+  useClubSoloTeamsCount,
+} from "../hooks/useClubGroupCounts";
 import { useClubMembersCount } from "../hooks/useClubMembersCount";
 import { useClubPendingRegistrationsCount } from "../hooks/useClubPendingRegistrationsCount";
 import { ClubService } from "../services/ClubService";
@@ -219,6 +223,8 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
   // Couples and teams only for clubs whose disciplines use them (#1026).
   const hasCouples = useHasCapability("COUPLE");
   const hasTeams = useHasCapability("TEAM");
+  const couplesCount = useClubActiveCouplesCount(hasCouples).data ?? "-";
+  const soloTeamsCount = useClubSoloTeamsCount(hasTeams).data ?? "-";
   const isWidgetAvailable = (id: ClubDashboardWidgetId) =>
     id === "couples" ? hasCouples : id === "soloTeams" ? hasTeams : true;
 
@@ -619,14 +625,16 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
                     : def.id === "registrations"
                       ? (pendingRegistrations ?? "-")
                       : def.id === "couples"
-                        ? "-"
-                        : "-";
+                        ? couplesCount
+                        : soloTeamsCount;
 
               const testIDMap: Partial<Record<ClubDashboardWidgetId, string>> =
                 {
                   members: "club-dashboard-members-card",
                   competitions: "club-dashboard-competitions-card",
                   registrations: "club-dashboard-registrations-card",
+                  couples: "club-dashboard-couples-card",
+                  soloTeams: "club-dashboard-solo-teams-card",
                 };
 
               const hintMap: Record<ClubDashboardWidgetId, string> = {

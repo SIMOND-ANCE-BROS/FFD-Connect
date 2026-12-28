@@ -108,7 +108,7 @@ export function FormModal({
                 />
               )}
               <AppButton
-                variant="secondary"
+                variant="ghost"
                 size="compact"
                 title="Annuler"
                 onPress={onClose}

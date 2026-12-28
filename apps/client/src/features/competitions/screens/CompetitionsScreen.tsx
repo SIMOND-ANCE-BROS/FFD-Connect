@@ -311,11 +311,12 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             ),
           )
         : null;
+    // « Inéligible » speaks to a dancer: staff and admins never register.
     const showRegistrationBadge =
       effectiveStatus === "UPCOMING" &&
       !state.isGuest &&
       role !== "CLUB" &&
-      (!!item.isRegistered || !item.isEligible);
+      (!!item.isRegistered || (role === "LICENSEE" && !item.isEligible));
     // One sentence for the whole card (the touchable merges its children):
     // title first so the reader — and Maestro text queries — find it.
     const cardA11yLabel = joinA11yLabel([
@@ -381,30 +382,27 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             <StatusBadge status={effectiveStatus} />
             {/* No "not registered" badge: the beta doesn't see registrations
                 made with the federation, so it would mislead registered dancers. */}
-            {effectiveStatus === "UPCOMING" &&
-              !state.isGuest &&
-              role !== "CLUB" &&
-              (!!item.isRegistered || !item.isEligible) && (
-                <View style={styles.badgeMargin}>
-                  {item.isRegistered ? (
-                    <AppText
-                      variant="caption"
-                      weight="600"
-                      color={theme.successText}
-                    >
-                      Inscrit
-                    </AppText>
-                  ) : (
-                    <AppText
-                      variant="caption"
-                      weight="600"
-                      color={theme.textSecondary}
-                    >
-                      Inéligible
-                    </AppText>
-                  )}
-                </View>
-              )}
+            {showRegistrationBadge && (
+              <View style={styles.badgeMargin}>
+                {item.isRegistered ? (
+                  <AppText
+                    variant="caption"
+                    weight="600"
+                    color={theme.successText}
+                  >
+                    Inscrit
+                  </AppText>
+                ) : (
+                  <AppText
+                    variant="caption"
+                    weight="600"
+                    color={theme.textSecondary}
+                  >
+                    Inéligible
+                  </AppText>
+                )}
+              </View>
+            )}
           </View>
         </View>
 

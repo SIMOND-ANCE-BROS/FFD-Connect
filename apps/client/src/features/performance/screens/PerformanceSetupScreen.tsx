@@ -431,7 +431,7 @@ export const PerformanceSetupScreen = () => {
             <AppButton
               title="Annuler"
               onPress={stopPerformance}
-              variant="secondary"
+              variant="ghost"
               style={styles.cancelButton}
               testID="performance-setup-cancel-button"
               accessibilityLabel="Annuler le chargement"

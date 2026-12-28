@@ -249,7 +249,7 @@ export const HelloAssoModal = ({
                 <AppButton
                   title="Annuler"
                   onPress={handleClose}
-                  variant="secondary"
+                  variant="ghost"
                   style={styles.button}
                 />
                 <AppButton

@@ -269,11 +269,7 @@ export const CreateCoupleModal = React.memo(function CreateCoupleModal({
               />
             )}
             <View style={styles.modalActions}>
-              <AppButton
-                variant="secondary"
-                onPress={onClose}
-                title="Annuler"
-              />
+              <AppButton variant="ghost" onPress={onClose} title="Annuler" />
               <AppButton
                 onPress={handleCreatePartnership}
                 title="Créer"
