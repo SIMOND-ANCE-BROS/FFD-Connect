@@ -1,12 +1,6 @@
 import * as Sentry from "@sentry/react-native";
 import * as Notifications from "expo-notifications";
-import {
-  Alert,
-  AppState,
-  type AppStateStatus,
-  PermissionsAndroid,
-  Platform,
-} from "react-native";
+import { Alert, PermissionsAndroid, Platform } from "react-native";
 import type { MockNotificationMessage } from "../../../../__tests__/mocks/types";
 import { registerOpenConversation } from "../../../partner-search/utils/openConversation";
 import {
@@ -222,34 +216,49 @@ describe("NotificationHandler", () => {
     expect(instance.setBackgroundMessageHandler).not.toHaveBeenCalled();
   });
 
-  // A push received while the app is closed starts its JavaScript without a
-  // screen: RNFB cannot read the tapped notification yet (#1490).
-  it("on Android, waits for the app to be on screen to read the tapped push", async () => {
-    const os = jest.replaceProperty(Platform, "OS", "android");
-    // React Native's Jest mock makes it a function, replaceProperty refuses it.
-    const { currentState } = AppState;
-    Object.assign(AppState, { currentState: "background" });
-    let onChange: (next: AppStateStatus) => void = () => undefined;
-    const remove = jest.fn();
-    const listen = jest
-      .spyOn(AppState, "addEventListener")
-      .mockImplementation((_event, handler) => {
-        onChange = handler;
-        return { remove };
-      });
-    const instance = mockMessaging();
-    mockMessaging.mockReturnValue(instance);
+  // Android killed the app but kept its task: RNFB never hears of the tap.
+  describe("tap on Android, read through Expo (#1490)", () => {
+    const responseTo = (data: Record<string, unknown>) =>
+      ({
+        notification: { request: { content: { data } } },
+      }) as unknown as Notifications.NotificationResponse;
+    const conversation = {
+      screen: "PartnerConversation",
+      params: { matchId: "m1" },
+    };
+    const push = responseTo({ type: "PARTNER_SEARCH", matchId: "m1" });
+    const last = jest.mocked(Notifications.getLastNotificationResponse);
+    const listen = jest.mocked(
+      Notifications.addNotificationResponseReceivedListener,
+    );
+    let os: { restore: () => void };
+    beforeEach(() => {
+      os = jest.replaceProperty(Platform, "OS", "android");
+    });
+    afterEach(() => os.restore());
 
-    notificationHandler.setupNotificationListeners();
-    onChange("inactive");
-    expect(instance.getInitialNotification).not.toHaveBeenCalled();
+    it("opens the screen of the push that started the app, once", () => {
+      last.mockReturnValueOnce(push);
+      notificationHandler.setupNotificationListeners();
+      expect(mockSetPendingDeepLink).toHaveBeenCalledTimes(1);
+      expect(mockSetPendingDeepLink).toHaveBeenCalledWith(conversation);
+      expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
+    });
 
-    onChange("active");
-    expect(instance.getInitialNotification).toHaveBeenCalledTimes(1);
-    expect(remove).toHaveBeenCalledTimes(1);
-    listen.mockRestore();
-    Object.assign(AppState, { currentState });
-    os.restore();
+    it("opens the screen of a push tapped while the app runs", () => {
+      notificationHandler.setupNotificationListeners();
+      expect(mockSetPendingDeepLink).not.toHaveBeenCalled();
+      listen.mock.lastCall?.[0](push);
+      expect(mockSetPendingDeepLink).toHaveBeenCalledWith(conversation);
+    });
+
+    it("leaves RNFB out, which would open the screen twice", () => {
+      const instance = mockMessaging();
+      mockMessaging.mockReturnValue(instance);
+      notificationHandler.setupNotificationListeners();
+      expect(instance.getInitialNotification).not.toHaveBeenCalled();
+      expect(instance.onNotificationOpenedApp).not.toHaveBeenCalled();
+    });
   });
 
   it("registers the shared background handler body", () => {

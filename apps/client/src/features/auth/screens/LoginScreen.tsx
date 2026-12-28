@@ -335,9 +335,9 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.s,
   },
   logo: {
-    width: 100,
-    height: 100,
-    marginBottom: theme.spacing.m,
+    width: 80,
+    height: 80,
+    marginBottom: theme.spacing.s,
   },
   formContainer: {
     width: "100%",
@@ -436,8 +436,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     width: "80%",
-    marginBottom: 20,
-    marginTop: 30,
+    marginBottom: theme.spacing.s,
+    marginTop: theme.spacing.m,
     alignSelf: "center",
   },
   dividerLine: {

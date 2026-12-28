@@ -85,6 +85,21 @@ describe("CompetitionEventNotificationService", () => {
       });
     });
 
+    it("writes the date in words, on the Paris calendar (#1493)", async () => {
+      prisma.user.findMany.mockResolvedValue([
+        licensee("u1", null, null, null),
+      ] as any);
+
+      await service.notifyNewCompetition({
+        ...competition([{ category: "Latin", level: null, ageGroup: "Adult" }]),
+        date: new Date("2027-02-12T23:00:00.000Z"),
+      });
+
+      expect(notifications.sendToUsers.mock.calls[0][3]).toContain(
+        "13 février 2027",
+      );
+    });
+
     it("treats empty profile fields as wildcards (matches any event)", async () => {
       prisma.user.findMany.mockResolvedValue([
         licensee("wild", null, null, null),
