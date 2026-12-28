@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-tap
+  group: android-tap-2
   cancel-in-progress: true
 
 env:
@@ -31,8 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: fix, ref: d6f86a95818f7b1c15854df5d4cacbee8170485e }
-          - { app: develop, ref: 876b2417e28a2d4b9f64e9a265d5e4847142ae3f }
+          - { app: fix, ref: 00899a6c16591e5b88300c8fe9168df080acdd74 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -94,11 +93,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ['30', '35']
-        app: [fix, develop]
+        api: ['30']
+        app: [fix]
         include:
-          - { app: fix, ref: d6f86a95818f7b1c15854df5d4cacbee8170485e }
-          - { app: develop, ref: 876b2417e28a2d4b9f64e9a265d5e4847142ae3f }
+          - { app: fix, ref: 00899a6c16591e5b88300c8fe9168df080acdd74 }
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     services:

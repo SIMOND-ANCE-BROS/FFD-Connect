@@ -5,6 +5,7 @@ F=$GITHUB_WORKSPACE/apps/client/.maestro/trial-android
 export ANDROID_SERIAL=emulator-5554
 M=00000000-0000-4000-8000-0000000000aa
 C=$(psql -qAt postgresql://postgres@localhost:5432/ffd -c "select id from \"Competition\" where title='Rappel Confirme'")
+C2=$(psql -qAt postgresql://postgres@localhost:5432/ffd -c "select id from \"Competition\" where title='Rappel Ete'")
 cd "$OUT"; adb root > /dev/null; sleep 5; adb wait-for-device; adb reverse tcp:3000 tcp:3000
 adb install "$GITHUB_WORKSPACE/app.apk" > /dev/null
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant "$APP" android.permission.$p 2> /dev/null; done
@@ -21,31 +22,32 @@ task() { adb shell dumpsys activity recents | grep -E "Recent #.*$APP" | grep -o
 N=0
 tap() { # what
   N=$((N + 1)); local x=(--es google.message_id "essai-$N-$RANDOM" --es from 123456789012)
-  case $1 in chat) x+=(--es type PARTNER_SEARCH --es matchId "$M");; comp) x+=(--es competitionId "$C");; esac
+  case ${1} in chat) x+=(--es type PARTNER_SEARCH --es matchId "$M");; comp) x+=(--es competitionId "$C");; comp2) x+=(--es competitionId "$C2");; esac
   adb logcat -c; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP/$ACT" -f 0x14000000 "${x[@]}" 2>&1 | grep -iE 'warn|error|brought' ; }
 check() { # name what
   local id='partner-messages|partner-conversation-keyboard'; [ "$2" = comp ] && id='competition-detail-scroll-view'
-  local r=FAIL again=no; wait_for "$id" 25 && r=PASS
+  local r=FAIL again=no title='Rappel Confirme'; [ "$2" = comp2 ] && { id='competition-detail-scroll-view'; title='Rappel Ete'; }; [ "$2" = chat ] && title='Bonjour essai'
+  wait_for "$id" 25 && { sleep 3; dump | grep -q "$title" && r=PASS; }
   sleep 3; adb exec-out screencap -p > "tap-$N-$1-$2.png"
   if [ $r = PASS ]; then adb shell input keyevent BACK; sleep 4; seen "$id" && again=YES; adb exec-out screencap -p > "tap-$N-$1-$2-back.png"; fi
   echo "$r $1 $2 (opened again after Back: $again; on a tab: $(seen tab-career && echo yes || echo no))"; home_tab; }
-for i in 1 2 3; do for w in chat comp; do
-  adb shell input keyevent HOME; sleep 4
-  for _ in $(seq 10); do adb shell am kill "$APP"; sleep 1; [ -z "$(pid)" ] && break; done
-  echo "-- killed: process [$(pid)], in the recent apps: $(adb shell dumpsys activity recents | grep -cE "Recent #.*$APP")"
-  tap $w; check killed$i $w
-done; done
-for w in chat comp; do
-  adb shell input keyevent HOME; sleep 3
+kill_app() { adb shell input keyevent HOME; sleep 4; for _ in $(seq 10); do adb shell am kill "$APP"; sleep 1; [ -z "$(pid)" ] && break; done
+  echo "-- killed: process [$(pid)], in the recent apps: $(adb shell dumpsys activity recents | grep -cE "Recent #.*$APP")"; }
+swipe_app() { adb shell input keyevent HOME; sleep 3
   T=$(adb shell dumpsys activity recents | grep -A3 -E "Recent #.*$APP" | grep -oE '(Task\{[0-9a-f]+ #|id=|taskId=|persistentId=)[0-9]+' | grep -oE '[0-9]+$' | head -1)
   adb shell am stack remove "$T"; sleep 3; adb shell am kill "$APP"; sleep 2
-  echo "-- swiped away: task $T, process [$(pid)], in the recent apps: $(adb shell dumpsys activity recents | grep -cE "Recent #.*$APP")"
-  tap $w; check swiped $w
-done
-for w in chat comp; do
-  adb shell input keyevent HOME; sleep 4; echo "-- background: process [$(pid)]"; tap $w; check background $w
-done
-adb shell input keyevent HOME; sleep 3; for _ in $(seq 10); do adb shell am kill "$APP"; sleep 1; [ -z "$(pid)" ] && break; done
-adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP/$ACT" -f 0x10200000 > /dev/null; sleep 20
-echo "-- icon after a kill, no push: tab $(seen tab-career && echo yes || echo NO)"; adb exec-out screencap -p > icon.png
-adb logcat -d | grep -E 'FATAL|AndroidRuntime: ' | head -5
+  echo "-- swiped away: process [$(pid)], in the recent apps: $(adb shell dumpsys activity recents | grep -cE "Recent #.*$APP")"; }
+icon() { # name
+  adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP/$ACT" -f 0x10200000 > /dev/null 2>&1; sleep 25
+  local r=FAIL; seen tab-career && ! seen 'competition-detail-scroll-view|partner-messages|partner-conversation-keyboard' && r=PASS
+  adb exec-out screencap -p > "icon-$1.png"; echo "$r icon $1: stays on a tab"; home_tab; }
+for w in chat comp; do kill_app; tap $w; check killed $w; done
+for w in chat comp; do swipe_app; tap $w; check swiped $w; done
+for w in chat comp; do adb shell input keyevent HOME; sleep 4; echo "-- background: process [$(pid)]"; tap $w; check background $w; done
+# 1) launched by a push, killed, opened again by its icon.
+for w in comp chat; do swipe_app; tap $w; check launched $w; kill_app; icon "after-$w"; kill_app; icon "after-$w-twice"; done
+# 2) launched by a push, killed, then ANOTHER push.
+swipe_app; tap comp; check launched comp; kill_app; tap comp2; check another comp2; kill_app; icon after-another
+swipe_app; tap comp; check launched comp; kill_app; tap chat; check another chat
+swipe_app; tap chat; check launched chat; kill_app; tap comp2; check another comp2
+adb logcat -d | grep -E 'FATAL EXCEPTION' | head -5
