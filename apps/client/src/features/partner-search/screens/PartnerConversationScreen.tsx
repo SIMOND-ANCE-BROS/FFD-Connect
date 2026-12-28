@@ -4,12 +4,15 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { AppText } from "../../../components/AppText";
+import { KEYBOARD_TOOLBAR_SPACE } from "../../../components/keyboardSpace";
 import { ScreenLoader } from "../../../components/ScreenLoader";
 import { useTheme } from "../../../context/ThemeContext";
 import { RootStackParamList } from "../../../navigation/types";
@@ -203,7 +206,16 @@ export const PartnerConversationScreen: React.FC<Props> = ({
         ) : undefined
       }
     >
-      {content}
+      {(headerH) => (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={KEYBOARD_TOOLBAR_SPACE}
+          style={styles.fill}
+          testID="partner-conversation-keyboard"
+        >
+          {content(headerH)}
+        </KeyboardAvoidingView>
+      )}
     </PartnerScreen>
   );
 };
@@ -255,6 +267,7 @@ function Bubble({
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   messages: { flexGrow: 1, gap: 12, paddingHorizontal: 16, paddingTop: 12 },
   note: { padding: 16 },
   line: { alignItems: "flex-start", gap: 2 },

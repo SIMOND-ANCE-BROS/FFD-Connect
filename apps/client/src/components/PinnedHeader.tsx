@@ -2,7 +2,7 @@ import MaskedView from "@react-native-masked-view/masked-view";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "./AppText";
 import { AppTheme } from "../context/ThemeContext";
@@ -93,22 +93,36 @@ export const PinnedHeader = ({
             />
           }
         >
-          <BlurView
-            testID="pinned-header-blur"
-            intensity={isDark ? 35 : 50}
-            tint={isDark ? "dark" : "light"}
-            style={StyleSheet.absoluteFill}
-          />
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: isDark
-                  ? "rgba(0,0,0,0.18)"
-                  : "rgba(255,255,255,0.28)",
-              },
-            ]}
-          />
+          {Platform.OS === "android" ? (
+            // expo-blur does not blur on Android: the text scrolling behind
+            // stayed readable through the title. Opaque surface instead.
+            <View
+              testID="pinned-header-surface"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: theme.background },
+              ]}
+            />
+          ) : (
+            <>
+              <BlurView
+                testID="pinned-header-blur"
+                intensity={isDark ? 35 : 50}
+                tint={isDark ? "dark" : "light"}
+                style={StyleSheet.absoluteFill}
+              />
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(0,0,0,0.18)"
+                      : "rgba(255,255,255,0.28)",
+                  },
+                ]}
+              />
+            </>
+          )}
         </MaskedView>
       </View>
 
