@@ -21,6 +21,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
   pendingClaimsCountQuery,
   pendingCountQuery,
+  pendingPartnerCountQuery,
   pendingRenewalsCountQuery,
   topTurnierStatusQuery,
 } from '../api/queries';
@@ -57,6 +58,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { to: '/license-renewals', label: 'Renouvellements' },
       { to: '/license-claims', label: 'Preuves de licence' },
       { to: '/moderation', label: 'Modération des musiques' },
+      { to: '/partner-search', label: 'Recherche de partenaire' },
     ],
   },
   { to: '/users', label: 'Personnes' },
@@ -203,6 +205,8 @@ export function AppLayout() {
   const { refetch: refetchRenewals } = renewals;
   const claims = useQuery(pendingClaimsCountQuery);
   const { refetch: refetchClaims } = claims;
+  const partners = useQuery(pendingPartnerCountQuery);
+  const { refetch: refetchPartners } = partners;
   // Refreshed on navigation (and invalidated after a decision), never polled:
   // every request wakes the scale-to-zero backend.
   const lastPath = useRef(pathname);
@@ -212,7 +216,8 @@ export function AppLayout() {
     void refetch();
     void refetchRenewals();
     void refetchClaims();
-  }, [pathname, refetch, refetchRenewals, refetchClaims]);
+    void refetchPartners();
+  }, [pathname, refetch, refetchRenewals, refetchClaims, refetchPartners]);
   useEffect(() => {
     document.title = documentTitle(pathname);
     // Signing out leaves the layout: the login page keeps the general title.
@@ -232,7 +237,7 @@ export function AppLayout() {
   };
 
   // No total while a queue is unknown: a smaller number would look like the truth.
-  const known = [pending.data, claims.data, renewals.data];
+  const known = [pending.data, claims.data, renewals.data, partners.data];
   const requests = known.every((d) => d !== undefined)
     ? known.reduce((sum, d) => sum + (d?.count ?? 0), 0)
     : 0;

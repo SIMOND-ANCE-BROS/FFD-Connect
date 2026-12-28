@@ -9,6 +9,8 @@ import {
   licenseClaimsQuery,
   licenseRenewalsQuery,
   moderationListQuery,
+  partnerPhotosQuery,
+  partnerReportsQuery,
   refundsDueQuery,
   statsQuery,
 } from '../api/queries';
@@ -26,8 +28,10 @@ import {
   oldestFirst,
   oldestSentence,
   type PendingRequest,
+  photoRequest,
   queueTitle,
   renewalRequest,
+  reportRequest,
   REQUEST_KIND_LIST,
   REQUEST_KINDS,
   type RequestKind,
@@ -76,12 +80,14 @@ interface Queue {
   refetch: () => unknown;
 }
 
-/** The three queues, read once on open and never polled (scale-to-zero backend). */
+/** The queues, read once on open and never polled (scale-to-zero backend). */
 function useQueues(): Record<RequestKind, Queue> {
   const query = { status: 'PENDING', skip: 0, take: QUEUE_SIZE } as const;
   const renewals = useQuery(licenseRenewalsQuery(query));
   const claims = useQuery(licenseClaimsQuery(query));
   const corrections = useQuery(moderationListQuery(query));
+  const photos = useQuery(partnerPhotosQuery({ skip: 0, take: QUEUE_SIZE }));
+  const reports = useQuery(partnerReportsQuery({ status: 'OPEN', skip: 0, take: QUEUE_SIZE }));
   const queue = (
     q: Pick<Queue, 'isPending' | 'isError' | 'isFetching' | 'refetch'> & {
       errorUpdateCount: number;
@@ -110,6 +116,8 @@ function useQueues(): Record<RequestKind, Queue> {
       corrections.data?.data.map(correctionRequest),
       corrections.data?.meta.total,
     ),
+    photos: queue(photos, photos.data?.data.map(photoRequest), photos.data?.meta.total),
+    reports: queue(reports, reports.data?.data.map(reportRequest), reports.data?.meta.total),
   };
 }
 
