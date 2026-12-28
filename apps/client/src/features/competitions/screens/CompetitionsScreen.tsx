@@ -292,10 +292,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   const renderItem = ({ item }: { item: Competition }) => {
     // Statut EFFECTIF dérivé de la date (même source de vérité que le filtre) :
     // le `status` stocké peut être périmé (passé laissé en UPCOMING).
-    const effectiveStatus = getEffectiveCompetitionStatus(
-      item.status,
-      item.date,
-    );
+    const effectiveStatus = getEffectiveCompetitionStatus(item);
     const deadlineDays =
       effectiveStatus === "UPCOMING"
         ? getDeadlineDays(item.registrationDeadline)

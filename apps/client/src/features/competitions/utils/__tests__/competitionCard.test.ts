@@ -66,44 +66,96 @@ describe("getEffectiveCompetitionStatus", () => {
   it("reclasse un UPCOMING périmé (date passée) en PAST", () => {
     // Le cœur du bug : status stocké UPCOMING mais date dans le passé.
     expect(
-      getEffectiveCompetitionStatus("UPCOMING", "2026-07-09T10:00:00Z", now),
+      getEffectiveCompetitionStatus(
+        { status: "UPCOMING", date: "2026-07-09T10:00:00Z" },
+        now,
+      ),
     ).toBe("PAST");
   });
 
   it("garde UPCOMING pour une date future", () => {
     expect(
-      getEffectiveCompetitionStatus("UPCOMING", "2026-08-01T10:00:00Z", now),
+      getEffectiveCompetitionStatus(
+        { status: "UPCOMING", date: "2026-08-01T10:00:00Z" },
+        now,
+      ),
     ).toBe("UPCOMING");
   });
 
-  it("traite une date d'aujourd'hui comme UPCOMING (pas PAST)", () => {
+  it("traite une compétition d'aujourd'hui comme LIVE (pas PAST)", () => {
     expect(
-      getEffectiveCompetitionStatus("UPCOMING", "2026-07-17T20:00:00Z", now),
-    ).toBe("UPCOMING");
+      getEffectiveCompetitionStatus(
+        { status: "UPCOMING", date: "2026-07-17T20:00:00Z" },
+        now,
+      ),
+    ).toBe("LIVE");
   });
 
   it("reclasse un PAST stocké mais daté dans le futur en UPCOMING", () => {
     expect(
-      getEffectiveCompetitionStatus("PAST", "2026-08-01T10:00:00Z", now),
+      getEffectiveCompetitionStatus(
+        { status: "PAST", date: "2026-08-01T10:00:00Z" },
+        now,
+      ),
     ).toBe("UPCOMING");
   });
 
   it("conserve LIVE quelle que soit la date (signal backend fiable)", () => {
     expect(
-      getEffectiveCompetitionStatus("LIVE", "2026-07-09T10:00:00Z", now),
+      getEffectiveCompetitionStatus(
+        { status: "LIVE", date: "2026-07-09T10:00:00Z" },
+        now,
+      ),
     ).toBe("LIVE");
     expect(
-      getEffectiveCompetitionStatus("LIVE", "2026-08-01T10:00:00Z", now),
+      getEffectiveCompetitionStatus(
+        { status: "LIVE", date: "2026-08-01T10:00:00Z" },
+        now,
+      ),
     ).toBe("LIVE");
   });
 
+  describe("two-day competition (#1471)", () => {
+    // Saturday 18 and Sunday 19 July, Paris.
+    const dates = {
+      date: "2026-07-17T22:00:00Z",
+      endDate: "2026-07-18T22:00:00Z",
+    };
+
+    it.each([
+      ["the day before", "2026-07-17T21:59:00Z", "UPCOMING"],
+      ["the first day", "2026-07-17T22:00:00Z", "LIVE"],
+      ["the second day", "2026-07-19T12:00:00Z", "LIVE"],
+      ["the day after", "2026-07-19T22:00:00Z", "PAST"],
+    ])("%s", (_label, at, expected) => {
+      expect(
+        getEffectiveCompetitionStatus(
+          { status: "UPCOMING", ...dates },
+          new Date(at),
+        ),
+      ).toBe(expected);
+    });
+
+    it("is never LIVE once cancelled", () => {
+      expect(
+        getEffectiveCompetitionStatus(
+          { status: "CANCELLED", ...dates },
+          new Date("2026-07-19T12:00:00Z"),
+        ),
+      ).not.toBe("LIVE");
+    });
+  });
+
   it("retombe sur le statut stocké si la date est absente ou invalide", () => {
-    expect(getEffectiveCompetitionStatus("UPCOMING", null, now)).toBe(
-      "UPCOMING",
-    );
-    expect(getEffectiveCompetitionStatus("UPCOMING", "pas-une-date", now)).toBe(
-      "UPCOMING",
-    );
+    expect(
+      getEffectiveCompetitionStatus({ status: "UPCOMING", date: null }, now),
+    ).toBe("UPCOMING");
+    expect(
+      getEffectiveCompetitionStatus(
+        { status: "UPCOMING", date: "pas-une-date" },
+        now,
+      ),
+    ).toBe("UPCOMING");
   });
 });
 

@@ -107,44 +107,52 @@ export function formatParisRange(startIso: string, endIso?: string | null) {
 }
 
 /**
- * Statut effectif d'une compétition, dérivé de sa DATE et non du `status`
- * stocké — qui peut être périmé (le backend laisse parfois un événement déjà
- * passé en `UPCOMING`). Source unique de vérité partagée par le filtre d'onglet
- * et le badge de la carte, pour qu'ils ne divergent jamais (#bug filtre/badge :
- * un `UPCOMING` daté dans le passé disparaissait de « À venir » ET de « Passées »).
+ * Effective status of a competition, from its DATES and not from the stored
+ * `status`, which can be stale (the FFD sync never moves it off `UPCOMING`).
+ * Single source of truth for the tab filter and the card badge, so they never
+ * disagree; same rule as the server's `period` filter.
  *
- * Règles :
- *  - `LIVE` explicite du backend → conservé (signal « en cours » fiable, une
- *    compétition multi-jours peut avoir une date de début < aujourd'hui).
- *  - date valide < aujourd'hui 00:00 → `PAST` (quel que soit le statut stocké).
- *  - sinon → `UPCOMING`.
- *  - date absente/invalide → on retombe sur le statut stocké (dégradation).
+ *  - stored `LIVE` → kept;
+ *  - last day over in Paris → `PAST`;
+ *  - from the first to the last day in Paris → `LIVE` (#1471), unless cancelled;
+ *  - otherwise → `UPCOMING`;
+ *  - missing or invalid date → the stored status.
  *
- * @param now injectable pour les tests.
+ * @param now injectable for tests.
  */
 export function getEffectiveCompetitionStatus(
-  status: string,
-  date: string | null | undefined,
+  competition: CompetitionDates,
   now: Date = new Date(),
 ): string {
+  const { status, date, endDate } = competition;
   if (status === "LIVE") return "LIVE";
-  if (!date) return status;
-  const t = new Date(date).getTime();
-  if (Number.isNaN(t)) return status;
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  return t < startOfToday.getTime() ? "PAST" : "UPCOMING";
+  const first = dayIndex(date);
+  if (first === null) return status;
+  const today = parisDayIndex(now);
+  if (Math.max(first, dayIndex(endDate) ?? first) < today) return "PAST";
+  return first <= today && status !== "CANCELLED" ? "LIVE" : "UPCOMING";
+}
+
+interface CompetitionDates {
+  status: string;
+  date?: string | null;
+  endDate?: string | null;
+}
+
+function dayIndex(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const day = new Date(iso);
+  return Number.isNaN(day.getTime()) ? null : parisDayIndex(day);
 }
 
 /**
  * Status shown on the competition page: the stored one may lag behind the
  * date, so a past competition offers its results (#652). Cancelled stays so.
  */
-export function getShownCompetitionStatus(competition: {
-  status: string;
-  date?: string | null;
-}): string {
+export function getShownCompetitionStatus(
+  competition: CompetitionDates,
+): string {
   return competition.status === "CANCELLED"
     ? "CANCELLED"
-    : getEffectiveCompetitionStatus(competition.status, competition.date);
+    : getEffectiveCompetitionStatus(competition);
 }

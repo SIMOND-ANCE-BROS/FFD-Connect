@@ -108,23 +108,44 @@ const ACTIVE_REGISTRATION_STATUSES = [
 
 /**
  * Period of `GET /competitions`, with the same rule as the app
- * (`getEffectiveCompetitionStatus`): only LIVE is read from the stored status,
- * the rest comes from the date, because the stored status can be stale.
+ * (`getEffectiveCompetitionStatus`): the stored status can be stale (the FFD
+ * sync never moves it), so the dates decide. A competition is LIVE from its
+ * first to its last day in Paris (#1471), a cancelled one never is; a stored
+ * LIVE is kept.
+ *
+ * On its first day it is returned as UPCOMING too: the app versions that
+ * expect it there drop it from LIVE, and it would vanish from their lists.
  */
 function periodWhere(
   period: CompetitionListPeriod | undefined,
   now: Date,
 ): Prisma.CompetitionWhereInput {
   if (!period) return {};
-  if (period === CompetitionListPeriod.LIVE) {
-    return { status: CompetitionStatus.LIVE };
-  }
   const today = parisMidnightInDays(now, 0);
-  return {
-    status: { not: CompetitionStatus.LIVE },
-    date:
-      period === CompetitionListPeriod.PAST ? { lt: today } : { gte: today },
-  };
+  switch (period) {
+    case CompetitionListPeriod.LIVE:
+      return {
+        OR: [
+          { status: CompetitionStatus.LIVE },
+          {
+            status: { not: CompetitionStatus.CANCELLED },
+            date: { lt: parisMidnightInDays(now, 1) },
+            OR: [{ date: { gte: today } }, { endDate: { gte: today } }],
+          },
+        ],
+      };
+    case CompetitionListPeriod.PAST:
+      return {
+        status: { not: CompetitionStatus.LIVE },
+        date: { lt: today },
+        OR: [{ endDate: null }, { endDate: { lt: today } }],
+      };
+    case CompetitionListPeriod.UPCOMING:
+      return {
+        status: { not: CompetitionStatus.LIVE },
+        date: { gte: today },
+      };
+  }
 }
 
 const CACHE_TTL = 300; // 5 minutes
