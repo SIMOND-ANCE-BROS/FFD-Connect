@@ -78,6 +78,7 @@ export function CompetitionEventCard({
   ]);
   const showNotEligible =
     !eligibility.eligible &&
+    !isRegistered &&
     showLicenceActions &&
     !guestSignIn &&
     // Nothing left to enter once registrations are over.

@@ -463,7 +463,12 @@ describe("CompetitionDetailScreen", () => {
       "says nothing about eligibility to a %s (#1472)",
       async (userRole) => {
         mockUseLogic.mockReturnValue({
-          state: { ...baseState, userRole, details: withLevels },
+          state: {
+            ...baseState,
+            userRole,
+            details: withLevels,
+            myRegistrations: ["l1"],
+          },
           actions: {
             ...baseActions,
             isEligible: () => ({ eligible: false, reason: "NOT_ALLOWED" }),
@@ -476,6 +481,9 @@ describe("CompetitionDetailScreen", () => {
 
         expect(getByText("Avancé")).toBeTruthy();
         expect(queryByText("Non éligible")).toBeNull();
+        // Only the event entered from a dancer profile keeps its way out.
+        expect(queryByTestId("unregister-event-l1")).toBeTruthy();
+        expect(queryByTestId("unregister-event-l2")).toBeNull();
         expect(queryByTestId("competition-detail-eligible-only")).toBeNull();
       },
     );
