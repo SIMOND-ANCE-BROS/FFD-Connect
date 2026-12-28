@@ -47,6 +47,7 @@ import {
 } from "../utils/registrationStatus";
 import { useCareerLogic } from "../hooks/useCareerLogic";
 import { usePartnerRequests } from "../hooks/usePartnerRequests";
+import { PartnerSearchEntry } from "../../partner-search/components/PartnerSearchEntry";
 import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
 import { CareerLoadError, NOT_LOADED } from "../components/CareerLoadError";
 import { SelectionPathSection } from "../components/SelectionPathSection";
@@ -256,6 +257,15 @@ export const CareerScreen = ({ navigation }: Props) => {
                       ))}
                     </>
                   )}
+                  <PartnerSearchEntry
+                    onPress={() =>
+                      navigation
+                        .getParent<
+                          NativeStackNavigationProp<RootStackParamList>
+                        >()
+                        .navigate("PartnerSearch")
+                    }
+                  />
                   {/* Available with partnerships too: a dancer may change
                     partner. */}
                   <PartnerRequestsSection

@@ -80,6 +80,16 @@ jest.mock("../../../../components/NotificationBell", () => ({
   NotificationBell: () => null,
 }));
 
+// Same for the way into the partner search (#8): it has its own tests.
+jest.mock("../../../partner-search/components/PartnerSearchEntry", () => {
+  const { Text } = require("react-native");
+  return {
+    PartnerSearchEntry: ({ onPress }: { onPress: () => void }) => (
+      <Text onPress={onPress}>SearchEntry</Text>
+    ),
+  };
+});
+
 jest.mock("lucide-react-native", () => {
   const { Text } = require("react-native");
   return {

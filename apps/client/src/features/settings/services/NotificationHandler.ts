@@ -5,6 +5,7 @@ import * as Notifications from "expo-notifications";
 import { Alert, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
+import { refreshOpenConversation } from "../../partner-search/utils/openConversation";
 import { notificationTargetOf } from "./notificationTarget";
 
 const logger = createLogger("NotificationHandler");
@@ -138,6 +139,7 @@ class NotificationHandler {
   setupNotificationListeners() {
     // Foreground message handler
     const unsubscribe = messaging().onMessage((remoteMessage) => {
+      if (refreshOpenConversation(remoteMessage.data)) return;
       if (remoteMessage.notification) {
         Alert.alert(
           remoteMessage.notification.title ?? "Notification",
