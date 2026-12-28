@@ -214,4 +214,32 @@ describe("addFederalEventToCalendar (#1460)", () => {
       notes: undefined,
     });
   });
+
+  it.each(["ios", "android"] as const)(
+    "%s: adding it twice keeps one entry, however long it lasts",
+    async (platform) => {
+      const os = jest.replaceProperty(Platform, "OS", platform);
+      const saved: { title: string; startDate: Date; endDate: Date }[] = [];
+      createEvent.mockImplementation((_id, entry) => {
+        saved.push(entry);
+        return Promise.resolve("event-1");
+      });
+      // As on Android: only the entries that end inside the window.
+      getEvents.mockImplementation((_ids, from: Date, to: Date) =>
+        Promise.resolve(
+          saved.filter((e) => e.startDate >= from && e.endDate <= to),
+        ),
+      );
+
+      await addFederalEventToCalendar(EVENT);
+      await addFederalEventToCalendar(EVENT);
+      os.restore();
+
+      expect(saved).toHaveLength(1);
+      expect(alertSpy).toHaveBeenLastCalledWith(
+        "Déjà ajouté",
+        "Cet événement est déjà dans votre calendrier.",
+      );
+    },
+  );
 });
