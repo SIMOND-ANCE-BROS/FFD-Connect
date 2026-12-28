@@ -225,6 +225,15 @@ describe("CareerQueryService", () => {
       const result = await service.getRegistrationsWithCompetition("user-1");
 
       expect(result).toEqual([]);
+      // By competition date, not in the order they were registered (#1476).
+      expect(prisma.registration.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [
+            { event: { competition: { date: "desc" } } },
+            { id: "asc" },
+          ],
+        }),
+      );
     });
 
     it("should map registrations with competition data", async () => {

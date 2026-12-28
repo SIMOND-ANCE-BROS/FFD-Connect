@@ -213,7 +213,7 @@ function StatsContent({ s }: { s: AdminStatsDto }) {
           <Figure label="Musiques prêtes" value={t.tracksByStatus.READY} />
           <Figure label="En attente" value={t.tracksByStatus.PENDING} />
           <Figure label="En erreur" value={t.tracksByStatus.ERROR} />
-          <Figure label="Blacklistées" value={t.tracksBlacklisted} />
+          <Figure label="Retirées de l'app" value={t.tracksBlacklisted} />
           <Figure label="Propositions à traiter" value={t.correctionsPending} />
           <Figure
             label="Approuvées sur la période"

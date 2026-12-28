@@ -46,12 +46,12 @@ const PROGRAM_KEY = { queryKey: ['admin', 'competitions', 'program', 'comp-1'] }
 
 let user: UserEvent;
 
-function renderPage() {
+function renderPage(date = '2026-11-07T09:00:00.000Z') {
   vi.spyOn(sdk, 'competitionsControllerFindOne').mockResolvedValue(
     ok({
       id: 'comp-1',
       title: 'Open de Lyon',
-      date: '2026-11-07T09:00:00.000Z',
+      date,
       endDate: null,
       city: 'Lyon',
       status: 'PAST',
@@ -105,6 +105,16 @@ const checkButton = () => screen.getByRole('button', { name: 'Vérifier' });
 const importButton = () => screen.getByRole('button', { name: 'Importer' });
 
 describe('CompetitionDetailPage', () => {
+  it.each([
+    ['2099-11-07T09:00:00.000Z', ['Épreuves', 'Ajouter les résultats']],
+    ['2020-11-07T09:00:00.000Z', ['Ajouter les résultats', 'Épreuves']],
+  ])('puts the results after the events until the first day: %s (#1476)', async (date, order) => {
+    renderPage(date);
+    await screen.findByText('Ajouter les résultats');
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(titles.filter((t) => order.includes(t!))).toEqual(order);
+  });
+
   beforeEach(() => {
     vi.restoreAllMocks();
     user = setupUser();
