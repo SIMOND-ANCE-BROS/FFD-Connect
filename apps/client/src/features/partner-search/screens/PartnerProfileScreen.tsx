@@ -51,6 +51,8 @@ export const PartnerProfileScreen: React.FC<Props> = ({
       {(headerH) => (
         <>
           <ScrollView
+            // Also rules the report form: « Annuler » took two taps (#1490).
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={[styles.content, { paddingTop: headerH }]}
             testID="partner-profile"
           >
