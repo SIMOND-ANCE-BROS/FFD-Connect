@@ -308,8 +308,14 @@ describe("ClubResultsImportScreen, TopTurnier archive (#786)", () => {
     fetchMock
       .mockResolvedValueOnce(answer(200, { ...report(true), events }))
       .mockResolvedValueOnce(answer(200, { ...report(false), events }));
-    const { getByTestId, findByText, findByTestId, getByText } =
+    const { getByTestId, findByText, findByTestId, getByText, toJSON } =
       await renderArchiveScreen();
+    // A long list of events must not push the outcome off the screen.
+    const comesBeforeEvents = (testID: string) => {
+      const tree = JSON.stringify(toJSON());
+      const at = tree.indexOf(`"${testID}"`);
+      return at !== -1 && at < tree.indexOf('"results-import-events"');
+    };
 
     await fireEvent.press(getByTestId("results-import-pick"));
     expect(await findByText("export.zip")).toBeTruthy();
@@ -321,8 +327,10 @@ describe("ClubResultsImportScreen, TopTurnier archive (#786)", () => {
       getByText("Nat, Adults Avancé Latin : reconnue, Latines Adultes Avancé"),
     ).toBeTruthy();
     expect(getByText("Nat, Kombi : non reconnue, ignorée")).toBeTruthy();
+    expect(comesBeforeEvents("results-import-preview")).toBe(true);
     await fireEvent.press(getByTestId("results-import-submit"));
     expect(await findByTestId("results-import-report")).toBeTruthy();
+    expect(comesBeforeEvents("results-import-report")).toBe(true);
 
     const [first, second] = fetchMock.mock.calls;
     expect(first[0]).toMatch(
