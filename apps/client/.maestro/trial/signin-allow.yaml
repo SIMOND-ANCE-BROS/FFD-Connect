@@ -5,11 +5,10 @@ appId: fr.ffdanse.connect.beta
 - extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
 - runFlow:
     { file: type.yaml, env: { FIELD: "login-email-input", VALUE: "${EMAIL}" } }
-- runFlow:
-    {
-      file: type.yaml,
-      env: { FIELD: "login-password-input", VALUE: "TestE2e123!" },
-    }
+- tapOn: "Champ suivant"
+- extendedWaitUntil: { visible: "zzz", timeout: 6000, optional: true }
+- inputText: "TestE2e123!"
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
 - pressKey: Enter
 - waitForAnimationToEnd: { timeout: 5000 }
 - tapOn: { id: "login-submit-button", optional: true }

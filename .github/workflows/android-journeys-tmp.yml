@@ -136,7 +136,7 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
           SDK=$ANDROID_HOME/cmdline-tools/latest/bin; IMG='system-images;android-35;${{ matrix.image }};x86_64'
-          yes | "$SDK/sdkmanager" --install "$IMG" emulator platform-tools > /dev/null
+          for _ in 1 2 3; do (yes || true) | "$SDK/sdkmanager" --install "$IMG" emulator platform-tools > /dev/null && break; sleep 10; done
           echo no | "$SDK/avdmanager" create avd -n trial -k "$IMG" -d pixel_6 --force
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/out"

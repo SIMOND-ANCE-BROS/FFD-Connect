@@ -39,7 +39,8 @@ adb shell input keyevent HOME; sleep 2; adb shell am kill "$APP"; sleep 2; echo 
 T=$(TZ=Europe/Paris date -d 'tomorrow 17:59:30' +%s); adb shell "date @$T; am broadcast -a android.intent.action.TIME_SET" > /dev/null; sleep 5; adb shell date
 echo "-- before 18:00: $(adb shell dumpsys notification --noredact | grep -c 'Compétition demain')"
 adb shell dumpsys deviceidle disable > /dev/null
-for i in $(seq 60); do adb shell dumpsys notification --noredact | grep -q 'Compétition demain' && break; sleep 10; done
+sleep 60; echo "at 18:00+: $(adb shell dumpsys notification --noredact | grep -c 'Compétition demain')"; T2=$(TZ=Europe/Paris date -d 'tomorrow 19:00:30' +%s); adb shell "date @$T2; am broadcast -a android.intent.action.TIME_SET" > /dev/null
+for i in $(seq 24); do adb shell dumpsys notification --noredact | grep -q 'Compétition demain' && break; sleep 10; done
 echo "shown at $(adb shell date)"; adb shell dumpsys notification --noredact | grep -E 'android.(title|text)=.*(Comp|Rappel)' | sort | uniq -c
 adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > "$OUT/eve-shade.png"
 flow c-tap; adb exec-out screencap -p > "$OUT/eve-opened.png"; adb shell cmd statusbar collapse
