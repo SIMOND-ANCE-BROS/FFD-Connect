@@ -112,6 +112,27 @@ describe("WorkshopSyncService (#1344)", () => {
     ).toEqual(["Stage", "Formation", null]);
   });
 
+  it("leaves out a competition announced a second time as another event (#1443)", async () => {
+    const open = { title: "Open fictif", startAt: inDays(20), city: "Lyon" };
+    const others = [
+      item("again", { ...open, title: " OPEN FICTIF ", city: "lyon" }),
+      item("next-day", { ...open, startAt: inDays(21) }),
+      item("elsewhere", { ...open, city: "Lille" }),
+    ];
+    calendar(others);
+    api.list.mockImplementation((category: string | null) =>
+      Promise.resolve({
+        items: category === null ? others : [item("competition", open)],
+        complete: true,
+      }),
+    );
+    await service.sync();
+    expect(savedIds()).toEqual([
+      "/federal_actions/next-day",
+      "/federal_actions/elsewhere",
+    ]);
+  });
+
   it("copies nothing when the competitions cannot be told apart", async () => {
     api.list.mockImplementation((category: string | null) =>
       Promise.resolve({
