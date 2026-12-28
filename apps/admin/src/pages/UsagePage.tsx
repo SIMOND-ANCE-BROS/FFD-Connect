@@ -74,6 +74,19 @@ function Figure({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
+/** Said in the table: a header over nothing reads as a page that failed. */
+function EmptyRow({ columns }: { columns: number }) {
+  return (
+    <Table.Tr>
+      <Table.Td colSpan={columns}>
+        <Text size="sm" c="dimmed">
+          Aucune donnée sur la période
+        </Text>
+      </Table.Td>
+    </Table.Tr>
+  );
+}
+
 function Heatmap({ grid }: { grid: number[][] }) {
   const max = Math.max(0, ...grid.flat());
   return (
@@ -222,6 +235,7 @@ function UsageContent({ u }: { u: AdminUsageDto }) {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
+              {u.screens.length === 0 && <EmptyRow columns={4} />}
               {u.screens.map((s) => (
                 <Table.Tr key={s.screen}>
                   <Table.Td>{s.screen}</Table.Td>
@@ -248,6 +262,7 @@ function UsageContent({ u }: { u: AdminUsageDto }) {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
+              {u.versions.length === 0 && <EmptyRow columns={2} />}
               {u.versions.map((v) => (
                 <Table.Tr key={v.appVersion}>
                   <Table.Td>{v.appVersion}</Table.Td>
@@ -274,6 +289,7 @@ function UsageContent({ u }: { u: AdminUsageDto }) {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
+              {u.competitions.length === 0 && <EmptyRow columns={2} />}
               {u.competitions.map((c) => (
                 <Table.Tr key={c.competitionId}>
                   <Table.Td>{c.title ?? 'Compétition supprimée'}</Table.Td>

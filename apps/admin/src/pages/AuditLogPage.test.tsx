@@ -284,7 +284,7 @@ describe('AuditLogPage', () => {
     );
     expect(screen.getByText('Suppression de musique')).toBeInTheDocument();
     expect(screen.getByText('Supprimé')).toBeInTheDocument();
-    expect(screen.getByText('Blacklistée')).toBeInTheDocument();
+    expect(screen.getByText("Retirée de l'app")).toBeInTheDocument();
     expect(screen.getByText('Oui')).toBeInTheDocument();
   });
   it('shows the details of a deleted track against empty values', async () => {

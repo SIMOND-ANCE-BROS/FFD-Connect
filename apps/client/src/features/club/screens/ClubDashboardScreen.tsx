@@ -684,7 +684,7 @@ export const ClubDashboardScreen = ({ navigation }: ClubDashboardProps) => {
 
         <MenuRow
           icon={User}
-          label="Gestion des Membres"
+          label="Gestion des membres"
           subtitle="Ajouter, modifier, supprimer"
           color="#4CAF50"
           onPress={() => navigateTo("ClubMembers")}
