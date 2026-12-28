@@ -286,7 +286,7 @@ export const ClubSoloTeamsScreen = () => {
               </View>
               <View style={styles.modalActions}>
                 <AppButton
-                  variant="secondary"
+                  variant="ghost"
                   onPress={closeCreateModal}
                   title="Annuler"
                 />

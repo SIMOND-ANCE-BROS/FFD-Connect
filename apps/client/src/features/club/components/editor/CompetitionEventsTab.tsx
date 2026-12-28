@@ -585,7 +585,7 @@ export const CompetitionEventsTab: React.FC<Props> = ({
             <View style={styles.actionBtns}>
               <AppButton
                 title="Annuler"
-                variant="secondary"
+                variant="ghost"
                 onPress={() => setShowEventModal(false)}
                 style={styles.flex1}
               />

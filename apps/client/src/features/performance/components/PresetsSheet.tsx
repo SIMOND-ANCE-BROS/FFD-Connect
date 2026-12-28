@@ -347,7 +347,7 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
               <View style={styles.formActions}>
                 <AppButton
                   title="Annuler"
-                  variant="secondary"
+                  variant="ghost"
                   onPress={closeForm}
                   style={styles.formButton}
                   testID="performance-presets-form-cancel"

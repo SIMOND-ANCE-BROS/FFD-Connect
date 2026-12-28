@@ -705,7 +705,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
                   )}
                   <AppButton
                     title="Annuler"
-                    variant="secondary"
+                    variant="ghost"
                     onPress={() => setShowLayoutModal(false)}
                     style={styles.flex1}
                   />

@@ -175,11 +175,7 @@ export function PartnerRequestModal({
                   </AppText>
                 ) : null}
                 <View style={styles.actions}>
-                  <AppButton
-                    variant="secondary"
-                    title="Annuler"
-                    onPress={close}
-                  />
+                  <AppButton variant="ghost" title="Annuler" onPress={close} />
                   <AppButton
                     title={PARTNER_REQUEST_FORM_COPY.SUBMIT}
                     testID="partner-request-submit"

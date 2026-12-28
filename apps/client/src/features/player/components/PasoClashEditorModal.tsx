@@ -359,7 +359,7 @@ export const PasoClashEditorModal = ({
               <View style={styles.actions}>
                 <AppButton
                   title="Annuler"
-                  variant="secondary"
+                  variant="ghost"
                   onPress={onClose}
                   disabled={saving}
                 />
