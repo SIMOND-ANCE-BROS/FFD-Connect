@@ -216,6 +216,18 @@ describe("AccountDeletionService", () => {
     );
   });
 
+  it("erases the partner search photos still stored (#8)", async () => {
+    prisma.partnerSearchPhoto.findMany.mockResolvedValue([
+      { filePath: "photo.jpg" },
+      { filePath: null },
+    ] as never);
+    await service.deleteAccount("u1");
+    expect(files.deleteFiles).toHaveBeenCalledWith(
+      ["photo.jpg"],
+      "account-deletion",
+    );
+  });
+
   describe("health-data access journal (#63)", () => {
     const documents = [
       { id: "med-1", type: "MEDICAL_CERTIFICATE", filePath: "a.pdf" },
