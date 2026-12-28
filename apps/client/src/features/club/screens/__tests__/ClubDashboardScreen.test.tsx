@@ -203,7 +203,12 @@ describe("ClubDashboardScreen", () => {
 
   it("counts the active couples and the solo teams of the club (#1465)", async () => {
     (ClubService.getPartnerships as jest.Mock).mockResolvedValue({
-      partnerships: [{ id: "p1" }, { id: "p2" }, { id: "p3" }],
+      partnerships: [
+        { id: "p1", status: "ACTIVE" },
+        { id: "p2", status: "ACTIVE" },
+        { id: "p3", status: "REJECTED" },
+        { id: "p4", status: "PENDING_SECOND_CLUB" },
+      ],
       myClubId: "club-1",
     });
     (ClubService.getSoloTeams as jest.Mock).mockResolvedValue([{ id: "t1" }]);
@@ -211,7 +216,7 @@ describe("ClubDashboardScreen", () => {
     const { findByTestId } = await renderDashboard();
 
     const couples = await findByTestId("club-dashboard-couples-card");
-    expect(await within(couples).findByText("3")).toBeTruthy();
+    expect(await within(couples).findByText("2")).toBeTruthy();
     const teams = await findByTestId("club-dashboard-solo-teams-card");
     expect(await within(teams).findByText("1")).toBeTruthy();
     expect(ClubService.getPartnerships).toHaveBeenCalledWith(true);

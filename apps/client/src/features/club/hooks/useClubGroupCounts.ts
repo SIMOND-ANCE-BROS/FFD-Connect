@@ -1,6 +1,7 @@
 import { useFocusEffect } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
+import { queryKeys } from "../../../services/queryKeys";
 import { ClubService } from "../services/ClubService";
 
 /** Reloads `queryKey` when the screen comes back into focus, not on the first one. */
@@ -22,12 +23,13 @@ function useReloadOnRefocus(queryKey: readonly unknown[], enabled: boolean) {
   );
 }
 
-const ACTIVE_COUPLES_KEY = ["clubPartnerships", true] as const;
-const SOLO_TEAMS_KEY = ["clubSoloTeams"] as const;
+const ACTIVE_COUPLES_KEY = queryKeys.club.partnerships(true);
+const SOLO_TEAMS_KEY = queryKeys.club.soloTeams.all;
 
 /**
- * Number of active couples of the club: the length of the list its own screen
- * shows, read through the same cache entry so that the two always agree.
+ * Number of active couples of the club, read through the same cache entry as
+ * its own screen. That list also holds the couples the partner club refused or
+ * has not answered yet: they are not couples of the club, so not counted.
  * `undefined` while unknown (loading or failure), never a made-up 0.
  */
 export function useClubActiveCouplesCount(enabled: boolean) {
@@ -35,7 +37,8 @@ export function useClubActiveCouplesCount(enabled: boolean) {
   return useQuery({
     queryKey: ACTIVE_COUPLES_KEY,
     queryFn: () => ClubService.getPartnerships(true),
-    select: (data) => data.partnerships.length,
+    select: (data) =>
+      data.partnerships.filter((p) => p.status === "ACTIVE").length,
     enabled,
     refetchOnWindowFocus: false,
     retry: false,
