@@ -8,8 +8,8 @@ import { CompetitionsPage } from './CompetitionsPage';
 const competition = (overrides: Record<string, unknown> = {}) => ({
   id: 'c1',
   title: 'Open de Lyon',
-  date: '2026-11-07T09:00:00.000Z',
-  endDate: '2026-11-08T18:00:00.000Z',
+  date: '2099-11-07T09:00:00.000Z',
+  endDate: '2099-11-08T18:00:00.000Z',
   location: 'Gymnase',
   city: 'Lyon',
   status: 'UPCOMING',
@@ -51,7 +51,7 @@ describe('CompetitionsPage', () => {
     const link = await screen.findByRole('link', { name: 'Open de Lyon' });
     expect(link).toHaveAttribute('href', '/competitions/c1');
     const table = screen.getByRole('table');
-    expect(within(table).getByText('07/11/2026 → 08/11/2026')).toBeInTheDocument();
+    expect(within(table).getByText('07/11/2099 → 08/11/2099')).toBeInTheDocument();
     expect(within(table).getByText('Gymnase, Lyon')).toBeInTheDocument();
     expect(within(table).getByText('À venir')).toBeInTheDocument();
     expect(screen.getByText('1 compétition')).toBeInTheDocument();

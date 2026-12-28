@@ -22,6 +22,22 @@ export type CompetitionFields = Pick<
   'id' | 'title' | 'date' | 'endDate' | 'location' | 'city' | 'status'
 >;
 
+/**
+ * Status shown for a competition. The stored one is written at creation and may
+ * never follow the calendar (FFD sync), so the dates decide; a cancelled or
+ * live competition stays so.
+ */
+export function shownCompetitionStatus(
+  c: Pick<CompetitionFields, 'date' | 'endDate' | 'status'>,
+  now: Date = new Date(),
+): CompetitionFields['status'] {
+  const first = parseInstant(c.date);
+  if (c.status === 'CANCELLED' || c.status === 'LIVE' || !first) return c.status;
+  const last = parseInstant(c.endDate) ?? first;
+  if (parisDaysBetween(last, now) > 0) return 'PAST';
+  return parisDaysBetween(first, now) >= 0 ? 'LIVE' : 'UPCOMING';
+}
+
 export function toCompetitionSummary(c: CompetitionFields): CompetitionSummary {
   const place = [c.location, c.city].filter((p): p is string => Boolean(p?.trim())).join(', ');
   return {
@@ -30,7 +46,7 @@ export function toCompetitionSummary(c: CompetitionFields): CompetitionSummary {
     date: c.date,
     endDate: c.endDate,
     place: place || null,
-    status: c.status,
+    status: shownCompetitionStatus(c),
   };
 }
 
