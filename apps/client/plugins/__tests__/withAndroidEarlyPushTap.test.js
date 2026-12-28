@@ -7,7 +7,9 @@
  */
 const { execFileSync } = require("child_process");
 const path = require("path");
-const { forwardEarlyPushTap } = require("../withAndroidEarlyPushTap");
+const withAndroidEarlyPushTap = require("../withAndroidEarlyPushTap");
+
+const { forwardEarlyPushTap } = withAndroidEarlyPushTap;
 
 /** MainActivity.kt of the installed Expo SDK, where `expo prebuild` starts. */
 function installedTemplate() {
@@ -48,5 +50,19 @@ describe("withAndroidEarlyPushTap (#1490)", () => {
         "class MainActivity : ReactActivity() {\n  override fun onNewIntent(intent: Intent) {}\n}",
       ),
     ).toThrow(/already overrides/);
+  });
+
+  it("runs on the Kotlin MainActivity of the prebuild, and on no other", async () => {
+    const run = (language) => {
+      const config = withAndroidEarlyPushTap({ name: "app", slug: "app" });
+      return config.mods.android.mainActivity({
+        ...config,
+        modRequest: {},
+        modResults: { language, contents: installedTemplate() },
+      });
+    };
+    const { modResults } = await run("kt");
+    expect(modResults.contents).toBe(forwardEarlyPushTap(installedTemplate()));
+    await expect(run("java")).rejects.toThrow(/unsupported/);
   });
 });
