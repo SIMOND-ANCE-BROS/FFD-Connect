@@ -1,0 +1,19 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: { file: signin-allow.yaml, env: { EMAIL: "test.e2e@ffd.com" } }
+- tapOn: { id: "tab-career" }
+- extendedWaitUntil: { visible: "zzz", timeout: 7000, optional: true }
+- takeScreenshot: "f-large-career"
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil: { visible: "zzz", timeout: 7000, optional: true }
+- takeScreenshot: "f-large-library"
+- tapOn: { id: "tab-competitions" }
+- extendedWaitUntil: { visible: "zzz", timeout: 7000, optional: true }
+- takeScreenshot: "f-large-competitions"
+- tapOn: { id: "tab-settings" }
+- extendedWaitUntil: { visible: "zzz", timeout: 7000, optional: true }
+- takeScreenshot: "f-large-settings"
+- tapOn: { id: "tab-competitions" }
+- tapOn: "Rappel Confirme.*"
+- extendedWaitUntil: { visible: "zzz", timeout: 6000, optional: true }
+- takeScreenshot: "f-large-detail"

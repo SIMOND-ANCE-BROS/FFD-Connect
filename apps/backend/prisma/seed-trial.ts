@@ -136,6 +136,59 @@ async function main() {
       },
     });
   }
+  const club = await prisma.club.findFirstOrThrow({ select: { id: true } });
+  void club;
+  const me = await prisma.user.findUniqueOrThrow({
+    where: { email: "test.e2e@ffd.com" },
+    select: { id: true },
+  });
+  const summer = new Date(`${new Date().getFullYear() + 1}-07-10T22:00:00Z`);
+  for (const [title, date, status, reg, id] of [
+    ["Rappel Confirme", day(2), "UPCOMING", "CONFIRMED", "r-conf"],
+    ["Rappel Attente", day(3), "UPCOMING", "PENDING", "r-att"],
+    ["Rappel Annule", day(4), "CANCELLED", "CONFIRMED", "r-ann"],
+    ["Rappel Ete", summer, "UPCOMING", "CONFIRMED", "r-ete"],
+  ] as const) {
+    await prisma.competition.create({
+      data: {
+        title,
+        date,
+        location: "Salle inventee",
+        status,
+        events: {
+          create: [
+            {
+              category: "Latin",
+              ageGroup: "Adultes",
+              eventType: "COUPLE",
+              eventKind: "CLASSIFICATRICE",
+              registrations: {
+                create: [
+                  { id, userId: me.id, partnerName: "Essai", status: reg },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+  }
+  await prisma.workshop.create({
+    data: {
+      ffdId: "essai-1",
+      title: "Stage Latines Invente",
+      type: "Stage",
+      startsAt: new Date(
+        new Date(day(10)).toISOString().slice(0, 10) + "T23:00:00Z",
+      ),
+      endsAt: new Date(
+        new Date(day(12)).toISOString().slice(0, 10) + "T23:00:00Z",
+      ),
+      city: "DIJON",
+      organizer: "Club invente",
+      url: "https://example.org/stage",
+    },
+  });
 }
 
 main()

@@ -1,0 +1,48 @@
+appId: fr.ffdanse.connect.beta
+---
+- runFlow: { file: signin-allow.yaml, env: { EMAIL: "test.e2e@ffd.com" } }
+- tapOn: { id: "tab-career" }
+- extendedWaitUntil: { visible: "zzz", timeout: 7000, optional: true }
+- takeScreenshot: "f-normal-career"
+- tapOn: { id: "tab-library" }
+- extendedWaitUntil: { visible: "zzz", timeout: 7000, optional: true }
+- takeScreenshot: "f-normal-library"
+- tapOn: { id: "tab-competitions" }
+- extendedWaitUntil: { visible: "zzz", timeout: 7000, optional: true }
+- takeScreenshot: "f-normal-competitions"
+- tapOn: { id: "tab-settings" }
+- extendedWaitUntil: { visible: "zzz", timeout: 7000, optional: true }
+- takeScreenshot: "f-normal-settings"
+- tapOn: { id: "tab-competitions" }
+- extendedWaitUntil: { visible: "Rappel Confirme.*", timeout: 30000 }
+- tapOn: "Rappel Confirme.*"
+- extendedWaitUntil:
+    { visible: { id: "competition-detail-share-button" }, timeout: 30000 }
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- takeScreenshot: "s1-detail"
+- tapOn: { id: "competition-detail-share-button" }
+- extendedWaitUntil: { visible: "zzz", timeout: 9000, optional: true }
+- takeScreenshot: "s2-share"
+- tapOn: { text: "Fermer|Close", optional: true }
+- swipe: { start: "50%,55%", end: "50%,98%" }
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- assertNotVisible: "Erreur"
+- takeScreenshot: "s2b-closed"
+- tapOn: { point: "8%,9%" }
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- tapOn: "Événements du calendrier.*"
+- extendedWaitUntil: { visible: "Stage Latines Invente.*", timeout: 30000 }
+- takeScreenshot: "s3-events"
+- tapOn: { text: "Ajouter Stage Latines.*" }
+- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }
+- tapOn:
+    {
+      text: "Autoriser l.accès complet|Allow Full Access|Autoriser|OK",
+      optional: true,
+    }
+- extendedWaitUntil: { visible: "Succès", timeout: 30000 }
+- takeScreenshot: "s4-added"
+- tapOn: "OK"
+- tapOn: { text: "Partager Stage Latines.*" }
+- extendedWaitUntil: { visible: "zzz", timeout: 9000, optional: true }
+- takeScreenshot: "s5-share"

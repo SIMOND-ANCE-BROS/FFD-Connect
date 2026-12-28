@@ -1,0 +1,6 @@
+appId: fr.ffdanse.connect.beta
+---
+- tapOn: "Compétition demain"
+- extendedWaitUntil:
+    { visible: { id: "competition-detail-scroll-view" }, timeout: 60000 }
+- assertVisible: "Rappel Confirme.*"

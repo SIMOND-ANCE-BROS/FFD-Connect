@@ -1,0 +1,39 @@
+appId: fr.ffdanse.connect.beta
+---
+- launchApp: { stopApp: false }
+- extendedWaitUntil: { visible: { id: "tab-competitions" }, timeout: 60000 }
+- tapOn: { id: "tab-competitions" }
+- extendedWaitUntil: { visible: "Rappel Confirme.*", timeout: 20000 }
+- tapOn: "Rappel Confirme.*"
+- extendedWaitUntil:
+    { visible: { id: "competition-detail-share-button" }, timeout: 20000 }
+- takeScreenshot: "s1-detail"
+- tapOn: { id: "competition-detail-share-button" }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: "s2-share"
+- back
+- waitForAnimationToEnd: { timeout: 3000 }
+- assertNotVisible: "Erreur"
+- assertVisible: { id: "competition-detail-share-button" }
+- back
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: "Événements du calendrier.*"
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: "s3-events"
+- extendedWaitUntil: { visible: "Stage Latines Invente.*", timeout: 20000 }
+- tapOn: { text: ".*[Aa]genda.*", index: 0 }
+- extendedWaitUntil:
+    { visible: ".*access your calendar.*", timeout: 10000, optional: true }
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil: { visible: "Succès", timeout: 15000 }
+- takeScreenshot: "s4-added"
+- tapOn: "OK"
+- tapOn: { text: ".*[Aa]genda.*", index: 0 }
+- extendedWaitUntil: { visible: "Déjà ajouté", timeout: 15000 }
+- tapOn: "OK"
+- tapOn: { text: ".*[Pp]artager.*", index: 0 }
+- waitForAnimationToEnd: { timeout: 4000 }
+- takeScreenshot: "s5-share"
+- back
+- waitForAnimationToEnd: { timeout: 3000 }
+- assertNotVisible: "Erreur"

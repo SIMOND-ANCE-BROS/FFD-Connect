@@ -1,0 +1,16 @@
+appId: fr.ffdanse.connect.beta
+---
+- launchApp: { stopApp: false }
+- extendedWaitUntil: { visible: { id: "tab-career" }, timeout: 60000 }
+- tapOn: { id: "tab-career" }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: "f-${N}-career"
+- tapOn: { id: "tab-library" }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: "f-${N}-library"
+- tapOn: { id: "tab-competitions" }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: "f-${N}-competitions"
+- tapOn: { id: "tab-settings" }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: "f-${N}-settings"

@@ -94,7 +94,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: beta, flows: '19-scanner' }
+          - { shard: beta, flows: '22-share 23-large' }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
     timeout-minutes: 120
@@ -215,7 +215,15 @@ jobs:
           done
           uptime
           if [ '${{ matrix.shard }}' = push ]; then bash "$GITHUB_WORKSPACE/.github/scripts/push-trial.sh" 2>&1 | tee "$OUT/push.log"; fi
-          for f in ${{ matrix.flows }}; do run "$RUNNER_TEMP/flows/trial/$f.yaml" "$f"; uptime; done
+          for f in ${{ matrix.flows }}; do
+            [ "$f" = 23-large ] && xcrun simctl ui "$UDID" content_size accessibility-medium
+            run "$RUNNER_TEMP/flows/trial/$f.yaml" "$f"; uptime
+            D=$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data
+            [ "$f" = 22-share ] && { sleep 5
+              find "$D/Library/UserNotifications" -name '*ending*' | while read -r q; do echo "== $q"; plutil -p "$q" | grep -iE 'competition_eve|TriggerDate|tomorrow|demain|Rappel|NS.time' | head -20; done
+              sqlite3 "$D/Library/Calendar/Calendar.sqlitedb" "select summary, datetime(start_date+978307200,'unixepoch'), datetime(end_date+978307200,'unixepoch'), all_day from CalendarItem" || true
+            }
+          done
           ps -Ao %cpu,%mem,comm -r | head -15
           xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'eventMessage CONTAINS "Terminating app" OR eventMessage CONTAINS "Unhandled JS"' > "$OUT/crash.log" || true
           cp ~/Library/Logs/DiagnosticReports/FFD*.ips "$OUT/" 2>/dev/null || true
