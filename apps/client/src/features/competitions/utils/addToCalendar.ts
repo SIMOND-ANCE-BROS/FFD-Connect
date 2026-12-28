@@ -23,6 +23,7 @@ export interface CalendarCompetitionDetails {
 /** Durée par défaut de l'événement quand la compétition n'a pas d'heure de fin. */
 const DEFAULT_DURATION_MS = 8 * 60 * 60 * 1000;
 
+const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 interface CalendarEntry {
@@ -150,19 +151,24 @@ async function addToCalendar(
 
     // Anti-doublon : si un événement de même titre existe déjà autour de la même
     // heure dans ce calendrier, on ne recrée pas (sinon chaque tap empile un
-    // doublon). On fenêtre la recherche autour de l'heure de début.
+    // doublon). Android only returns the entries that END inside the window
+    // (#1460): it must reach the end of ours, which can last several days.
     const existingEvents = await Calendar.getEventsAsync(
       [defaultCalendar.id],
-      new Date(entry.startDate.getTime() - 60 * 1000),
-      new Date(entry.startDate.getTime() + DEFAULT_DURATION_MS),
+      new Date(entry.startDate.getTime() - MS_PER_MINUTE),
+      new Date(
+        Math.max(
+          entry.endDate.getTime(),
+          entry.startDate.getTime() + DEFAULT_DURATION_MS,
+        ) + MS_PER_MINUTE,
+      ),
     );
     const alreadyAdded = existingEvents.some(
       (event) =>
         event.title === entry.title &&
         Math.abs(
           new Date(event.startDate).getTime() - entry.startDate.getTime(),
-        ) <
-          60 * 1000,
+        ) < MS_PER_MINUTE,
     );
     if (alreadyAdded) {
       Alert.alert("Déjà ajouté", alreadyAddedMessage);
