@@ -2,7 +2,7 @@ import messaging, {
   type RemoteMessage,
 } from "@react-native-firebase/messaging";
 import * as Notifications from "expo-notifications";
-import { Alert, Platform } from "react-native";
+import { Alert, AppState, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
 import { refreshOpenConversation } from "../../partner-search/utils/openConversation";
@@ -48,6 +48,34 @@ const openFromPush = (remoteMessage: RemoteMessage): void => {
     .setPendingDeepLink(
       target ?? { screen: "Notifications", params: undefined },
     );
+};
+
+/** The push that started the app, readable only on the launch it caused. */
+const readInitialNotification = (): void => {
+  messaging()
+    .getInitialNotification()
+    .then((remoteMessage) => {
+      if (remoteMessage) openFromPush(remoteMessage);
+    })
+    .catch(() => {});
+};
+
+/**
+ * Runs `callback` once the app is on screen. On Android a push received while
+ * the app is closed starts its JavaScript in the background; a tap then mounts
+ * the tree before the activity has resumed. RNFB finds no activity at that
+ * point, answers « no notification », and the tap opened the home tab (#1490).
+ */
+const whenOnScreen = (callback: () => void): void => {
+  if (Platform.OS !== "android" || AppState.currentState === "active") {
+    callback();
+    return;
+  }
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state !== "active") return;
+    subscription.remove();
+    callback();
+  });
 };
 
 /**
@@ -155,12 +183,7 @@ class NotificationHandler {
 
     // Tap sur la push alors que l'application était fermée : le message n'est
     // lisible qu'au lancement qu'il a provoqué, d'où cette lecture unique.
-    messaging()
-      .getInitialNotification()
-      .then((remoteMessage) => {
-        if (remoteMessage) openFromPush(remoteMessage);
-      })
-      .catch(() => {});
+    whenOnScreen(readInitialNotification);
 
     return unsubscribe;
   }
