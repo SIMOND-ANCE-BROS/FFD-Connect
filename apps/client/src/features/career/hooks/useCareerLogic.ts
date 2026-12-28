@@ -13,6 +13,7 @@ import type {
   CareerSelection,
 } from "../../../services/api/career-api";
 import { HttpError } from "../../../utils/httpInterceptor";
+import { syncCompetitionEveReminders } from "../../../utils/competitionEveReminder";
 import {
   currentSessionGeneration,
   isSameSession,
@@ -45,7 +46,17 @@ const readMyCareer: ReadCareer = (authToken) =>
 
 /** The dancer's own career (Career tab). */
 export function useCareerLogic() {
-  return useCareerLoader(readMyCareer);
+  const career = useCareerLoader(readMyCareer);
+  const { registrations, loading, loadError } = career;
+
+  // Reminder the day before each competition (#1459): follows what the server
+  // just said, never an unknown list.
+  useEffect(() => {
+    if (loading || loadError) return;
+    void syncCompetitionEveReminders(registrations);
+  }, [registrations, loading, loadError]);
+
+  return career;
 }
 
 /**

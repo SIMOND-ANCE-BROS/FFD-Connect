@@ -14,6 +14,7 @@ import {
   currentSessionGeneration,
   isSameSession,
 } from "../../../utils/sessionGeneration";
+import { syncCompetitionEveReminder } from "../../../utils/competitionEveReminder";
 import {
   cancelDeadlineNotificationForCompetition,
   clearDeadlineMarker,
@@ -145,6 +146,19 @@ export const useCompetitionDetailLogic = (
       ),
     [myRegistrationsRaw, pendingRegistrationActions],
   );
+
+  // Reminder the day before (#1459): follows the server's registrations, so
+  // an unregistration or a new date is taken into account here too.
+  useEffect(() => {
+    if (!details || !myRegistrationsRaw) return;
+    const eventIds = new Set(details.events.map((event) => event.id));
+    void syncCompetitionEveReminder(
+      details,
+      myRegistrationsRaw.some(
+        (r) => r.status === "CONFIRMED" && eventIds.has(r.eventId),
+      ),
+    );
+  }, [details, myRegistrationsRaw]);
 
   const { data: clubMembers = [], isLoading: isClubMembersLoading } = useQuery({
     queryKey: ["clubMembers"],
