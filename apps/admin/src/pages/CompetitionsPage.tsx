@@ -1,4 +1,4 @@
-import { Anchor, Badge, Pagination, Stack, Text } from '@mantine/core';
+import { Anchor, Badge, Pagination, SegmentedControl, Stack, Text } from '@mantine/core';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import type { CompetitionResultsStatusDto } from '../api/generated/types.gen';
@@ -19,17 +19,36 @@ import { useListParams } from '../lib/useListParams';
 
 const PAGE_SIZE = 50;
 
+/** `ALL` is the API's own order (oldest first); the others send `period`. */
+const PERIODS = [
+  { value: 'UPCOMING', label: 'À venir', empty: 'Aucune compétition à venir' },
+  { value: 'LIVE', label: 'En cours', empty: 'Aucune compétition en cours' },
+  { value: 'PAST', label: 'Terminées', empty: 'Aucune compétition terminée' },
+  { value: 'ALL', label: 'Toutes', empty: 'Aucune compétition' },
+] as const;
+type Period = (typeof PERIODS)[number]['value'];
+const DEFAULT_PERIOD: Period = 'UPCOMING';
+
 interface CompetitionsUrlState {
   page: number;
+  period: Period;
 }
 
 const readParams = (params: URLSearchParams): CompetitionsUrlState => {
   const page = Number(params.get('page'));
-  return { page: Number.isInteger(page) && page > 1 ? page : 1 };
+  const period = PERIODS.find((p) => p.value === params.get('period'))?.value ?? DEFAULT_PERIOD;
+  return { page: Number.isInteger(page) && page > 1 ? page : 1, period };
 };
 
-const writeParams = (_current: URLSearchParams, patch: CompetitionsUrlState) =>
-  new URLSearchParams(patch.page > 1 ? { page: String(patch.page) } : {});
+/** Changing the period goes back to the first page. */
+const writeParams = (current: URLSearchParams, patch: Partial<CompetitionsUrlState>) => {
+  const { period } = { ...readParams(current), ...patch };
+  const page = patch.page ?? 1;
+  return new URLSearchParams({
+    ...(period !== DEFAULT_PERIOD && { period }),
+    ...(page > 1 && { page: String(page) }),
+  });
+};
 
 function StatusBadge({ status }: { status: string | null }) {
   if (!status) return null;
@@ -59,7 +78,11 @@ function ResultsBadge({ status }: { status: CompetitionResultsStatusDto | undefi
 export function CompetitionsPage() {
   const [state, update] = useListParams(readParams, writeParams);
   const list = useQuery({
-    ...competitionsQuery({ skip: (state.page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    ...competitionsQuery({
+      skip: (state.page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      ...(state.period !== 'ALL' && { period: state.period }),
+    }),
     placeholderData: keepPreviousData,
   });
   const total = list.data?.total ?? 0;
@@ -83,7 +106,7 @@ export function CompetitionsPage() {
         </Anchor>
       ),
     },
-    { key: 'date', minWidth: 130, priority: 1, label: 'Dates', cell: competitionDates },
+    { key: 'date', minWidth: 200, priority: 1, label: 'Dates', cell: competitionDates },
     {
       key: 'place',
       minWidth: 160,
@@ -114,6 +137,13 @@ export function CompetitionsPage() {
         title="Compétitions"
         description="Compétitions synchronisées depuis la FFD ou créées par les clubs, par date."
       />
+      <SegmentedControl
+        aria-label="Période"
+        w={{ base: '100%', sm: 'fit-content' }}
+        data={PERIODS.map(({ value, label }) => ({ value, label }))}
+        value={state.period}
+        onChange={(period) => update({ period: period as Period })}
+      />
       <DataTable
         tableId="competitions"
         columns={columns}
@@ -131,7 +161,7 @@ export function CompetitionsPage() {
             {total} compétition{total > 1 ? 's' : ''}
           </Text>
         }
-        empty={<EmptyState title="Aucune compétition" />}
+        empty={<EmptyState title={PERIODS.find((p) => p.value === state.period)!.empty} />}
         renderCard={(c) => (
           <RecordCard
             to={`/competitions/${c.id}`}

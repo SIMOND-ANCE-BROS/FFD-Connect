@@ -1,3 +1,4 @@
+import { BackToList } from '../components/BackToList';
 import { PageHeader } from '../components/PageHeader';
 import {
   Alert,
@@ -196,6 +197,7 @@ export function NewUserPage() {
 
   return (
     <Stack maw={640}>
+      <BackToList listPath="/users" />
       <PageHeader title="Créer un compte" />
       {clubs.isError && <Alert color="red">Impossible de charger la liste des clubs.</Alert>}
       {error && (

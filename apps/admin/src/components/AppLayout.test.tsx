@@ -7,7 +7,7 @@ import { renderWithProviders, setupUser, sleep } from '../test/render';
 import { pendingCountQuery } from '../api/queries';
 import { useSession } from '../session/sessionStore';
 import { router } from '../router';
-import { AppLayout, NAV_SECTIONS } from './AppLayout';
+import { AppLayout, documentTitle, NAV_SECTIONS } from './AppLayout';
 
 const countSpy = (count: number) =>
   vi
@@ -74,6 +74,17 @@ describe('AppLayout', () => {
       'Réglages et journaux',
     ]);
     expect(screen.getByText('content')).toBeInTheDocument();
+  });
+
+  it('names the page in the browser tab, never the record shown (#1464)', () => {
+    countSpy(0);
+    const { unmount } = renderLayout('/audit-log');
+    expect(document.title).toBe("Journal d'audit — FFD Connect");
+    expect(documentTitle('/')).toBe('À traiter — FFD Connect');
+    expect(documentTitle('/users/4f0c')).toBe('Personnes — FFD Connect');
+    expect(documentTitle('/stats')).toBe('Statistiques — FFD Connect');
+    unmount();
+    expect(document.title).toBe('FFD Connect — Administration');
   });
 
   it('shows the related pages of the open section, on each of its pages', () => {

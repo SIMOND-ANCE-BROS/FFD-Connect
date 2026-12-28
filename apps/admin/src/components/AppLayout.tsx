@@ -107,6 +107,17 @@ const isSectionOpen = (pathname: string, section: NavSection) =>
   isUnder(pathname, section.to) ||
   (section.children ?? []).some((page) => isUnder(pathname, page.to));
 
+/**
+ * Browser tab title: the name of the menu page, the closest one for a record.
+ * Never the name of the person shown: it would stay in the browser history.
+ */
+export function documentTitle(pathname: string): string {
+  const page = NAV_SECTIONS.flatMap((section) => [...(section.children ?? []), section])
+    .filter(({ to }) => isUnder(pathname, to))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+  return page ? `${page.label} — FFD Connect` : 'FFD Connect — Administration';
+}
+
 function MenuLink({
   page,
   current,
@@ -202,6 +213,13 @@ export function AppLayout() {
     void refetchRenewals();
     void refetchClaims();
   }, [pathname, refetch, refetchRenewals, refetchClaims]);
+  useEffect(() => {
+    document.title = documentTitle(pathname);
+    // Signing out leaves the layout: the login page keeps the general title.
+    return () => {
+      document.title = documentTitle('');
+    };
+  }, [pathname]);
   // On a phone the menu covers the page: any navigation (link, back button) closes it.
   useEffect(() => {
     closeNav();
