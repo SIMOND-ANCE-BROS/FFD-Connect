@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import {
   eveReminderDate,
+  planWaitingEveReminders,
   syncCompetitionEveReminder,
   syncCompetitionEveReminders,
 } from "../competitionEveReminder";
@@ -103,6 +104,23 @@ describe("syncCompetitionEveReminders (#1459)", () => {
     await syncCompetitionEveReminders([confirmed]);
     expect(requestPermissions).not.toHaveBeenCalled();
     expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it("plans them once the permission is given, for the same session only", async () => {
+    getPermissions.mockResolvedValue({ status: "undetermined" });
+    await syncCompetitionEveReminders([confirmed]);
+    getPermissions.mockResolvedValue({ status: "granted" });
+    await planWaitingEveReminders();
+    expect(schedule).toHaveBeenCalledTimes(1);
+    await planWaitingEveReminders();
+    expect(schedule).toHaveBeenCalledTimes(1);
+
+    getPermissions.mockResolvedValue({ status: "undetermined" });
+    await syncCompetitionEveReminders([confirmed]);
+    getPermissions.mockResolvedValue({ status: "granted" });
+    sameSession.mockReturnValue(false);
+    await planWaitingEveReminders();
+    expect(schedule).toHaveBeenCalledTimes(1);
   });
 
   it("leaves nothing behind when the session ends meanwhile", async () => {

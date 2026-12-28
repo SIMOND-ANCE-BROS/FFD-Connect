@@ -4,6 +4,7 @@ import messaging, {
 import * as Notifications from "expo-notifications";
 import { Alert, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
+import { planWaitingEveReminders } from "../../../utils/competitionEveReminder";
 import { createLogger } from "../../../utils/logger";
 import { refreshOpenConversation } from "../../partner-search/utils/openConversation";
 import { notificationTargetOf } from "./notificationTarget";
@@ -126,6 +127,7 @@ class NotificationHandler {
       authStatus === messaging.AuthorizationStatus.PROVISIONAL;
 
     if (enabled) {
+      void planWaitingEveReminders();
       return await this.getToken();
     }
     return undefined;
