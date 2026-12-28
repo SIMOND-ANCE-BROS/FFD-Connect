@@ -19,13 +19,20 @@ const SECRET_PATH_SEGMENTS: RegExp[] = [
   new RegExp(`(licenses${SEP}wallet${SEP}apple${SEP})[^/?#\\s"'<>]+`, "gi"),
 ];
 
+/**
+ * Query parameters that carry what someone typed to find a person: a name, an
+ * e-mail or a licence number, which must not reach the logs. Also matches a
+ * bare query string (`q=…`), as Sentry keeps it apart from the URL.
+ */
+const SEARCH_PARAMS = /((?:^|[?&])(?:q|search|filters)=)[^&#\s"'<>]+/gi;
+
 export const REDACTED_SEGMENT = "[REDACTED]";
 
-/** Replaces secret path segments anywhere in a string (URL, message, …). */
+/** Replaces secret path segments and typed searches anywhere in a string (URL, message, …). */
 export function redactSecretsInText(text: string): string {
   return SECRET_PATH_SEGMENTS.reduce(
     (current, pattern) => current.replace(pattern, `$1${REDACTED_SEGMENT}`),
-    text,
+    text.replace(SEARCH_PARAMS, `$1${REDACTED_SEGMENT}`),
   );
 }
 

@@ -90,7 +90,7 @@ describe('UsersPage', () => {
     vi.spyOn(sdk, 'adminControllerListUsers').mockResolvedValue(page(2) as never);
     renderPage();
     const link = await screen.findByRole('link', { name: 'Martin Jeanne' });
-    expect(screen.getByRole('textbox', { name: 'Rechercher un utilisateur' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Rechercher une personne' })).toBeInTheDocument();
     await openColumnFilter(user, 'Inscription');
     expect(screen.getByRole('textbox', { name: 'Opérateur : Inscription' })).toHaveValue(
       'avant le',
@@ -104,8 +104,8 @@ describe('UsersPage', () => {
     vi.spyOn(sdk, 'adminControllerListUsers').mockResolvedValue(page(2) as never);
     renderPage();
     expect(await screen.findByText('jeanne@x.fr')).toBeInTheDocument();
-    expect(screen.getByText('2 utilisateurs')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Utilisateurs' })).toBeInTheDocument();
+    expect(screen.getByText('2 personnes')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Personnes' })).toBeInTheDocument();
   });
 
   it('shows the discipline in French', async () => {
@@ -127,7 +127,7 @@ describe('UsersPage', () => {
     const spy = vi.spyOn(sdk, 'adminControllerListUsers').mockResolvedValue(page(1) as never);
     renderPage();
     await screen.findByText('jeanne@x.fr');
-    await fill(user, screen.getByPlaceholderText(/nom, prénom ou email/i), 'mar');
+    await fill(user, screen.getByPlaceholderText(/nom, email ou n° de licence/i), 'mar');
     await waitFor(() =>
       expect(spy).toHaveBeenLastCalledWith({
         query: expect.objectContaining({ search: 'mar', skip: 0 }),
@@ -142,7 +142,7 @@ describe('UsersPage', () => {
     } as never);
     renderPage();
     expect(await screen.findByText('x')).toBeInTheDocument();
-    expect(screen.queryByText(/\d+ utilisateurs?$/)).toBeNull();
+    expect(screen.queryByText(/\d+ personnes?$/)).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 
@@ -236,7 +236,7 @@ describe('UsersPage', () => {
       vi.spyOn(sdk, 'adminControllerListUsers').mockResolvedValue(page(2) as never);
       renderPage();
       expect(await screen.findByText('jeanne@x.fr')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText(/nom, prénom ou email/i)).toBeVisible();
+      expect(screen.getByPlaceholderText(/nom, email ou n° de licence/i)).toBeVisible();
       const toggle = screen.getByRole('button', { name: 'Filtres' });
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await user.click(toggle);
@@ -269,7 +269,7 @@ describe('UsersPage', () => {
         }),
       );
       // The search is always visible: it never counts as a folded filter.
-      await fill(user, screen.getByPlaceholderText(/nom, prénom ou email/i), 'mar');
+      await fill(user, screen.getByPlaceholderText(/nom, email ou n° de licence/i), 'mar');
       expect(screen.getByRole('button', { name: 'Filtres (1)' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Réinitialiser les filtres (1)' }));
       expect(await screen.findByRole('button', { name: 'Filtres' })).toBeInTheDocument();
@@ -315,7 +315,7 @@ describe('UsersPage', () => {
         take: 50,
       },
     });
-    expect(screen.getByRole('textbox', { name: 'Rechercher un utilisateur' })).toHaveValue('mar');
+    expect(screen.getByRole('textbox', { name: 'Rechercher une personne' })).toHaveValue('mar');
     expect(screen.getByRole('columnheader', { name: 'Nom' })).toHaveAttribute(
       'aria-sort',
       'descending',

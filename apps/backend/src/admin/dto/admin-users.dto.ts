@@ -93,7 +93,9 @@ export const AdminUsersFilterDto = listFilterSchema(
 );
 
 export class ListAdminUsersQueryDto extends PaginationParamsDto {
-  @ApiPropertyOptional({ description: "Nom, prénom ou email" })
+  @ApiPropertyOptional({
+    description: "Nom, prénom, email ou numéro de licence",
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)

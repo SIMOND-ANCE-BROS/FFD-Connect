@@ -40,20 +40,8 @@ describe("ClubDisciplinesQueryService (#1025)", () => {
     );
   });
 
-  it("resolves a legacy account to the one club its name designates", async () => {
-    user(null, "Club A");
-    prisma.club.findMany.mockResolvedValue([{ id: "club-7" }] as never);
-    await service.getMyClubDisciplines("u1");
-    expect(prisma.discipline.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { clubs: { some: { clubId: "club-7" } } },
-      }),
-    );
-  });
-
   it("is empty for a user without a club, and for an unknown user", async () => {
-    user(null, null);
-    prisma.club.findMany.mockResolvedValue([]);
+    user(null, "Club A");
     await expect(service.getMyClubDisciplines("u1")).resolves.toEqual(empty);
     prisma.user.findUnique.mockResolvedValue(null);
     await expect(service.getMyClubDisciplines("u2")).resolves.toEqual(empty);

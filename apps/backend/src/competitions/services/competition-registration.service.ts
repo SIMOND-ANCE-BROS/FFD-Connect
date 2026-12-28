@@ -31,9 +31,11 @@ import {
 import { checkEventParticipation } from "./competition-query.utils";
 import { handlePrismaError } from "../../utils/prisma-errors.util";
 import { hasRole } from "../../auth/roles";
+import { isSameClub } from "../competition-organizer";
 import {
   competitionForRegistrationSelect,
   userEligibilityProfileSelect,
+  userClubIdSelect,
   userRolesClubSelect,
 } from "../../utils/prisma-selects";
 
@@ -42,6 +44,7 @@ export const TEN_DANCE_BOTH_DISCIPLINES_MESSAGE =
   "Les épreuves 10 danses sont réservées aux danseurs pratiquant les Latines et les Standards.";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ClubsHelloAssoService } from "../../clubs/clubs-helloasso.service";
+import { FederationEntriesService } from "../federation-link/federation-entries.service";
 import { CompetitionCacheService } from "./competition-cache.service";
 import { RegistrationNotificationService } from "./registration-notification.service";
 
@@ -99,6 +102,7 @@ export class CompetitionRegistrationService {
     private readonly cacheService: CompetitionCacheService,
     private readonly clubsHelloAssoService: ClubsHelloAssoService,
     private readonly notificationService: RegistrationNotificationService,
+    private readonly federationEntries: FederationEntriesService,
   ) {}
 
   async register(
@@ -314,9 +318,20 @@ export class CompetitionRegistrationService {
       }
     }
 
+    // The linked extranet decides (#1346): refused there, refused here.
+    const linked = await this.federationEntries.submit(event.competitionId, {
+      eventId,
+      userId,
+      wanted: true,
+      partnerUserId: isCouple ? options.partnerUserId : null,
+      partnerName: finalPartnerName,
+    });
+    if (linked) initialStatus = linked.status;
+
     const registration = await this.prisma.registration
       .create({
         data: {
+          ...(linked && { bibNumber: linked.bibNumber }),
           eventId,
           userId,
           partnerName: finalPartnerName,
@@ -387,16 +402,16 @@ export class CompetitionRegistrationService {
     if (!organizer || !hasRole(organizer, UserRole.CLUB)) {
       throw new ForbiddenException("Réservé à l'organisateur du club");
     }
-    const sameClub =
-      organizer.clubId && registration.user.clubId
-        ? organizer.clubId === registration.user.clubId
-        : organizer.clubName?.trim() && registration.user.clubName?.trim()
-          ? organizer.clubName.trim().toLowerCase() ===
-            registration.user.clubName.trim().toLowerCase()
-          : false;
-    if (!sameClub) {
+    if (!isSameClub(organizer, registration.user)) {
       throw new ForbiddenException(
         "Vous ne pouvez valider que les inscriptions des membres de votre club",
+      );
+    }
+    if (
+      await this.federationEntries.isLinked(registration.event.competitionId)
+    ) {
+      throw new ConflictException(
+        "Cette inscription se valide dans l'extranet. Elle se mettra à jour ici toute seule.",
       );
     }
 
@@ -449,6 +464,12 @@ export class CompetitionRegistrationService {
     if (!registration) {
       throw new NotFoundException("Inscription non trouvée");
     }
+
+    await this.federationEntries.submit(registration.event.competitionId, {
+      eventId,
+      userId,
+      wanted: false,
+    });
 
     const result = await this.prisma.registration.update({
       where: { id: registration.id },
@@ -539,7 +560,7 @@ export class CompetitionRegistrationService {
       }),
       this.prisma.user.findUnique({
         where: { id: memberUserId },
-        select: { clubId: true, clubName: true },
+        select: userClubIdSelect,
       }),
     ]);
     if (!organizer || !hasRole(organizer, UserRole.CLUB)) {
@@ -547,15 +568,7 @@ export class CompetitionRegistrationService {
     }
     if (!member) throw new NotFoundException("Membre non trouvé");
 
-    const sameClub =
-      organizer.clubId && member.clubId
-        ? organizer.clubId === member.clubId
-        : organizer.clubName?.trim() && member.clubName?.trim()
-          ? organizer.clubName.trim().toLowerCase() ===
-            member.clubName.trim().toLowerCase()
-          : false;
-
-    if (!sameClub) {
+    if (!isSameClub(organizer, member)) {
       throw new NotFoundException(
         "Vous ne pouvez inscrire que les membres de votre club",
       );

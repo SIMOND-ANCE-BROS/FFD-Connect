@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { COUPLE_AGE_GROUPS, SOLO_AGE_GROUPS } from "../../../common/age-group";
 import {
   normalizeDiscipline,
@@ -277,6 +278,16 @@ function sameSet(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
+/** Candidates already agree with the label's kind, or state none. */
+function preferStatedKind(
+  descriptor: TopTurnierEventDescriptor,
+  candidates: TopTurnierMatchableEvent[],
+): TopTurnierMatchableEvent[] {
+  if (!descriptor.kind) return candidates;
+  const stated = candidates.filter((e) => e.eventKind);
+  return stated.length > 0 ? stated : candidates;
+}
+
 /**
  * Event of the competition a TopTurnier event designates. Candidates share
  * the discipline, the solo/couple type, the level (none for an open) and,
@@ -285,7 +296,8 @@ function sameSet(a: string[], b: string[]): boolean {
  *   - otherwise the ONE whose age groups all belong to the label — a combined
  *     TopTurnier event (« Youth/Adults ») entered as one class in the app
  *     (`exact: false`, shown as such in the preview).
- * Several candidates at either step: ambiguous, never picked.
+ * At either step an event that states the label's kind beats those without a
+ * kind. Several candidates left: ambiguous, never picked.
  */
 export function matchTopTurnierEvent(
   descriptor: TopTurnierEventDescriptor,
@@ -304,8 +316,9 @@ export function matchTopTurnierEvent(
     }
     return true;
   });
-  const exact = candidates.filter((e) =>
-    sameSet(eventAgeGroups(e), descriptor.ageGroups),
+  const exact = preferStatedKind(
+    descriptor,
+    candidates.filter((e) => sameSet(eventAgeGroups(e), descriptor.ageGroups)),
   );
   if (exact.length === 1) {
     return { kind: "match", eventId: exact[0].id, exact: true };
@@ -313,10 +326,13 @@ export function matchTopTurnierEvent(
   if (exact.length > 1) return { kind: "ambiguous", count: exact.length };
 
   const wanted = new Set(descriptor.ageGroups);
-  const within = candidates.filter((e) => {
-    const groups = eventAgeGroups(e);
-    return groups.length > 0 && groups.every((g) => wanted.has(g));
-  });
+  const within = preferStatedKind(
+    descriptor,
+    candidates.filter((e) => {
+      const groups = eventAgeGroups(e);
+      return groups.length > 0 && groups.every((g) => wanted.has(g));
+    }),
+  );
   if (within.length === 1) {
     return { kind: "match", eventId: within[0].id, exact: false };
   }
@@ -325,4 +341,78 @@ export function matchTopTurnierEvent(
     kind: "unknown",
     reason: "aucune épreuve correspondante dans le programme",
   };
+}
+
+/** An open to add to the programme, with all its age groups (#1401). */
+export interface CombinedOpen {
+  id: string;
+  category: Discipline;
+  ageGroup: string;
+  ageGroups: string[];
+  eventType: "SOLO" | "COUPLE";
+  level: null;
+  eventKind: "OPEN";
+}
+
+/**
+ * Age groups an import may add an open for. Opens reaching minors are left
+ * out: publishing more of their rankings is a decision of its own.
+ */
+const ADULT_AGE_GROUP = /^(Solo )?(Adulte|Senior)\b/;
+
+/**
+ * The open of a label that combines several age groups (« OC, Sen.I/II ») and
+ * that no event of the programme stands for: the circular lists one open per
+ * age group, the competition danced them together. Null for anything else: a
+ * classifying event, one age group, a match, or an event that already has
+ * these very age groups.
+ *
+ * The id is derived from the competition and the open: two imports, even at
+ * the same time, designate one event.
+ */
+export function missingCombinedOpen(
+  descriptor: TopTurnierEventDescriptor,
+  events: readonly TopTurnierMatchableEvent[],
+  competitionId: string,
+): CombinedOpen | null {
+  const { kind, level, solo, ageGroups, discipline } = descriptor;
+  if (kind !== "OPEN" || level !== null || ageGroups.length < 2) return null;
+  if (!ageGroups.every((group) => ADULT_AGE_GROUP.test(group))) return null;
+  if (matchTopTurnierEvent(descriptor, events).kind === "match") return null;
+  const eventType = solo ? "SOLO" : "COUPLE";
+  const id = combinedOpenId([
+    competitionId,
+    discipline,
+    eventType,
+    ...ageGroups,
+  ]);
+  const taken = events.some(
+    (event) =>
+      event.id === id ||
+      (normalizeDiscipline(event.category) === discipline &&
+        (event.eventType === "SOLO") === solo &&
+        sameSet(eventAgeGroups(event), ageGroups)),
+  );
+  if (taken) return null;
+  return {
+    id,
+    category: discipline,
+    ageGroup: ageGroups[0],
+    ageGroups,
+    eventType,
+    level: null,
+    eventKind: "OPEN",
+  };
+}
+
+/** Name-based UUID (RFC 9562, version 8). */
+function combinedOpenId(parts: string[]): string {
+  const hex = createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `8${hex.slice(13, 16)}`,
+    `a${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
+  ].join("-");
 }

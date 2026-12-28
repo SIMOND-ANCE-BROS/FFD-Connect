@@ -2,7 +2,6 @@ import { Injectable, Logger } from "@nestjs/common";
 import { NotificationType, UserRole } from "@prisma/client";
 import * as Sentry from "@sentry/nestjs";
 import { withActiveRole } from "../auth/roles";
-import { clubManagersOfClubWhere } from "../competitions/competition-organizer";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
@@ -67,9 +66,8 @@ export class RefundOwedAlertService {
         where: {
           AND: [
             withActiveRole(UserRole.CLUB),
-            // Linked managers; legacy accounts only while the club's name
-            // is unique — never a homonym club's manager (#408, #625).
-            await clubManagersOfClubWhere(this.prisma, club),
+            // By link: never a homonym club's manager (#408, #625).
+            { clubId: club.id },
           ],
         },
         select: idOnlySelect,

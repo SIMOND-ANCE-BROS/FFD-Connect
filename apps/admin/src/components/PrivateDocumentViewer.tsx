@@ -6,6 +6,8 @@ interface Props {
   label: string;
   /** Authenticated, uncached read of the file (`parseAs: 'blob'`). */
   load: (signal: AbortSignal) => Promise<{ data?: unknown; error?: unknown }>;
+  /** Button that opens it. */
+  openLabel?: string;
 }
 
 type Loaded = { url: string; isPdf: boolean };
@@ -23,12 +25,13 @@ const isGone = (body: unknown): boolean =>
   (body as { statusCode?: unknown }).statusCode === 410;
 
 /**
- * A licensee's private document (renewal #267, licence attestation #987):
+ * A licensee's private document (renewal #267, licence attestation #987,
+ * partner search photo #8):
  * loaded ONLY on click, through the authenticated client, never cached; shown
  * from an object URL that is revoked when the page is left. Each opening is
  * audited server-side.
  */
-export function PrivateDocumentViewer({ label, load }: Props) {
+export function PrivateDocumentViewer({ label, load, openLabel = 'Afficher le document' }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -75,7 +78,14 @@ export function PrivateDocumentViewer({ label, load }: Props) {
 
   if (loaded) {
     return loaded.isPdf ? (
-      <Box component="iframe" title={label} src={loaded.url} w="100%" h={600} bd={0} />
+      <Box
+        component="iframe"
+        title={label}
+        src={loaded.url}
+        w="100%"
+        bd={0}
+        className="app-document"
+      />
     ) : (
       <Box component="img" alt={label} src={loaded.url} maw="100%" />
     );
@@ -83,7 +93,7 @@ export function PrivateDocumentViewer({ label, load }: Props) {
   return (
     <Stack gap="xs" align="flex-start">
       <Button variant="light" size="xs" loading={loading} onClick={() => void open()}>
-        Afficher le document
+        {openLabel}
       </Button>
       {error && <Alert color="orange">{error}</Alert>}
     </Stack>

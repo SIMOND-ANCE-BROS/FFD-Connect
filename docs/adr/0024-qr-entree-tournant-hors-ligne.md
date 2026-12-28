@@ -95,7 +95,7 @@ Le cahier des charges (doc, § 3.1) évoque « signature RSA256 + régénératio
 
 - Le QR statique v2 (pass Wallet, anciennes versions de l'app, snapshot) **reste accepté en ligne par défaut** : là où il l'est, la protection contre la capture d'écran ne vaut que pour le QR v3. **Décidé (#668)** : l'organisateur rend le QR tournant obligatoire compétition par compétition (point 7) ; le pass Wallet est alors refusé à l'entrée de cette compétition.
 - Le lot (~130 Ko) est stocké dans AsyncStorage, pas dans SecureStore (limite ~2 Ko par valeur) : quelqu'un qui extrait les données de l'app peut rejouer ses jetons pendant 12 h au plus — moins que le QR statique, qui y vit déjà pour toute la saison.
-- Hors ligne, le scanner ne sait pas si la personne est **inscrite** ni si ses droits sont payés : il ne le saura qu'à la synchronisation. Une liste d'inscrits par compétition téléchargée à l'avance (minimisée, expirée après l'épreuve) est une évolution possible.
+- Hors ligne, le scanner ne sait si la personne est **inscrite** et si ses droits sont payés que par une liste téléchargée à son ouverture avec du réseau (#1365). Elle ne contient que des identifiants de licence, est servie de la veille à la fin de la compétition à ceux qui font l'entrée, et le téléphone la supprime ensuite. Elle ne connaît pas les inscriptions faites après son téléchargement : l'écran affiche son heure, et le serveur tranche à la synchronisation. Sans liste, le scanner ne vérifie que la licence.
 - Un licencié qui n'a jamais ouvert l'E-Licence en ligne dans les 12 h précédant l'entrée n'a pas de QR tournant : il retombe sur le QR statique.
 - Le téléphone doit être à l'heure (±30 s) : l'heure automatique est la règle, sinon `STALE`.
 

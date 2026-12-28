@@ -64,6 +64,8 @@ jobs:
               - '.trivyignore.yaml'
               - '.github/scripts/install-trivy.sh'
               - '.github/scripts/check-image-lockfile.mjs'
+              # Takes the Prisma CLI out of the image (ADR-0025).
+              - 'scripts/split-prisma-cli.mjs'
               # The backend image copies every workspace manifest to resolve the
               # graph, so a change here can break its build — as apps/client's
               # postinstall did. Without this line that PR skipped the check.
@@ -639,6 +641,10 @@ jobs:
       - name: Test release tag script
         run: bash .github/scripts/release-tag.test.sh
 
+      # Takes the Prisma CLI out of the backend image (ADR-0025 phase 3).
+      - name: Test Prisma CLI split script
+        run: node --test scripts/split-prisma-cli.test.mjs
+
       # An exhausted Expo quota must not look like a failed upload (#1242), and
       # the build id must stay out of the public logs (#511). Stub `eas`.
       - name: Test EAS upload script
@@ -828,6 +834,18 @@ jobs:
           load: true
           tags: ffd-connect-backend:ci-scan
 
+      # The image that migrates the database (ADR-0025). Same Dockerfile, same
+      # builder: only its own few layers are built.
+      - name: Build migration image (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v6
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          target: migrate
+          push: false
+          load: true
+          tags: ffd-connect-backend-migrate:ci-scan
+
       # Reproducibility gate (#692): every package version in the image's
       # node_modules must be pinned by the repository's pnpm-lock.yaml. Fails if
       # the deploy stage stops following the lockfile (`pnpm deploy --legacy`
@@ -841,6 +859,35 @@ jobs:
             -v "$PWD/.github/scripts/check-image-lockfile.mjs:/check/check.mjs:ro" \
             ffd-connect-backend:ci-scan \
             node /check/check.mjs /app/apps/backend/node_modules /check/pnpm-lock.yaml
+          docker run --rm --network none --entrypoint node \
+            -v "$PWD/pnpm-lock.yaml:/check/pnpm-lock.yaml:ro" \
+            -v "$PWD/.github/scripts/check-image-lockfile.mjs:/check/check.mjs:ro" \
+            ffd-connect-backend-migrate:ci-scan \
+            /check/check.mjs /app/node_modules /check/pnpm-lock.yaml
+
+      # The CLI must be where it runs, and only there (ADR-0025 phase 3): the
+      # migration image applies the whole chain to an empty database, and the
+      # app image, pulled at every wake, does not carry it.
+      - name: Migration image migrates, app image has no Prisma CLI
+        run: |
+          set -euo pipefail
+          docker run --rm --network none ffd-connect-backend:ci-scan \
+            sh -c 'test ! -e node_modules/prisma && test ! -e node_modules/@prisma/engines'
+          docker network create migrate-check
+          docker run -d --name migrate-check-db --network migrate-check \
+            -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=ci \
+            mirror.gcr.io/library/postgres:15-alpine
+          for _ in $(seq 1 30); do
+            docker exec migrate-check-db pg_isready -h 127.0.0.1 -U postgres -d ci && break
+            sleep 1
+          done
+          migrate() {
+            docker run --rm --network migrate-check \
+              -e DATABASE_URL=postgresql://postgres:ci@migrate-check-db:5432/ci \
+              ffd-connect-backend-migrate:ci-scan "$@"
+          }
+          migrate
+          migrate migrate status --schema=./prisma/schema
 
       # Value imports of @ffd-connect/shared resolve in the image (#1035). Loads
       # a compiled module that imports the package at runtime: fails if the
@@ -883,6 +930,18 @@ jobs:
             --exit-code 1 \
             --format table \
             ffd-connect-backend:ci-scan
+          trivy image \
+            --cache-dir "$RUNNER_TEMP/trivy-cache" \
+            --skip-db-update \
+            --scanners vuln \
+            --pkg-types os,library \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --skip-dirs /app/node_modules \
+            --ignorefile .trivyignore.yaml \
+            --exit-code 1 \
+            --format table \
+            ffd-connect-backend-migrate:ci-scan
 
       - name: Trivy report (whole image, SARIF)
         id: trivy-report
@@ -1001,6 +1060,21 @@ jobs:
             type=registry,ref=${{ env.ACR_NAME }}.azurecr.io/ffd-connect-backend:latest
           cache-to: type=registry,ref=${{ env.ACR_NAME }}.azurecr.io/ffd-connect-backend:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
 
+      # The image the deployment runs to migrate the database (ADR-0025), from
+      # the same build: only its own few layers are added, no cache export.
+      - name: Build and push migration image
+        id: build-migrate
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          ACR_NAME: ${{ secrets.ACR_NAME }}
+        with:
+          context: .
+          file: apps/backend/Dockerfile
+          target: migrate
+          push: true
+          tags: |
+            ${{ env.ACR_NAME }}.azurecr.io/ffd-connect-backend-migrate:${{ github.sha }}
+
       # Record the IMMUTABLE digest of what this run pushed (#778).
       # deploy-backend.yml deploys `ffd-connect-backend@<digest>` read from
       # this artifact, never the <sha> tag: tags are mutable and the registry
@@ -1010,21 +1084,26 @@ jobs:
       - name: Record image digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
+          MIGRATE_DIGEST: ${{ steps.build-migrate.outputs.digest }}
         run: |
           set -eu
-          if ! printf '%s' "$DIGEST" | grep -Eqx 'sha256:[0-9a-f]{64}'; then
-            echo "::error::build-push-action returned no valid digest ('$DIGEST')"
-            exit 1
-          fi
           mkdir -p "$RUNNER_TEMP/backend-image"
-          printf '%s %s\n' "$GITHUB_SHA" "$DIGEST" > "$RUNNER_TEMP/backend-image/digest.txt"
-          echo "Pushed ffd-connect-backend@$DIGEST (commit $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+          record() { # <image> <digest> <file>
+            if ! printf '%s' "$2" | grep -Eqx 'sha256:[0-9a-f]{64}'; then
+              echo "::error::build-push-action returned no valid digest for $1 ('$2')"
+              exit 1
+            fi
+            printf '%s %s\n' "$GITHUB_SHA" "$2" > "$RUNNER_TEMP/backend-image/$3"
+            echo "Pushed $1@$2 (commit $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          record ffd-connect-backend "$DIGEST" digest.txt
+          record ffd-connect-backend-migrate "$MIGRATE_DIGEST" migrate-digest.txt
 
       - name: Upload image digest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: backend-image
-          path: ${{ runner.temp }}/backend-image/digest.txt
+          path: ${{ runner.temp }}/backend-image/
           if-no-files-found: error
           retention-days: 14
 

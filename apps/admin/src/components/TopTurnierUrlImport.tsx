@@ -5,7 +5,7 @@ import { competitionsControllerImportTopTurnierUrlResults } from '../api/generat
 import { invalidateCompetitionResults, unwrap } from '../api/queries';
 import type { ImportReportCounts } from '../lib/resultsImport';
 import { eventMappings } from '../lib/topturnierImport';
-import { MappingTable } from './TopTurnierImport';
+import { MappingTable } from './TopTurnierMapping';
 
 interface Props {
   competitionId: string;

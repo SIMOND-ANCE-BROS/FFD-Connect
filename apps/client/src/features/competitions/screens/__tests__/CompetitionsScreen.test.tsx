@@ -47,6 +47,42 @@ jest.mock("../../components/WdsfEventsList", () => {
   };
 });
 
+// The federal events have their own tests (FederalEventsList.test.tsx).
+jest.mock("../../components/FederalEventTypeFilter", () => {
+  const MockReact = require("react");
+  const { Text } = require("react-native");
+  return {
+    FederalEventTypeFilter: ({
+      onChange,
+    }: {
+      onChange: (type: string | null) => void;
+    }) =>
+      MockReact.createElement(
+        Text,
+        { onPress: () => onChange("Formation") },
+        "type-filter",
+      ),
+  };
+});
+jest.mock("../../components/FederalEventsList", () => {
+  const MockReact = require("react");
+  const { Text } = require("react-native");
+  return {
+    FederalEventsList: ({
+      search,
+      type,
+    }: {
+      search: string;
+      type: string | null;
+    }) =>
+      MockReact.createElement(
+        Text,
+        { testID: "federal-events" },
+        `${search}/${type}`,
+      ),
+  };
+});
+
 // Mock FluidSegmentedTab
 jest.mock("../../../../components/FluidSegmentedTab", () => {
   const MockReact = require("react");
@@ -67,7 +103,11 @@ jest.mock("../../../../components/FluidSegmentedTab", () => {
         options.map((opt: { value: string; label: string }) =>
           MockReact.createElement(
             Text,
-            { key: opt.value, onPress: () => onChange(opt.value) },
+            {
+              key: opt.value,
+              testID: `tab-${opt.value}`,
+              onPress: () => onChange(opt.value),
+            },
             opt.label + (activeValue === opt.value ? " (Active)" : ""),
           ),
         ),
@@ -189,17 +229,48 @@ describe("CompetitionsScreen", () => {
     expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
   });
 
+  it("switches to the other federal events, apart from the competitions (#1443)", async () => {
+    (useCompetitionsLogic as jest.Mock).mockReturnValue({
+      state: mockState,
+      actions: mockActions,
+    });
+    const screen = await render(
+      <CompetitionsScreen
+        {...(createTestProps() as unknown as React.ComponentProps<
+          typeof CompetitionsScreen
+        >)}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId("tab-EVENTS"));
+    expect(screen.queryByTestId("competitions-filter-button")).toBeNull();
+    expect(screen.queryByTestId("competitions-search")).toBeNull();
+    await fireEvent.changeText(
+      screen.getByTestId("federal-events-search"),
+      "lyon",
+    );
+    await fireEvent.press(screen.getByText("type-filter"));
+    expect(screen.getByTestId("federal-events")).toHaveTextContent(
+      "lyon/Formation",
+    );
+    expect(mockActions.setSearchQuery).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText("FFD"));
+    expect(screen.queryByTestId("federal-events")).toBeNull();
+    expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
+  });
+
   it("renders correctly", async () => {
     (useCompetitionsLogic as jest.Mock).mockReturnValue({
       state: mockState,
       actions: mockActions,
     });
 
-    const { getByText } = await render(
+    const { getByText, getAllByText } = await render(
       <CompetitionsScreen {...createTestProps()} />,
     );
 
-    expect(getByText("Événements")).toBeTruthy();
+    // The screen title and the tab of the other federal events.
+    expect(getAllByText("Événements")).toHaveLength(2);
     expect(getByText("Toutes (Active)")).toBeTruthy(); // Scope Tab
     expect(getByText("À venir (Active)")).toBeTruthy(); // Status Tab
   });
@@ -336,6 +407,31 @@ describe("CompetitionsScreen", () => {
     expect(getByText("Inscrit")).toBeTruthy();
     expect(getByText("Inéligible")).toBeTruthy();
   });
+
+  it.each(["STAFF", "ADMIN"])(
+    "does not call a %s account ineligible: it never registers (#1465)",
+    async (role) => {
+      const closed = {
+        id: "c3",
+        title: "Closed",
+        date: "2099-03-12T09:00:00.000Z",
+        location: "Paris",
+        status: "UPCOMING",
+        isEligible: false,
+      };
+      (useCompetitionsLogic as jest.Mock).mockReturnValue({
+        state: { ...mockState, role, competitions: [closed] },
+        actions: mockActions,
+      });
+
+      const { getByText, queryByText } = await render(
+        <CompetitionsScreen {...createTestProps()} />,
+      );
+
+      expect(getByText("Closed")).toBeTruthy();
+      expect(queryByText("Inéligible")).toBeNull();
+    },
+  );
 
   it("message vide « Pour moi » (licencié) et « Les nôtres » (club)", async () => {
     // Licencié « Pour moi » à venir vide → rien d'ouvert à l'inscription.

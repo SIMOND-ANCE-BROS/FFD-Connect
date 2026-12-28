@@ -32,7 +32,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
   },
   inputIcon: { marginRight: 12 },
-  input: { flex: 1, fontSize: 16 },
+  input: { fontFamily: "DMSans-Regular", flex: 1, fontSize: 16 },
   textAreaContainer: {
     height: undefined,
     minHeight: 110,
@@ -99,7 +99,13 @@ export const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
   },
-  ticketingInput: { borderWidth: 1, borderRadius: 8, padding: 8, fontSize: 16 },
+  ticketingInput: {
+    fontFamily: "DMSans-Regular",
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 8,
+    fontSize: 16,
+  },
   layoutTypeChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,

@@ -121,6 +121,7 @@ export const ParentalConsentScreen = ({
                   color={theme.text}
                   style={styles.flex}
                   testID="parental-consent-title"
+                  accessibilityRole="header"
                 >
                   {consentCopy(consent).title}
                 </AppText>
@@ -240,7 +241,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 12,
   },
-  input: { flex: 1, fontSize: 16 },
+  input: { fontFamily: "DMSans-Regular", flex: 1, fontSize: 16 },
   button: { marginTop: 4 },
   note: { marginTop: 16, lineHeight: 18 },
 });

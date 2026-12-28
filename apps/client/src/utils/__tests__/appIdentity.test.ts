@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { envLabel } from "../../config";
 import type * as AppIdentityModule from "../appIdentity";
 
@@ -49,6 +50,7 @@ describe("appIdentity", () => {
   // Pas de jest.dontMock("expo-updates") : il désactiverait aussi le mock de
   // jest.setup.js. Chaque test repose son propre doMock via load().
   afterEach(() => {
+    jest.restoreAllMocks();
     restore("EXPO_PUBLIC_GIT_SHA", savedSha);
     restore("EXPO_PUBLIC_APP_ENV", savedEnv);
   });
@@ -97,6 +99,22 @@ describe("appIdentity", () => {
       createdAt: new Date("2026-10-06T12:02:00Z"),
     });
     expect(getAppIdentity().update).toMatch(/^OTA 1\.0\.0 · 01a11091 du /);
+  });
+
+  it("puts the version of the OTA first when it differs from the binary", () => {
+    // The manifest of the running update, as expo-constants exposes it.
+    jest.replaceProperty(Constants.expoConfig!, "version", "0.1.0");
+    const { getAppIdentity } = load({
+      isEmbeddedLaunch: false,
+      updateId: "01a2af36-aaaa",
+    });
+    expect(getAppIdentity().running).toBe("0.1.0");
+    expect(getAppIdentity().version).toBe("1.0.0 (85)");
+  });
+
+  it("keeps the store format when no OTA runs", () => {
+    const { getAppIdentity } = load({});
+    expect(getAppIdentity().running).toBe("1.0.0 (85)");
   });
 
   it("reports the embedded bundle when no OTA was applied", () => {

@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { LicenseUser } from "../components/LicenseCard";
+import { clearCheckinList } from "./checkinListStorage";
 import { clearEntryQrBatch } from "./entryQrStorage";
 
 /**
@@ -95,4 +96,6 @@ export async function clearLicenseSnapshot(): Promise<void> {
   }
   // The rotating entry QR batch (#24) is the same licence, same owner rule.
   await clearEntryQrBatch();
+  // Entrance list downloaded with this account's rights (#1365).
+  await clearCheckinList();
 }

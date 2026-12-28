@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import { Modal, StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, TextInput, View } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
@@ -77,7 +78,7 @@ export function PartnerRequestModal({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
@@ -174,11 +175,7 @@ export function PartnerRequestModal({
                   </AppText>
                 ) : null}
                 <View style={styles.actions}>
-                  <AppButton
-                    variant="secondary"
-                    title="Annuler"
-                    onPress={close}
-                  />
+                  <AppButton variant="ghost" title="Annuler" onPress={close} />
                   <AppButton
                     title={PARTNER_REQUEST_FORM_COPY.SUBMIT}
                     testID="partner-request-submit"
@@ -195,7 +192,7 @@ export function PartnerRequestModal({
           </View>
         </DialogKeyboardView>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -212,6 +209,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderRadius: 8,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   actions: {

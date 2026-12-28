@@ -174,7 +174,11 @@ export const NotificationsScreen = ({ navigation }: Props) => {
         </View>
         <View style={styles.content}>
           <View style={styles.headerRow}>
-            <AppText variant="body" weight="bold" style={{ color: theme.text }}>
+            <AppText
+              variant="body"
+              weight="bold"
+              style={[styles.cardTitle, { color: theme.text }]}
+            >
               {item.title}
             </AppText>
             <AppText variant="caption" style={{ color: theme.textSecondary }}>
@@ -397,11 +401,15 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   content: { flex: 1 },
+  // The date goes under the title when large text leaves no room beside it.
   headerRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    columnGap: 8,
   },
+  cardTitle: { flexShrink: 1 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
   empty: {
     flex: 1,

@@ -14,6 +14,7 @@ import {
   currentSessionGeneration,
   isSameSession,
 } from "../../../utils/sessionGeneration";
+import { syncCompetitionEveReminder } from "../../../utils/competitionEveReminder";
 import {
   cancelDeadlineNotificationForCompetition,
   clearDeadlineMarker,
@@ -33,6 +34,7 @@ import {
 } from "../../club/services/ClubService";
 import { useOfflineQueueStore } from "../../../stores/offlineQueue.store";
 import type { CompetitionLevelProfile } from "../../../utils/competitionLevel";
+import { getShownCompetitionStatus } from "../utils/competitionCard";
 import { evaluateLocalEligibility } from "../utils/localEligibility";
 import {
   activeRegistrationEventIds,
@@ -44,6 +46,7 @@ import {
   submitRegistrationAction,
   type RegistrationAction,
   type SubmitOutcome,
+  refusalMessageOf,
 } from "../services/registrationQueue";
 
 const logger = createLogger("useCompetitionDetailLogic");
@@ -62,6 +65,7 @@ export const useCompetitionDetailLogic = (
     getCompetitionDetailsForUser,
     registerForEvent,
     unregisterFromEvent,
+    getResults,
     getUserRegistrations,
     getClubPendingRegistrations,
     registerMember,
@@ -91,6 +95,7 @@ export const useCompetitionDetailLogic = (
     data: details,
     isLoading: isDetailsLoading,
     isError: isDetailsError,
+    isPaused: isDetailsPaused,
   } = useQuery({
     queryKey: ["competition", competitionId, userRole],
     queryFn: () =>
@@ -98,6 +103,18 @@ export const useCompetitionDetailLogic = (
         ? getCompetitionDetailsForUser(competitionId)
         : getCompetitionDetails(competitionId),
     enabled: !!competitionId,
+  });
+
+  // Which events of a past competition have results: only their ids are kept,
+  // the query cache is persisted and must not store names. Unknown (loading,
+  // offline, error) stays undefined.
+  const { data: eventIdsWithResults } = useQuery({
+    queryKey: ["competitionResultEvents", competitionId],
+    queryFn: async () => {
+      const results = await getResults(competitionId);
+      return [...new Set(results.map((result) => result.eventId))];
+    },
+    enabled: !!details && getShownCompetitionStatus(details) === "PAST",
   });
 
   useEffect(() => {
@@ -129,6 +146,19 @@ export const useCompetitionDetailLogic = (
       ),
     [myRegistrationsRaw, pendingRegistrationActions],
   );
+
+  // Reminder the day before (#1459): follows the server's registrations, so
+  // an unregistration or a new date is taken into account here too.
+  useEffect(() => {
+    if (!details || !myRegistrationsRaw) return;
+    const eventIds = new Set(details.events.map((event) => event.id));
+    void syncCompetitionEveReminder(
+      details,
+      myRegistrationsRaw.some(
+        (r) => r.status === "CONFIRMED" && eventIds.has(r.eventId),
+      ),
+    );
+  }, [details, myRegistrationsRaw]);
 
   const { data: clubMembers = [], isLoading: isClubMembersLoading } = useQuery({
     queryKey: ["clubMembers"],
@@ -338,7 +368,10 @@ export const useCompetitionDetailLogic = (
         );
         return;
       }
-      Alert.alert("Erreur", ERROR_MESSAGES.REGISTRATION_FAILED);
+      Alert.alert(
+        "Erreur",
+        refusalMessageOf(err) ?? ERROR_MESSAGES.REGISTRATION_FAILED,
+      );
     },
     onSettled: (_data, _error, _variables, context) => {
       if (!isSameSession(context?.sessionGeneration)) return;
@@ -400,14 +433,17 @@ export const useCompetitionDetailLogic = (
       }
       return { previousRegistrations, sessionGeneration };
     },
-    onError: (_err, _variables, context) => {
+    onError: (err, _variables, context) => {
       // Session over since (#892): see registerMutation.
       if (!isSameSession(context?.sessionGeneration)) return;
       queryClient.setQueryData(
         ["myRegistrations"],
         context?.previousRegistrations,
       );
-      Alert.alert("Erreur", ERROR_MESSAGES.UNREGISTRATION_FAILED);
+      Alert.alert(
+        "Erreur",
+        refusalMessageOf(err) ?? ERROR_MESSAGES.UNREGISTRATION_FAILED,
+      );
     },
     onSettled: (_data, _error, _variables, context) => {
       if (!isSameSession(context?.sessionGeneration)) return;
@@ -592,6 +628,9 @@ export const useCompetitionDetailLogic = (
       isRegisteringMembers: registerMemberMutation.isPending,
       canSelfRegister,
       isOrganizedByMyClub,
+      eventIdsWithResults,
+      // Never read and no network: the query resumes by itself (#1404).
+      waitingForNetwork: !details && isDetailsPaused,
     },
     actions: {
       handleRegister,

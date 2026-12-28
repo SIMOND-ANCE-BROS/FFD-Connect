@@ -1,6 +1,7 @@
 import {
   TopTurnierMatchableEvent,
   matchTopTurnierEvent,
+  missingCombinedOpen,
   parseTopTurnierLabel,
 } from "./topturnier-event-label";
 
@@ -356,6 +357,28 @@ describe("matchTopTurnierEvent", () => {
     ).toEqual({ kind: "match", eventId: "x", exact: true });
   });
 
+  it("prefers the event that states the label's kind over one without kind", () => {
+    const open = { ageGroup: "Senior IV", level: null };
+    expect(
+      matchTopTurnierEvent(descriptor("OC, Sen.IV Latin"), [
+        event({ id: "no-kind", ...open, eventKind: null }),
+        event({ id: "open", ...open, eventKind: "OPEN" }),
+      ]),
+    ).toEqual({ kind: "match", eventId: "open", exact: true });
+    expect(
+      matchTopTurnierEvent(descriptor("OC, Sen.I/II Latin"), [
+        event({ id: "one", ...open, ageGroup: "Senior I", eventKind: "OPEN" }),
+        event({ id: "two", ...open, ageGroup: "Senior II", eventKind: "OPEN" }),
+        event({
+          id: "no-kind",
+          ...open,
+          ageGroup: "Senior I",
+          eventKind: null,
+        }),
+      ]),
+    ).toEqual({ kind: "ambiguous", count: 2 });
+  });
+
   it("never picks among several candidates", () => {
     expect(
       matchTopTurnierEvent(descriptor("Nat, Adults Avancé Latin"), [
@@ -377,5 +400,56 @@ describe("matchTopTurnierEvent", () => {
         event({ id: "a", ageGroup: null }),
       ]).kind,
     ).toBe("unknown");
+  });
+});
+
+describe("missingCombinedOpen (#1401)", () => {
+  const senior = (id: string, ageGroup: string) =>
+    event({ id, ageGroup, level: null, eventKind: "OPEN" });
+  const program = [senior("one", "Senior I"), senior("two", "Senior II")];
+  const missing = (label: string, events = program) =>
+    missingCombinedOpen(descriptor(label), events, "comp-1");
+
+  it("describes the open with all its age groups, under a stable id", () => {
+    const open = missing("OC, Sen.I/II Latin");
+    expect(open).toMatchObject({
+      category: "Latin",
+      ageGroup: "Senior I",
+      ageGroups: ["Senior I", "Senior II"],
+      eventType: "COUPLE",
+      level: null,
+      eventKind: "OPEN",
+    });
+    expect(open?.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(missing("OC, Sen.I/II Latin")?.id).toBe(open?.id);
+    expect(missing("OC, Sen. Latin")?.id).not.toBe(open?.id);
+  });
+
+  it("adds nothing once the programme has the open, whatever its id", () => {
+    const open = missing("OC, Sen.I/II Latin");
+    if (!open) throw new Error("no open");
+    expect(missing("OC, Sen.I/II Latin", [...program, open])).toBeNull();
+    const twin = { ...open, id: "twin" };
+    // Two events with these age groups: ambiguous, not a third one.
+    expect(missing("OC, Sen.I/II Latin", [open, twin])).toBeNull();
+    // Edited since in the programme: never written over.
+    expect(
+      missing("OC, Sen.I/II Latin", [
+        ...program,
+        { ...open, ageGroups: ["Senior III"] },
+      ]),
+    ).toBeNull();
+  });
+
+  it.each([
+    ["a classifying event", "Nat, Sen.I/II Avancé Latin"],
+    ["a single age group", "OC, Sen.III Latin"],
+    ["an open with minors", "OC, Youth/Adults Latin"],
+    ["children", "OC, Juv.I/II/Jun.I/II Latin"],
+    ["a label without kind", "Sen.I/II Latin"],
+  ])("leaves out %s", (_name, label) => {
+    expect(missing(label)).toBeNull();
   });
 });

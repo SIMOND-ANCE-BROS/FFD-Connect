@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { AppText } from "../../../components/AppText";
 import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { useTheme } from "../../../context/ThemeContext";
@@ -224,7 +224,7 @@ export const AddTrackModal = ({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       animationType="none"
       transparent
@@ -497,7 +497,7 @@ export const AddTrackModal = ({
           </Animated.View>
         </DialogKeyboardView>
       </Animated.View>
-    </Modal>
+    </AppModal>
   );
 };
 
@@ -554,6 +554,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   input: {
+    fontFamily: "DMSans-Regular",
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,

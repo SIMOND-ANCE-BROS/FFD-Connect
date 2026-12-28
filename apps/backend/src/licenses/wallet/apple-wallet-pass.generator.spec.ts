@@ -9,7 +9,8 @@ import * as Sentry from "@sentry/nestjs";
 import { PKPass } from "passkit-generator";
 import { buildSignedLicenseQr } from "../qr/license-qr";
 import { LicenseQrService } from "../qr/license-qr.service";
-import { ApplePassJson, ApplePassLicense } from "./apple-wallet-pass";
+import { ApplePassJson } from "./apple-wallet-pass";
+import { WalletPassLicense } from "./wallet-license";
 import {
   APPLE_WALLET_UNAVAILABLE_MESSAGE,
   AppleWalletPassGenerator,
@@ -39,7 +40,7 @@ function qrService(secret: string | undefined = QR_SECRET): LicenseQrService {
   return new LicenseQrService(config({ QR_SIGNING_SECRET: secret }));
 }
 
-const license: ApplePassLicense = {
+const license: WalletPassLicense = {
   id: "license-uuid-1",
   number: "FFD-000123",
   category: "Compétiteur",

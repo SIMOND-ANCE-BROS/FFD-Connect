@@ -12,7 +12,7 @@ La suppression est **définitive** : un compte supprimé ne peut pas être resta
 
 1. Ouvrez l'application FFD Connect et connectez-vous.
 2. Touchez l'onglet **Réglages**.
-3. Descendez jusqu'à la section **Confidentialité et données**.
+3. Touchez **Confidentialité et données**.
 4. Touchez **Supprimer mon compte**, puis **Continuer** dans la fenêtre de
    confirmation.
 5. Saisissez votre **mot de passe** pour confirmer, puis validez.
@@ -21,7 +21,7 @@ Le compte est supprimé immédiatement et vous êtes déconnecté·e. Le mot de 
 exigé pour s'assurer que la demande vient bien du titulaire du compte.
 
 > **Avant de supprimer**, vous pouvez récupérer une copie de vos données : même
-> section, **Exporter mes données**.
+> page, **Exporter mes données**.
 
 ## Sans accès à l'application
 
@@ -45,7 +45,8 @@ La suppression efface votre compte et les données qui y sont rattachées :
 - vos demandes de renouvellement de licence et les documents joints, dont le
   certificat médical ;
 - vos notifications et les signalements de bug que vous avez envoyés depuis
-  l'application ;
+  l'application (leur copie sur GitHub, qui ne porte ni votre nom ni
+  l'identifiant de votre compte, est supprimée sur demande) ;
 - sur le téléphone depuis lequel vous supprimez le compte : votre adresse e-mail,
   votre profil, vos identifiants de connexion (y compris ceux gardés pour Face ID,
   Touch ID ou l'empreinte digitale), la copie hors ligne de votre licence, les
@@ -94,12 +95,13 @@ propre ou relèvent d'une obligation légale :
   conservée à des fins de sécurité, sans vos données de profil.
 - **Journaux techniques** : conservés **12 mois** pour la sécurité et le diagnostic
   du service, puis supprimés.
-- **Pass Apple Wallet / Google Wallet** : si vous avez ajouté votre licence à
-  l'application Wallet de votre téléphone, ce pass **n'est pas supprimé** avec
-  votre compte. Il est conservé sur votre appareil par Apple ou Google, hors de
-  portée de FFD Connect : **retirez-le vous-même** en ouvrant le pass dans
-  l'application Wallet (Apple Wallet ou Google Wallet) et en choisissant de le
-  supprimer.
+- **Pass Apple Wallet** : si vous avez ajouté votre licence à Apple Wallet, ce
+  pass **n'est pas supprimé** avec votre compte. Il est conservé sur votre
+  appareil, hors de portée de FFD Connect : **retirez-le vous-même** en ouvrant
+  le pass dans Wallet et en choisissant de le supprimer.
+- **Pass Google Wallet** : FFD Connect demande à Google de **vider** le pass
+  (nom, numéro de licence, dates et QR code effacés). Il ne reste qu'une carte
+  vide « Compte supprimé », à retirer vous-même dans Google Wallet.
 - **Sauvegardes** : la base de données est sauvegardée automatiquement. Vos données
   peuvent y subsister au plus **7 jours** après la suppression, le temps que ces
   sauvegardes soient remplacées. Elles ne servent qu'à restaurer le service en cas

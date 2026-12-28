@@ -9,6 +9,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useTheme } from "../context/ThemeContext";
+import { useAuthRepository } from "../features/auth/context/AuthContext";
 import { useAuthStore } from "../stores/auth.store";
 import { useAuthReturnStore } from "../stores/authReturn.store";
 import { analytics } from "../services/analytics";
@@ -45,6 +46,12 @@ import { WdsfResultsScreen } from "../features/competitions/screens/WdsfResultsS
 import { VolunteerCheckinScreen } from "../features/competitions/screens/VolunteerCheckinScreen";
 
 // --- License screens ---
+import { PartnerSearchScreen } from "../features/partner-search/screens/PartnerSearchScreen";
+import { MyPartnerProfileScreen } from "../features/partner-search/screens/MyPartnerProfileScreen";
+import { PartnerProfileScreen } from "../features/partner-search/screens/PartnerProfileScreen";
+import { PartnerMatchScreen } from "../features/partner-search/screens/PartnerMatchScreen";
+import { PartnerMatchesScreen } from "../features/partner-search/screens/PartnerMatchesScreen";
+import { PartnerConversationScreen } from "../features/partner-search/screens/PartnerConversationScreen";
 import { LicenseClaimScreen } from "../features/license/screens/LicenseClaimScreen";
 import { LicenseRenewalScreen } from "../features/license/screens/LicenseRenewalScreen";
 import { ParentalConsentScreen } from "../features/parental-consent/ParentalConsentScreen";
@@ -61,6 +68,7 @@ import { RegulationsScreen } from "../features/regulations/screens/RegulationsSc
 import { TopBannersLayout } from "../components/TopBannersLayout";
 import { CguAcceptanceModal } from "../features/legal/CguAcceptanceModal";
 import { PrivacyPolicyNotice } from "../features/legal/PrivacyPolicyNotice";
+import { SettingsPageScreen } from "../features/settings/screens/SettingsPageScreen";
 import { LegalScreen } from "../features/legal/LegalScreen";
 
 // --- Profile screen ---
@@ -90,6 +98,7 @@ export const AppNavigator = () => {
     impersonating,
     role,
   } = useAuthStore();
+  const auth = useAuthRepository();
   const authReturnTarget = useAuthReturnStore((s) => s.target);
   const clearAuthReturn = useAuthReturnStore((s) => s.clear);
   const [currentRouteName, setCurrentRouteName] = useState<string | undefined>(
@@ -331,6 +340,10 @@ export const AppNavigator = () => {
 
               {/* Other */}
               <Stack.Screen
+                name="SettingsPage"
+                component={SettingsPageScreen}
+              />
+              <Stack.Screen
                 name="Notifications"
                 component={NotificationsScreen}
               />
@@ -353,6 +366,30 @@ export const AppNavigator = () => {
               <Stack.Screen
                 name="ParentalConsent"
                 component={ParentalConsentScreen}
+              />
+              <Stack.Screen
+                name="PartnerSearch"
+                component={PartnerSearchScreen}
+              />
+              <Stack.Screen
+                name="PartnerSearchMe"
+                component={MyPartnerProfileScreen}
+              />
+              <Stack.Screen
+                name="PartnerProfile"
+                component={PartnerProfileScreen}
+              />
+              <Stack.Screen
+                name="PartnerMatch"
+                component={PartnerMatchScreen}
+              />
+              <Stack.Screen
+                name="PartnerMatches"
+                component={PartnerMatchesScreen}
+              />
+              <Stack.Screen
+                name="PartnerConversation"
+                component={PartnerConversationScreen}
               />
               <Stack.Screen name="ViewCareer" component={ViewCareerScreen} />
               <Stack.Screen name="Regulations" component={RegulationsScreen} />
@@ -393,6 +430,12 @@ export const AppNavigator = () => {
         <CguAcceptanceModal
           active={isLoggedIn === true && !impersonating}
           isGuest={isGuest}
+          onDecline={() => {
+            auth
+              .logout()
+              .then(refreshAuth)
+              .catch(() => {});
+          }}
         />
         {/* Avis de mise à jour de la politique de confidentialité (#734) —
           information non bloquante, comptes connectés seulement. */}

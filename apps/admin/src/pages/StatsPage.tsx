@@ -31,6 +31,9 @@ import {
   STATS_PERIOD_OPTIONS,
 } from '../lib/stats';
 
+/** People and actions are counted whole: no 0.75 on the axis. */
+const WHOLE_NUMBERS = { allowDecimals: false };
+
 const HISTORY_NOTE =
   "Les comptes supprimés (dont la purge après 3 ans d'inactivité) ne figurent plus dans les chiffres passés.";
 
@@ -127,6 +130,7 @@ function StatsContent({ s }: { s: AdminStatsDto }) {
             h={220}
             data={label(u.signups)}
             dataKey="label"
+            yAxisProps={WHOLE_NUMBERS}
             series={ROLE_SERIES}
             withLegend
           />
@@ -147,6 +151,7 @@ function StatsContent({ s }: { s: AdminStatsDto }) {
             h={200}
             data={label(l.created)}
             dataKey="label"
+            yAxisProps={WHOLE_NUMBERS}
             series={[{ name: 'count', label: 'Licences', color: 'blue.6' }]}
           />
         </Chart>
@@ -195,6 +200,7 @@ function StatsContent({ s }: { s: AdminStatsDto }) {
             h={220}
             data={label(c.registrations)}
             dataKey="label"
+            yAxisProps={WHOLE_NUMBERS}
             type="stacked"
             series={REGISTRATION_SERIES}
             withLegend
@@ -207,7 +213,7 @@ function StatsContent({ s }: { s: AdminStatsDto }) {
           <Figure label="Musiques prêtes" value={t.tracksByStatus.READY} />
           <Figure label="En attente" value={t.tracksByStatus.PENDING} />
           <Figure label="En erreur" value={t.tracksByStatus.ERROR} />
-          <Figure label="Blacklistées" value={t.tracksBlacklisted} />
+          <Figure label="Retirées de l'app" value={t.tracksBlacklisted} />
           <Figure label="Propositions à traiter" value={t.correctionsPending} />
           <Figure
             label="Approuvées sur la période"
@@ -221,6 +227,7 @@ function StatsContent({ s }: { s: AdminStatsDto }) {
             h={220}
             data={label(t.corrections)}
             dataKey="label"
+            yAxisProps={WHOLE_NUMBERS}
             type="stacked"
             series={CORRECTION_SERIES}
             withLegend
@@ -231,6 +238,7 @@ function StatsContent({ s }: { s: AdminStatsDto }) {
             h={180}
             data={label(t.bugReports)}
             dataKey="label"
+            yAxisProps={WHOLE_NUMBERS}
             series={[{ name: 'count', label: 'Rapports', color: 'red.6' }]}
           />
         </Chart>
@@ -239,6 +247,7 @@ function StatsContent({ s }: { s: AdminStatsDto }) {
             h={180}
             data={label(t.adminActions)}
             dataKey="label"
+            yAxisProps={WHOLE_NUMBERS}
             series={[{ name: 'count', label: 'Actions', color: 'grape.6' }]}
           />
         </Chart>

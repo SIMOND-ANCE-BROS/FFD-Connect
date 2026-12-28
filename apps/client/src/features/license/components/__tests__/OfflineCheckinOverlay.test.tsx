@@ -150,4 +150,26 @@ describe("OfflineCheckinOverlay (#24)", () => {
       expect(announce).not.toHaveBeenCalled();
     });
   });
+
+  it.each([
+    ["PAID", "INSCRIPTION VÉRIFIÉE (HORS LIGNE)", "PAID_QUEUED"],
+    ["UNPAID", "DROITS NON PAYÉS (HORS LIGNE)", "UNPAID"],
+    ["NOT_LISTED", "INSCRIPTION NON TROUVÉE (HORS LIGNE)", "NOT_LISTED"],
+  ] as const)(
+    "tells what the entrance list says: %s (#1365)",
+    (registration, title, message) => {
+      const verdict = offlineCheckinVerdict(
+        {
+          status: "VALID",
+          queued: true,
+          registration,
+          listGeneratedAt: "2026-12-26T07:15:00.000Z",
+        },
+        "red",
+      );
+      expect(verdict.title).toBe(title);
+      expect(verdict.message).toContain(OFFLINE_CHECKIN_MESSAGES[message]);
+      expect(verdict.message).toMatch(/\(Liste du 26\/12 à \d{2}:15\.\)$/);
+    },
+  );
 });

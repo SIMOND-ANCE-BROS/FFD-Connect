@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import type {
   MockComponentProps,
   MockFluidSegmentedTabProps,
@@ -82,7 +82,8 @@ const mockTheme = {
 const mockCompetition = {
   id: "c1",
   title: "Championnat de France",
-  date: "2026-10-10",
+  // Far ahead: the status shown follows the date.
+  date: "2099-10-10",
   city: "Lyon",
   location: "Palais des Sports",
   organizer: "Comité Régional",
@@ -126,6 +127,8 @@ const baseState = {
   showPendingSection: false,
   isRegisteringMembers: false,
   canSelfRegister: true,
+  eventIdsWithResults: undefined as string[] | undefined,
+  waitingForNetwork: false,
 };
 
 const baseActions = {
@@ -295,7 +298,8 @@ describe("CompetitionDetailScreen", () => {
             ...mockCompetition,
             ffdId: "ffd-1",
             eventsSource: "GENERIC",
-            status: "PAST" as const,
+            // Left UPCOMING by the server: the date decides (#652).
+            date: "2020-10-10",
           },
         },
         actions: baseActions,
@@ -309,6 +313,58 @@ describe("CompetitionDetailScreen", () => {
       expect(props.navigation.navigate).toHaveBeenCalledWith("LiveResults", {
         competitionId: "c1",
       });
+    });
+
+    it("opens the results of the event tapped in a past competition", async () => {
+      const props = createTestProps();
+      mockUseLogic.mockReturnValue({
+        state: {
+          ...baseState,
+          details: { ...mockCompetition, date: "2020-10-10" },
+        },
+        actions: baseActions,
+      });
+      const { getAllByText, queryByText } = await render(
+        <CompetitionDetailScreen {...props} />,
+      );
+
+      expect(queryByText("Inscrits")).toBeNull();
+      await fireEvent.press(getAllByText("Résultats")[0]);
+      expect(props.navigation.navigate).toHaveBeenCalledWith("LiveResults", {
+        competitionId: "c1",
+        eventId: "e1",
+        eventLabel: "Latines · Senior",
+      });
+    });
+
+    it("says which past events have no result instead of opening an empty screen", async () => {
+      mockUseLogic.mockReturnValue({
+        state: {
+          ...baseState,
+          details: { ...mockCompetition, date: "2020-10-10" },
+          eventIdsWithResults: ["e2"],
+        },
+        actions: baseActions,
+      });
+      const { getAllByText } = await render(
+        <CompetitionDetailScreen {...createTestProps()} />,
+      );
+
+      expect(getAllByText("Aucun résultat")).toHaveLength(1);
+      expect(getAllByText("Résultats")).toHaveLength(1);
+    });
+
+    it("explains a page never read without network instead of loading forever", async () => {
+      mockUseLogic.mockReturnValue({
+        state: { ...baseState, details: undefined, waitingForNetwork: true },
+        actions: baseActions,
+      });
+      const { getByText, queryByTestId } = await render(
+        <CompetitionDetailScreen {...createTestProps()} />,
+      );
+
+      expect(getByText(/Pas de connexion/)).toBeTruthy();
+      expect(queryByTestId("competition-detail-loading")).toBeNull();
     });
 
     it("has no results entry for an upcoming competition", async () => {
@@ -402,6 +458,35 @@ describe("CompetitionDetailScreen", () => {
       expect(queryByText("Avancé")).toBeNull();
       expect(getByText("Débutant")).toBeTruthy();
     });
+
+    it.each<UserRole>(["STAFF", "ADMIN"])(
+      "says nothing about eligibility to a %s (#1472)",
+      async (userRole) => {
+        mockUseLogic.mockReturnValue({
+          state: {
+            ...baseState,
+            userRole,
+            details: withLevels,
+            myRegistrations: ["l1"],
+          },
+          actions: {
+            ...baseActions,
+            isEligible: () => ({ eligible: false, reason: "NOT_ALLOWED" }),
+          },
+        });
+
+        const { getByText, queryByText, queryByTestId } = await render(
+          <CompetitionDetailScreen {...createTestProps()} />,
+        );
+
+        expect(getByText("Avancé")).toBeTruthy();
+        expect(queryByText("Non éligible")).toBeNull();
+        // Only the event entered from a dancer profile keeps its way out.
+        expect(queryByTestId("unregister-event-l1")).toBeTruthy();
+        expect(queryByTestId("unregister-event-l2")).toBeNull();
+        expect(queryByTestId("competition-detail-eligible-only")).toBeNull();
+      },
+    );
 
     it("explains an empty list when no event is open to the dancer", async () => {
       mockUseLogic.mockReturnValue({
@@ -572,6 +657,21 @@ describe("CompetitionDetailScreen", () => {
     }
   });
 
+  it("lets Android list its own map apps (#1417)", async () => {
+    const os = jest.replaceProperty(Platform, "OS", "android");
+    mockUseLogic.mockReturnValue({ state: baseState, actions: baseActions });
+    const { getByText } = await render(
+      <CompetitionDetailScreen {...createTestProps()} />,
+    );
+    (Alert.alert as jest.Mock).mockClear();
+    await fireEvent.press(getByText("S'y rendre"));
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(Linking.openURL).toHaveBeenCalledWith(
+      expect.stringMatching(/^geo:0,0\?q=[\d.,-]+\([^ ]+\)$/),
+    );
+    os.restore();
+  });
+
   it("shows the themed fallback when the static map tile fails to load", async () => {
     mockUseLogic.mockReturnValue({
       state: baseState,
@@ -664,7 +764,7 @@ describe("CompetitionDetailScreen", () => {
       ["no priced element", {}, { layout: [{ id: "t1", type: "TABLE" }] }],
       ["a guest", { isGuest: true }, {}],
       ["the organising club", { userRole: "CLUB" }, {}],
-      ["a past competition", {}, { status: "PAST" }],
+      ["a past competition", {}, { date: "2020-10-10" }],
     ])("is not offered to %s", async (_label, state, details) => {
       const { queryByTestId } = await renderWith(
         state as Partial<typeof baseState>,

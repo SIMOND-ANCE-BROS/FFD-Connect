@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +11,7 @@ import {
   View,
   type TextInputInstance,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { AppText } from "../../../components/AppText";
 import { SearchBar } from "../../../components/SearchBar";
 import { useTheme } from "../../../context/ThemeContext";
@@ -167,7 +167,7 @@ export const ImpersonationModal = ({
   return (
     // Feuille en bas d'écran (bottom-sheet). Pendant la saisie, la carte est
     // remontée au-dessus du clavier (paddingBottom = hauteur du clavier).
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="slide"
@@ -269,7 +269,7 @@ export const ImpersonationModal = ({
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 

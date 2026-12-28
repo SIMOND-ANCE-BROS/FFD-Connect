@@ -5,6 +5,7 @@ import { HealthDataAccessModule } from "../health-data-access/health-data-access
 import { PrismaModule } from "../prisma/prisma.module";
 import { LicenseQrModule } from "./qr/license-qr.module";
 import { AppleWalletModule } from "./wallet/apple-wallet.module";
+import { GoogleWalletModule } from "./wallet/google-wallet.module";
 import { OcrService } from "../utils/ocr.service";
 import { HealthDataRetentionService } from "./health-data-retention.service";
 import { AdminLicenseRenewalsController } from "./admin-license-renewals.controller";
@@ -29,6 +30,7 @@ import { LicensesService } from "./licenses.service";
     PrismaModule,
     LicenseQrModule,
     AppleWalletModule,
+    GoogleWalletModule,
     AdminAuditModule,
     ParentalConsentModule,
     HealthDataAccessModule,

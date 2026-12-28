@@ -349,6 +349,7 @@ jest.mock("react-native-safe-area-context", () => {
 });
 
 jest.mock("react-native-svg", () => ({
+  SvgXml: "SvgXml",
   __esModule: true,
   default: "Svg",
   Circle: "Circle",
@@ -445,6 +446,14 @@ jest.mock("expo-device", () => ({
 }));
 
 jest.mock("expo-location", () => ({
+  PermissionStatus: {
+    GRANTED: "granted",
+    DENIED: "denied",
+    UNDETERMINED: "undetermined",
+  },
+  getForegroundPermissionsAsync: jest
+    .fn()
+    .mockResolvedValue({ status: "undetermined", canAskAgain: true }),
   requestForegroundPermissionsAsync: jest
     .fn()
     .mockResolvedValue({ status: "denied" }),
@@ -475,7 +484,9 @@ jest.mock("expo-notifications", () => ({
   requestPermissionsAsync: jest.fn().mockResolvedValue({ status: "denied" }),
   scheduleNotificationAsync: jest.fn().mockResolvedValue("notif-id"),
   cancelScheduledNotificationAsync: jest.fn().mockResolvedValue(undefined),
+  getAllScheduledNotificationsAsync: jest.fn().mockResolvedValue([]),
   SchedulableTriggerInputTypes: { DATE: 0 },
+  PermissionStatus: { GRANTED: "granted" },
 }));
 
 jest.mock("@react-native-community/slider", () => "Slider");

@@ -51,6 +51,7 @@ export type MockPrismaService = Partial<
   };
   license: {
     findUnique: jest.Mock;
+    findMany: jest.Mock;
   };
   retiredLicenseNumber: {
     findUnique: jest.Mock;
@@ -117,6 +118,7 @@ export function createMockPrismaService(): MockPrismaService {
     },
     license: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
     },
     retiredLicenseNumber: {
       findUnique: jest.fn(),

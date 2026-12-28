@@ -7,6 +7,7 @@ import { CheckinService } from "../../services/CheckinService";
 import {
   checkInOffline,
   purgeExpiredCheckins,
+  refreshCheckinList,
   refreshCheckinPolicy,
   refreshEntryQrKeys,
 } from "../../services/offlineCheckin";
@@ -23,6 +24,7 @@ jest.mock("expo-camera", () => ({
 jest.mock("../../services/offlineCheckin", () => ({
   checkInOffline: jest.fn(),
   refreshEntryQrKeys: jest.fn().mockResolvedValue(null),
+  refreshCheckinList: jest.fn().mockResolvedValue(undefined),
   refreshCheckinPolicy: jest.fn().mockResolvedValue(null),
   purgeExpiredCheckins: jest.fn().mockResolvedValue(0),
 }));

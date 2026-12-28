@@ -6,6 +6,7 @@ import { mockDeep, DeepMockProxy } from "jest-mock-extended";
 import { CompetitionCacheService } from "../competitions/services/competition-cache.service";
 import { HealthDataAccessLogService } from "../health-data-access/health-data-access-log.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { GoogleWalletPassService } from "../licenses/wallet/google-wallet-pass.service";
 import { RenewalDocumentFileCleaner } from "../storage/renewal-document-file-cleaner.service";
 import { resultAnonymizationSelect } from "../utils/prisma-selects";
 import {
@@ -21,11 +22,13 @@ describe("AccountDeletionService", () => {
   let files: { deleteFiles: jest.Mock };
   let cache: { invalidateResults: jest.Mock };
   let healthAccess: { recordOp: jest.Mock };
+  let googleWallet: { findLicenseToErase: jest.Mock; erasePass: jest.Mock };
 
   beforeEach(async () => {
     prisma = mockDeep<PrismaClient>();
     prisma.$transaction.mockResolvedValue([] as never);
     prisma.licenseRenewalDocument.findMany.mockResolvedValue([]);
+    prisma.partnerSearchPhoto.findMany.mockResolvedValue([]);
     prisma.result.findMany.mockResolvedValue([]);
     prisma.registration.findMany.mockResolvedValue([]);
     prisma.partnership.findMany.mockResolvedValue([]);
@@ -33,6 +36,10 @@ describe("AccountDeletionService", () => {
     files = { deleteFiles: jest.fn().mockResolvedValue(new Set()) };
     cache = { invalidateResults: jest.fn().mockResolvedValue(undefined) };
     healthAccess = { recordOp: jest.fn().mockReturnValue({ op: "healthLog" }) };
+    googleWallet = {
+      findLicenseToErase: jest.fn().mockResolvedValue(null),
+      erasePass: jest.fn().mockResolvedValue(undefined),
+    };
     const moduleRef = await Test.createTestingModule({
       providers: [
         AccountDeletionService,
@@ -40,6 +47,7 @@ describe("AccountDeletionService", () => {
         { provide: RenewalDocumentFileCleaner, useValue: files },
         { provide: CompetitionCacheService, useValue: cache },
         { provide: HealthDataAccessLogService, useValue: healthAccess },
+        { provide: GoogleWalletPassService, useValue: googleWallet },
         // No pseudonymisation key outside production: development key (#652).
         { provide: ConfigService, useValue: { get: jest.fn() } },
       ],
@@ -49,6 +57,24 @@ describe("AccountDeletionService", () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it("empties the Google Wallet pass once the account is gone (#1414)", async () => {
+    googleWallet.findLicenseToErase.mockResolvedValue("lic-1");
+    await service.deleteAccount("u1");
+    expect(googleWallet.erasePass).toHaveBeenCalledWith("lic-1");
+    const [read] = googleWallet.findLicenseToErase.mock.invocationCallOrder;
+    const [deleted] = prisma.$transaction.mock.invocationCallOrder;
+    const [erased] = googleWallet.erasePass.mock.invocationCallOrder;
+    expect(read).toBeLessThan(deleted);
+    expect(deleted).toBeLessThan(erased);
+  });
+
+  it("leaves the pass alone when the deletion fails", async () => {
+    googleWallet.findLicenseToErase.mockResolvedValue("lic-1");
+    prisma.$transaction.mockRejectedValue(new Error("db"));
+    await expect(service.deleteAccount("u1")).rejects.toThrow("db");
+    expect(googleWallet.erasePass).not.toHaveBeenCalled();
   });
 
   const opsOf = () =>
@@ -187,6 +213,18 @@ describe("AccountDeletionService", () => {
     );
     expect(prisma.$transaction.mock.invocationCallOrder[0]).toBeLessThan(
       files.deleteFiles.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("erases the partner search photos still stored (#8)", async () => {
+    prisma.partnerSearchPhoto.findMany.mockResolvedValue([
+      { filePath: "photo.jpg" },
+      { filePath: null },
+    ] as never);
+    await service.deleteAccount("u1");
+    expect(files.deleteFiles).toHaveBeenCalledWith(
+      ["photo.jpg"],
+      "account-deletion",
     );
   });
 

@@ -2,6 +2,7 @@
  * Droits RGPD côté client (#424) — export/partage des données + suppression
  * de compte via le client OpenAPI généré.
  */
+import { Directory } from "expo-file-system";
 import { deleteAsync, writeAsStringAsync } from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { AppState, Platform } from "react-native";
@@ -16,11 +17,16 @@ import {
   ANDROID_EXPORT_DELETE_DELAY_MS,
   deleteMyAccount,
   exportAndShareMyData,
+  saveMyDataOnPhone,
 } from "../PrivacyService";
 
 jest.mock("../../../../api/generated/sdk.gen", () => ({
   usersControllerExportMyData: jest.fn(),
   usersControllerDeleteMyAccount: jest.fn(),
+}));
+
+jest.mock("expo-file-system", () => ({
+  Directory: { pickDirectoryAsync: jest.fn() },
 }));
 
 jest.mock("expo-file-system/legacy", () => ({
@@ -72,6 +78,63 @@ beforeEach(() => {
   shareMock.mockResolvedValue(undefined);
   writeMock.mockResolvedValue(undefined);
   deleteFileMock.mockResolvedValue(undefined);
+});
+
+describe("saveMyDataOnPhone (#926)", () => {
+  const pickMock = Directory.pickDirectoryAsync as jest.Mock;
+  const file = { write: jest.fn(), delete: jest.fn() };
+  const createFile = jest.fn();
+
+  beforeEach(() => {
+    file.write.mockReset();
+    createFile.mockReset().mockReturnValue(file);
+    pickMock.mockReset().mockResolvedValue({ createFile });
+  });
+
+  it("writes the whole export in the chosen folder, not in the cache", async () => {
+    const payload = { format: "ffd-connect-export-v1", data: { id: "u1" } };
+    exportMock.mockResolvedValue({ data: payload });
+
+    await expect(saveMyDataOnPhone()).resolves.toBe(true);
+
+    expect(createFile).toHaveBeenCalledWith(
+      "ffd-connect-mes-donnees.json",
+      "application/json",
+    );
+    expect(JSON.parse(file.write.mock.calls[0][0] as string)).toEqual(payload);
+    expect(writeMock).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when the folder picker is closed", async () => {
+    exportMock.mockResolvedValue({ data: { ok: true } });
+    pickMock.mockRejectedValue(
+      // As thrown by a release build, where the class name is obfuscated.
+      Object.assign(
+        new Error(
+          "Call to function 'FileSystem.pickDirectoryAsync' has been rejected.\n→ Caused by: The file picker was cancelled by the user",
+        ),
+        { code: "ERR_B" },
+      ),
+    );
+
+    await expect(saveMyDataOnPhone()).resolves.toBe(false);
+    expect(createFile).not.toHaveBeenCalled();
+  });
+
+  it("removes the incomplete file when the folder refuses the write", async () => {
+    exportMock.mockResolvedValue({ data: { ok: true } });
+    file.write.mockRejectedValue(new Error("disk full"));
+
+    await expect(saveMyDataOnPhone()).rejects.toThrow("SAVE_FAILED");
+    expect(file.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not open the picker when the download fails", async () => {
+    exportMock.mockResolvedValue({ error: { statusCode: 500 } });
+
+    await expect(saveMyDataOnPhone()).rejects.toThrow("EXPORT_FAILED");
+    expect(pickMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("exportAndShareMyData", () => {

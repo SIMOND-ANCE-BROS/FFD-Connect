@@ -6,13 +6,13 @@ import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   StyleSheet,
   TextInput,
   TouchableOpacity,
   View,
   type ViewInstance,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +28,7 @@ import { TeamIcon } from "../../../components/icons/TeamIcon";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { announce } from "../../../utils/announce";
 import { useRestoreFocusOnClose } from "../../../utils/a11yFocus";
+import { matchesSearch } from "../../../utils/searchText";
 
 const LEVELS: Array<"Débutant" | "Intermédiaire"> = [
   "Débutant",
@@ -61,9 +62,7 @@ export const ClubSoloTeamsScreen = () => {
   });
 
   const filteredTeams = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return teams;
-    return teams.filter((t) => t.name.toLowerCase().includes(q));
+    return teams.filter((t) => matchesSearch(searchQuery, t.name));
   }, [teams, searchQuery]);
 
   const refresh = useCallback(() => {
@@ -203,7 +202,7 @@ export const ClubSoloTeamsScreen = () => {
         </AppText>
       </TouchableOpacity>
 
-      <Modal
+      <AppModal
         visible={createModalVisible}
         transparent
         animationType="fade"
@@ -287,7 +286,7 @@ export const ClubSoloTeamsScreen = () => {
               </View>
               <View style={styles.modalActions}>
                 <AppButton
-                  variant="secondary"
+                  variant="ghost"
                   onPress={closeCreateModal}
                   title="Annuler"
                 />
@@ -303,7 +302,7 @@ export const ClubSoloTeamsScreen = () => {
             </View>
           </DialogKeyboardView>
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 };
@@ -367,7 +366,13 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   modalBox: { width: "100%", maxWidth: 400, borderRadius: 16, padding: 24 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16 },
+  input: {
+    fontFamily: "DMSans-Regular",
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+  },
   modalTitle: { marginBottom: 16 },
   fieldLabel: { marginBottom: 4 },
   levelLabel: { marginBottom: 4, marginTop: 12 },

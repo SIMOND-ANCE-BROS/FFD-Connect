@@ -2,9 +2,12 @@
  * Ajout au calendrier (#298) — permission, choix du calendrier, création
  * d'événement, feedback utilisateur.
  */
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import * as Calendar from "expo-calendar/legacy";
-import { addCompetitionToCalendar } from "../addToCalendar";
+import {
+  addCompetitionToCalendar,
+  addFederalEventToCalendar,
+} from "../addToCalendar";
 
 jest.mock("expo-calendar/legacy", () => ({
   requestCalendarPermissionsAsync: jest.fn(),
@@ -156,5 +159,59 @@ describe("addCompetitionToCalendar", () => {
       "Erreur",
       "Impossible d'ajouter au calendrier.",
     );
+  });
+});
+
+describe("addFederalEventToCalendar (#1460)", () => {
+  const EVENT = {
+    title: "Stage de danses latines",
+    // Midnight in Paris: still the day before in UTC.
+    startsAt: "2027-03-04T23:00:00.000Z",
+    endsAt: "2027-03-07T16:00:00.000Z",
+    city: "Lyon",
+    organizer: "Club Exemple",
+    url: "https://stage.example.org",
+  };
+
+  it("iOS: whole days, on the phone's own calendar, last day included", async () => {
+    await addFederalEventToCalendar(EVENT);
+
+    expect(createEvent).toHaveBeenCalledWith(
+      "cal-1",
+      expect.objectContaining({
+        title: "Stage de danses latines",
+        allDay: true,
+        startDate: new Date(2027, 2, 5),
+        endDate: new Date(2027, 2, 7),
+        location: "Lyon",
+        notes: "Club Exemple\nhttps://stage.example.org",
+      }),
+    );
+  });
+
+  it("Android: UTC days, up to the day after the last one", async () => {
+    const os = jest.replaceProperty(Platform, "OS", "android");
+    getCalendars.mockResolvedValue([
+      { id: "cal-a", allowsModifications: true, isPrimary: true, source: {} },
+    ]);
+
+    await addFederalEventToCalendar({
+      ...EVENT,
+      endsAt: null,
+      organizer: null,
+      url: null,
+      city: null,
+    });
+    os.restore();
+
+    expect(createEvent).toHaveBeenCalledWith("cal-a", {
+      title: "Stage de danses latines",
+      allDay: true,
+      startDate: new Date("2027-03-05T00:00:00.000Z"),
+      endDate: new Date("2027-03-06T00:00:00.000Z"),
+      timeZone: "UTC",
+      location: undefined,
+      notes: undefined,
+    });
   });
 });

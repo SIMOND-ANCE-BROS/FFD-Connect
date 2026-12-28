@@ -1,9 +1,12 @@
-import { appleWalletControllerCreateDownloadLink } from "../../../api/generated";
 import {
-  APPLE_WALLET_GENERIC_ERROR,
-  APPLE_WALLET_NETWORK_ERROR,
-  AppleWalletLinkError,
+  appleWalletControllerCreateDownloadLink,
+  googleWalletControllerCreateSaveLink,
+} from "../../../api/generated";
+import {
+  WALLET_NETWORK_ERROR,
+  WalletLinkError,
   buildAppleWalletPassUrl,
+  walletGenericError,
   LicenseApi,
 } from "../license-api";
 import { HttpError } from "../../../utils/httpInterceptor";
@@ -11,6 +14,7 @@ import { HttpError } from "../../../utils/httpInterceptor";
 jest.mock("expo-file-system", () => ({ File: jest.fn() }));
 jest.mock("../../../api/generated", () => ({
   appleWalletControllerCreateDownloadLink: jest.fn(),
+  googleWalletControllerCreateSaveLink: jest.fn(),
 }));
 jest.mock("../../../config", () => ({
   BACKEND_URL: "https://api.example.test/api/v1",
@@ -50,13 +54,13 @@ describe("buildAppleWalletPassUrl", () => {
   ])("rejects %s", (_label, path) => {
     expect(() =>
       buildAppleWalletPassUrl(path, "https://api.example.test/api/v1"),
-    ).toThrow(AppleWalletLinkError);
+    ).toThrow(WalletLinkError);
   });
 
   it("rejects an empty API URL (unconfigured build)", () => {
     expect(() =>
       buildAppleWalletPassUrl(`licenses/wallet/apple/${TOKEN}`, ""),
-    ).toThrow(APPLE_WALLET_GENERIC_ERROR);
+    ).toThrow(walletGenericError("Apple Wallet"));
   });
 });
 
@@ -94,8 +98,8 @@ describe("LicenseApi.createAppleWalletPassUrl", () => {
     const error = await LicenseApi.createAppleWalletPassUrl().catch(
       (e: unknown) => e,
     );
-    expect(error).toBeInstanceOf(AppleWalletLinkError);
-    expect((error as AppleWalletLinkError).status).toBe(status);
+    expect(error).toBeInstanceOf(WalletLinkError);
+    expect((error as WalletLinkError).status).toBe(status);
     expect((error as Error).message).toContain(fragment);
   });
 
@@ -106,14 +110,14 @@ describe("LicenseApi.createAppleWalletPassUrl", () => {
       response: undefined,
     });
     await expect(LicenseApi.createAppleWalletPassUrl()).rejects.toThrow(
-      APPLE_WALLET_NETWORK_ERROR,
+      WALLET_NETWORK_ERROR,
     );
   });
 
   it("reports a network error when the SDK call throws", async () => {
     mockCreate.mockRejectedValue(new TypeError("Network request failed"));
     await expect(LicenseApi.createAppleWalletPassUrl()).rejects.toThrow(
-      APPLE_WALLET_NETWORK_ERROR,
+      WALLET_NETWORK_ERROR,
     );
   });
 
@@ -128,7 +132,7 @@ describe("LicenseApi.createAppleWalletPassUrl", () => {
       response: { status: 201 },
     });
     await expect(LicenseApi.createAppleWalletPassUrl()).rejects.toThrow(
-      APPLE_WALLET_GENERIC_ERROR,
+      walletGenericError("Apple Wallet"),
     );
   });
 });
@@ -176,5 +180,43 @@ describe("LicenseApi.uploadRenewalDocument — refusal", () => {
         "file:///doc.jpg",
       ),
     ).rejects.toThrow("Upload failed 500");
+  });
+});
+
+describe("LicenseApi.createGoogleWalletPassUrl (#166)", () => {
+  const mockGoogle = googleWalletControllerCreateSaveLink as jest.Mock;
+  const answer = (url: string) =>
+    mockGoogle.mockResolvedValue({
+      data: { url },
+      error: undefined,
+      response: { status: 201 },
+    });
+
+  it("returns Google's page", async () => {
+    const url = "https://pay.google.com/gp/v/save/eyJ.eyJ_-9.sig";
+    answer(url);
+    await expect(LicenseApi.createGoogleWalletPassUrl()).resolves.toBe(url);
+  });
+
+  it.each([
+    "https://evil.test/gp/v/save/a.b.c",
+    "https://pay.google.com.evil.test/gp/v/save/a.b.c",
+    "http://pay.google.com/gp/v/save/a.b.c",
+  ])("never opens another address: %s", async (url) => {
+    answer(url);
+    await expect(LicenseApi.createGoogleWalletPassUrl()).rejects.toThrow(
+      walletGenericError("Google Wallet"),
+    );
+  });
+
+  it("names Google Wallet when the server cannot reach it", async () => {
+    mockGoogle.mockResolvedValue({
+      data: undefined,
+      error: { message: "boom" },
+      response: { status: 503 },
+    });
+    await expect(LicenseApi.createGoogleWalletPassUrl()).rejects.toThrow(
+      "L'ajout à Google Wallet est momentanément indisponible",
+    );
   });
 });

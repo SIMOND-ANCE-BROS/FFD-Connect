@@ -1,9 +1,11 @@
 import { isDanceFamily, type DanceFamily } from "@ffd-connect/shared";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Linking } from "react-native";
 import api from "../../../services/api";
 import { queryKeys } from "../../../services/queryKeys";
+import { useCguStore } from "../../../stores/cgu.store";
 import { createLogger } from "../../../utils/logger";
 import {
   getEffectiveCompetitionStatus,
@@ -15,10 +17,20 @@ import { useTheme } from "../../../context/ThemeContext";
 import { useAuthRepository } from "../../auth/context/AuthContext";
 import { AuthConfig } from "../../auth/services/AuthService";
 import { useCompetitionRepository } from "../context/CompetitionContext";
+import { matchesSearch } from "../../../utils/searchText";
 
 async function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+/** Server states of a sync worth waiting for; "idle" means none is known. */
+const SYNC_IN_PROGRESS: ReadonlySet<string> = new Set([
+  "pending",
+  "waiting",
+  "delayed",
+  "prioritized",
+  "active",
+]);
 
 export async function pollSyncCompletion(
   jobId: string,
@@ -27,14 +39,8 @@ export async function pollSyncCompletion(
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const res = await api.get<{
-      status: "pending" | "active" | "completed" | "failed";
-      jobId?: string;
-      stats?: unknown;
-      error?: string;
-    }>("/competitions/sync/status");
-    const { status } = res.data;
-    if (status === "completed" || status === "failed") return;
+    const res = await api.get<{ status: string }>("/competitions/sync/status");
+    if (!SYNC_IN_PROGRESS.has(res.data.status)) return;
     await sleep(intervalMs);
   }
   // Timeout — proceed anyway, refetch will show latest data
@@ -42,6 +48,13 @@ export async function pollSyncCompletion(
 }
 
 export type CompetitionScope = "ALL" | "FOR_ME";
+/** Start of the last day: a competition under way still falls in a range (#1471). */
+function lastDayTime(comp: { date: string; endDate?: string | null }): number {
+  const start = new Date(comp.date).getTime();
+  const end = comp.endDate ? new Date(comp.endDate).getTime() : start;
+  return Number.isNaN(end) ? start : Math.max(start, end);
+}
+
 export type CompetitionStatusFilter = "UPCOMING" | "LIVE" | "PAST";
 /** Fenêtre de dates (toujours vers l'avant à partir d'aujourd'hui). */
 export type CompetitionDatePeriod =
@@ -226,19 +239,35 @@ export const useCompetitionsLogic = () => {
     longitude: number;
   } | null>(null);
 
+  const locatedRef = useRef(false);
+  const termsSettled = useCguStore((s) => s.settled);
+
+  const readLocation = useCallback(async () => {
+    const position = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+    });
+    locatedRef.current = true;
+    setUserLocation({
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+    });
+  }, []);
+
   useEffect(() => {
+    if (locatedRef.current) return;
     let cancelled = false;
     const fetchLocation = async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
+        let { status } = await Location.getForegroundPermissionsAsync();
+        // Asked once: a refusal is not questioned again at each launch, only
+        // from the distance filter (enableLocation).
+        // Not over the terms of use: this runs again once they are answered.
+        if (status === Location.PermissionStatus.UNDETERMINED) {
+          if (!termsSettled || cancelled) return;
+          ({ status } = await Location.requestForegroundPermissionsAsync());
+        }
         if (status !== Location.PermissionStatus.GRANTED || cancelled) return;
-        const position = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        setUserLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        });
+        await readLocation();
       } catch {
         // Permission refusée ou erreur — on reste à null (dégradation gracieuse)
       }
@@ -247,7 +276,27 @@ export const useCompetitionsLogic = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [readLocation, termsSettled]);
+
+  /** Asked for by the user, from the distance filter. */
+  const enableLocation = useCallback(async () => {
+    try {
+      const { status, canAskAgain } =
+        await Location.getForegroundPermissionsAsync();
+      if (status !== Location.PermissionStatus.GRANTED) {
+        // The system no longer shows its dialog: only its settings can help.
+        if (!canAskAgain) {
+          await Linking.openSettings();
+          return;
+        }
+        const answer = await Location.requestForegroundPermissionsAsync();
+        if (answer.status !== Location.PermissionStatus.GRANTED) return;
+      }
+      await readLocation();
+    } catch {
+      // No position: the filter keeps offering to turn it on.
+    }
+  }, [readLocation]);
 
   // États liés au profil — toujours mis à jour ensemble dans loadSettings
   // Regroupés pour éviter les re-renders en cascade (au lieu de 4 setState séparés)
@@ -379,22 +428,12 @@ export const useCompetitionsLogic = () => {
       // correction date) ET de « Passées » (par l'égalité de statut stockée).
       // Même source de vérité que le badge de la carte
       // (getEffectiveCompetitionStatus) et que le filtre `period` du serveur.
-      if (
-        getEffectiveCompetitionStatus(comp.status, comp.date, startOfToday) !==
-        statusFilter
-      ) {
+      if (getEffectiveCompetitionStatus(comp) !== statusFilter) {
         return false;
       }
 
-      // 3. Filter by search query (title + location, case-insensitive)
-      const query = searchQuery.trim().toLowerCase();
-      if (query) {
-        const title = comp.title?.toLowerCase() ?? "";
-        const location = comp.location?.toLowerCase() ?? "";
-        if (!title.includes(query) && !location.includes(query)) {
-          return false;
-        }
-      }
+      // 3. Filter by search query (title + location, without case nor accents)
+      if (!matchesSearch(searchQuery, comp.title, comp.location)) return false;
 
       // 4. Filter by distance (only if a max is set, location is known and the
       //    competition has coords ; sinon on garde — dégradation gracieuse).
@@ -419,7 +458,7 @@ export const useCompetitionsLogic = () => {
         if (!Number.isNaN(compTime)) {
           if (dateUpperBound !== null && compTime > dateUpperBound)
             return false;
-          if (dateLowerBound !== null && compTime < dateLowerBound)
+          if (dateLowerBound !== null && lastDayTime(comp) < dateLowerBound)
             return false;
         }
       }
@@ -431,7 +470,7 @@ export const useCompetitionsLogic = () => {
           if (dateFrom) {
             const f = new Date(dateFrom);
             f.setHours(0, 0, 0, 0);
-            if (compTime < f.getTime()) return false;
+            if (lastDayTime(comp) < f.getTime()) return false;
           }
           if (dateTo) {
             const t = new Date(dateTo);
@@ -565,6 +604,9 @@ export const useCompetitionsLogic = () => {
         queryKey: queryKeys.competitions.all,
         refetchType: "none",
       });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.federalEvents,
+      });
       await refetch();
     } catch {
       await refetch();
@@ -601,6 +643,7 @@ export const useCompetitionsLogic = () => {
       setStatusFilter,
       setSearchQuery,
       setMaxDistanceKm,
+      enableLocation,
       setDatePeriod,
       setDateFrom,
       setDateTo,

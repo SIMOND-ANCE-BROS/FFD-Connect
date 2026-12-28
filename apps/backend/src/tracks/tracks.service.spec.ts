@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
-import { TrackCorrectionStatus, TrackStatus } from "@prisma/client";
+import { type Track, TrackCorrectionStatus, TrackStatus } from "@prisma/client";
 import {
   createMockPrismaService,
   MockPrismaService,
@@ -21,6 +21,7 @@ import { idOnlySelect, trackAuditSelect } from "../utils/prisma-selects";
 import { SPORT_DANCES } from "../../test/fixtures/sport-dances";
 import { TrackFilesService } from "./track-files.service";
 import {
+  LIBRARY_TOTAL_TTL_MS,
   TRACK_HAS_PENDING_CORRECTIONS_MESSAGE,
   TracksService,
 } from "./tracks.service";
@@ -54,6 +55,9 @@ describe("TracksService", () => {
   });
 
   describe("findAll", () => {
+    const page = (length: number) =>
+      Array.from({ length }, (_, i) => ({ id: `${i}` })) as Track[];
+
     it("returns tracks from prisma (status: READY filter applied)", async () => {
       const mockResult = [{ id: "1", title: "Test", createdAt: new Date() }];
       // @ts-expect-error - testing partial return
@@ -86,6 +90,51 @@ describe("TracksService", () => {
         }),
       );
     });
+
+    it("counts the library once a minute, not on every page", async () => {
+      jest.useFakeTimers();
+      try {
+        prisma.track.findMany.mockResolvedValue(page(10));
+        prisma.track.count.mockResolvedValue(17);
+        const [first, second] = await Promise.all([
+          service.findAll(),
+          service.findAll(),
+        ]);
+        expect([first.meta.total, second.meta.total]).toEqual([17, 17]);
+        expect(prisma.track.count).toHaveBeenCalledTimes(1);
+
+        jest.advanceTimersByTime(LIBRARY_TOTAL_TTL_MS);
+        prisma.track.count.mockResolvedValue(18);
+        expect((await service.findAll()).meta.total).toBe(18);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("counts again after a failed count", async () => {
+      prisma.track.findMany.mockResolvedValue(page(10));
+      prisma.track.count.mockRejectedValueOnce(new Error("down"));
+      await expect(service.findAll()).rejects.toThrow("down");
+      prisma.track.count.mockResolvedValue(13);
+      expect((await service.findAll()).meta.total).toBe(13);
+    });
+
+    it.each([
+      // A track left since the count: the short page is the last one.
+      { counted: 21, skip: 10, read: 9, total: 19, hasMore: false },
+      { counted: 11, skip: 10, read: 0, total: 10, hasMore: false },
+      // Tracks added since the count.
+      { counted: 15, skip: 10, read: 10, total: 20, hasMore: false },
+      { counted: 30, skip: 10, read: 10, total: 30, hasMore: true },
+    ])(
+      "corrects an old count with the page read ($counted, $read read)",
+      async ({ counted, skip, read, total, hasMore }) => {
+        prisma.track.count.mockResolvedValue(counted);
+        prisma.track.findMany.mockResolvedValue(page(read));
+        const { meta } = await service.findAll({ skip, take: 10 });
+        expect(meta).toEqual({ total, skip, take: 10, hasMore });
+      },
+    );
 
     it("excludes blacklisted tracks via the library filter", async () => {
       prisma.track.findMany.mockResolvedValue([]);

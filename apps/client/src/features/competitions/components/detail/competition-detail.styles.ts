@@ -27,6 +27,7 @@ export const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  waitingForNetwork: { paddingHorizontal: 32 },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
@@ -44,6 +45,7 @@ export const styles = StyleSheet.create({
   headerButton: {
     padding: 12,
   },
+  headerActions: { flexDirection: "row", gap: 8 },
   circleButton: {
     width: 44,
     height: 44,

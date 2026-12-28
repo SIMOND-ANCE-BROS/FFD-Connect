@@ -16,7 +16,7 @@ import {
   normalizeDiscipline,
   resolveDisciplineProfile,
 } from "../common/competition-level";
-import { organizerActorOf } from "../competitions/competition-organizer";
+import { clubIdToLink } from "../competitions/competition-organizer";
 import { syncUserDisciplines } from "../disciplines/user-disciplines.sync";
 import { assessLegalAge } from "../common/birth-date/legal-age.util";
 import { betaAutoLicence } from "../licenses/beta-license-placeholder";
@@ -354,12 +354,10 @@ export class AuthService {
             clubName: linkNow ? license.clubName : null,
             // The club its licence names, so that it sees its member (#625).
             clubId: linkNow
-              ? (
-                  await organizerActorOf(tx, {
-                    clubId: null,
-                    clubName: license.clubName,
-                  })
-                ).clubId
+              ? await clubIdToLink(tx, {
+                  clubId: null,
+                  clubName: license.clubName,
+                })
               : null,
             // Declared discipline only when the licence carries a real one:
             // a placeholder (beta licences) or unknown value leaves the profile

@@ -2,7 +2,6 @@
 import { useState } from "react";
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
@@ -94,7 +94,7 @@ export const HelloAssoModal = ({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
@@ -249,7 +249,7 @@ export const HelloAssoModal = ({
                 <AppButton
                   title="Annuler"
                   onPress={handleClose}
-                  variant="secondary"
+                  variant="ghost"
                   style={styles.button}
                 />
                 <AppButton
@@ -265,7 +265,7 @@ export const HelloAssoModal = ({
           </View>
         </DialogKeyboardView>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 
@@ -296,6 +296,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   closeButtonText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 20,
   },
   scroll: {
@@ -305,11 +306,13 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   hint: {
+    fontFamily: "DMSans-Regular",
     fontSize: 14,
     marginBottom: 16,
     lineHeight: 20,
   },
   label: {
+    fontFamily: "DMSans-Regular",
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 6,
@@ -322,9 +325,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   slugHint: {
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
     marginTop: 4,
   },

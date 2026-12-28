@@ -1,7 +1,8 @@
 import * as Sentry from "@sentry/react-native";
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { Alert } from "react-native";
+import { Alert, StyleSheet, type TextStyle } from "react-native";
+import { meetsWcagAA } from "../../utils/contrast";
 import { ReportService } from "../../features/competitions/services/ReportService";
 import { ErrorBoundary } from "../ErrorBoundary";
 
@@ -33,6 +34,27 @@ describe("ErrorBoundary", () => {
 
     expect(getByText("Oups !")).toBeTruthy();
     expect(getByText("Une erreur est survenue.")).toBeTruthy();
+  });
+
+  it("keeps both buttons readable (WCAG AA, #22)", async () => {
+    const Thrower = () => {
+      throw new Error("Boom");
+    };
+    const { getByText, getAllByRole } = await render(
+      <ErrorBoundary>
+        <Thrower />
+      </ErrorBoundary>,
+    );
+    const color = (label: string) =>
+      (StyleSheet.flatten(getByText(label).props.style) as TextStyle)
+        .color as string;
+    const [report] = getAllByRole("button");
+    const fill = StyleSheet.flatten(report.props.style)
+      .backgroundColor as string;
+
+    expect(color("Signaler au développeur")).toBe("white");
+    expect(meetsWcagAA("#ffffff", fill)).toBe(true);
+    expect(meetsWcagAA(color("Réessayer"), "#ffffff")).toBe(true);
   });
 
   it("captures the crash to Sentry exactly once, with the component stack (#589)", async () => {

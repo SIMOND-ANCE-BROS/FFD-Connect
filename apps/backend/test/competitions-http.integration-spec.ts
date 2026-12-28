@@ -864,6 +864,10 @@ describe("CompetitionsController HTTP Integration", () => {
             id: event.id,
             category: event.category,
             ageGroup: "Solo Adulte",
+            ageGroups: event.ageGroups,
+            level: event.level,
+            eventType: "SOLO",
+            eventKind: event.eventKind,
           },
         },
       ]);

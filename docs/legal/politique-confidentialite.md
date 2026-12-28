@@ -1,6 +1,6 @@
 # Politique de confidentialité
 
-_Dernière mise à jour : 25 décembre 2026_
+_Dernière mise à jour : 28 décembre 2026_
 
 > **Projet indépendant.** FFD Connect n'est pas une application officielle de la
 > Fédération Française de Danse. La fédération n'en est ni l'éditrice, ni
@@ -30,8 +30,10 @@ L'éditeur n'est pas tenu de désigner un délégué à la protection des donné
 | **Paiement**                  | transactions d'inscription (traitées par HelloAsso — nous ne stockons **pas** les données bancaires)                                                                                                                                                                                                               | via HelloAsso                                              |
 | **Adhésion au club**          | pour chaque saison : tarif choisi, montant, moyen de règlement (espèces, chèque, virement), statut (en attente, réglée), dates (voir §4) — aucune coordonnée bancaire                                                                                                                                              | choisie par le membre ou saisie par son club               |
 | **Contenu**                   | musiques ajoutées à la bibliothèque, partenaires recherchés, demandes de couple (numéro de licence du partenaire saisi, statut, dates ; voir §4)                                                                                                                                                                   | usage de l'app                                             |
+| **Recherche de partenaire**   | profil (danses, rôle, objectif, taille, taille recherchée, région, présentation), photos, choix, messages, blocages, signalements (voir §4) — adultes volontaires seulement                                                                                                                                        | fournis par l'utilisateur                                  |
 | **Techniques**                | logs d'erreur, adresse IP (seul son réseau est conservé dans les logs)                                                                                                                                                                                                                                             | automatique                                                |
 | **Appareils**                 | jeton de notification push (identifiant d'appareil FCM), plateforme (iOS / Android), dates d'usage                                                                                                                                                                                                                 | automatique (à la connexion)                               |
+| **Signalements**              | texte de votre message, partie de l'application concernée, gravité, version de l'application, modèle et système du téléphone, journal technique récent, identifiant de votre compte                                                                                                                                | envoyés par l'utilisateur depuis les Réglages              |
 | **Pass Wallet**               | nom, prénom, numéro et type de licence, date de fin de validité, QR code signé (voir §4 bis)                                                                                                                                                                                                                       | à la demande de l'utilisateur                              |
 | **Usage anonyme**             | écrans consultés et durée, événements (connexion, inscription, scan de licence, ajout au Wallet, consultation d'une compétition), date et heure à la minute, plateforme, version de l'application, espace actif — rattachés à un identifiant d'installation aléatoire renouvelé chaque mois, jamais à votre compte | automatique (application mobile, désactivable)             |
 
@@ -54,6 +56,8 @@ Les **données de santé** sont des données sensibles au sens de l'article 9 du
 | Produire des statistiques agrégées pour l'administration de la plateforme           | Intérêt légitime de la fédération                                                                            |
 | Assurer la sécurité et corriger les bugs                                            | Intérêt légitime                                                                                             |
 | Mesurer l'audience de l'application de façon anonyme                                | Intérêt légitime (mesure d'audience exemptée de consentement, recommandations CNIL)                          |
+| Mettre en relation les licenciés adultes qui cherchent un partenaire (§4)           | Exécution du contrat, à la demande de l'utilisateur (il crée son profil)                                     |
+| Vérifier les photos et traiter les signalements de la recherche de partenaire (§4)  | Intérêt légitime (protéger les utilisateurs)                                                                 |
 | Empêcher qu'une autre personne reprenne la licence d'un compte supprimé (§4 quater) | Intérêt légitime (protéger les titulaires de licence contre l'usurpation de leur licence)                    |
 | Vérifier que la licence saisie est bien celle du titulaire du compte (§4)           | Intérêt légitime (protéger les titulaires de licence contre l'usurpation de leur licence)                    |
 
@@ -63,15 +67,18 @@ L'accès support (« se connecter en tant que », voir §4) répond à une deman
 
 Nous faisons appel aux prestataires suivants, qui agissent comme sous-traitants et n'utilisent les données que pour la fourniture de leur service :
 
-| Sous-traitant                           | Rôle                                                | Localisation                       |
-| --------------------------------------- | --------------------------------------------------- | ---------------------------------- |
-| **Microsoft Azure**                     | hébergement, base de données, stockage des fichiers | UE (Irlande)                       |
-| **HelloAsso**                           | paiement des inscriptions                           | UE (France)                        |
-| **Sentry**                              | suivi des erreurs applicatives                      | UE (instance allemande, Francfort) |
-| **Google Firebase**                     | notifications push                                  | Google Ireland / hors UE (voir §6) |
-| **Microsoft Azure AI** (Vision, Speech) | OCR du certificat, synthèse vocale                  | UE (Irlande)                       |
-| **Resend**                              | envoi d'e-mails transactionnels                     | États-Unis (voir §6)               |
-| **Google Wallet**                       | émission du pass de licence Google Wallet           | Google Ireland / hors UE (voir §6) |
+| Sous-traitant                           | Rôle                                                                     | Localisation                       |
+| --------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------- |
+| **Microsoft Azure**                     | hébergement, base de données, stockage des fichiers                      | UE (Irlande)                       |
+| **HelloAsso**                           | paiement des inscriptions                                                | UE (France)                        |
+| **Sentry**                              | suivi des erreurs applicatives                                           | UE (instance allemande, Francfort) |
+| **Google Firebase**                     | notifications push                                                       | Google Ireland / hors UE (voir §6) |
+| **Microsoft Azure AI** (Vision, Speech) | OCR du certificat, synthèse vocale                                       | UE (Irlande)                       |
+| **Resend**                              | envoi d'e-mails transactionnels                                          | États-Unis (voir §6)               |
+| **GitHub**                              | copie des signalements envoyés depuis l'application, dans un dépôt privé | États-Unis (voir §6)               |
+| **Google Wallet**                       | émission du pass de licence Google Wallet                                | Google Ireland / hors UE (voir §6) |
+
+**Signalements.** Quand vous signalez un problème ou proposez une idée, votre message et les informations techniques qui l'accompagnent sont enregistrés dans notre base, puis recopiés dans un dépôt **privé** sur GitHub, que lisent les seuls développeurs de l'application. Cette copie ne contient ni votre nom, ni votre adresse e-mail, ni l'identifiant de votre compte, sauf si vous les écrivez vous-même dans le message : évitez d'y mettre des données personnelles, les vôtres ou celles d'une autre personne. Aucune capture d'écran n'est envoyée.
 
 **Certificat médical.** Le certificat médical déposé avec une demande de renouvellement de licence est vérifié par une personne : l'éditeur, en tant qu'administrateur de la plateforme, en est destinataire. Seuls les administrateurs de la plateforme y ont accès ; à ce jour, l'éditeur est le seul administrateur. Tant que la demande est en attente, il peut ouvrir le fichier du certificat et voir les informations lues automatiquement sur le document (aptitude, date, médecin, numéro de licence). Ces informations ne sont que des indices : c'est l'éditeur qui décide, au vu du document. Chaque consultation de la demande et chaque ouverture du fichier sont tracées (auteur, date, document ouvert — jamais son contenu). Une fois la demande traitée, le fichier n'est plus consultable. En cas de refus, vous voyez dans l'application le motif du refus et, le cas échéant, un commentaire libre de l'administrateur.
 
@@ -92,6 +99,14 @@ Pendant la session, l'intervenant ne peut pas : exporter vos données, supprimer
 - **les gestionnaires du club du demandeur**, une fois que le partenaire a accepté et seulement si le demandeur est toujours membre de ce club : les **noms et prénoms des deux danseurs**, leur club et la catégorie et le niveau suggérés pour le couple. Le club valide ou refuse ; s'il valide et que le partenaire est licencié dans un autre club, ce second club en est destinataire comme pour tout couple inter-club.
 
 Un adulte ne peut pas joindre un mineur depuis l'application : sa demande est enregistrée comme une demande adressée à un numéro inconnu, sans lien avec le compte du mineur ; le mineur n'est pas prévenu, et le demandeur n'en est pas informé. Le formulaire indique à tous que, dans ce cas, c'est le club qui déclare le couple. Si un mineur envoie une demande à un autre mineur puis devient majeur avant la réponse, la demande prend fin : elle n'apparaît plus dans les demandes reçues du mineur et ne peut plus être acceptée. La notification déjà reçue, qui porte le nom du demandeur, reste dans le fil du mineur. Cette règle s'appuie sur les dates de naissance connues de l'application : sans date, un danseur est considéré comme majeur.
+
+**Recherche de partenaire.** Elle est facultative et réservée aux licenciés **adultes** : une licence valide et une date de naissance d'au moins 18 ans sont exigées, et un compte dont l'âge est inconnu n'y a pas accès. Rien n'est montré tant que vous n'avez pas créé de profil. Les destinataires sont :
+
+- **les autres licenciés adultes qui ont eux-mêmes un profil visible** : votre prénom et l'initiale de votre nom, vos danses et votre niveau, votre rôle, votre objectif, votre taille, le rôle et la taille que vous recherchez, votre région, votre présentation et vos photos acceptées. Ni votre nom complet, ni votre âge, ni votre club, ni votre adresse e-mail ne leur sont montrés ;
+- **la personne avec qui le choix est réciproque** : les messages que vous lui envoyez, et si vous avez lu les siens. Un choix qui n'est pas réciproque ne lui est jamais révélé, un blocage non plus ;
+- **les administrateurs de la plateforme** : vos photos, vérifiées une par une avant d'être visibles, et, en cas de signalement, le motif, le commentaire, votre profil et les **30 derniers messages** de la discussion signalée. Ils n'ont pas accès aux autres discussions. Chaque photo ouverte et chaque signalement consulté sont tracés.
+
+La position et les autres informations cachées dans le fichier d'une photo sont retirées à l'envoi. Un filtre automatique refuse certains mots, sans autre conséquence. Un administrateur peut suspendre l'accès à la recherche après un signalement ; vous pouvez contester cette décision en écrivant à contact@gabin-simond.fr. Vous pouvez masquer ou supprimer votre profil à tout moment sans supprimer votre compte.
 
 **Adhésions au club.** Un club peut proposer ses tarifs d'adhésion pour une saison. Quand vous en choisissez un, ou quand votre club enregistre votre règlement, sont conservés : le tarif choisi, son montant, le moyen de règlement, le statut et les dates. Le règlement lui-même se fait directement auprès du club : aucun paiement ni aucune coordonnée bancaire ne passe par cette fonction. Seuls **les gestionnaires de votre club actuel** en sont destinataires : ils voient la liste de leurs membres, **y compris mineurs**, avec pour chacun le nom, le prénom et l'adhésion de la saison (réglée, en attente ou non renouvelée). Cette liste ne montre ni e-mail, ni âge, ni numéro de licence. Les autres membres ne voient jamais votre adhésion, et un club que vous avez quitté ne la voit plus.
 
@@ -119,16 +134,19 @@ santé (certificat médical) ne figure sur le pass.
 - **Google Wallet** : pour créer le pass, FFD Connect transmet les données
   ci-dessus à Google, qui l'enregistre sur ses serveurs, l'associe à votre compte
   Google et l'affiche sur votre appareil. Google intervient à ce titre comme
-  prestataire de FFD Connect (voir §4 et §6).
+  prestataire de FFD Connect (voir §4 et §6). Cet ajout est réservé aux licenciés
+  majeurs : les données d'un mineur ne sont jamais transmises à Google Wallet.
 
 **Le pass est une copie** : il reflète vos informations au moment de l'ajout. Si
 votre licence change (renouvellement, nouvelle date de validité), ajoutez à nouveau
 le pass depuis l'application.
 
 **Retirer le pass** : vous pouvez le supprimer à tout moment depuis l'application
-Wallet de votre téléphone. FFD Connect ne peut pas effacer un pass déjà présent sur
-votre appareil : **la suppression de votre compte FFD Connect ne retire pas le
-pass**, c'est à vous de le supprimer dans Wallet (voir
+Wallet de votre téléphone. À la suppression de votre compte FFD Connect, le pass
+**Google Wallet** est vidé de vos données chez Google (il reste une carte vide). FFD
+Connect ne peut pas effacer un pass **Apple Wallet** déjà présent sur votre appareil.
+Dans les deux cas, **la suppression du compte ne retire pas la carte de votre
+téléphone** : c'est à vous de la supprimer dans Wallet (voir
 [suppression du compte](./suppression-compte.md)).
 
 Le pass est un justificatif pratique généré par FFD Connect, projet indépendant :
@@ -179,11 +197,13 @@ comparer à la personne présente.
 - **Jetons de notification push (identifiants d'appareil)** : **90 jours** sans réutilisation de l'appareil. L'application réenregistre le jeton à chaque ouverture de session : passé ce délai sans signe de vie, l'appareil est considéré comme abandonné (application désinstallée, appareil remplacé) et la ligne est supprimée automatiquement. Le jeton est également supprimé à la suppression du compte et dès que Firebase le déclare invalide. À la déconnexion, l'application demande au serveur de supprimer la ligne, puis efface le jeton du téléphone, qui ne reçoit plus les notifications du compte ; si le serveur ne répond pas dans les 3 secondes, la ligne est supprimée lorsque Firebase déclare le jeton invalide, ou au terme des 90 jours. Exception : le verrouillage par Face ID, Touch ID ou l'empreinte digitale (ci-dessous) garde l'appareil enregistré.
 - **Acceptation des CGU** : la version acceptée et sa date sont conservées avec le compte, comme preuve de l'acceptation, et supprimées avec lui. L'application en garde aussi une copie sur votre téléphone (sans votre nom ni votre adresse e-mail), utilisée seulement quand le serveur est injoignable.
 - **Demandes de couple** (§4) : une demande terminée (refusée, annulée, validée) est supprimée automatiquement **30 jours** après sa clôture ; une demande restée sans réponse du partenaire ou du club, **90 jours** après sa dernière évolution, que le numéro saisi corresponde à un compte ou non. Elles sont supprimées plus tôt avec le compte du demandeur, celui du partenaire désigné ou le club du demandeur.
+- **Recherche de partenaire** (§4) : profil et photos, jusqu'à ce que vous les supprimiez ; fichier d'une photo refusée, effacé dès la décision ; discussion, **1 an** après le dernier message, ou **30 jours** après qu'une des deux personnes l'a quittée ; profil passé, 30 jours ; signalement, **1 an** après la décision, avec la copie des messages qu'il contient. Une suspension est conservée tant que le compte existe. Tout est supprimé avec le compte.
 - **Adhésions au club** (§4) : conservées tant que le compte existe, et supprimées avec lui. Elles sont aussi supprimées si votre club retire votre adhésion ou s'il est lui-même supprimé de l'application.
 - **Accord parental (mineurs)** : la preuve de l'accord (statut, dates, version des CGU, adresse masquée et empreinte) est conservée tant que le compte existe, et supprimée avec lui. Une demande non confirmée cesse d'être valable **7 jours** après son envoi ; elle reste dans l'historique du compte (sans l'adresse en clair). Le lien envoyé au représentant légal n'est jamais stocké en clair (seule son empreinte l'est).
 - **QR d'entrée** : 12 heures sur votre téléphone (renouvelés en ligne), effacés à la déconnexion (sauf verrouillage par Face ID, Touch ID ou l'empreinte digitale, ci-dessous) ; un scan hors ligne reste au plus **12 heures** sur le téléphone du scanner (voir §4 ter).
 - **Jetons de session** : 30 jours maximum. À la déconnexion, ils sont effacés du téléphone et l'application demande au serveur de révoquer la session (sauf verrouillage par Face ID, Touch ID ou l'empreinte digitale, ci-dessous) ; sans réseau, la session expire d'elle-même au terme de ce délai.
 - **Verrouillage par Face ID, Touch ID ou l'empreinte digitale** : si vous avez activé cette option, la déconnexion ne fait que verrouiller l'application pour le même compte, afin que vous puissiez la rouvrir sans mot de passe. Restent alors sur le téléphone : vos jetons de session (dans le stockage sécurisé du téléphone), l'enregistrement de l'appareil pour les notifications (le téléphone continue de recevoir celles du compte), la copie hors ligne de votre licence, les QR d'entrée déjà obtenus (ils ne sont plus renouvelés et cessent d'être valables au bout de 12 heures) et les actions faites sans réseau qui attendent d'être envoyées (une inscription à une compétition, avec le nom du partenaire saisi, par exemple). Ces données sont effacées du téléphone, qui cesse aussi de recevoir les notifications du compte, à la première de ces étapes : une déconnexion alors que l'option est désactivée, la connexion d'un autre compte sur le téléphone, ou la suppression de votre compte (sur un autre téléphone que celui de la suppression, la prochaine fois que l'application s'y connecte au serveur). L'application demande aussi au serveur de révoquer la session gardée quand un autre compte se connecte ou que vous vous reconnectez avec votre mot de passe ; la suppression du compte supprime toutes ses sessions.
+- **Signalements** : dans notre base, ils sont conservés tant que le compte existe, et supprimés avec lui. La copie sur GitHub ne porte pas l'identifiant du compte : elle n'est pas supprimée automatiquement avec lui. Vous pouvez demander sa suppression à privacy@gabin-simond.fr, **avant** de supprimer votre compte ou en indiquant le texte et la date du signalement.
 - **Logs techniques** : **12 mois**.
 - **Journal des accès aux données de santé** : **1 an**, puis suppression automatique. Il ne contient que des identifiants techniques (personne concernée, auteur de l'accès), la nature de l'accès, sa date et son point d'entrée — jamais le certificat ni les informations qui y figurent. Il subsiste après la suppression du compte jusqu'au terme de ce délai, afin qu'un accès ne puisse pas être effacé en supprimant un compte.
 - **Journal des accès support** (« se connecter en tant que ») : **1 an**, puis suppression automatique ; l'adresse IP de l'intervenant est réduite à son réseau au bout de **90 jours**. Il subsiste après la suppression du compte jusqu'au terme de ce délai (§4).
@@ -197,10 +217,12 @@ L'hébergement, la base de données, l'OCR et la synthèse vocale sont opérés 
 l'Union européenne (Azure, Irlande), et le suivi d'erreurs sur l'instance européenne
 de Sentry.
 
-Trois traitements peuvent impliquer un transfert hors UE :
+Quatre traitements peuvent impliquer un transfert hors UE :
 
 - **Resend** (États-Unis) — envoi des e-mails transactionnels : adresse e-mail et
   contenu du message.
+- **GitHub** (États-Unis) — copie des signalements envoyés depuis l'application :
+  message et informations techniques, sans l'identité de leur auteur (voir §4).
 - **Google Firebase** — acheminement des notifications push : jeton d'appareil et
   contenu de la notification.
 - **Google Wallet** — émission du pass de licence, uniquement si vous l'ajoutez à
@@ -269,6 +291,7 @@ L'application permet d'exercer directement l'accès et la portabilité (export d
 - **vos inscriptions aux compétitions** (statut, dossard, présence, paiement des frais, nom du partenaire tel que saisi à l'inscription, contexte de l'épreuve), y compris lorsque vous êtes le partenaire d'un couple inscrit par un autre licencié : pour ce second cas, seuls le statut, le dossard et le contexte de l'épreuve figurent (spécialité, classe d'âge, niveau, compétition), sans les données du licencié qui a inscrit le couple ;
 - **vos partenariats** (dates de début et de fin, statut), sans les données de votre partenaire ;
 - **vos demandes de couple** (§4) : pour celles que vous avez envoyées, le numéro de licence que vous avez saisi, le statut et les dates (envoi, réponse du partenaire, décision du club), sans aucune autre donnée du partenaire ; pour celles que vous avez reçues, le statut et les dates, sans les données du demandeur ;
+- **votre recherche de partenaire** (§4) : votre profil et l'état de vos photos (sans les fichiers), les messages que vous avez envoyés, vos choix, vos blocages et vos signalements (dates, motifs et commentaires), sans les données des autres personnes ;
 - **vos adhésions au club** (§4) : club, saison, tarif, montant, moyen de règlement, statut et dates ;
 - **vos résultats** de compétition, y compris ceux d'un couple dont vous êtes le partenaire reconnu (classement, tour, contexte de l'épreuve, nombre de participants), sans le nom du couple ni les noms des autres participants ;
 - **vos réservations de places** sur les plans de compétition (emplacement, statut, motif d'une libération, date, compétition) et vos **équipes** (nom, niveau, date d'adhésion) ;

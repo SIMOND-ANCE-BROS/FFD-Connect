@@ -2,7 +2,6 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { Clock, Edit2, GripVertical, Plus, Trash2 } from "lucide-react-native";
 import React, { useRef } from "react";
 import {
-  Modal,
   Platform,
   ScrollView,
   TextInput,
@@ -10,6 +9,7 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
+import { AppModal } from "../../../../components/AppModal";
 import DraggableFlatList, {
   RenderItemParams,
   ScaleDecorator as ScaleDecoratorBase,
@@ -295,7 +295,7 @@ export function CompetitionTimingTab({
       </View>
 
       {/* Add/Edit Timing Modal */}
-      <Modal
+      <AppModal
         visible={showTimingModal}
         transparent
         animationType="slide"
@@ -448,7 +448,7 @@ export function CompetitionTimingTab({
                 <View style={styles.actionBtns}>
                   <AppButton
                     title="Annuler"
-                    variant="secondary"
+                    variant="ghost"
                     onPress={() => setShowTimingModal(false)}
                     style={styles.flex1}
                   />
@@ -463,7 +463,7 @@ export function CompetitionTimingTab({
             </View>
           </DialogKeyboardView>
         </View>
-      </Modal>
+      </AppModal>
     </>
   );
 }

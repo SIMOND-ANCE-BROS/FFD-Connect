@@ -1,16 +1,34 @@
 // Side-effect: configures the generated OpenAPI client (baseUrl + auth + refresh).
 import "../../../api/client";
 import { competitionsControllerImportResults } from "../../../api/generated/sdk.gen";
-import type { ImportResultsReportDto } from "../../../api/generated/types.gen";
+import type {
+  ImportResultsReportDto,
+  TopTurnierImportReportDto,
+} from "../../../api/generated/types.gen";
+import { getAccessToken } from "../../../api/tokenStore";
+import { BACKEND_URL } from "../../../config";
+import { appendFile } from "../../../services/api/appendFile";
+import { eventMappings, type TopTurnierEvent } from "../utils/topTurnierEvents";
 
 /**
- * Import of a competition's published results by its organising club (#690):
- * POST /competitions/:id/results/import?dryRun=true|false with `{ csv }`.
+ * Import of a competition's published results by its organising club, from a
+ * CSV text (#690) or from the zip archive of a TopTurnier export (#786):
+ * POST /competitions/:id/results/import[/topturnier]?dryRun=true|false.
  * Waking a sleeping backend is handled globally (backendWake): no retry here.
  */
 
 /** Largest CSV the server accepts (characters), same limit as the DTO. */
 export const MAX_RESULTS_CSV_LENGTH = 80_000;
+
+/** Largest archive the server accepts (`TOPTURNIER_MAX_ARCHIVE_BYTES`). */
+export const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024;
+
+/** The picked zip archive of a TopTurnier export. */
+export interface ResultsArchive {
+  uri: string;
+  name: string;
+  size: number;
+}
 
 /** One rejected line of the file, as reported by the server (French). */
 export interface ResultsImportLineError {
@@ -28,7 +46,12 @@ export type ResultsImportFailureKind =
   | "unknown";
 
 export type ResultsImportOutcome =
-  | { ok: true; report: ImportResultsReportDto }
+  | {
+      ok: true;
+      report: ImportResultsReportDto | TopTurnierImportReportDto;
+      /** What became of each TopTurnier event (archive only, else empty). */
+      events: TopTurnierEvent[];
+    }
   | {
       ok: false;
       kind: ResultsImportFailureKind;
@@ -36,6 +59,7 @@ export type ResultsImportOutcome =
       message: string;
       /** Rejected lines (only for `invalid`). */
       errors: ResultsImportLineError[];
+      events: TopTurnierEvent[];
     };
 
 const MESSAGES: Record<Exclude<ResultsImportFailureKind, "invalid">, string> = {
@@ -51,11 +75,15 @@ const MESSAGES: Record<Exclude<ResultsImportFailureKind, "invalid">, string> = {
   unknown: "L'import a échoué. Réessayez dans quelques instants.",
 };
 
+const ARCHIVE_TOO_LARGE =
+  "L'archive dépasse 10 Mo. Envoyez l'export en plusieurs archives, avec une partie des dossiers d'épreuve à chaque fois.";
+
 const failure = (
   kind: ResultsImportFailureKind,
   message: string = kind === "invalid" ? "" : MESSAGES[kind],
   errors: ResultsImportLineError[] = [],
-): ResultsImportOutcome => ({ ok: false, kind, message, errors });
+  events: TopTurnierEvent[] = [],
+): ResultsImportOutcome => ({ ok: false, kind, message, errors, events });
 
 /** True when the text exceeds what the server accepts in one import. */
 export function isResultsCsvTooLarge(csv: string): boolean {
@@ -89,39 +117,40 @@ function parseInvalidFile(error: unknown): {
   };
 }
 
-/**
- * Checks (`dryRun: true`, nothing written) or imports the CSV. Never throws:
- * every failure comes back as a French message the screen can show.
- */
-export async function importCompetitionResults(
-  competitionId: string,
-  csv: string,
-  { dryRun }: { dryRun: boolean },
-): Promise<ResultsImportOutcome> {
-  if (isResultsCsvTooLarge(csv)) return failure("tooLarge");
+interface ImportResponse {
+  data?: ImportResultsReportDto | TopTurnierImportReportDto;
+  error?: unknown;
+  response?: { status: number };
+}
 
-  let result: Awaited<ReturnType<typeof competitionsControllerImportResults>>;
+/**
+ * Runs a check or an import. Never throws: every failure comes back as a
+ * French message the screen can show.
+ */
+async function outcomeOf(
+  call: () => Promise<ImportResponse>,
+  tooLargeMessage?: string,
+): Promise<ResultsImportOutcome> {
+  let result: ImportResponse;
   try {
-    result = await competitionsControllerImportResults({
-      path: { id: competitionId },
-      query: { dryRun },
-      body: { csv },
-    });
+    result = await call();
   } catch {
     return failure("network");
   }
 
   const { data, error, response } = result;
-  if (!error && data) return { ok: true, report: data };
+  if (!error && data) {
+    return { ok: true, report: data, events: eventMappings(data) };
+  }
 
-  const status = response?.status;
-  switch (status) {
+  switch (response?.status) {
     case 400: {
       const parsed = parseInvalidFile(error);
       return failure(
         "invalid",
         parsed.message ?? "Le fichier contient des erreurs.",
         parsed.errors,
+        eventMappings(error),
       );
     }
     case 403:
@@ -129,7 +158,7 @@ export async function importCompetitionResults(
     case 404:
       return failure("notFound");
     case 413:
-      return failure("tooLarge");
+      return failure("tooLarge", tooLargeMessage);
     case 503:
       return failure("unavailable");
     case undefined:
@@ -137,4 +166,51 @@ export async function importCompetitionResults(
     default:
       return failure("unknown");
   }
+}
+
+/** Checks (`dryRun: true`, nothing written) or imports the CSV. */
+export async function importCompetitionResults(
+  competitionId: string,
+  csv: string,
+  { dryRun }: { dryRun: boolean },
+): Promise<ResultsImportOutcome> {
+  if (isResultsCsvTooLarge(csv)) return failure("tooLarge");
+  return outcomeOf(() =>
+    competitionsControllerImportResults({
+      path: { id: competitionId },
+      query: { dryRun },
+      body: { csv },
+    }),
+  );
+}
+
+/**
+ * Same with the archive. Written by hand: the generated client turns a React
+ * Native file into JSON text instead of a file part.
+ */
+export async function importTopTurnierArchive(
+  competitionId: string,
+  archive: ResultsArchive,
+  { dryRun }: { dryRun: boolean },
+): Promise<ResultsImportOutcome> {
+  if (archive.size > MAX_ARCHIVE_BYTES) {
+    return failure("tooLarge", ARCHIVE_TOO_LARGE);
+  }
+  return outcomeOf(async () => {
+    const form = new FormData();
+    await appendFile(form, "file", archive.uri, archive.name);
+    const token = await getAccessToken();
+    const response = await fetch(
+      `${BACKEND_URL}/competitions/${encodeURIComponent(competitionId)}/results/import/topturnier?dryRun=${dryRun}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token ?? ""}` },
+        body: form,
+      },
+    );
+    const body: unknown = await response.json().catch(() => null);
+    return response.ok
+      ? { data: body as TopTurnierImportReportDto, response }
+      : { error: body ?? {}, response };
+  }, ARCHIVE_TOO_LARGE);
 }

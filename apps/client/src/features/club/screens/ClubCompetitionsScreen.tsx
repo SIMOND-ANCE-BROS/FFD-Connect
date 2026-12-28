@@ -27,6 +27,7 @@ import {
   type ClubCompetitionDisplayStatus as DisplayStatus,
   displayStatus,
 } from "../utils/clubCompetitionStatus";
+import { matchesSearch } from "../../../utils/searchText";
 
 const matchesFilter = (status: DisplayStatus, filter: CompetitionFilter) => {
   if (filter === "UPCOMING") return status === "UPCOMING" || status === "LIVE";
@@ -70,15 +71,11 @@ export const ClubCompetitionsScreen = ({ navigation }: Props) => {
   } = useClubCompetitions();
 
   const filteredData = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return competitions.filter((c) => {
-      if (!matchesFilter(displayStatus(c), filter)) return false;
-      if (!q) return true;
-      return (
-        c.title.toLowerCase().includes(q) ||
-        c.location.toLowerCase().includes(q)
-      );
-    });
+    return competitions.filter(
+      (c) =>
+        matchesFilter(displayStatus(c), filter) &&
+        matchesSearch(searchQuery, c.title, c.location),
+    );
   }, [competitions, filter, searchQuery]);
 
   const renderItem = ({ item }: { item: ApiCompetition }) => {

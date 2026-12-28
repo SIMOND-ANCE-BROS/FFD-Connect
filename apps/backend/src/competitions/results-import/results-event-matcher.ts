@@ -5,7 +5,9 @@ import { disciplineLabel } from "../../common/competition-level/competition-leve
  * id (as listed by `GET /competitions/:id/program`) or its name, i.e. the
  * discipline, the age group and, for a classifying event, the level —
  * « Latines Adultes Avancé », « Latin Adultes Avancé » or « latines - adultes
- * - avance » all name the same event. Pure module, no I/O.
+ * - avance » all name the same event. So does « Adultes Avancé Latines », the
+ * order the federation writes: words match in any order, singular or plural.
+ * Pure module, no I/O.
  */
 
 /** What forms an event's name. */
@@ -31,6 +33,15 @@ export function normalizeEventName(value: string): string {
     .trim();
 }
 
+/** The words of a name, in any order and without their plural « s ». */
+function nameKey(value: string): string {
+  return normalizeEventName(value)
+    .split(" ")
+    .map((word) => word.replace(/(?<=.{3})s$/, ""))
+    .sort()
+    .join(" ");
+}
+
 function namesOf(event: ResultImportEventRef): {
   full: Set<string>;
   short: Set<string>;
@@ -42,8 +53,8 @@ function namesOf(event: ResultImportEventRef): {
   const short = new Set<string>();
   for (const discipline of disciplines) {
     const base = `${discipline} ${event.ageGroup ?? ""}`;
-    short.add(normalizeEventName(base));
-    full.add(normalizeEventName(`${base} ${event.level ?? ""}`));
+    short.add(nameKey(base));
+    full.add(nameKey(`${base} ${event.level ?? ""}`));
   }
   return { full, short };
 }
@@ -59,7 +70,7 @@ export function buildEventNameMatcher(
 ): (name: string) => EventNameMatch {
   const named = events.map((event) => ({ id: event.id, ...namesOf(event) }));
   return (name) => {
-    const wanted = normalizeEventName(name);
+    const wanted = nameKey(name);
     if (!wanted) return { kind: "unknown" };
     for (const level of ["full", "short"] as const) {
       const ids = named.filter((e) => e[level].has(wanted)).map((e) => e.id);

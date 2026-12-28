@@ -37,6 +37,21 @@ services:
       timeout: 3s
       retries: 3
 
+  # One-shot: brings the schema up to date, then exits. The backend image has no
+  # Prisma CLI and never migrates by itself (ADR-0025).
+  migrate:
+    profiles: ['full']
+    image: ${ECR_REGISTRY:-local}/ffd-connect-backend-migrate:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgres://ffd:ffdpassword@db:5432/ffd_connect
+    depends_on:
+      db:
+        condition: service_healthy
+
   backend:
     profiles: ['full']
     # Auto-restart on crash/reboot. Without this the container stays dead after
@@ -61,6 +76,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/health || exit 1']
       interval: 15s

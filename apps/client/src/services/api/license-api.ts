@@ -1,6 +1,7 @@
 import {
   appleWalletControllerCreateDownloadLink,
   type AppleWalletPassLinkDto,
+  googleWalletControllerCreateSaveLink,
 } from "../../api/generated";
 import { BACKEND_URL } from "../../config";
 import { ERROR_MESSAGES } from "../../constants/errorMessages";
@@ -11,7 +12,7 @@ import {
   httpGet,
   httpPost,
 } from "../../utils/httpInterceptor";
-import { appendPhoto } from "./appendPhoto";
+import { appendFile } from "./appendFile";
 
 /**
  * Error of a refused renewal-document upload (file type, size, request no
@@ -89,43 +90,73 @@ export interface LicenseRenewalRequest {
 export type { AppleWalletPassLinkDto };
 
 /**
- * Failure of the "Add to Apple Wallet" link request (#163).
+ * Failure of an "Add to Apple / Google Wallet" link request (#163, #166).
  *
  * `message` is already written for the user (French); `status` is the HTTP
  * code, `undefined` when no response came back (network).
  */
-export class AppleWalletLinkError extends Error {
+export class WalletLinkError extends Error {
   readonly status: number | undefined;
 
   constructor(message: string, status: number | undefined) {
     super(message);
-    this.name = "AppleWalletLinkError";
+    this.name = "WalletLinkError";
     this.status = status;
   }
 }
 
-const APPLE_WALLET_MESSAGES: Partial<Record<number, string>> = {
-  404: "Aucune licence n'est associée à votre compte.",
-  422: "Votre licence est expirée : renouvelez-la pour l'ajouter à Apple Wallet.",
-  429: "Trop de tentatives. Patientez une minute avant de réessayer.",
-  503: "L'ajout à Apple Wallet est momentanément indisponible. Réessayez plus tard.",
-};
+type WalletName = "Apple Wallet" | "Google Wallet";
 
-export const APPLE_WALLET_NETWORK_ERROR =
+export const WALLET_NETWORK_ERROR =
   "Connexion impossible. Vérifiez votre réseau et réessayez.";
-export const APPLE_WALLET_GENERIC_ERROR =
-  "L'ajout à Apple Wallet a échoué. Réessayez.";
+export const walletGenericError = (wallet: WalletName): string =>
+  `L'ajout à ${wallet} a échoué. Réessayez.`;
+
+const walletMessages = (
+  wallet: WalletName,
+): Partial<Record<number, string>> => ({
+  404: "Aucune licence n'est associée à votre compte.",
+  422: `Votre licence est expirée : renouvelez-la pour l'ajouter à ${wallet}.`,
+  429: "Trop de tentatives. Patientez une minute avant de réessayer.",
+  503: `L'ajout à ${wallet} est momentanément indisponible. Réessayez plus tard.`,
+});
 
 /** Builds the user-facing error from the response status (absent = network). */
-export function toAppleWalletLinkError(
+function toWalletLinkError(
+  wallet: WalletName,
   status: number | undefined,
-): AppleWalletLinkError {
+): WalletLinkError {
   const message =
     status === undefined
-      ? APPLE_WALLET_NETWORK_ERROR
-      : (APPLE_WALLET_MESSAGES[status] ?? APPLE_WALLET_GENERIC_ERROR);
-  return new AppleWalletLinkError(message, status);
+      ? WALLET_NETWORK_ERROR
+      : (walletMessages(wallet)[status] ?? walletGenericError(wallet));
+  return new WalletLinkError(message, status);
 }
+
+/** Runs a link request, turning every failure into a {@link WalletLinkError}. */
+async function requestWalletLink<T>(
+  wallet: WalletName,
+  request: () => Promise<{
+    data: T | undefined;
+    error: unknown;
+    response?: Response;
+  }>,
+): Promise<T> {
+  let result: Awaited<ReturnType<typeof request>>;
+  try {
+    result = await request();
+  } catch {
+    throw toWalletLinkError(wallet, undefined);
+  }
+  if (result.error !== undefined || result.data === undefined) {
+    throw toWalletLinkError(wallet, result.response?.status);
+  }
+  return result.data;
+}
+
+/** The only links the app opens for Google: its own "save" page. */
+const GOOGLE_WALLET_URL =
+  /^https:\/\/pay\.google\.com\/gp\/v\/save\/[A-Za-z0-9_.-]+$/;
 
 /** The only shape of `path` the app accepts: the one-time download route. */
 const APPLE_WALLET_PATH =
@@ -143,7 +174,7 @@ export function buildAppleWalletPassUrl(
 ): string {
   const match = APPLE_WALLET_PATH.exec(path);
   if (!match || !/^https?:\/\//.test(apiUrl)) {
-    throw new AppleWalletLinkError(APPLE_WALLET_GENERIC_ERROR, undefined);
+    throw new WalletLinkError(walletGenericError("Apple Wallet"), undefined);
   }
   return `${apiUrl.replace(/\/+$/, "")}/${match[1]}`;
 }
@@ -155,19 +186,24 @@ export const LicenseApi = {
    * URL to open in the browser, rebuilt from the app's API URL.
    */
   async createAppleWalletPassUrl(): Promise<string> {
-    let result: Awaited<
-      ReturnType<typeof appleWalletControllerCreateDownloadLink>
-    >;
-    try {
-      result = await appleWalletControllerCreateDownloadLink();
-    } catch {
-      throw toAppleWalletLinkError(undefined);
+    const { path } = await requestWalletLink("Apple Wallet", () =>
+      appleWalletControllerCreateDownloadLink(),
+    );
+    return buildAppleWalletPassUrl(path);
+  },
+
+  /**
+   * Stores the signed-in user's license pass at Google (or updates it) and
+   * returns Google's page that adds it to their wallet (#166).
+   */
+  async createGoogleWalletPassUrl(): Promise<string> {
+    const { url } = await requestWalletLink("Google Wallet", () =>
+      googleWalletControllerCreateSaveLink(),
+    );
+    if (!GOOGLE_WALLET_URL.test(url)) {
+      throw new WalletLinkError(walletGenericError("Google Wallet"), undefined);
     }
-    const status = result.response?.status;
-    if (result.error !== undefined || result.data === undefined) {
-      throw toAppleWalletLinkError(status);
-    }
-    return buildAppleWalletPassUrl(result.data.path);
+    return url;
   },
 
   async getMyLicense<T = unknown>(token: string): Promise<T> {
@@ -214,7 +250,7 @@ export const LicenseApi = {
 
     const formData = new FormData();
     formData.append("type", type);
-    await appendPhoto(formData, "document", fileUri, "document.jpg");
+    await appendFile(formData, "document", fileUri, "document.jpg");
 
     const response = await fetch(uploadUrl, {
       method: "POST",

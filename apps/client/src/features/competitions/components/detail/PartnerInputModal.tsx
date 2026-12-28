@@ -1,7 +1,6 @@
 import React from "react";
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { AppModal } from "../../../../components/AppModal";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
 import { DialogKeyboardView } from "../../../../components/DialogKeyboardView";
@@ -111,7 +111,7 @@ export function PartnerInputModal({
     />
   );
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
@@ -141,6 +141,7 @@ export function PartnerInputModal({
                 variant="h3"
                 color={theme.text}
                 style={partnerModalStyles.title}
+                accessibilityRole="header"
               >
                 Inscription en couple
               </AppText>
@@ -223,7 +224,7 @@ export function PartnerInputModal({
           </View>
         </DialogKeyboardView>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -259,6 +260,7 @@ const partnerModalStyles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     marginBottom: 16,
   },

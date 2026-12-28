@@ -1,0 +1,151 @@
+diff --git a/ios/RNFBMessaging/RNFBMessaging+AppDelegate.h b/ios/RNFBMessaging/RNFBMessaging+AppDelegate.h
+index 708ff24edcd0c813f3178744df7c33e1ce3bcb3e..1dec4b5eb45ecc1fbc4db43898e5d8769ee541c7 100644
+--- a/ios/RNFBMessaging/RNFBMessaging+AppDelegate.h
++++ b/ios/RNFBMessaging/RNFBMessaging+AppDelegate.h
+@@ -21,14 +21,25 @@
+ 
+ NS_ASSUME_NONNULL_BEGIN
+ 
++/// One data-only push received in background: its own completion handler and its
++/// own background task, both released once. Main thread only.
++@interface RNFBMessagingPendingPush : NSObject
++
++@property(nonatomic, copy, nullable) void (^completionHandler)(UIBackgroundFetchResult);
++@property(nonatomic, assign) UIBackgroundTaskIdentifier backgroundTaskId;
++
++- (void)finish;
++
++@end
++
+ @interface RNFBMessagingAppDelegate : NSObject <UIApplicationDelegate>
+ 
+ @property _Nullable RCTPromiseRejectBlock registerPromiseRejecter;
+ @property _Nullable RCTPromiseResolveBlock registerPromiseResolver;
+ @property(nonatomic, strong) NSCondition *conditionBackgroundMessageHandlerSet;
+ @property(nonatomic) BOOL backgroundMessageHandlerSet;
+-@property(nonatomic, copy) void (^completionHandler)(UIBackgroundFetchResult);
+-@property(nonatomic, assign) UIBackgroundTaskIdentifier backgroundTaskId;
++/// Pushes still being processed, oldest first.
++@property(nonatomic, strong) NSMutableArray<RNFBMessagingPendingPush *> *pendingPushes;
+ 
+ + (_Nonnull instancetype)sharedInstance;
+ 
+diff --git a/ios/RNFBMessaging/RNFBMessaging+AppDelegate.m b/ios/RNFBMessaging/RNFBMessaging+AppDelegate.m
+index 9c3651d51b9b75e8c8ea74b8ef3c99faf6abce00..9a6dcdaba2f9b4395ae460a2e5fb54cbddc3378d 100644
+--- a/ios/RNFBMessaging/RNFBMessaging+AppDelegate.m
++++ b/ios/RNFBMessaging/RNFBMessaging+AppDelegate.m
+@@ -26,6 +26,30 @@
+ #import "RNFBMessaging+AppDelegate.h"
+ #import "RNFBMessagingSerializer.h"
+ 
++@implementation RNFBMessagingPendingPush
++
++- (instancetype)init {
++  if (self = [super init]) {
++    _backgroundTaskId = UIBackgroundTaskInvalid;
++  }
++  return self;
++}
++
++- (void)finish {
++  if (self.completionHandler) {
++    void (^completionHandler)(UIBackgroundFetchResult) = self.completionHandler;
++    self.completionHandler = nil;
++    completionHandler(UIBackgroundFetchResultNewData);
++  }
++  if (self.backgroundTaskId != UIBackgroundTaskInvalid) {
++    UIBackgroundTaskIdentifier taskId = self.backgroundTaskId;
++    self.backgroundTaskId = UIBackgroundTaskInvalid;
++    [[UIApplication sharedApplication] endBackgroundTask:taskId];
++  }
++}
++
++@end
++
+ @implementation RNFBMessagingAppDelegate
+ 
+ + (instancetype)sharedInstance {
+@@ -35,6 +59,7 @@
+     sharedInstance = [[RNFBMessagingAppDelegate alloc] init];
+     sharedInstance.conditionBackgroundMessageHandlerSet = [[NSCondition alloc] init];
+     sharedInstance.backgroundMessageHandlerSet = NO;
++    sharedInstance.pendingPushes = [[NSMutableArray alloc] init];
+   });
+   return sharedInstance;
+ }
+@@ -158,32 +183,24 @@
+     if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) {
+       // Store the completion handler to call later when the JS code finishes
+       RNFBMessagingAppDelegate *sharedInstance = [RNFBMessagingAppDelegate sharedInstance];
+-      sharedInstance.completionHandler = completionHandler;
++      RNFBMessagingPendingPush *push = [[RNFBMessagingPendingPush alloc] init];
++      push.completionHandler = completionHandler;
++      [sharedInstance.pendingPushes addObject:push];
+ 
+       // If app is in background state, register background task to guarantee async queues aren't
+-      // frozen.
+-      sharedInstance.backgroundTaskId = [application beginBackgroundTaskWithExpirationHandler:^{
+-        dispatch_get_main_queue(), ^{
+-          if (sharedInstance.backgroundTaskId != UIBackgroundTaskInvalid) {
+-            [application endBackgroundTask:sharedInstance.backgroundTaskId];
+-            sharedInstance.backgroundTaskId = UIBackgroundTaskInvalid;
+-          }
+-        };
++      // frozen. iOS calls the expiration handler on the main thread and expects the task to be
++      // ended before it returns.
++      push.backgroundTaskId = [application beginBackgroundTaskWithExpirationHandler:^{
++        [sharedInstance.pendingPushes removeObject:push];
++        [push finish];
+       }];
+ 
++      // Stop background task after the longest timeout, async queue is okay to
++      // freeze again after handling period
+       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(25 * NSEC_PER_SEC)),
+                      dispatch_get_main_queue(), ^{
+-                       if (sharedInstance.completionHandler) {
+-                         sharedInstance.completionHandler(UIBackgroundFetchResultNewData);
+-                         sharedInstance.completionHandler = nil;
+-                       }
+-
+-                       // Stop background task after the longest timeout, async queue is okay to
+-                       // freeze again after handling period
+-                       if (sharedInstance.backgroundTaskId != UIBackgroundTaskInvalid) {
+-                         [application endBackgroundTask:sharedInstance.backgroundTaskId];
+-                         sharedInstance.backgroundTaskId = UIBackgroundTaskInvalid;
+-                       }
++                       [sharedInstance.pendingPushes removeObject:push];
++                       [push finish];
+                      });
+ 
+       [sharedInstance.conditionBackgroundMessageHandlerSet lock];
+diff --git a/ios/RNFBMessaging/RNFBMessagingModule.m b/ios/RNFBMessaging/RNFBMessagingModule.m
+index 657ac96b308961641133f8d038a97cb9b02b68f8..64057f21daca210724f628a1e7f5ab6706fd9af8 100644
+--- a/ios/RNFBMessaging/RNFBMessagingModule.m
++++ b/ios/RNFBMessaging/RNFBMessagingModule.m
+@@ -228,17 +228,16 @@ RCT_EXPORT_METHOD(getIsHeadless : (RCTPromiseResolveBlock)resolve : (RCTPromiseR
+ }
+ 
+ RCT_EXPORT_METHOD(completeNotificationProcessing) {
+-  dispatch_get_main_queue(), ^{
+-    RNFBMessagingAppDelegate *appDelegate = [RNFBMessagingAppDelegate sharedInstance];
+-    if (appDelegate.completionHandler) {
+-      appDelegate.completionHandler(UIBackgroundFetchResultNewData);
+-      appDelegate.completionHandler = nil;
+-    }
+-    if (appDelegate.backgroundTaskId != UIBackgroundTaskInvalid) {
+-      [[UIApplication sharedApplication] endBackgroundTask:appDelegate.backgroundTaskId];
+-      appDelegate.backgroundTaskId = UIBackgroundTaskInvalid;
++  dispatch_async(dispatch_get_main_queue(), ^{
++    // JS handles the pushes in the order they arrived: release the oldest one.
++    NSMutableArray<RNFBMessagingPendingPush *> *pushes =
++        [RNFBMessagingAppDelegate sharedInstance].pendingPushes;
++    RNFBMessagingPendingPush *push = pushes.firstObject;
++    if (push) {
++      [pushes removeObjectAtIndex:0];
++      [push finish];
+     }
+-  };
++  });
+ }
+ 
+ RCT_EXPORT_METHOD(requestPermission

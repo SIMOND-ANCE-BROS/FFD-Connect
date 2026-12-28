@@ -1,9 +1,14 @@
 import { Alert } from "react-native";
+import { CheckinListApi } from "../../../../services/api/checkin-list-api";
 import { EntryQrApi } from "../../../../services/api/entry-qr-api";
 import { enqueueMutation } from "../../../../services/offlineQueueStorage";
 import type { PendingMutation } from "../../../../services/offlineQueueStorage";
 import type { EntryQrKeySet } from "../../utils/entryQr";
 import { loadEntryQrKeys, saveEntryQrKeys } from "../../utils/entryQrStorage";
+import {
+  loadCheckinList,
+  saveCheckinList,
+} from "../../utils/checkinListStorage";
 import {
   loadCheckinPolicy,
   saveCheckinPolicy,
@@ -22,6 +27,7 @@ import {
   OFFLINE_CHECKIN_MESSAGES,
   OfflineCheckinExpiredError,
   purgeExpiredCheckins,
+  refreshCheckinList,
   refreshCheckinPolicy,
   refreshEntryQrKeys,
   replayCheckin,
@@ -30,6 +36,9 @@ import {
 jest.mock("../../../../services/api", () => ({
   __esModule: true,
   default: { post: jest.fn() },
+}));
+jest.mock("../../../../services/api/checkin-list-api", () => ({
+  CheckinListApi: { get: jest.fn() },
 }));
 jest.mock("../../../../services/api/entry-qr-api", () => ({
   EntryQrApi: { getKeys: jest.fn() },
@@ -42,6 +51,11 @@ jest.mock("../../../../services/offlineQueueStorage", () => ({
 jest.mock("../../utils/entryQrStorage", () => ({
   loadEntryQrKeys: jest.fn(),
   saveEntryQrKeys: jest.fn(),
+}));
+jest.mock("../../utils/checkinListStorage", () => ({
+  loadCheckinList: jest.fn(),
+  purgeExpiredCheckinList: jest.fn(),
+  saveCheckinList: jest.fn(),
 }));
 jest.mock("../../utils/checkinPolicyStorage", () => ({
   loadCheckinPolicy: jest.fn(),
@@ -84,6 +98,7 @@ const NOW = new Date((STEP * 30 + 5) * 1000);
 const loadKeys = loadEntryQrKeys as jest.Mock;
 const enqueue = enqueueMutation as jest.Mock;
 const loadPolicy = loadCheckinPolicy as jest.Mock;
+const loadList = loadCheckinList as jest.Mock;
 
 describe("offlineCheckin (#24)", () => {
   beforeEach(() => {
@@ -91,6 +106,7 @@ describe("offlineCheckin (#24)", () => {
     loadKeys.mockResolvedValue(KEY_SET);
     enqueue.mockResolvedValue("enqueued");
     loadPolicy.mockResolvedValue(null);
+    loadList.mockResolvedValue(null);
   });
 
   describe("refreshEntryQrKeys", () => {
@@ -136,6 +152,71 @@ describe("offlineCheckin (#24)", () => {
       loadPolicy.mockResolvedValue(null);
       await expect(refreshCheckinPolicy("c1")).resolves.toBeNull();
       expect(saveCheckinPolicy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("entrance list (#1365)", () => {
+    const LICENCE = "3f0c6d2e-1111-4222-8333-944445555666";
+    const list = {
+      paid: ["other"],
+      unpaid: [] as string[],
+      generatedAt: "2026-12-26T07:15:00.000Z",
+      expiresAt: "2026-12-26T23:00:00.000Z",
+    };
+    const scan = () =>
+      checkInOffline({
+        qrData: QR,
+        endpoint: "POST /competitions/c1/checkin",
+        competitionId: "c1",
+        now: NOW,
+      });
+
+    it.each([
+      ["PAID", { ...list, paid: [LICENCE] }],
+      ["UNPAID", { ...list, unpaid: [LICENCE] }],
+      ["NOT_LISTED", list],
+    ])("says %s and still queues the check-in", async (registration, kept) => {
+      loadList.mockResolvedValue(kept);
+      await expect(scan()).resolves.toMatchObject({
+        status: "VALID",
+        queued: true,
+        registration,
+        listGeneratedAt: list.generatedAt,
+      });
+      expect(loadList).toHaveBeenCalledWith("c1", NOW);
+    });
+
+    it.each([null, { ...list, paid: [] }])(
+      "says nothing of the registration without a list, or an empty one",
+      async (kept) => {
+        loadList.mockResolvedValue(kept);
+        const result = await scan();
+        expect(result.status).toBe("VALID");
+        expect(result.registration).toBeUndefined();
+      },
+    );
+
+    it("keeps the downloaded list, with the volunteer link when there is one", async () => {
+      (CheckinListApi.get as jest.Mock).mockResolvedValue(list);
+      await refreshCheckinList("c1", "link");
+      expect(CheckinListApi.get).toHaveBeenCalledWith("c1", "link");
+      expect(saveCheckinList).toHaveBeenCalledWith("c1", list);
+    });
+
+    it("keeps the former list when there is no answer", async () => {
+      (CheckinListApi.get as jest.Mock).mockResolvedValue(null);
+      await refreshCheckinList("c1");
+      expect(saveCheckinList).not.toHaveBeenCalled();
+    });
+
+    it("drops the answer when the account changed meanwhile (#902)", async () => {
+      (CheckinListApi.get as jest.Mock).mockImplementation(async () => {
+        mockGeneration += 1;
+        return list;
+      });
+      await refreshCheckinList("c1");
+      expect(saveCheckinList).not.toHaveBeenCalled();
+      mockGeneration = 0;
     });
   });
 

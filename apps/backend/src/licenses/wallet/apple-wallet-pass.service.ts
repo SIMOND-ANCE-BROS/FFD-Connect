@@ -4,21 +4,15 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
-  UnprocessableEntityException,
 } from "@nestjs/common";
-import { practisedDiscipline } from "../../common/competition-level/competition-level.util";
 import { PrismaService } from "../../prisma/prisma.service";
-import {
-  licenseWalletPassSelect,
-  walletPassTokenSelect,
-} from "../../utils/prisma-selects";
+import { walletPassTokenSelect } from "../../utils/prisma-selects";
 import { hashToken } from "../../utils/token-hash.util";
-import { isLicenseExpired } from "../license-expiry";
-import { ApplePassLicense } from "./apple-wallet-pass";
 import {
   APPLE_WALLET_UNAVAILABLE_MESSAGE,
   AppleWalletPassGenerator,
 } from "./apple-wallet-pass.generator";
+import { loadWalletPassLicense, WalletPassLicense } from "./wallet-license";
 
 /** Lifetime of a download link (Safari opens it right away). */
 export const WALLET_PASS_TOKEN_TTL_MS = 5 * 60 * 1000;
@@ -34,7 +28,6 @@ export const WALLET_PASS_MAX_DOWNLOADS = 5;
 /** 32 random bytes, unpadded base64url. */
 export const WALLET_PASS_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-export const LICENSE_NOT_FOUND_MESSAGE = "Aucune licence pour ce compte";
 export const LICENSE_EXPIRED_MESSAGE =
   "Licence expirée : renouvelez-la avant de l'ajouter à Apple Wallet";
 export const TOKEN_INVALID_MESSAGE =
@@ -80,31 +73,17 @@ export class AppleWalletPassService {
     }
   }
 
-  /** The user's license if it is still valid (end of its day in Paris). */
   private async loadActiveLicense(
     userId: string,
     now: Date,
-  ): Promise<ApplePassLicense> {
-    const license = await this.prisma.license.findUnique({
-      where: { userId },
-      select: licenseWalletPassSelect,
-    });
-    if (!license?.user) throw new NotFoundException(LICENSE_NOT_FOUND_MESSAGE);
-    // Same rule as the signed QR: valid until the end of its day in Paris.
-    if (isLicenseExpired(license.validUntil, now)) {
-      throw new UnprocessableEntityException(LICENSE_EXPIRED_MESSAGE);
-    }
-    return {
-      id: license.id,
-      number: license.number,
-      // Discipline(s) actually practised, from the holder's profile: the
-      // stored licence category may be a placeholder never updated (#552).
-      category:
-        practisedDiscipline(license.user, license.category) ?? license.category,
-      validUntil: license.validUntil,
-      firstName: license.user.firstName,
-      lastName: license.user.lastName,
-    };
+  ): Promise<WalletPassLicense> {
+    const { license } = await loadWalletPassLicense(
+      this.prisma,
+      userId,
+      now,
+      LICENSE_EXPIRED_MESSAGE,
+    );
+    return license;
   }
 
   /** Step 1 — issues a download token for the caller's OWN license. */

@@ -1,5 +1,6 @@
 import React from "react";
-import { Modal, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
+import { AppModal } from "../../../../components/AppModal";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
 import { DialogKeyboardView } from "../../../../components/DialogKeyboardView";
@@ -30,7 +31,7 @@ export const EndCoupleModal = React.memo(function EndCoupleModal({
   onEnd,
 }: EndCoupleModalProps) {
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
@@ -85,11 +86,7 @@ export const EndCoupleModal = React.memo(function EndCoupleModal({
               accessibilityHint="Saisissez la date au format AAAA-MM-JJ"
             />
             <View style={styles.modalActions}>
-              <AppButton
-                variant="secondary"
-                onPress={onClose}
-                title="Annuler"
-              />
+              <AppButton variant="ghost" onPress={onClose} title="Annuler" />
               <AppButton
                 onPress={onEnd}
                 title="Clôturer"
@@ -100,6 +97,6 @@ export const EndCoupleModal = React.memo(function EndCoupleModal({
           </View>
         </DialogKeyboardView>
       </View>
-    </Modal>
+    </AppModal>
   );
 });

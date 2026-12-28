@@ -40,7 +40,7 @@ RUN pnpm exec prisma generate && pnpm build
 # @ffd-connect/shared) and installs prod deps only, dropping both the ~2 GB of
 # client/landing/docs deps hoisted into the root node_modules AND the backend's
 # own devDeps (jest, stryker, nest-cli, eslint, typescript...). The Prisma CLI
-# is a runtime dependency (entrypoint runs `prisma migrate deploy` at boot).
+# comes along, then moves to the migration image (split below, ADR-0025).
 #
 # Reproducible (#692): the deploy follows pnpm-lock.yaml. `--legacy` must NOT
 # come back: with node-linker=hoisted (.npmrc) the legacy implementation
@@ -72,6 +72,11 @@ WORKDIR /app/out
 RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" \
     pnpm exec prisma generate --schema=./prisma/schema
 
+# The Prisma CLI only serves the deployment (ADR-0025 phase 3): it goes, with
+# what only it needs, to /app/migrate (stage 4) and leaves the app bundle.
+RUN node /app/scripts/split-prisma-cli.mjs /app/out /app/migrate && \
+    cp -r prisma prisma.config.ts /app/migrate/
+
 # Drop files nothing reads at runtime: the image is pulled and unpacked at every
 # scale-from-zero wake, so its size is waiting time for the user.
 # - source maps, type declarations and Markdown docs of the dependencies;
@@ -86,17 +91,10 @@ RUN find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.m
       -o -name '*.cockroachdb.*' -o -name '*.mysql.*' -o -name '*.sqlite.*' \) -delete
 
 # ================================================================
-# Stage 4 — production: minimal runtime image (backend deps only)
+# Base of the two shipped images (their common layers are stored once in ACR)
 # ================================================================
-FROM node:22-alpine AS production
+FROM node:22-alpine AS runtime-base
 
-WORKDIR /app/apps/backend
-
-# Runtime deps:
-# - ffmpeg: BPM analysis + test-track seeds need it. The @ffmpeg-installer npm
-#   binary is glibc-linked and does NOT run on Alpine/musl, so we install the
-#   system (musl) ffmpeg instead.
-# No pnpm/npm: the entrypoint calls the Prisma CLI binary directly.
 # The node:22-alpine base still ships npm, npx, corepack and yarn: nothing runs
 # them at runtime, and their bundled deps carried every HIGH the Trivy gate
 # found in the first scan (#486: brace-expansion, pacote, sigstore,
@@ -108,10 +106,36 @@ WORKDIR /app/apps/backend
 # Alpine 3.24 repo has published at build time. Same Alpine release, so no
 # major version change.
 RUN apk upgrade --no-cache && \
-    apk add --no-cache ffmpeg && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
       /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-v*
+
+# ================================================================
+# Stage 4 — migrate: the Prisma CLI, the schema and its migrations, nothing else
+# (ADR-0025). Pushed as ffd-connect-backend-migrate:<sha>, run once per
+# deployment by the Container Apps job, before the app switches image.
+# ================================================================
+FROM runtime-base AS migrate
+
+WORKDIR /app
+COPY --from=deploy /app/migrate ./
+
+USER node
+ENTRYPOINT ["node", "/app/node_modules/prisma/build/index.js"]
+CMD ["migrate", "deploy", "--schema=./prisma/schema"]
+
+# ================================================================
+# Stage 5 — production: minimal runtime image (backend deps only). Must stay the
+# last stage: it is what a build without `--target` produces.
+# ================================================================
+FROM runtime-base AS production
+
+WORKDIR /app/apps/backend
+
+# ffmpeg: BPM analysis + test-track seeds need it. The @ffmpeg-installer npm
+# binary is glibc-linked and does NOT run on Alpine/musl, so we install the
+# system (musl) ffmpeg instead.
+RUN apk add --no-cache ffmpeg
 
 ENV FFMPEG_PATH=/usr/bin/ffmpeg \
     NODE_ENV=production
@@ -127,7 +151,8 @@ RUN addgroup -S appgroup && adduser -S appuser -G appgroup && \
     mkdir -p /app/apps/backend/uploads && \
     chown appuser:appgroup /app /app/apps /app/apps/backend /app/apps/backend/uploads
 
-# Self-contained bundle: package.json, dist, prisma schema+migrations, the
+# Self-contained bundle: package.json, dist, prisma schema+migrations (/health
+# compares their names with the database), the
 # generated client, and a pruned node_modules (backend + shared only).
 COPY --from=deploy --chown=appuser:appgroup /app/out ./
 

@@ -15,9 +15,15 @@ interface CompetitionEventCardProps {
   isRegistered: boolean;
   eligibility: { eligible: boolean; reason?: string };
   isOrganizer: boolean;
+  /** Dancer or guest: eligibility and own registration are shown. */
+  canEnter?: boolean;
   canSelfRegister: boolean | undefined;
-  /** Affiche le bouton « Résultats » à la place de l'UI d'inscription (PAST + LIVE). */
+  /** Shows the « Résultats » button (PAST + LIVE). */
   showResults: boolean;
+  /** Registration buttons; they stay beside the results on the first day. */
+  showRegistration?: boolean;
+  /** Past event known to have no published result: said, not a dead end. */
+  noResults?: boolean;
   onNavigateResults: () => void;
   onRegister: (event: Event) => void;
   onUnregister: (event: Event) => void;
@@ -42,8 +48,11 @@ export function CompetitionEventCard({
   isRegistered,
   eligibility,
   isOrganizer,
+  canEnter = !isOrganizer,
   canSelfRegister,
   showResults,
+  showRegistration = !showResults,
+  noResults = false,
   onNavigateResults,
   onRegister,
   onUnregister,
@@ -51,7 +60,7 @@ export function CompetitionEventCard({
   pendingAction,
   variantLabel,
 }: CompetitionEventCardProps) {
-  const showLicenceActions = !isOrganizer;
+  const showLicenceActions = canEnter;
   // A guest is not "not eligible": they just need an account first.
   const guestSignIn =
     showLicenceActions &&
@@ -68,7 +77,12 @@ export function CompetitionEventCard({
     event.eventType === "SOLO" ? "solo" : "couple",
   ]);
   const showNotEligible =
-    !eligibility.eligible && showLicenceActions && !guestSignIn;
+    !eligibility.eligible &&
+    !isRegistered &&
+    showLicenceActions &&
+    !guestSignIn &&
+    // Nothing left to enter once registrations are over.
+    showRegistration;
 
   return (
     <View
@@ -77,10 +91,7 @@ export function CompetitionEventCard({
         embedded
           ? styles.eventRow
           : [styles.eventCard, { backgroundColor: currentTheme.surface }],
-        !eligibility.eligible &&
-          showLicenceActions &&
-          !guestSignIn &&
-          styles.disabledEvent,
+        showNotEligible && styles.disabledEvent,
       ]}
     >
       <View testID={`event-body-${event.id}`} style={styles.eventCardBody}>
@@ -159,17 +170,21 @@ export function CompetitionEventCard({
         </View>
 
         <View style={styles.eventActionsColumn}>
-          {showResults ? (
+          {showResults && noResults ? (
+            <AppText variant="caption" color={currentTheme.textSecondary}>
+              Aucun résultat
+            </AppText>
+          ) : showResults ? (
             <AppButton
               title="Résultats"
               onPress={onNavigateResults}
               variant="primary"
               size="compact"
-              // Same target for every row (competition-wide results), so the
-              // plain "Résultats" label is unambiguous — and Maestro taps it.
-              accessibilityHint="Ouvre les résultats de la compétition"
+              accessibilityLabel={`Résultats : ${eventName}`}
+              accessibilityHint="Ouvre les résultats de cette épreuve"
             />
-          ) : (
+          ) : null}
+          {showRegistration && (
             <>
               <AppButton
                 title="Inscrits"

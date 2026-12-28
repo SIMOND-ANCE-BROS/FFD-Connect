@@ -1,12 +1,12 @@
 import { Lock, Plus, Trash2 } from "lucide-react-native";
 import React, { useRef } from "react";
 import {
-  Modal,
   ScrollView,
   TouchableOpacity,
   View,
   type ViewInstance,
 } from "react-native";
+import { AppModal } from "../../../../components/AppModal";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
 import { FluidSegmentedTab } from "../../../../components/FluidSegmentedTab";
@@ -155,7 +155,10 @@ export const CompetitionEventsTab: React.FC<Props> = ({
                   >
                     <AppText
                       variant="caption"
-                      style={[styles.fontSize10Bold, { color: theme.primary }]}
+                      style={[
+                        styles.fontSize10Bold,
+                        { color: theme.primaryText },
+                      ]}
                     >
                       SOLO
                     </AppText>
@@ -243,7 +246,7 @@ export const CompetitionEventsTab: React.FC<Props> = ({
       </ScrollView>
 
       {/* Add Event Modal */}
-      <Modal
+      <AppModal
         visible={showEventModal}
         transparent
         animationType="slide"
@@ -582,7 +585,7 @@ export const CompetitionEventsTab: React.FC<Props> = ({
             <View style={styles.actionBtns}>
               <AppButton
                 title="Annuler"
-                variant="secondary"
+                variant="ghost"
                 onPress={() => setShowEventModal(false)}
                 style={styles.flex1}
               />
@@ -596,7 +599,7 @@ export const CompetitionEventsTab: React.FC<Props> = ({
             </View>
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </>
   );
 };

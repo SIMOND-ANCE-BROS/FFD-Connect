@@ -19,7 +19,6 @@ import {
 } from "../notifications/member-name-copy";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { clubManagersOfClubWhere } from "../competitions/competition-organizer";
 import { partnershipCandidateSelect } from "../utils/prisma-selects";
 import { ClubsService } from "./clubs.service";
 import type { CreatePartnershipDto } from "./dto/create-partnership.dto";
@@ -103,12 +102,9 @@ export class PartnershipService {
     const user2Id = dto.user1Id < dto.user2Id ? dto.user2Id : dto.user1Id;
     const startDate = dto.startDate ? new Date(dto.startDate) : new Date();
 
-    const belongsToPrimary = (u: {
-      clubId: string | null;
-      clubName: string | null;
-    }) =>
-      u.clubId === clubId ||
-      u.clubName?.trim().toLowerCase() === club.name.toLowerCase();
+    // By id only (#625): a club name may be shared by two clubs.
+    const belongsToPrimary = (u: { clubId: string | null }) =>
+      u.clubId === clubId;
 
     let secondaryClubId: string | null = null;
     let status: PartnershipStatus = PartnershipStatus.ACTIVE;
@@ -127,12 +123,8 @@ export class PartnershipService {
         select: { id: true, name: true },
       });
       if (!secondaryClub) throw new NotFoundException("Second club not found");
-      const belongsToSecondary = (u: {
-        clubId: string | null;
-        clubName: string | null;
-      }) =>
-        u.clubId === dto.secondaryClubId ||
-        u.clubName?.trim().toLowerCase() === secondaryClub!.name.toLowerCase();
+      const belongsToSecondary = (u: { clubId: string | null }) =>
+        u.clubId === dto.secondaryClubId;
       if (!belongsToPrimary(u1) && !belongsToSecondary(u1)) {
         throw new BadRequestException(
           "Le premier licencié doit appartenir à votre club ou au club partenaire",
@@ -457,8 +449,8 @@ export class PartnershipService {
       where: {
         AND: [
           withActiveRole(UserRole.CLUB),
-          // Never a CLUB account linked to a homonym club (#743).
-          await clubManagersOfClubWhere(this.prisma, club),
+          // By link: never a homonym club's account (#743).
+          { clubId: club.id },
         ],
       },
       select: { id: true },

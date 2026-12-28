@@ -29,6 +29,8 @@ export interface TopTurnierEventMapping {
   eventId: string | null;
   eventName: string | null;
   exact: boolean | null;
+  /** Combined open missing from the programme, added by the import (#1401). */
+  added?: boolean;
   rows: number;
   message: string | null;
 }

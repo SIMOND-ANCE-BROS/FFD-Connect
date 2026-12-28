@@ -8,8 +8,12 @@ import {
   CareerRegistration,
   CareerResult,
 } from "../../../services/BackendService";
-import type { CareerResponse } from "../../../services/api/career-api";
+import type {
+  CareerResponse,
+  CareerSelection,
+} from "../../../services/api/career-api";
 import { HttpError } from "../../../utils/httpInterceptor";
+import { syncCompetitionEveReminders } from "../../../utils/competitionEveReminder";
 import {
   currentSessionGeneration,
   isSameSession,
@@ -42,7 +46,17 @@ const readMyCareer: ReadCareer = (authToken) =>
 
 /** The dancer's own career (Career tab). */
 export function useCareerLogic() {
-  return useCareerLoader(readMyCareer);
+  const career = useCareerLoader(readMyCareer);
+  const { registrations, loading, loadError } = career;
+
+  // Reminder the day before each competition (#1459): follows what the server
+  // just said, never an unknown list.
+  useEffect(() => {
+    if (loading || loadError) return;
+    void syncCompetitionEveReminders(registrations);
+  }, [registrations, loading, loadError]);
+
+  return career;
 }
 
 /**
@@ -55,6 +69,7 @@ export function useCareerLoader(read: ReadCareer) {
   const [partnerships, setPartnerships] = useState<CareerPartnership[]>([]);
   const [registrations, setRegistrations] = useState<CareerRegistration[]>([]);
   const [results, setResults] = useState<CareerResult[]>([]);
+  const [selection, setSelection] = useState<CareerSelection | null>(null);
   const [loading, setLoading] = useState(true);
   // Pull-to-refresh only. Kept apart from `loading` so the RefreshControl
   // spinner never shows on top of the screen's own first-load loader (two
@@ -80,6 +95,7 @@ export function useCareerLoader(read: ReadCareer) {
       setPartnerships([]);
       setRegistrations([]);
       setResults([]);
+      setSelection(null);
       // Logged in without a readable token: unknown, not empty.
       setLoadError(config.isLoggedIn);
       setLoading(false);
@@ -95,6 +111,7 @@ export function useCareerLoader(read: ReadCareer) {
         setPartnerships(data.partnerships);
         setRegistrations(data.registrations);
         setResults(data.results);
+        setSelection(data.selection ?? null);
         loaded = true;
       },
       {
@@ -126,6 +143,8 @@ export function useCareerLoader(read: ReadCareer) {
     partnerships,
     registrations,
     results,
+    /** Path to the French championship, own career only. */
+    selection,
     loading,
     /** Full-screen loader: only until the first load settles. */
     isFirstLoad: loading && !hasLoadedOnce,

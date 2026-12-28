@@ -330,6 +330,50 @@ jest.mock("../../features/club/screens/ClubSoloTeamsScreen", () => ({
     return <Text testID="screen-ClubSoloTeams">ClubSoloTeams</Text>;
   },
 }));
+jest.mock("../../features/partner-search/screens/PartnerSearchScreen", () => ({
+  PartnerSearchScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-PartnerSearch">PartnerSearch</Text>;
+  },
+}));
+jest.mock(
+  "../../features/partner-search/screens/MyPartnerProfileScreen",
+  () => ({
+    MyPartnerProfileScreen: () => {
+      const { Text } = require("react-native");
+      return <Text testID="screen-PartnerSearchMe">PartnerSearchMe</Text>;
+    },
+  }),
+);
+jest.mock("../../features/partner-search/screens/PartnerProfileScreen", () => ({
+  PartnerProfileScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-PartnerProfile">PartnerProfile</Text>;
+  },
+}));
+jest.mock("../../features/partner-search/screens/PartnerMatchScreen", () => ({
+  PartnerMatchScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-PartnerMatch">PartnerMatch</Text>;
+  },
+}));
+jest.mock("../../features/partner-search/screens/PartnerMatchesScreen", () => ({
+  PartnerMatchesScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-PartnerMatches">PartnerMatches</Text>;
+  },
+}));
+jest.mock(
+  "../../features/partner-search/screens/PartnerConversationScreen",
+  () => ({
+    PartnerConversationScreen: () => {
+      const { Text } = require("react-native");
+      return (
+        <Text testID="screen-PartnerConversation">PartnerConversation</Text>
+      );
+    },
+  }),
+);
 
 // Like the real container, which first resolves the launch URL: no state and
 // no onReady until then.

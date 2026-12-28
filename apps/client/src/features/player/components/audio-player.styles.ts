@@ -37,6 +37,23 @@ export const audioPlayerStyles = StyleSheet.create({
     justifyContent: "space-around",
     paddingBottom: 40,
   },
+  contentLandscape: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 24,
+    paddingHorizontal: 24,
+  },
+  // The artwork is square: its width sets its height (about 260pt available).
+  artworkLandscape: {
+    width: "30%",
+    maxWidth: 220,
+  },
+  controlsLandscape: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingBottom: 16,
+  },
   albumArtContainer: {
     width: "100%",
     aspectRatio: 1,
@@ -110,6 +127,7 @@ export const audioPlayerStyles = StyleSheet.create({
     alignItems: "baseline",
   },
   bpmValueSmall: {
+    fontFamily: "DMSans-Regular",
     fontSize: 24,
     fontWeight: "bold",
   },
@@ -131,6 +149,7 @@ export const audioPlayerStyles = StyleSheet.create({
     paddingVertical: 5,
   },
   markerText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
   },
   trackInfoContainer: {

@@ -51,7 +51,9 @@ describe('ClubDisciplinesCard (#1025)', () => {
         ok({ disciplines: [LATIN, STANDARD], capabilities: ['COUPLE'], declared: true }),
       );
     setup(true);
-    const button = await screen.findByRole('button', { name: 'Enregistrer les disciplines' });
+    expect(await screen.findByText('Danses latines')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Modifier : Disciplines' }));
+    const button = screen.getByRole('button', { name: 'Enregistrer' });
     expect(button).toBeDisabled();
     await user.click(screen.getByRole('textbox', { name: /Disciplines proposées/ }));
     expect(screen.queryByRole('option', { name: 'Retirée' })).not.toBeInTheDocument();
@@ -65,9 +67,11 @@ describe('ClubDisciplinesCard (#1025)', () => {
   });
 
   it('says when the default applies, and lets the admin confirm it', async () => {
+    const user = setupUser();
     setup(false);
     expect(await screen.findByText(/danse sportive est appliquée par défaut/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Enregistrer les disciplines' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Modifier : Disciplines' }));
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
   });
 
   it('shows the server refusal', async () => {
@@ -78,7 +82,8 @@ describe('ClubDisciplinesCard (#1025)', () => {
       response: new Response(null, { status: 400 }),
     } as never);
     setup(false);
-    await user.click(await screen.findByRole('button', { name: 'Enregistrer les disciplines' }));
+    await user.click(await screen.findByRole('button', { name: 'Modifier : Disciplines' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/Discipline inconnue ou inactive/)).toBeInTheDocument();
   });
 

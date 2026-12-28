@@ -1,6 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { AlertTriangle, Calendar as CalendarIcon } from "lucide-react-native";
+import {
+  AlertTriangle,
+  Calendar as CalendarIcon,
+  Share2,
+} from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,7 +20,7 @@ import {
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { BetaNotice } from "../../../components/BetaNotice";
-import { BETA_NOTICES } from "../../../constants/betaNotices";
+import { COMPETITIONS_NOTICE } from "../../../constants/betaNotices";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { FluidSegmentedTab } from "../../../components/FluidSegmentedTab";
@@ -35,9 +39,16 @@ import { CompetitionProgramSection } from "../components/detail/CompetitionProgr
 import { PartnerInputModal } from "../components/detail/PartnerInputModal";
 import { styles } from "../components/detail/competition-detail.styles";
 import { TimingList } from "../components/TimingList";
+import type { Event } from "../context/CompetitionContext";
 import { useCompetitionDetailLogic } from "../hooks/useCompetitionDetailLogic";
+import { resultEventLabel } from "../hooks/useLiveResultsLogic";
 import { useCurrentPartner } from "../../career/hooks/useCurrentPartner";
 import { addCompetitionToCalendar } from "../utils/addToCalendar";
+import { shareEvent } from "../utils/shareEvent";
+import {
+  getShownCompetitionStatus,
+  offersRegistration,
+} from "../utils/competitionCard";
 import { groupEvents } from "../utils/eventGroups";
 import { hasPlaceholderEvents } from "../utils/eventsSourceNotice";
 import { hasSeatsForSale } from "../utils/seatPlan";
@@ -138,30 +149,58 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
       onHeightChange={setHeaderH}
       left={<BackButton onPress={() => navigation.goBack()} />}
       right={
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Ajouter au calendrier"
-          accessibilityHint="Ajoute cette compétition à votre calendrier"
-          disabled={addingCalendar}
-          onPress={() => {
-            handleAddToCalendar().catch(() => {});
-          }}
-          style={[
-            styles.circleButton,
-            {
-              borderColor: currentTheme.border,
-              backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F5F5F5",
-              opacity: addingCalendar ? 0.5 : 1,
-            },
-          ]}
-          testID="competition-detail-calendar-button"
-        >
-          {addingCalendar ? (
-            <ActivityIndicator size="small" color={currentTheme.primary} />
-          ) : (
-            <CalendarIcon color={currentTheme.primary} size={22} />
-          )}
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Partager"
+            accessibilityHint="Envoie le nom, la date et le lieu de la compétition"
+            disabled={!state.details}
+            onPress={() => {
+              if (!state.details) return;
+              const { title, date, city, location } = state.details;
+              void shareEvent({
+                title,
+                startsAt: date,
+                place: city ?? location,
+              });
+            }}
+            style={[
+              styles.circleButton,
+              {
+                borderColor: currentTheme.border,
+                backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F5F5F5",
+                opacity: state.details ? 1 : 0.5,
+              },
+            ]}
+            testID="competition-detail-share-button"
+          >
+            <Share2 color={currentTheme.primary} size={20} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Ajouter au calendrier"
+            accessibilityHint="Ajoute cette compétition à votre calendrier"
+            disabled={addingCalendar}
+            onPress={() => {
+              handleAddToCalendar().catch(() => {});
+            }}
+            style={[
+              styles.circleButton,
+              {
+                borderColor: currentTheme.border,
+                backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F5F5F5",
+                opacity: addingCalendar ? 0.5 : 1,
+              },
+            ]}
+            testID="competition-detail-calendar-button"
+          >
+            {addingCalendar ? (
+              <ActivityIndicator size="small" color={currentTheme.primary} />
+            ) : (
+              <CalendarIcon color={currentTheme.primary} size={22} />
+            )}
+          </TouchableOpacity>
+        </View>
       }
     />
   );
@@ -176,12 +215,25 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
           ]}
         >
           <View style={[styles.loadingContainer, { paddingTop: headerH }]}>
-            <ActivityIndicator
-              color={currentTheme.primary}
-              testID="competition-detail-loading"
-              accessibilityLabel="Chargement de la compétition"
-              accessibilityHint="Le détail s'affichera dès qu'il sera chargé"
-            />
+            {state.waitingForNetwork ? (
+              <AppText
+                variant="body"
+                color={currentTheme.textSecondary}
+                align="center"
+                style={styles.waitingForNetwork}
+                accessibilityLiveRegion="polite"
+              >
+                Pas de connexion. Cette compétition s'affichera dès que le
+                réseau reviendra.
+              </AppText>
+            ) : (
+              <ActivityIndicator
+                color={currentTheme.primary}
+                testID="competition-detail-loading"
+                accessibilityLabel="Chargement de la compétition"
+                accessibilityHint="Le détail s'affichera dès qu'il sera chargé"
+              />
+            )}
           </View>
           {renderHeader()}
         </View>
@@ -189,13 +241,17 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
     );
   }
 
-  const showResults =
-    state.details.status === "PAST" || state.details.status === "LIVE";
+  const status = getShownCompetitionStatus(state.details);
+  const showResults = status === "PAST" || status === "LIVE";
+  const showRegistration = offersRegistration(state.details);
   const isOrganizer = state.userRole === "CLUB";
+  // Staff and admins do not enter: no eligibility, no registration (#1472).
+  // One already registered (from a dancer profile) can still withdraw.
+  const canEnter = state.userRole === "LICENSEE" || state.isGuest;
   // Licensee filter: only offered when some event is actually closed.
   const showEligibleFilter =
-    !isOrganizer &&
-    !state.isGuest &&
+    state.userRole === "LICENSEE" &&
+    showRegistration &&
     state.details.events.some((e) => !actions.isEligible(e).eligible);
   const visibleEvents =
     showEligibleFilter && eligibleOnly
@@ -203,14 +259,19 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
       : state.details.events;
   const eventGroups = groupEvents(visibleEvents);
   const detailsId = state.details.id;
-  const openResults = () =>
-    navigation.navigate("LiveResults", { competitionId: detailsId });
+  const live = status === "LIVE";
+  const openResults = (event?: Event) =>
+    navigation.navigate("LiveResults", {
+      competitionId: detailsId,
+      ...(event && { eventId: event.id, eventLabel: resultEventLabel(event) }),
+      ...(live && { live }),
+    });
   // Seat booking (#453): participants only (a club organises, a guest has no
   // account to pay with), while the competition is still ahead or running.
   const showSeatBooking =
     !isOrganizer &&
     !state.isGuest &&
-    (state.details.status === "UPCOMING" || state.details.status === "LIVE") &&
+    (status === "UPCOMING" || live) &&
     hasSeatsForSale(state.details.layout);
 
   return (
@@ -242,8 +303,8 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
           {/* Beta: informative only, not connected to the federation
               registrations yet. */}
           <BetaNotice
-            title={BETA_NOTICES.competitions.title}
-            message={BETA_NOTICES.competitions.message}
+            title={COMPETITIONS_NOTICE.title}
+            message={COMPETITIONS_NOTICE.message}
             style={styles.betaNotice}
             testID="competition-detail-beta-notice"
           />
@@ -295,7 +356,7 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
           )}
 
           {/* Tabs */}
-          {state.details.status !== "PAST" && (
+          {status !== "PAST" && (
             <View style={styles.tabContainer}>
               <FluidSegmentedTab
                 options={[
@@ -342,7 +403,7 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                     <AppButton
                       title="Résultats"
                       variant="outline"
-                      onPress={openResults}
+                      onPress={() => openResults()}
                       accessibilityHint="Ouvre les résultats de la compétition"
                       testID="competition-detail-results"
                     />
@@ -405,9 +466,19 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                             )}
                             eligibility={actions.isEligible(event)}
                             isOrganizer={isOrganizer}
+                            canEnter={
+                              canEnter ||
+                              (!isOrganizer &&
+                                state.myRegistrations.includes(event.id))
+                            }
                             canSelfRegister={state.canSelfRegister}
                             showResults={showResults}
-                            onNavigateResults={openResults}
+                            showRegistration={showRegistration}
+                            noResults={
+                              state.eventIdsWithResults?.includes(event.id) ===
+                              false
+                            }
+                            onNavigateResults={() => openResults(event)}
                             onRegister={actions.handleRegister}
                             onUnregister={actions.handleUnregister}
                             onSignInToRegister={

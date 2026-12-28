@@ -98,7 +98,12 @@ export const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   searchIcon: { marginRight: 8 },
-  searchInput: { flex: 1, paddingVertical: 10, fontSize: 16 },
+  searchInput: {
+    fontFamily: "DMSans-Regular",
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: 16,
+  },
   createModalList: { maxHeight: 280 },
   pickerItem: { paddingVertical: 14, borderBottomWidth: 1 },
   pickerItemWithCheckbox: {
@@ -125,6 +130,7 @@ export const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderRadius: 8,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   mt2: { marginTop: 2 },

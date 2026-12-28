@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { SheetView } from "../../../components/SheetView";
 import { useTheme } from "../../../context/ThemeContext";
 import { Event } from "../../competitions/context/CompetitionContext";
 import { ClubMember } from "../services/ClubService";
@@ -82,8 +83,8 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
       presentationStyle="pageSheet"
       onRequestClose={onClose}
     >
-      <View
-        style={[styles.container, { backgroundColor: theme.background }]}
+      <SheetView
+        style={{ backgroundColor: theme.background }}
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
       >
@@ -231,15 +232,12 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
             style={styles.fullWidth}
           />
         </View>
-      </View>
+      </SheetView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -263,6 +261,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   emptyState: {

@@ -21,6 +21,11 @@ import { createPartialEvent } from "../../../../hooks/__mocks__/types";
 import { useCompetitionRepository } from "../../context/CompetitionContext";
 import { useCompetitionDetailLogic } from "../useCompetitionDetailLogic";
 
+const mockSyncReminder = jest.fn();
+jest.mock("../../../../utils/competitionEveReminder", () => ({
+  syncCompetitionEveReminder: (...args: unknown[]) => mockSyncReminder(...args),
+}));
+
 // Mock dependencies
 jest.mock("../../../../features/auth/context/AuthContext", () => ({
   useAuthRepository: jest.fn(),
@@ -76,6 +81,7 @@ describe("useCompetitionDetailLogic", () => {
   const mockGetCompetitionDetailsForUser = jest.fn();
   const mockRegisterForEvent = jest.fn();
   const mockUnregisterFromEvent = jest.fn();
+  const mockGetResults = jest.fn();
   const mockGetUserRegistrations = jest.fn();
   const mockGetClubPendingRegistrations = jest.fn();
   const mockRegisterMember = jest.fn();
@@ -92,6 +98,7 @@ describe("useCompetitionDetailLogic", () => {
       getCompetitionDetailsForUser: mockGetCompetitionDetailsForUser,
       registerForEvent: mockRegisterForEvent,
       unregisterFromEvent: mockUnregisterFromEvent,
+      getResults: mockGetResults,
       getUserRegistrations: mockGetUserRegistrations,
       getClubPendingRegistrations: mockGetClubPendingRegistrations,
       registerMember: mockRegisterMember,
@@ -140,6 +147,93 @@ describe("useCompetitionDetailLogic", () => {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
   };
+
+  describe("Events with results (#1399)", () => {
+    const renderDated = async (date: string) => {
+      mockGetCompetitionDetailsForUser.mockResolvedValue({
+        id: mockCompetitionId,
+        status: "UPCOMING",
+        date,
+        events: [{ id: "evt-1" }, { id: "evt-2" }],
+      });
+      mockGetCompetitionDetails.mockImplementation(() =>
+        mockGetCompetitionDetailsForUser(),
+      );
+      const { result } = await renderHook(
+        () =>
+          useCompetitionDetailLogic(mockCompetitionId, mockNavigation as never),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => expect(result.current.state.loading).toBe(false));
+      return result;
+    };
+
+    it("keeps only the event ids of a past competition's results", async () => {
+      mockGetResults.mockResolvedValue([
+        { eventId: "evt-1", details: { participant: "A" } },
+        { eventId: "evt-1", details: { participant: "B" } },
+      ]);
+      const result = await renderDated("2020-10-10");
+      await waitFor(() =>
+        expect(result.current.state.eventIdsWithResults).toEqual(["evt-1"]),
+      );
+    });
+
+    it("stays unknown when the results cannot be read", async () => {
+      mockGetResults.mockRejectedValue(new Error("offline"));
+      const result = await renderDated("2020-10-10");
+      await waitFor(() => expect(mockGetResults).toHaveBeenCalled());
+      expect(result.current.state.eventIdsWithResults).toBeUndefined();
+    });
+
+    it("asks nothing for a competition still ahead", async () => {
+      await renderDated("2099-10-10");
+      expect(mockGetResults).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ["confirmed", [{ eventId: "evt-1", status: "CONFIRMED" }], true],
+    ["waiting for the club", [{ eventId: "evt-1", status: "PENDING" }], false],
+    ["another competition", [{ eventId: "x", status: "CONFIRMED" }], false],
+  ])(
+    "syncs the reminder of the day before (#1459): %s",
+    async (_name, registrations, isConfirmed) => {
+      mockGetUserRegistrations.mockResolvedValue(registrations);
+      await renderHook(
+        () =>
+          useCompetitionDetailLogic(mockCompetitionId, mockNavigation as never),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() =>
+        expect(mockSyncReminder).toHaveBeenLastCalledWith(
+          expect.objectContaining({ id: mockCompetitionId }),
+          isConfirmed,
+        ),
+      );
+    },
+  );
+
+  it("waits for the network when the competition was never read (#1404)", async () => {
+    onlineManager.setOnline(false);
+    try {
+      const { result } = await renderHook(
+        () =>
+          useCompetitionDetailLogic(mockCompetitionId, mockNavigation as never),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() =>
+        expect(result.current.state.waitingForNetwork).toBe(true),
+      );
+      await act(() => {
+        onlineManager.setOnline(true);
+      });
+      await waitFor(() => expect(result.current.state.details).toBeDefined());
+      expect(result.current.state.waitingForNetwork).toBe(false);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
 
   describe("Initialization", () => {
     it("should load competition details on mount", async () => {
@@ -735,6 +829,50 @@ describe("useCompetitionDetailLogic", () => {
         expect(useOfflineQueueStore.getState().items).toHaveLength(1);
         expect(mockUnregisterFromEvent).not.toHaveBeenCalled();
       });
+    });
+
+    it("says why the server refuses a registration", async () => {
+      const refused = new AxiosError("Request failed", "ERR_BAD_REQUEST");
+      refused.response = {
+        status: 400,
+        data: { message: "Les inscriptions sont closes." },
+      } as AxiosError["response"];
+      mockRegisterForEvent.mockRejectedValueOnce(refused);
+      const { result } = await setup();
+
+      await act(async () => {
+        // eslint-disable-next-line @typescript-eslint/await-thenable
+        await result.current.actions.handleRegister(soloEvent());
+      });
+
+      await waitFor(() =>
+        expect(Alert.alert).toHaveBeenCalledWith(
+          "Erreur",
+          "Les inscriptions sont closes.",
+        ),
+      );
+    });
+
+    it("says why the server refuses a withdrawal", async () => {
+      const refused = new AxiosError("Request failed", "ERR_BAD_REQUEST");
+      refused.response = {
+        status: 409,
+        data: { message: "Trop tard pour se retirer." },
+      } as AxiosError["response"];
+      mockUnregisterFromEvent.mockRejectedValueOnce(refused);
+      const { result } = await setup();
+
+      await act(async () => {
+        // eslint-disable-next-line @typescript-eslint/await-thenable
+        await result.current.actions.handleUnregister(soloEvent());
+      });
+
+      await waitFor(() =>
+        expect(Alert.alert).toHaveBeenCalledWith(
+          "Erreur",
+          "Trop tard pour se retirer.",
+        ),
+      );
     });
 
     it("queues on a network error instead of failing", async () => {

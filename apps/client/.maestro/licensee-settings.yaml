@@ -13,6 +13,13 @@ tags:
     commands:
       - runFlow: ensure-licensee.yaml
 - tapOn: { id: "tab-settings" }
+- scrollUntilVisible:
+    {
+      element: { id: "settings-open-display" },
+      direction: DOWN,
+      timeout: 20000,
+    }
+- tapOn: { id: "settings-open-display" }
 - extendedWaitUntil:
     { visible: { id: "settings-theme-segmented" }, timeout: 20000 }
 # Theme segmented control: each tap re-themes the whole screen, so let the
@@ -30,6 +37,12 @@ tags:
 # rather than hard-asserting. The hard check above (theme segmented) confirms the
 # settings screen rendered.
 - tapOn: { id: "settings-animations-switch", optional: true }
-- tapOn: { text: "Conditions générales d'utilisation", optional: true }
-- tapOn: { text: "Politique de confidentialité", optional: true }
-- tapOn: { id: "settings-tech-info-button", optional: true }
+- tapOn: { id: "back-button" }
+- scrollUntilVisible:
+    {
+      element: { id: "settings-tech-info-button" },
+      direction: DOWN,
+      timeout: 20000,
+    }
+- tapOn: { id: "settings-tech-info-button" }
+- tapOn: { id: "settings-legal-cgu-button", optional: true }

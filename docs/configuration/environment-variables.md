@@ -77,9 +77,33 @@ Intégration avec l'API de la Fédération Française de Danse (compétitions).
 | -------------------- | ------ | ----------------------------------------- |
 | `FFD_API_BASE_URL`   | —      | URL de base de l'API FFD.                 |
 | `FFD_API_PATH`       | —      | Chemin de l'endpoint (actions fédérales). |
+| `FFD_API_PASSWORD`   | —      | Extranet d'essai seulement (voir après).  |
+| `FFD_LINK_SECRET`    | —      | Extranet d'essai seulement (voir après).  |
 | `FFD_DANCE_FAMILIES` | —      | Familles de danses à récupérer.           |
 | `FFD_EVENT_CATEGORY` | —      | Catégorie d'événements à filtrer.         |
 | `FFD_ITEMS_PER_PAGE` | `100`  | Nombre d'éléments par page.               |
+
+`FFD_API_PASSWORD` sert à lire le calendrier de l'extranet d'essai (données
+inventées, dossier `extranet/` du dépôt danceresults) au lieu de celui de la FFD,
+dont l'API publique ne demande rien. Il part en `Authorization: Basic`, vers
+l'origine de `FFD_API_BASE_URL` seulement. À n'utiliser que sur une base de test :
+les compétitions inventées s'y mêleraient sinon aux vraies.
+
+`FFD_LINK_SECRET` (32 caractères au moins), avec `FFD_API_PASSWORD`, relie l'app à
+cet extranet (#1346) :
+
+- une inscription ou un retrait dans l'app part d'abord dans l'extranet, qui
+  décide ; son refus est affiché tel quel et rien n'est enregistré ;
+- l'extranet prévient par `POST /api/v1/federation/changes`, avec ce secret en
+  `Authorization: Bearer`. L'avis ne contient aucune donnée : l'app vient lire le
+  calendrier, les inscriptions ou les résultats. Rien n'est relevé à intervalle
+  régulier, le serveur dort donc quand personne ne s'en sert ;
+- seules les inscriptions des danseurs qui ont un compte sont recopiées.
+
+Sans ce secret, la route répond 404 et rien ne change. Le lien refuse toute adresse
+en `ffdanse.fr` : écrire chez la fédération demande son accord écrit. Ne jamais le
+poser sur la bêta ni en production. L'app construite pour l'essai porte
+`EXPO_PUBLIC_TRIAL_LINK=1`, qui adapte le message affiché sur les compétitions.
 
 ## Observabilité
 
@@ -154,13 +178,18 @@ personne sur son profil WDSF, l'ajouter à la liste, redémarrer la révision, p
 vérifier qu'un de ses classements affiche « Nom masqué ». Une liste mal formée
 empêche le démarrage.
 
-## GitHub (rapports de bugs)
+## GitHub (signalements de l'application)
 
-| Variable       | Défaut | Rôle                                                      |
-| -------------- | ------ | --------------------------------------------------------- |
-| `GITHUB_TOKEN` | —      | Token d'accès avec permission `repo` (création d'issues). |
-| `GITHUB_OWNER` | —      | Propriétaire du dépôt (utilisateur ou organisation).      |
-| `GITHUB_REPO`  | —      | Nom du dépôt où créer les issues.                         |
+Les signalements envoyés depuis l'application sont recopiés en issues dans un
+dépôt GitHub **privé**, jamais dans le dépôt public. Le backend vérifie avant
+chaque envoi que le dépôt est privé et n'envoie rien sinon (#1390). Sans ces
+trois variables, les signalements restent seulement en base.
+
+| Variable       | Défaut | Rôle                                                                                                       |
+| -------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `GITHUB_TOKEN` | —      | Jeton « fine-grained » limité à ce dépôt, permission « Issues : lecture et écriture ». Secret (Key Vault). |
+| `GITHUB_OWNER` | —      | Propriétaire du dépôt.                                                                                     |
+| `GITHUB_REPO`  | —      | Nom du dépôt privé qui reçoit les signalements.                                                            |
 
 ## Paiement (HelloAsso)
 
@@ -234,6 +263,23 @@ Précisions :
 - Aucune requête planifiée : le pass est généré à la demande, sans web service de mise à jour (#167).
 - Le lien de téléchargement remis à l'app vaut **5 minutes et 5 téléchargements au plus** (pas un seul : Firefox iOS et d'autres navigateurs récupèrent le fichier plusieurs fois avant de le passer à Wallet). Émettre un nouveau lien remplace le précédent et remet le compteur à zéro. Une requête `HEAD` ne décompte rien.
 
+## Pass Google Wallet de la licence (#165)
+
+Les deux variables sont nécessaires, avec un `QR_SIGNING_SECRET` valide. Une seule absente ou invalide ⇒ **fonctionnalité désactivée** : le backend démarre, `googleWalletAvailable` vaut `false` dans la licence et `POST /licenses/my/wallet/google` répond 503.
+
+| Variable                             | Défaut | Rôle                                                                                                        |
+| ------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------- |
+| `WALLET_GOOGLE_ISSUER_ID`            | —      | Identifiant d'émetteur (console Google Wallet, page « API Google Wallet » ; pas l'identifiant de marchand). |
+| `WALLET_GOOGLE_SERVICE_ACCOUNT_JSON` | —      | JSON complet de la clé du compte de service dédié (injecté depuis Key Vault).                               |
+
+Précisions :
+
+- **Majeurs seulement.** Contrairement au pass Apple, ce pass est enregistré sur les serveurs de Google. Pour un mineur ou une date de naissance inconnue, `googleWalletAvailable` vaut `false`, la route répond 403 et rien n'est envoyé à Google.
+- Le compte de service n'a aucun rôle dans Google Cloud : il est invité comme « Developer » dans la console Google Wallet. Aucun des deux identifiants ne figure dans le dépôt ni dans les issues.
+- À chaque ajout, le backend crée ou remplace le pass chez Google (identifiant stable par licence), puis signe le lien. L'échange entier est borné à 10 s, derrière le disjoncteur `google-wallet` ; un échec répond 503 et remonte dans Sentry sans donnée personnelle.
+- Tant que Google n'a pas accordé l'accès en publication, seuls les comptes de test de l'émetteur peuvent ajouter le pass, marqué « [TEST ONLY] ».
+- Mise en place sur Azure : [deploiement-azure.md](../exploitation/deploiement-azure.md), « Activer Google Wallet ».
+
 ## Azure AI Vision (OCR licences)
 
 | Variable                | Défaut | Rôle                                                                                                          |
@@ -277,7 +323,6 @@ Stockage sans état des pistes audio et des certificats de licence.
 | ---------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ENABLE_IP_BLACKLIST`  | —      | `"true"` → active la liste noire **manuelle** d'IP : 403 si la clé Redis `blacklist:ip:<ip>` vaut `"true"` (posée à la main, avec un TTL). IP = `req.ip` via `TRUST_PROXY_HOPS`, **normalisée** avant lecture : IPv4 telle quelle (`blacklist:ip:203.0.113.7`), IPv6 ramenée à son préfixe /64 (`2001:db8:1:2::1` → `blacklist:ip:2001:db8:1:2::/64`), IPv4 mappée en IPv6 (`::ffff:203.0.113.7`) → IPv4 nue (`blacklist:ip:203.0.113.7`). Une clé posée avec l'IPv6 complète ne bloque rien, en silence. Exemple : `SET blacklist:ip:2001:db8:1:2::/64 true EX 86400`. Aucun blocage automatique. Désactivé par défaut. Les logs n'affichent que le réseau de l'IP (/24, /48 : [données personnelles dans les logs](../exploitation/donnees-personnelles-logs.md)). |
 | `SEED_TEST_TRACKS`     | —      | `"true"` → seed de pistes métronome de test au démarrage. Staging/beta **uniquement**, jamais en production.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `MIGRATE_ON_BOOT`      | `true` | `"false"` → `docker-entrypoint.sh` ne lance plus les migrations Prisma au démarrage : le déploiement les a déjà appliquées avec le job dédié (ADR-0025, phase 2). Posée par `deploy-backend.yml` sur staging. Lue par l'entrypoint, pas par l'application.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `SEED_DELAY_SECONDS`   | `20`   | Délai (secondes) entre la première réponse de l'app et le lancement des seeds staging, pour qu'ils ne ralentissent ni le réveil ni les premières requêtes (#1176). Sans effet si `SEED_TEST_TRACKS` n'est pas `true`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `BETA_AUTO_LICENSE`    | —      | `"true"` → un numéro de licence inconnu est auto-créé à l'inscription (voir ci-dessous). Staging **uniquement**, jamais en production.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `BETA_TESTER_LICENSES` | —      | Numéros de licence des bêta-testeurs à pré-seeder, séparés par des virgules (`scripts/seed-beta-testers.ts`, si `SEED_TEST_TRACKS=true`). Hors du code car ils encodent la date de naissance. Vide → seed sauté. Staging **uniquement**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

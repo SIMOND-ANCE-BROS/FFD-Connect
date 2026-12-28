@@ -86,6 +86,7 @@ jobs:
       backend_changed: ${{ steps.check.outputs.backend_changed }}
       environment: ${{ steps.env.outputs.environment }}
       image_digest: ${{ steps.digest.outputs.digest }}
+      migrate_digest: ${{ steps.digest.outputs.migrate_digest }}
     steps:
       # The decision "does this push change the backend?" is made ONCE, in
       # ci.yml (`changes` job, output `backend_image`): for a merge commit it
@@ -151,15 +152,21 @@ jobs:
             echo "::error::No backend-image artifact in CI run $RUN_ID - refusing to deploy a mutable tag"
             exit 1
           fi
-          SHA="" DIGEST="" REST=""
-          read -r SHA DIGEST REST < "$D/digest.txt" || true
-          if [ "$SHA" != "$DEPLOY_SHA" ] || [ -n "$REST" ] \
-            || ! printf '%s' "$DIGEST" | grep -Eqx 'sha256:[0-9a-f]{64}'; then
-            echo "::error::Invalid digest record for $DEPLOY_SHA in CI run $RUN_ID - refusing to deploy"
-            exit 1
-          fi
-          echo "Image to deploy: ffd-connect-backend@$DIGEST (commit $SHA)"
-          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          # Two images per commit (ADR-0025 phase 3): the app, and the one that
+          # migrates the database. Both records must be valid.
+          read_digest() { # <file> <image> <output name>
+            local SHA="" DIGEST="" REST=""
+            read -r SHA DIGEST REST < "$D/$1" || true
+            if [ "$SHA" != "$DEPLOY_SHA" ] || [ -n "$REST" ] \
+              || ! printf '%s' "$DIGEST" | grep -Eqx 'sha256:[0-9a-f]{64}'; then
+              echo "::error::Invalid $2 digest record for $DEPLOY_SHA in CI run $RUN_ID - refusing to deploy"
+              exit 1
+            fi
+            echo "Image to deploy: $2@$DIGEST (commit $SHA)"
+            echo "$3=$DIGEST" >> "$GITHUB_OUTPUT"
+          }
+          read_digest digest.txt ffd-connect-backend digest
+          read_digest migrate-digest.txt ffd-connect-backend-migrate migrate_digest
 
       - name: Determine environment
         id: env
@@ -214,18 +221,24 @@ jobs:
           ACR_NAME: ${{ secrets.ACR_NAME }}
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
           IMAGE_DIGEST: ${{ needs.gate.outputs.image_digest }}
+          MIGRATE_DIGEST: ${{ needs.gate.outputs.migrate_digest }}
         run: |
           set -euo pipefail
-          if ! TAG_DIGEST=$(az acr manifest show-metadata -r "$ACR_NAME" \
-            -n "ffd-connect-backend:${DEPLOY_SHA}" --query digest -o tsv 2>/dev/null); then
-            echo "::error::Cannot read the pushed tag's digest - deploy stopped before any change"
-            exit 1
-          fi
-          if [ "$TAG_DIGEST" != "$IMAGE_DIGEST" ]; then
-            echo "::error::Pushed tag does not match the digest recorded by build-image - deploy stopped before any change"
-            exit 1
-          fi
-          echo "Tag ${DEPLOY_SHA} -> ${IMAGE_DIGEST} (matches the build record)"
+          verify() { # <repository> <recorded digest>
+            local TAG_DIGEST
+            if ! TAG_DIGEST=$(az acr manifest show-metadata -r "$ACR_NAME" \
+              -n "$1:${DEPLOY_SHA}" --query digest -o tsv 2>/dev/null); then
+              echo "::error::Cannot read the digest of the pushed $1 tag - deploy stopped before any change"
+              exit 1
+            fi
+            if [ "$TAG_DIGEST" != "$2" ]; then
+              echo "::error::Pushed $1 tag does not match the digest recorded by build-image - deploy stopped before any change"
+              exit 1
+            fi
+            echo "$1:${DEPLOY_SHA} -> $2 (matches the build record)"
+          }
+          verify ffd-connect-backend "$IMAGE_DIGEST"
+          verify ffd-connect-backend-migrate "$MIGRATE_DIGEST"
 
       # Deploy helper scripts (ACR purge, log summary), sparse and without
       # credentials. Taken first so every later step, including a failure
@@ -307,14 +320,13 @@ jobs:
             --max-inactive-revisions "$MAX_INACTIVE_REVISIONS" \
             --output none
 
-      # ADR-0025 phase 2: migrate the DB with a Container Apps Job
+      # ADR-0025: migrate the DB with a Container Apps Job
       # BEFORE switching the app (infra/terraform/migrate-job.tf). The job
-      # runs `prisma migrate deploy` from the image being deployed (the app
-      # image still ships the Prisma CLI). On failure the deploy STOPS here:
+      # runs `prisma migrate deploy` from ffd-connect-backend-migrate, built
+      # from the same commit as the app image. On failure the deploy STOPS here:
       # no revision switch, the app keeps serving its current image, and the
-      # rollback step does not apply. Nothing else migrates staging: the app runs
-      # with MIGRATE_ON_BOOT=false (deploy step below), so a missing job stops
-      # the deploy too. Runbook: docs/exploitation/migrations-job-adr-0025.md.
+      # rollback step does not apply. Nothing else migrates staging: the app
+      # image has no Prisma CLI (phase 3), so a missing job stops the deploy too. Runbook: docs/exploitation/migrations-job-adr-0025.md.
       #
       # The execution is started with a FULL container override (az rest, not
       # `az containerapp job start --args`, whose parser takes the
@@ -331,7 +343,7 @@ jobs:
         env:
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
           ACR_NAME: ${{ secrets.ACR_NAME }}
-          IMAGE_DIGEST: ${{ needs.gate.outputs.image_digest }}
+          MIGRATE_DIGEST: ${{ needs.gate.outputs.migrate_digest }}
           MIGRATE_JOB: backend-migrate-staging
           # Above the job's replica timeout (600 s) to leave room for
           # scheduling and the image pull.
@@ -344,12 +356,12 @@ jobs:
           set -m
           LOG_FILE="$RUNNER_TEMP/migrate.log"
           : > "$LOG_FILE"
-          IMAGE="${ACR_NAME}.azurecr.io/ffd-connect-backend@${IMAGE_DIGEST}"
+          IMAGE="${ACR_NAME}.azurecr.io/ffd-connect-backend-migrate@${MIGRATE_DIGEST}"
 
           if ! JOB_ID=$(az containerapp job show -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" \
             --query id -o tsv 2>"$RUNNER_TEMP/job.err"); then
             if grep -q "ResourceNotFound" "$RUNNER_TEMP/job.err"; then
-              echo "::error::Migration job $MIGRATE_JOB not found (terraform apply pending?) - deploy stopped before the revision switch: the container no longer migrates at boot (ADR-0025 phase 2)."
+              echo "::error::Migration job $MIGRATE_JOB not found (terraform apply pending?) - deploy stopped before the revision switch: the container cannot migrate by itself (ADR-0025)."
               exit 1
             fi
             cat "$RUNNER_TEMP/job.err"
@@ -360,7 +372,7 @@ jobs:
           jq -n --arg image "$IMAGE" '{containers: [{
               name: "migrate",
               image: $image,
-              command: ["/app/apps/backend/node_modules/.bin/prisma"],
+              command: ["node", "/app/node_modules/prisma/build/index.js"],
               args: ["migrate", "deploy", "--schema=./prisma/schema"],
               env: [{name: "DATABASE_URL", secretRef: "db-url"}],
               resources: {cpu: 0.5, memory: "1Gi"}
@@ -455,9 +467,8 @@ jobs:
           echo "Deploying image: $IMAGE"
           # Also stamp APP_VERSION so /health reports the deployed SHA — the
           # smoke test below verifies version == DEPLOY_SHA.
-          # MIGRATE_ON_BOOT=false (ADR-0025 phase 2): the job above has migrated
-          # the database, the container must not. Way back: set it to true
-          # (`az containerapp update --set-env-vars MIGRATE_ON_BOOT=true`, and here).
+          # MIGRATE_ON_BOOT is only read by the images built before ADR-0025
+          # phase 3: kept so that a rollback to one of them does not migrate.
           az containerapp update \
             --name "$CONTAINER_APP" \
             --resource-group "$RESOURCE_GROUP" \
@@ -516,8 +527,8 @@ jobs:
             exit 1
           fi
 
-          # 3b. The schema must match the code (ADR-0025 phase 2): nothing
-          # applies a missing migration at boot any more.
+          # 3b. The schema must match the code (ADR-0025): nothing applies a
+          # missing migration at boot.
           SCHEMA=$(echo "$BODY" | jq -r '.database.schema // "missing"')
           if [ "$SCHEMA" != "ok" ]; then
             echo "::error::Database schema is '$SCHEMA', expected 'ok' - see docs/exploitation/migrations-job-adr-0025.md"
@@ -598,7 +609,8 @@ jobs:
           LOGIN_SERVER=$(printf '%s.azurecr.io' "$ACR_NAME" | tr '[:upper:]' '[:lower:]')
           REQUIRE_IMAGE="${LOGIN_SERVER}/ffd-connect-backend@${IMAGE_DIGEST}" \
           KEEP_TAGS="$DEPLOY_SHA" \
-            sh .github/scripts/acr-purge.sh "$ACR_NAME" 15 ffd-connect-backend
+            sh .github/scripts/acr-purge.sh "$ACR_NAME" 15 \
+              ffd-connect-backend ffd-connect-backend-migrate
 
       # NOTE: the migration job has already run (step above), so the DB schema is
       # ahead of the rolled-back revision. All migrations MUST be backwards-compatible
@@ -689,18 +701,24 @@ jobs:
           ACR_NAME: ${{ secrets.ACR_NAME }}
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
           IMAGE_DIGEST: ${{ needs.gate.outputs.image_digest }}
+          MIGRATE_DIGEST: ${{ needs.gate.outputs.migrate_digest }}
         run: |
           set -euo pipefail
-          if ! TAG_DIGEST=$(az acr manifest show-metadata -r "$ACR_NAME" \
-            -n "ffd-connect-backend:${DEPLOY_SHA}" --query digest -o tsv 2>/dev/null); then
-            echo "::error::Cannot read the pushed tag's digest - deploy stopped before any change"
-            exit 1
-          fi
-          if [ "$TAG_DIGEST" != "$IMAGE_DIGEST" ]; then
-            echo "::error::Pushed tag does not match the digest recorded by build-image - deploy stopped before any change"
-            exit 1
-          fi
-          echo "Tag ${DEPLOY_SHA} -> ${IMAGE_DIGEST} (matches the build record)"
+          verify() { # <repository> <recorded digest>
+            local TAG_DIGEST
+            if ! TAG_DIGEST=$(az acr manifest show-metadata -r "$ACR_NAME" \
+              -n "$1:${DEPLOY_SHA}" --query digest -o tsv 2>/dev/null); then
+              echo "::error::Cannot read the digest of the pushed $1 tag - deploy stopped before any change"
+              exit 1
+            fi
+            if [ "$TAG_DIGEST" != "$2" ]; then
+              echo "::error::Pushed $1 tag does not match the digest recorded by build-image - deploy stopped before any change"
+              exit 1
+            fi
+            echo "$1:${DEPLOY_SHA} -> $2 (matches the build record)"
+          }
+          verify ffd-connect-backend "$IMAGE_DIGEST"
+          verify ffd-connect-backend-migrate "$MIGRATE_DIGEST"
 
       # Deploy helper scripts (ACR purge, log summary), sparse and without
       # credentials. Taken first so every later step, including a failure
@@ -781,6 +799,16 @@ jobs:
             --resource-group "$RESOURCE_GROUP" \
             --max-inactive-revisions "$MAX_INACTIVE_REVISIONS" \
             --output none
+
+      # ADR-0025 phase 4 is not done: prod has no migration job yet, and the app
+      # image can no longer migrate at boot (phase 3). Deploying would serve new
+      # code on an old schema, so stop before any change. Phase 4 (#215) replaces
+      # this step with the staging one (« Run DB migrations »), on
+      # backend-migrate-prod.
+      - name: Refuse a deploy without migrations (ADR-0025 phase 4)
+        run: |
+          echo "::error::Production has no migration step yet - do ADR-0025 phase 4 first (docs/exploitation/migrations-job-adr-0025.md)"
+          exit 1
 
       - name: Deploy to Container Apps
         env:
@@ -968,9 +996,10 @@ jobs:
           LOGIN_SERVER=$(printf '%s.azurecr.io' "$ACR_NAME" | tr '[:upper:]' '[:lower:]')
           REQUIRE_IMAGE="${LOGIN_SERVER}/ffd-connect-backend@${IMAGE_DIGEST}" \
           KEEP_TAGS="$DEPLOY_SHA" \
-            sh .github/scripts/acr-purge.sh "$ACR_NAME" 15 ffd-connect-backend
+            sh .github/scripts/acr-purge.sh "$ACR_NAME" 15 \
+              ffd-connect-backend ffd-connect-backend-migrate
 
-      # NOTE: Migrations run inside docker-entrypoint.sh (not as a separate step).
+      # NOTE: The migrations ran before the switch (job, ADR-0025).
       # If a migration ran before the health check failed, the DB schema is now
       # ahead of the rolled-back revision. All migrations MUST be backwards-compatible
       # (additive only: add columns/tables, never remove) to ensure rollback safety.

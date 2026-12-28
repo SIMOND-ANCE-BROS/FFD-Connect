@@ -18,7 +18,10 @@ type BreakerKey =
   | "ffd-documents"
   | "email"
   | "email-auth"
-  | "topturnier";
+  | "topturnier"
+  | "federation-link"
+  | "github-reports"
+  | "google-wallet";
 
 interface BreakerConfig {
   errorThresholdPercentage: number;
@@ -127,6 +130,30 @@ const BREAKER_CONFIGS: Record<BreakerKey, BreakerConfig> = {
     timeout: 15_000,
     resetTimeout: 60_000,
     volumeThreshold: 3,
+  },
+  // Trial extranet (#1346): entries sent from an HTTP path, never retried by
+  // the server. Each call is also bounded by withTimeout(10s).
+  "federation-link": {
+    errorThresholdPercentage: 50,
+    timeout: 12_000,
+    resetTimeout: 30_000,
+    volumeThreshold: 5,
+  },
+  // Copy of the in-app reports to GitHub (#1390), sent in the background.
+  // Each call is also bounded by withTimeout(8s).
+  "github-reports": {
+    errorThresholdPercentage: 50,
+    timeout: 10_000,
+    resetTimeout: 60_000,
+    volumeThreshold: 5,
+  },
+  // Google Wallet license pass (#165): one tap sends up to five short calls,
+  // bounded together by withTimeout(10s).
+  "google-wallet": {
+    errorThresholdPercentage: 50,
+    timeout: 12_000,
+    resetTimeout: 30_000,
+    volumeThreshold: 5,
   },
 };
 

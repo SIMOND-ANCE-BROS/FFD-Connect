@@ -309,7 +309,7 @@ describe("TrackCorrectionsService", () => {
         expect.arrayContaining(["admin-1"]),
         NotificationType.TRACK_REPORT,
         "Proposition de correction",
-        "«España Cañí» — Aucun clash",
+        "« España Cañí » — Aucun clash",
         expect.any(Object),
       );
     });
@@ -449,7 +449,7 @@ describe("TrackCorrectionsService", () => {
         ["admin-1", "admin-2"],
         NotificationType.TRACK_REPORT,
         "Proposition de correction",
-        "«España Cañí» — Titre « Titre », Artiste « Artiste », Danse Paso Doble, MPM proposé 62, Clashs 10 s, 20 s",
+        "« España Cañí » — Titre « Titre », Artiste « Artiste », Danse Paso Doble, MPM proposé 62, Clashs 10 s, 20 s",
         { type: "TRACK_CORRECTION", correctionId: "c1", trackId: "t1" },
       );
     });
@@ -518,7 +518,7 @@ describe("TrackCorrectionsService", () => {
         expect.arrayContaining(["admin-1"]),
         NotificationType.TRACK_REPORT,
         "Proposition de correction",
-        "«España Cañí» — MPM signalé",
+        "« España Cañí » — MPM signalé",
         { type: "TRACK_CORRECTION", correctionId: "c9", trackId: "t1" },
       );
     });
@@ -534,7 +534,7 @@ describe("TrackCorrectionsService", () => {
         expect.arrayContaining(["admin-1"]),
         NotificationType.TRACK_REPORT,
         "Proposition de correction",
-        "«España Cañí» — Clash paso doble signalé",
+        "« España Cañí » — Clash paso doble signalé",
         expect.any(Object),
       );
       expect(tx.trackCorrection.create).toHaveBeenCalledWith(
@@ -676,7 +676,7 @@ describe("TrackCorrectionsService", () => {
         "u1",
         NotificationType.TRACK_CORRECTION_DECISION,
         "Proposition validée",
-        "«Espana Cani» : votre proposition de correction a été validée. Commentaire : merci",
+        "« Espana Cani » : votre proposition de correction a été validée. Commentaire : merci",
         {
           type: "TRACK_CORRECTION_DECISION",
           correctionId: "c1",
@@ -777,7 +777,7 @@ describe("TrackCorrectionsService", () => {
         "u1",
         NotificationType.TRACK_CORRECTION_DECISION,
         "Proposition refusée",
-        "«Vrai» : votre proposition de correction a été refusée.",
+        "« Vrai » : votre proposition de correction a été refusée.",
         expect.any(Object),
       );
     });
@@ -799,7 +799,7 @@ describe("TrackCorrectionsService", () => {
         "u1",
         NotificationType.TRACK_CORRECTION_DECISION,
         "Proposition refusée",
-        "«Musique retirée» : votre proposition de correction a été refusée.",
+        "« Musique retirée » : votre proposition de correction a été refusée.",
         expect.any(Object),
       );
     });
@@ -1020,7 +1020,7 @@ describe("TrackCorrectionsService", () => {
           ["admin-1"],
           NotificationType.TRACK_REPORT,
           "Proposition de correction",
-          "«España Cañí» — Suppression de la musique demandée",
+          "« España Cañí » — Suppression de la musique demandée",
           { type: "TRACK_CORRECTION", correctionId: "c1", trackId: "t1" },
         );
       });
@@ -1115,14 +1115,14 @@ describe("TrackCorrectionsService", () => {
           "u1",
           NotificationType.TRACK_CORRECTION_DECISION,
           "Proposition validée",
-          "«España Cañí» : votre proposition de suppression a été validée, la musique est retirée de la bibliothèque.",
+          "« España Cañí » : votre proposition de suppression a été validée, la musique est retirée de la bibliothèque.",
           expect.objectContaining({ correctionId: "c1" }),
         );
         expect(notifications.sendToUser).toHaveBeenCalledWith(
           "u2",
           NotificationType.TRACK_CORRECTION_DECISION,
           "Proposition refusée",
-          "«España Cañí» : votre proposition de correction a été refusée. Commentaire : Musique retirée de la bibliothèque",
+          "« España Cañí » : votre proposition de correction a été refusée. Commentaire : Musique retirée de la bibliothèque",
           {
             type: "TRACK_CORRECTION_DECISION",
             correctionId: "c2",
@@ -1170,7 +1170,7 @@ describe("TrackCorrectionsService", () => {
           "u1",
           NotificationType.TRACK_CORRECTION_DECISION,
           "Proposition refusée",
-          "«España Cañí» : votre proposition de suppression a été refusée.",
+          "« España Cañí » : votre proposition de suppression a été refusée.",
           expect.anything(),
         );
       });
@@ -1206,7 +1206,7 @@ describe("TrackCorrectionsService", () => {
         "u1",
         NotificationType.TRACK_CORRECTION_DECISION,
         "Proposition refusée",
-        "«España Cañí» : votre proposition de correction a été refusée. Commentaire : déjà correct",
+        "« España Cañí » : votre proposition de correction a été refusée. Commentaire : déjà correct",
         {
           type: "TRACK_CORRECTION_DECISION",
           correctionId: "c1",
@@ -1227,7 +1227,7 @@ describe("TrackCorrectionsService", () => {
         "u1",
         NotificationType.TRACK_CORRECTION_DECISION,
         "Proposition refusée",
-        "«España Cañí» : votre proposition de correction a été refusée.",
+        "« España Cañí » : votre proposition de correction a été refusée.",
         expect.any(Object),
       );
     });

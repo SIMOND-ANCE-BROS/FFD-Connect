@@ -2,7 +2,6 @@ import { Eye, EyeOff, Lock } from "lucide-react-native";
 import { useState } from "react";
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
@@ -119,7 +119,7 @@ export const ChangePasswordModal = ({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
@@ -383,7 +383,7 @@ export const ChangePasswordModal = ({
           </View>
         </DialogKeyboardView>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 
@@ -416,6 +416,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   closeButtonText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 24,
     fontWeight: "300",
   },
@@ -424,6 +425,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   policyText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 8,
@@ -432,6 +434,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   policyItem: {
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
     marginBottom: 4,
   },
@@ -452,6 +455,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   eyeButton: {

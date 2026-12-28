@@ -53,6 +53,15 @@ export const AUDIT_ACTIONS = [
   "LICENSE_CLAIM_DOCUMENT_VIEW",
   "LICENSE_CLAIM_APPROVE",
   "LICENSE_CLAIM_REJECT",
+  // Partner search (#8): photo and report decisions. Views are logged too:
+  // photos and copied messages are private data. Never their content.
+  "PARTNER_PHOTO_VIEW",
+  "PARTNER_PHOTO_APPROVE",
+  "PARTNER_PHOTO_REJECT",
+  "PARTNER_REPORT_VIEW",
+  "PARTNER_REPORT_DISMISS",
+  "PARTNER_REPORT_SUSPEND",
+  "PARTNER_SUSPENSION_LIFT",
   // Published results imported for a competition (#652): counts only.
   "COMPETITION_RESULTS_IMPORT",
   // Imported results of an event removed (#690): event id and counts only.
@@ -81,6 +90,8 @@ export const AUDIT_TARGET_TYPES = [
   "TRACK",
   "LICENSE_RENEWAL",
   "LICENSE_CLAIM",
+  "PARTNER_PHOTO",
+  "PARTNER_REPORT",
   "COMPETITION",
   "DANCE_DOMAIN",
   "DISCIPLINE",
@@ -116,7 +127,8 @@ export const AuditLogFilterDto = listFilterSchema(
 );
 
 export interface AuditEntry {
-  actorId: string;
+  /** Null for a change made without an account (linked extranet, #1346). */
+  actorId: string | null;
   action: AuditAction;
   targetType: AuditTargetType;
   targetId: string;

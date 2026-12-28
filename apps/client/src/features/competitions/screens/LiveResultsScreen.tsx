@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Activity, Trophy } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
@@ -15,8 +17,12 @@ import { RootStackParamList } from "../../../navigation/types";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { announce } from "../../../utils/announce";
 import { getPodiumStyle, isPodiumRank } from "../../../utils/podium";
+import { matchesSearch } from "../../../utils/searchText";
 import { Result } from "../context/CompetitionContext";
-import { useLiveResultsLogic } from "../hooks/useLiveResultsLogic";
+import {
+  ResultSection,
+  useLiveResultsLogic,
+} from "../hooks/useLiveResultsLogic";
 
 type Props = NativeStackScreenProps<RootStackParamList, "LiveResults">;
 
@@ -35,6 +41,15 @@ export function spokenRank(rank: number): string {
   return rank === 1 ? "1re place" : `${rank}e place`;
 }
 
+/** « Dossard 12 · Club de danse », empty when neither is published. */
+export function resultDetailLine({ bib, club }: Result["details"]): string {
+  const text = (value: unknown) =>
+    typeof value === "string" ? value.trim() : "";
+  return [text(bib) && `Dossard ${text(bib)}`, text(club)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** One result read as a single sentence by VoiceOver / TalkBack. */
 export function resultAccessibilityLabel(item: Result): string {
   const rawName =
@@ -42,16 +57,26 @@ export function resultAccessibilityLabel(item: Result): string {
   const name = rawName.replace(/^Couple\s+/i, "");
   const { status, marks } = item.details;
   if (status === "QUALIFIED") {
-    return joinA11yLabel([name, "qualifié", spokenRank(item.ranking)]);
+    return joinA11yLabel([
+      name,
+      "qualifié",
+      spokenRank(item.ranking),
+      resultDetailLine(item.details),
+    ]);
   }
   if (status === "ELIMINATED") {
     return joinA11yLabel([
       name,
       "éliminé",
       marks !== undefined && `${marks} croix`,
+      resultDetailLine(item.details),
     ]);
   }
-  return joinA11yLabel([name, spokenRank(item.ranking)]);
+  return joinA11yLabel([
+    name,
+    spokenRank(item.ranking),
+    resultDetailLine(item.details),
+  ]);
 }
 
 /** "1 nouveau résultat" / "3 nouveaux résultats". */
@@ -62,14 +87,25 @@ export function newResultsMessage(count: number): string {
 }
 
 export const LiveResultsScreen = ({ route, navigation }: Props) => {
-  const { competitionId } = route.params;
+  const {
+    competitionId,
+    eventId,
+    eventLabel: openedLabel,
+    live = false,
+  } = route.params;
+  const isFocused = useIsFocused();
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [headerH, setHeaderH] = useState(insets.top + 110);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const { state, actions } = useLiveResultsLogic({ competitionId });
-  const { sections, refreshing, eventLabel } = state;
+  const { state, actions } = useLiveResultsLogic({
+    competitionId,
+    eventId,
+    // « Toutes les épreuves » opens above this screen: one of them polls.
+    live: live && isFocused,
+  });
+  const { sections, refreshing, eventLabel, loadFailed } = state;
   const { loadResults } = actions;
 
   // Results are polled: voice the arrivals once per refresh (not each row),
@@ -88,38 +124,66 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
 
   // Filtre local par nom de couple / compétiteur.
   const filteredSections = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return sections;
+    if (!searchQuery.trim()) return sections;
     return sections
       .map((section) => ({
         ...section,
-        data: section.data.filter((r) => {
-          const name = r.details.participant ?? r.details.name ?? "";
-          return name.toLowerCase().includes(q);
-        }),
+        data: section.data.filter((r) =>
+          matchesSearch(searchQuery, r.details.participant ?? r.details.name),
+        ),
       }))
       .filter((section) => section.data.length > 0);
   }, [sections, searchQuery]);
+
+  const emptyText =
+    sections.length > 0
+      ? {
+          title: "Aucun couple trouvé",
+          message: "Aucun nom ne correspond à cette recherche.",
+        }
+      : loadFailed
+        ? {
+            title: "Résultats non chargés",
+            message: "Vérifiez votre connexion, puis réessayez.",
+          }
+        : live
+          ? {
+              title: "En attente de résultats",
+              message:
+                "Les résultats des épreuves en cours apparaîtront ici automatiquement.",
+            }
+          : {
+              title: "Aucun résultat publié",
+              message: eventId
+                ? "Les résultats de cette épreuve ne sont pas disponibles dans l'app."
+                : "Les résultats de cette compétition ne sont pas disponibles dans l'app.",
+            };
 
   const renderHeader = () => (
     <PinnedHeader
       theme={theme}
       isDark={isDark}
-      title={eventLabel || "Résultats en direct"}
+      title={
+        eventLabel ||
+        openedLabel ||
+        (live ? "Résultats en direct" : "Résultats")
+      }
       onHeightChange={setHeaderH}
       left={<BackButton onPress={() => navigation.goBack()} />}
     >
-      <View
-        style={styles.liveIndicatorContainer}
-        accessible
-        accessibilityLabel="Mises à jour en temps réel"
-        accessibilityHint="Les nouveaux résultats sont annoncés automatiquement"
-      >
-        <View style={[styles.liveDot, { backgroundColor: theme.danger }]} />
-        <AppText variant="caption" color={theme.textSecondary}>
-          Mises à jour en temps réel
-        </AppText>
-      </View>
+      {live && (
+        <View
+          style={styles.liveIndicatorContainer}
+          accessible
+          accessibilityLabel="Mises à jour en temps réel"
+          accessibilityHint="Les nouveaux résultats sont annoncés automatiquement"
+        >
+          <View style={[styles.liveDot, { backgroundColor: theme.danger }]} />
+          <AppText variant="caption" color={theme.textSecondary}>
+            Mises à jour en temps réel
+          </AppText>
+        </View>
+      )}
       <SearchBar
         value={searchQuery}
         onChangeText={setSearchQuery}
@@ -142,9 +206,9 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
   };
 
   const renderSectionHeader = ({
-    section: { title },
+    section: { title, subtitle },
   }: {
-    section: { title: string };
+    section: ResultSection;
   }) => (
     <View
       style={[
@@ -163,6 +227,11 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
       >
         {title}
       </AppText>
+      {!!subtitle && (
+        <AppText variant="caption" color={theme.textSecondary}>
+          {subtitle}
+        </AppText>
+      )}
     </View>
   );
 
@@ -179,6 +248,7 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
     const rawName =
       item.details.participant ?? item.details.name ?? "Participant";
     const participantName = rawName.replace(/^Couple\s+/i, "");
+    const detailLine = resultDetailLine(item.details);
 
     return (
       <View
@@ -246,6 +316,11 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
               >
                 {participantName}
               </AppText>
+              {!!detailLine && (
+                <AppText variant="caption" color={theme.textSecondary}>
+                  {detailLine}
+                </AppText>
+              )}
             </View>
             {/* Right Side Status Text */}
             <View style={styles.statusContainer}>
@@ -340,27 +415,60 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
         // headerH already includes the header's fade tail: no extra offset.
         contentContainerStyle={{ ...styles.list, paddingTop: headerH }}
         stickySectionHeadersEnabled={true}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Activity
-              size={48}
-              color={theme.textSecondary}
-              style={styles.emptyIcon}
+        ListFooterComponent={
+          eventId ? (
+            <AppButton
+              title="Toutes les épreuves"
+              variant="outline"
+              // A new screen: it opens at the top, and Back returns here.
+              onPress={() =>
+                navigation.push("LiveResults", {
+                  competitionId,
+                  ...(live && { live }),
+                })
+              }
+              accessibilityHint="Affiche les résultats de toute la compétition"
+              testID="live-results-all"
             />
-            <AppText
-              color={theme.text}
-              align="center"
-              variant="h3"
-              style={styles.emptyTitle}
-              accessibilityRole="header"
-            >
-              En attente de résultats
-            </AppText>
-            <AppText variant="body" color={theme.textSecondary} align="center">
-              Les résultats des épreuves en cours apparaîtront ici
-              automatiquement.
-            </AppText>
-          </View>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          // Nothing to say before the first answer.
+          refreshing && sections.length === 0 ? undefined : (
+            <View style={styles.emptyContainer}>
+              <Activity
+                size={48}
+                color={theme.textSecondary}
+                style={styles.emptyIcon}
+              />
+              <AppText
+                color={theme.text}
+                align="center"
+                variant="h3"
+                style={styles.emptyTitle}
+                accessibilityRole="header"
+              >
+                {emptyText.title}
+              </AppText>
+              <AppText
+                variant="body"
+                color={theme.textSecondary}
+                align="center"
+              >
+                {emptyText.message}
+              </AppText>
+              {loadFailed && sections.length === 0 && (
+                <AppButton
+                  title="Réessayer"
+                  onPress={() => {
+                    loadResults().catch(() => {});
+                  }}
+                  accessibilityHint="Charge de nouveau les résultats"
+                  style={styles.retry}
+                />
+              )}
+            </View>
+          )
         }
       />
       {renderHeader()}
@@ -392,7 +500,7 @@ const styles = StyleSheet.create({
   },
   info: { flex: 1 },
   emptyContainer: {
-    marginTop: 24,
+    marginVertical: 24,
     alignItems: "center",
     paddingHorizontal: 32,
   },
@@ -452,6 +560,7 @@ const styles = StyleSheet.create({
   },
   emptyIcon: { marginBottom: 12 },
   emptyTitle: { marginBottom: 8 },
+  retry: { marginTop: 16 },
   qualifiedCard: { borderLeftWidth: 4 },
   eliminatedCard: { opacity: 0.7 },
   rankBadgePodium: { borderWidth: 0 },

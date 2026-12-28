@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   Dimensions,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -13,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -108,7 +108,7 @@ export const WdsfEntryModal: React.FC<WdsfEntryModalProps> = ({
   }));
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="none"
@@ -248,7 +248,7 @@ export const WdsfEntryModal: React.FC<WdsfEntryModalProps> = ({
           </View>
         </Animated.View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 };
 
@@ -302,6 +302,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 15,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   errorText: {

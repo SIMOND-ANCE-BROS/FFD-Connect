@@ -17,6 +17,11 @@ jest.mock("../../../../utils/logger", () => ({
   }),
 }));
 
+let mockIsOnline = true;
+jest.mock("../../../../hooks/useIsOnline", () => ({
+  useIsOnline: () => mockIsOnline,
+}));
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Minimal Result factory */
@@ -80,6 +85,28 @@ describe("useLiveResultsLogic", () => {
     });
 
     expect(result.current.state.sections).toHaveLength(0);
+  });
+
+  it("reads the results again when the network returns (#1404)", async () => {
+    mockIsOnline = false;
+    mockGetResults.mockRejectedValueOnce(new Error("Network Error"));
+    const { result, rerender } = await renderHook(() =>
+      useLiveResultsLogic({ competitionId: "comp-1" }),
+    );
+    await waitFor(() => expect(result.current.state.loadFailed).toBe(true));
+
+    mockGetResults.mockResolvedValue([makeResult()]);
+    mockIsOnline = true;
+    await rerender({});
+    await waitFor(() => expect(result.current.state.sections).toHaveLength(1));
+    expect(result.current.state.loadFailed).toBe(false);
+
+    // Loaded: a later cut does not read a past competition again.
+    mockIsOnline = false;
+    await rerender({});
+    mockIsOnline = true;
+    await rerender({});
+    expect(mockGetResults).toHaveBeenCalledTimes(2);
   });
 
   // ── 2. Groups results by round into sections ─────────────────────────────────
@@ -169,11 +196,11 @@ describe("useLiveResultsLogic", () => {
 
   // ── 6. Auto-refresh triggered after 30 seconds ──────────────────────────────
 
-  it("calls getResults again after 30 seconds", async () => {
+  it("calls getResults again after 30 seconds while live", async () => {
     mockGetResults.mockResolvedValue([]);
 
     const { result } = await renderHook(() =>
-      useLiveResultsLogic({ competitionId: "comp-1" }),
+      useLiveResultsLogic({ competitionId: "comp-1", live: true }),
     );
 
     await waitFor(() => expect(result.current.state.refreshing).toBe(false));
@@ -195,7 +222,7 @@ describe("useLiveResultsLogic", () => {
     mockGetResults.mockResolvedValue([]);
 
     const { result, unmount } = await renderHook(() =>
-      useLiveResultsLogic({ competitionId: "comp-1" }),
+      useLiveResultsLogic({ competitionId: "comp-1", live: true }),
     );
 
     await waitFor(() => expect(result.current.state.refreshing).toBe(false));
@@ -281,7 +308,7 @@ describe("useLiveResultsLogic", () => {
 
     await waitFor(() => expect(result.current.state.refreshing).toBe(false));
 
-    expect(result.current.state.eventLabel).toBe("STANDARDS - D");
+    expect(result.current.state.eventLabel).toBe("Standards · D");
   });
 
   it("falls back to the ageGroup when the event has no level (no 'UNDEFINED')", async () => {
@@ -298,7 +325,7 @@ describe("useLiveResultsLogic", () => {
 
     await waitFor(() => expect(result.current.state.refreshing).toBe(false));
 
-    expect(result.current.state.eventLabel).toBe("LATINES - ADULT");
+    expect(result.current.state.eventLabel).toBe("Latines · Adult");
   });
 
   it("leaves eventLabel empty when results span several events", async () => {
@@ -325,6 +352,93 @@ describe("useLiveResultsLogic", () => {
 
     expect(result.current.state.sections).toHaveLength(2);
     expect(result.current.state.eventLabel).toBe("");
+  });
+
+  it("reads a past competition once, without polling the sleeping backend", async () => {
+    const { result } = await renderHook(() =>
+      useLiveResultsLogic({ competitionId: "comp-1" }),
+    );
+    await waitFor(() => expect(result.current.state.refreshing).toBe(false));
+
+    await act(async () => {
+      jest.advanceTimersByTime(120_000);
+    });
+
+    expect(mockGetResults).toHaveBeenCalledTimes(1);
+  });
+
+  describe("several events sharing the same round (#652)", () => {
+    const event = (id: string, overrides: Record<string, unknown>) => ({
+      id,
+      category: "Latin",
+      ageGroup: "Senior IV",
+      ageGroups: [],
+      eventType: "COUPLE",
+      eventKind: "CLASSIFICATRICE",
+      ...overrides,
+    });
+    const row = (id: string, ranking: number, e: { id: string }) =>
+      makeResult({
+        id,
+        ranking,
+        round: "Classement final",
+        eventId: e.id,
+        event: e,
+      });
+    const advanced = event("adv", { level: "Avancé" });
+    const intermediate = event("int", { level: "Intermédiaire" });
+    const adults = event("adu", { ageGroup: "Adulte", level: "Avancé" });
+
+    beforeEach(() => {
+      mockGetResults.mockResolvedValue([
+        row("a2", 2, advanced),
+        row("a1", 1, advanced),
+        row("i1", 1, intermediate),
+        row("u1", 1, adults),
+      ]);
+    });
+
+    it("gives each event its own section, in programme order", async () => {
+      const { result } = await renderHook(() =>
+        useLiveResultsLogic({ competitionId: "comp-1" }),
+      );
+      await waitFor(() => expect(result.current.state.refreshing).toBe(false));
+
+      expect(
+        result.current.state.sections.map((s) => [
+          s.title,
+          s.subtitle,
+          s.data.map((r) => r.id),
+        ]),
+      ).toEqual([
+        ["Latines · Adulte · Avancé", "Classement final · 1 classé", ["u1"]],
+        [
+          "Latines · Senior IV · Intermédiaire",
+          "Classement final · 1 classé",
+          ["i1"],
+        ],
+        [
+          "Latines · Senior IV · Avancé",
+          "Classement final · 2 classés",
+          ["a1", "a2"],
+        ],
+      ]);
+      expect(result.current.state.eventLabel).toBe("");
+    });
+
+    it("shows only the requested event", async () => {
+      const { result } = await renderHook(() =>
+        useLiveResultsLogic({ competitionId: "comp-1", eventId: "adv" }),
+      );
+      await waitFor(() => expect(result.current.state.refreshing).toBe(false));
+
+      expect(result.current.state.eventLabel).toBe(
+        "Latines · Senior IV · Avancé",
+      );
+      expect(result.current.state.sections).toMatchObject([
+        { title: "Classement final", subtitle: "2 classés" },
+      ]);
+    });
   });
 
   // ── 12. loadResults action re-fetches results on demand ─────────────────────
@@ -359,6 +473,14 @@ describe("useLiveResultsLogic", () => {
     await waitFor(() => expect(result.current.state.refreshing).toBe(false));
 
     expect(result.current.state.sections).toHaveLength(0);
+    expect(result.current.state.loadFailed).toBe(true);
+
+    // A later successful read clears it.
+    mockGetResults.mockResolvedValue([]);
+    await act(async () => {
+      await result.current.actions.loadResults();
+    });
+    expect(result.current.state.loadFailed).toBe(false);
   });
 
   // ── 14. Full round priority ordering across all known round types ─────────────

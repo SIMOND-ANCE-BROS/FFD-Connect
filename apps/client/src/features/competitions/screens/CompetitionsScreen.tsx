@@ -27,7 +27,11 @@ import {
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { BetaNotice } from "../../../components/BetaNotice";
-import { BETA_NOTICES } from "../../../constants/betaNotices";
+import { TRIAL_LINK } from "../../../config";
+import {
+  BETA_NOTICES,
+  COMPETITIONS_NOTICE,
+} from "../../../constants/betaNotices";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { NotificationBell } from "../../../components/NotificationBell";
 import { FluidSegmentedTab } from "../../../components/FluidSegmentedTab";
@@ -41,6 +45,8 @@ import { RootStackParamList } from "../../../navigation/types";
 import type { WdsfPeriod } from "../../../services/api/wdsf-events-api";
 import { useWakeStore } from "../../../stores/wake.store";
 import { WdsfEventsList } from "../components/WdsfEventsList";
+import { FederalEventsList } from "../components/FederalEventsList";
+import { FederalEventTypeFilter } from "../components/FederalEventTypeFilter";
 import { Competition } from "../context/CompetitionContext";
 import {
   CompetitionDatePeriod,
@@ -54,7 +60,7 @@ import {
 import {
   deadlineLabel,
   formatParisDate,
-  formatParisTime,
+  formatLiveDates,
   getDeadlineDays,
   getEffectiveCompetitionStatus,
   shouldShowParisLabel,
@@ -100,8 +106,8 @@ function formatDistance(km: number): string {
   return `~${Math.round(km)} km`;
 }
 
-/** French federation competitions, or the WDSF international calendar. */
-type CompetitionSource = "FRANCE" | "WDSF";
+/** French competitions, WDSF calendar, or the other federal events. */
+type CompetitionSource = "FRANCE" | "WDSF" | "EVENTS";
 
 const SOURCE_OPTIONS: {
   label: string;
@@ -117,6 +123,12 @@ const SOURCE_OPTIONS: {
     label: "WDSF",
     value: "WDSF",
     accessibilityLabel: "WDSF, compétitions internationales",
+  },
+  {
+    label: "Événements",
+    value: "EVENTS",
+    accessibilityLabel:
+      "Événements du calendrier de la fédération, hors compétitions",
   },
 ];
 
@@ -156,6 +168,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
     setStatusFilter,
     setSearchQuery,
     setMaxDistanceKm,
+    enableLocation,
     setDatePeriod,
     setDateFrom,
     setDateTo,
@@ -172,7 +185,9 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   const [source, setSource] = useState<CompetitionSource>("FRANCE");
   const [wdsfPeriod, setWdsfPeriod] = useState<WdsfPeriod>("upcoming");
   const [wdsfSearch, setWdsfSearch] = useState("");
-  const isWdsf = source === "WDSF";
+  const [eventSearch, setEventSearch] = useState("");
+  const [eventType, setEventType] = useState<string | null>(null);
+  const isFrance = source === "FRANCE";
 
   // Feuille de filtres avancés (discipline + style + distance + période)
   const [filterVisible, setFilterVisible] = useState(false);
@@ -277,10 +292,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   const renderItem = ({ item }: { item: Competition }) => {
     // Statut EFFECTIF dérivé de la date (même source de vérité que le filtre) :
     // le `status` stocké peut être périmé (passé laissé en UPCOMING).
-    const effectiveStatus = getEffectiveCompetitionStatus(
-      item.status,
-      item.date,
-    );
+    const effectiveStatus = getEffectiveCompetitionStatus(item);
     const deadlineDays =
       effectiveStatus === "UPCOMING"
         ? getDeadlineDays(item.registrationDeadline)
@@ -296,11 +308,15 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             ),
           )
         : null;
+    // « Inéligible » speaks to a dancer: staff and admins never register.
     const showRegistrationBadge =
-      effectiveStatus === "UPCOMING" &&
+      effectiveStatus !== "PAST" &&
       !state.isGuest &&
       role !== "CLUB" &&
-      (!!item.isRegistered || !item.isEligible);
+      (!!item.isRegistered ||
+        (effectiveStatus === "UPCOMING" &&
+          role === "LICENSEE" &&
+          !item.isEligible));
     // One sentence for the whole card (the touchable merges its children):
     // title first so the reader — and Maestro text queries — find it.
     const cardA11yLabel = joinA11yLabel([
@@ -315,7 +331,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           : "inéligible"
         : null,
       effectiveStatus === "LIVE"
-        ? `${item.address ?? item.location}, ${formatParisTime(item.date)}`
+        ? `${item.address ?? item.location}, ${formatLiveDates(item.date, item.endDate)}`
         : formatParisDate(item.date),
       deadlineDays !== null ? deadlineLabel(deadlineDays) : null,
       effectiveStatus === "LIVE" ? null : item.location,
@@ -366,37 +382,34 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             <StatusBadge status={effectiveStatus} />
             {/* No "not registered" badge: the beta doesn't see registrations
                 made with the federation, so it would mislead registered dancers. */}
-            {effectiveStatus === "UPCOMING" &&
-              !state.isGuest &&
-              role !== "CLUB" &&
-              (!!item.isRegistered || !item.isEligible) && (
-                <View style={styles.badgeMargin}>
-                  {item.isRegistered ? (
-                    <AppText
-                      variant="caption"
-                      weight="600"
-                      color={theme.successText}
-                    >
-                      Inscrit
-                    </AppText>
-                  ) : (
-                    <AppText
-                      variant="caption"
-                      weight="600"
-                      color={theme.textSecondary}
-                    >
-                      Inéligible
-                    </AppText>
-                  )}
-                </View>
-              )}
+            {showRegistrationBadge && (
+              <View style={styles.badgeMargin}>
+                {item.isRegistered ? (
+                  <AppText
+                    variant="caption"
+                    weight="600"
+                    color={theme.successText}
+                  >
+                    Inscrit
+                  </AppText>
+                ) : (
+                  <AppText
+                    variant="caption"
+                    weight="600"
+                    color={theme.textSecondary}
+                  >
+                    Inéligible
+                  </AppText>
+                )}
+              </View>
+            )}
           </View>
         </View>
 
         {/* ── Two-state card body: UPCOMING vs LIVE vs PAST ── */}
         {effectiveStatus === "LIVE" ? (
           <>
-            {/* Day-of: venue address + time prominently */}
+            {/* Under way: venue address + dates prominently */}
             <View style={styles.cardLocationContainer}>
               <MapPin size={16} color={theme.primary} />
               <AppText
@@ -409,14 +422,14 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
               </AppText>
             </View>
             <View style={[styles.cardDateContainer, styles.liveTimeRow]}>
-              <Clock size={14} color={theme.primary} />
+              <Calendar size={14} color={theme.primary} />
               <AppText
                 variant="body"
                 weight="600"
                 color={theme.primary}
                 style={styles.cardDate}
               >
-                {formatParisTime(item.date)}
+                {formatLiveDates(item.date, item.endDate)}
                 {showParisLabel ? " (heure de Paris)" : ""}
               </AppText>
             </View>
@@ -525,6 +538,16 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   };
 
   const getEmptyMessage = () => {
+    // A search only covers the open tab: point to the others (#652).
+    if (searchQuery.trim()) {
+      return {
+        title: "Aucun résultat",
+        subtitle:
+          statusFilter === "PAST"
+            ? "Aucune compétition passée ne correspond à cette recherche."
+            : "Aucune compétition ne correspond ici. Essayez aussi l'onglet « Passées ».",
+      };
+    }
     // Club « Les nôtres » = compétitions organisées par le club, PAS des
     // inscriptions personnelles → message dédié (l'ancien parlait d'inscription).
     if (scope === "FOR_ME" && role === "CLUB") {
@@ -585,7 +608,10 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         testID="competitions-source"
         activeValue={source}
         onChange={(val: string) =>
-          setSource(val === "WDSF" ? "WDSF" : "FRANCE")
+          setSource(
+            SOURCE_OPTIONS.find(({ value }) => value === val)?.value ??
+              "FRANCE",
+          )
         }
         options={SOURCE_OPTIONS}
       />
@@ -610,6 +636,18 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           options={WDSF_PERIOD_OPTIONS}
         />
       </View>
+    </>
+  );
+
+  const eventFilters = (
+    <>
+      <SearchBar
+        value={eventSearch}
+        onChangeText={setEventSearch}
+        placeholder="Rechercher un événement, une ville…"
+        testID="federal-events-search"
+      />
+      <FederalEventTypeFilter value={eventType} onChange={setEventType} />
     </>
   );
 
@@ -648,14 +686,22 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
       <StatusBar barStyle={theme.dark ? "light-content" : "dark-content"} />
 
       <View style={styles.container}>
-        {isWdsf ? (
+        {source === "WDSF" ? (
           <WdsfEventsList
             period={wdsfPeriod}
             search={wdsfSearch}
             topInset={headerH}
             onOpen={(eventId) => navigation.navigate("WdsfEvent", { eventId })}
           />
-        ) : (
+        ) : null}
+        {source === "EVENTS" ? (
+          <FederalEventsList
+            search={eventSearch}
+            type={eventType}
+            topInset={headerH}
+          />
+        ) : null}
+        {isFrance ? (
           <>
             {/* Single full-screen loader; hidden while the wake overlay (which
             has its own spinner) is up, so only one spinner is ever on screen. */}
@@ -709,8 +755,8 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
                 // Beta: competitions are informative only, the app is not
                 // connected to the federation registrations yet.
                 <BetaNotice
-                  title={BETA_NOTICES.competitions.title}
-                  message={BETA_NOTICES.competitions.message}
+                  title={COMPETITIONS_NOTICE.title}
+                  message={COMPETITIONS_NOTICE.message}
                   style={styles.betaNotice}
                   testID="competitions-beta-notice"
                 />
@@ -737,7 +783,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
                     >
                       {emptyState.subtitle}
                     </AppText>
-                    {scope === "FOR_ME" && role !== "CLUB" ? (
+                    {scope === "FOR_ME" && role !== "CLUB" && !TRIAL_LINK ? (
                       <AppText
                         variant="caption"
                         align="center"
@@ -758,7 +804,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
               }
             />
           </>
-        )}
+        ) : null}
 
         {/* En-tête verre FIXE (titre + cloche + recherche + filtres épinglés) ;
             la liste défile dessous. */}
@@ -770,7 +816,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           right={
             <View style={styles.headerActions}>
               {/* The advanced filters only apply to the French list. */}
-              {isWdsf ? null : (
+              {isFrance ? (
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -798,7 +844,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
                     size={20}
                   />
                 </TouchableOpacity>
-              )}
+              ) : null}
               {!state.isGuest && (
                 <NotificationBell
                   theme={theme}
@@ -811,7 +857,9 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           }
         >
           {sourceTabs}
-          {isWdsf ? wdsfFilters : pinnedFilters}
+          {source === "WDSF" ? wdsfFilters : null}
+          {source === "EVENTS" ? eventFilters : null}
+          {isFrance ? pinnedFilters : null}
         </PinnedHeader>
       </View>
 
@@ -923,13 +971,25 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           testID="competitions-filter-distance-custom"
         />
         {!userLocation && (
-          <AppText
-            variant="caption"
-            color={theme.textSecondary}
-            style={styles.filterNote}
-          >
-            Activez la localisation pour filtrer par distance.
-          </AppText>
+          <>
+            <AppText
+              variant="caption"
+              color={theme.textSecondary}
+              style={styles.filterNote}
+            >
+              Activez la localisation pour filtrer par distance.
+            </AppText>
+            <AppButton
+              title="Activer la localisation"
+              variant="outline"
+              size="compact"
+              onPress={() => {
+                enableLocation().catch(() => {});
+              }}
+              testID="competitions-enable-location"
+              accessibilityHint="Demande l'accès à votre position"
+            />
+          </>
         )}
 
         {/* Période : presets + plage perso (calendrier) */}
@@ -1101,7 +1161,7 @@ const ListFooter = ({
 
 /** Visible text of the status badge (also spoken in the card label). */
 function statusBadgeLabel(status: string): string {
-  if (status === "LIVE") return "EN DIRECT";
+  if (status === "LIVE") return "EN COURS";
   if (status === "UPCOMING") return "À VENIR";
   if (status === "PAST") return "TERMINÉ";
   return status;

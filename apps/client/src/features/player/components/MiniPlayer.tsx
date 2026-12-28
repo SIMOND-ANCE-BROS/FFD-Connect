@@ -8,11 +8,13 @@ import {
   Platform,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
+import { useShortLandscape } from "../../../hooks/useShortLandscape";
 import type { RootStackParamList } from "../../../navigation/types";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { useProgress } from "../../../utils/TrackPlayerWrapper";
@@ -22,6 +24,12 @@ const SWIPE_THRESHOLD = 50;
 const TAB_BAR_HEIGHT = 70;
 const TAB_BAR_MIN_PADDING = 20;
 const MINI_PLAYER_BOTTOM_GAP = 12;
+/** Compact player: artwork and play button, without the title. */
+const COMPACT_WIDTH = 124;
+/** Widest the centred tab bar gets (5 tabs, FloatingGlassTabBar). */
+const TAB_BAR_MAX_WIDTH = 496;
+/** Same bottom gap as the tab bar, to sit on its row. */
+const TAB_BAR_BOTTOM_GAP = 12;
 
 /**
  * Screens presented as modals (AppNavigator). iOS draws them in front of the
@@ -44,6 +52,8 @@ export const MiniPlayer = ({
   const navigation = useNavigation<{ navigate: (screen: string) => void }>();
   const progress = useProgress();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const isCompact = useShortLandscape();
 
   // Helper to format time
   const formatTime = (seconds: number) => {
@@ -97,15 +107,24 @@ export const MiniPlayer = ({
     return null;
   }
 
+  // On its side, a phone has no height to spare: the full-width player covered
+  // the filters above the list (#1427). It shrinks to the right of the tab bar.
+  const roomBesideTabBar =
+    (windowWidth - TAB_BAR_MAX_WIDTH) / 2 - insets.right - 10;
   const bottomOffset =
-    (insets.bottom || TAB_BAR_MIN_PADDING) +
-    TAB_BAR_HEIGHT +
-    MINI_PLAYER_BOTTOM_GAP;
+    isCompact && roomBesideTabBar >= COMPACT_WIDTH
+      ? insets.bottom + TAB_BAR_BOTTOM_GAP
+      : (insets.bottom || TAB_BAR_MIN_PADDING) +
+        TAB_BAR_HEIGHT +
+        MINI_PLAYER_BOTTOM_GAP;
 
   return (
     <Animated.View
       style={[
         styles.container,
+        isCompact
+          ? [styles.compact, { right: insets.right + 10 }]
+          : styles.fullWidth,
         {
           bottom: bottomOffset,
           backgroundColor: isDark
@@ -171,33 +190,38 @@ export const MiniPlayer = ({
           )}
         </View>
 
-        <View style={styles.textContainer}>
-          <AppText
-            variant="body"
-            weight="600"
-            style={{ color: currentTheme.text }}
-            numberOfLines={1}
-          >
-            {currentTrack.title}
-          </AppText>
-          <AppText
-            variant="caption"
-            style={{ color: currentTheme.textSecondary }}
-            numberOfLines={1}
-          >
-            {currentTrack.style ? `${currentTrack.style} • ` : ""}
-            {currentTrack.artist}
-          </AppText>
-        </View>
+        {!isCompact && (
+          <>
+            <View style={styles.textContainer}>
+              <AppText
+                variant="body"
+                weight="600"
+                style={{ color: currentTheme.text }}
+                numberOfLines={1}
+              >
+                {currentTrack.title}
+              </AppText>
+              <AppText
+                variant="caption"
+                style={{ color: currentTheme.textSecondary }}
+                numberOfLines={1}
+              >
+                {currentTrack.style ? `${currentTrack.style} • ` : ""}
+                {currentTrack.artist}
+              </AppText>
+            </View>
 
-        <View style={styles.controlsContainer}>
-          <AppText
-            variant="caption"
-            style={[styles.timeText, { color: currentTheme.textSecondary }]}
-          >
-            {formatTime(progress.position)} / {formatTime(progress.duration)}
-          </AppText>
-        </View>
+            <View style={styles.controlsContainer}>
+              <AppText
+                variant="caption"
+                style={[styles.timeText, { color: currentTheme.textSecondary }]}
+              >
+                {formatTime(progress.position)} /{" "}
+                {formatTime(progress.duration)}
+              </AppText>
+            </View>
+          </>
+        )}
       </TouchableOpacity>
       <TouchableOpacity
         accessibilityRole="button"
@@ -228,8 +252,6 @@ const styles = StyleSheet.create({
   container: {
     position: "absolute",
     bottom: 0,
-    left: 10,
-    right: 10,
     // minHeight: title + artist grow with large text instead of clipping.
     minHeight: 60,
     borderRadius: 8,
@@ -242,6 +264,13 @@ const styles = StyleSheet.create({
     zIndex: 100,
     flexDirection: "row",
     alignItems: "center",
+  },
+  fullWidth: {
+    left: 10,
+    right: 10,
+  },
+  compact: {
+    width: COMPACT_WIDTH,
   },
   innerContainer: {
     flex: 1,

@@ -14,17 +14,19 @@ Compte et club | Contrôler le rattachement | Vérifier les accès après l’en
 
 1. Ouvrez le [back-office FFD Connect](https://admin.ffd.gabin-simond.fr).
 2. Connectez-vous avec votre compte disposant du rôle Admin.
-3. Choisissez **Utilisateurs** ou **Clubs** selon votre tâche.
+3. L’accueil, **À traiter**, réunit les demandes qui attendent une décision (renouvellements, preuves de licence, corrections de musiques), la plus ancienne en premier. Pour une fiche, choisissez **Personnes** ou **Clubs** dans le menu.
+
+Les pages d’une même rubrique apparaissent sous son nom quand elle est ouverte : par exemple **Comités** sous **Clubs**, ou le **Journal d’audit** sous **Réglages et journaux**.
 
 Un compte danseur, club ou staff ne suffit pas à ouvrir ce back-office. Si l’accès est refusé, faites vérifier les rôles du compte par un administrateur habilité.
 
 ## Créer et inviter un utilisateur
 
-1. Depuis la liste des utilisateurs, choisissez **Nouvel utilisateur**.
+1. Depuis la liste **Personnes**, choisissez **Créer un compte**.
 2. Choisissez son rôle principal : licencié, club ou staff.
 3. Renseignez l’email, le prénom et le nom, puis le club si nécessaire.
 4. Pour un compte Club, sélectionnez un club existant ou utilisez le choix de création d’un nouveau club.
-5. Vérifiez les rôles supplémentaires et les informations saisies, puis choisissez **Créer l’utilisateur**.
+5. Vérifiez les rôles supplémentaires et les informations saisies, puis choisissez **Créer le compte**.
 6. Consultez le résultat de l’envoi de l’invitation. La personne utilise son lien pour définir son mot de passe.
 
 La création ne propose pas directement le rôle Admin. Une éventuelle attribution se fait ensuite dans la fiche utilisateur. Le renvoi d’invitation est réservé aux comptes éligibles créés depuis le back-office, encore actifs et jamais connectés ; il n’est pas proposé pour tous les comptes.

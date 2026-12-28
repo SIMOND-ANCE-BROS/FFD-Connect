@@ -3,7 +3,6 @@ import React, { useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
@@ -183,7 +183,7 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="slide"
@@ -213,7 +213,12 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
           ]}
         >
           <View style={styles.header}>
-            <AppText variant="h3" color={theme.text} style={styles.title}>
+            <AppText
+              variant="h3"
+              color={theme.text}
+              style={styles.title}
+              accessibilityRole="header"
+            >
               Presets
             </AppText>
             <TouchableOpacity
@@ -342,7 +347,7 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
               <View style={styles.formActions}>
                 <AppButton
                   title="Annuler"
-                  variant="secondary"
+                  variant="ghost"
                   onPress={closeForm}
                   style={styles.formButton}
                   testID="performance-presets-form-cancel"
@@ -380,7 +385,7 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
           )}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 };
 
@@ -420,6 +425,7 @@ const styles = StyleSheet.create({
   input: {
     padding: 12,
     borderRadius: radii.md,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     borderWidth: 1,
   },

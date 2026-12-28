@@ -193,7 +193,7 @@ export function ModerationPage() {
   return (
     <Stack>
       <PageHeader
-        title="Modération"
+        title="Modération des musiques"
         description="Corrections de musiques proposées par les utilisateurs."
       />
       {state.trackId && (

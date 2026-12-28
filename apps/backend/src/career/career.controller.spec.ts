@@ -8,7 +8,7 @@ import {
 } from "./career.service";
 
 const mockCareerService = {
-  getMyCareer: jest.fn(),
+  getOwnCareer: jest.fn(),
   searchMembers: jest.fn(),
   getCareerForUser: jest.fn(),
 };
@@ -48,31 +48,31 @@ describe("CareerController", () => {
   // GET /career/me
   // ---------------------------------------------------------------------------
   describe("getMyCareer", () => {
-    it("should call careerService.getMyCareer with the userId from the request", async () => {
-      mockCareerService.getMyCareer.mockResolvedValue(emptyCareer);
+    it("should call careerService.getOwnCareer with the userId from the request", async () => {
+      mockCareerService.getOwnCareer.mockResolvedValue(emptyCareer);
       const req = makeRequest("user-abc");
 
       await controller.getMyCareer(req);
 
-      expect(mockCareerService.getMyCareer).toHaveBeenCalledWith("user-abc");
-      expect(mockCareerService.getMyCareer).toHaveBeenCalledTimes(1);
+      expect(mockCareerService.getOwnCareer).toHaveBeenCalledWith("user-abc");
+      expect(mockCareerService.getOwnCareer).toHaveBeenCalledTimes(1);
     });
 
-    it("should return the value from careerService.getMyCareer", async () => {
+    it("should return the value from careerService.getOwnCareer", async () => {
       const career: CareerResponse = {
         partnerships: [{ id: "p1" }] as CareerResponse["partnerships"],
         registrations: [],
         results: [],
       };
-      mockCareerService.getMyCareer.mockResolvedValue(career);
+      mockCareerService.getOwnCareer.mockResolvedValue(career);
 
       const result = await controller.getMyCareer(makeRequest("user-abc"));
 
       expect(result).toEqual(career);
     });
 
-    it("should propagate errors thrown by careerService.getMyCareer", async () => {
-      mockCareerService.getMyCareer.mockRejectedValue(
+    it("should propagate errors thrown by careerService.getOwnCareer", async () => {
+      mockCareerService.getOwnCareer.mockRejectedValue(
         new Error("Service error"),
       );
 

@@ -10,6 +10,7 @@ import Animated, {
 import { AppText } from "../../../components/AppText";
 
 import { AppTheme } from "../../../context/ThemeContext";
+import { LICENSE_CARD_TEXT_MAX_SCALE } from "./license-card/license-card.config";
 
 interface AddLicenseCardProps {
   theme: AppTheme;
@@ -73,11 +74,20 @@ export const AddLicenseCard: React.FC<AddLicenseCardProps> = ({
         >
           <Plus size={24} color="white" />
         </Animated.View>
-        <View>
-          <AppText variant="h3" style={{ color: theme.text }}>
+        <View style={styles.ghostTitle}>
+          <AppText
+            maxFontSizeMultiplier={LICENSE_CARD_TEXT_MAX_SCALE}
+            variant="h3"
+            style={{ color: theme.text }}
+          >
             Ajouter la licence WDSF
           </AppText>
-          <AppText variant="caption" style={{ color: theme.textSecondary }}>
+          <AppText
+            maxFontSizeMultiplier={LICENSE_CARD_TEXT_MAX_SCALE}
+            variant="caption"
+            // textSecondary is below 4.5:1 on this header.
+            style={{ color: theme.onDisabled }}
+          >
             Tirer pour ajouter
           </AppText>
         </View>
@@ -116,6 +126,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: 15,
   },
+  // Fixed-height header: long or large text wraps instead of being cut.
+  ghostTitle: { flex: 1 },
   ghostBody: {
     flex: 1,
     alignItems: "center",

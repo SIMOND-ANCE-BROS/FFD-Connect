@@ -84,7 +84,7 @@ echo "Rolling back to $TARGET_SHA..."
 export IMAGE_TAG="$TARGET_SHA"
 
 echo "Pulling image: $ACR_NAME.azurecr.io/ffd-connect-backend:$TARGET_SHA"
-docker compose -f docker-compose.yml -f "$COMPOSE_OVERLAY" --profile full pull backend
+docker compose -f docker-compose.yml -f "$COMPOSE_OVERLAY" --profile full pull backend migrate
 docker compose -f docker-compose.yml -f "$COMPOSE_OVERLAY" --profile full up -d
 docker compose -f docker-compose.yml -f "$COMPOSE_OVERLAY" ps
 

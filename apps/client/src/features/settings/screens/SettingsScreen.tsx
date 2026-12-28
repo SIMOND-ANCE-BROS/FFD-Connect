@@ -1,5 +1,17 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { AlertTriangle, LogIn, LogOut, UserCog } from "lucide-react-native";
+import {
+  AlertTriangle,
+  Bell,
+  Building2,
+  Info,
+  Lightbulb,
+  LogIn,
+  LogOut,
+  MessageSquareWarning,
+  Palette,
+  ShieldCheck,
+  UserCog,
+} from "lucide-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -28,11 +40,6 @@ import * as ImagePicker from "expo-image-picker";
 import { ReportModal } from "../../competitions/components/ReportModal";
 import { useSettingsLogic } from "../../settings/hooks/useSettingsLogic";
 import { ChangePasswordModal } from "../components/ChangePasswordModal";
-import { DeleteAccountModal } from "../components/DeleteAccountModal";
-import { HelloAssoModal } from "../components/HelloAssoModal";
-import { SettingsPrivacySection } from "../components/SettingsPrivacySection";
-import { exportAndShareMyData } from "../services/PrivacyService";
-import { LegalDoc } from "../../legal/legalContent";
 import { formatLicenseExpiryCountdown } from "../../license/utils/licenseExpiry";
 import { styles } from "../components/settings.styles";
 import type { UserRole } from "../../auth/services/AuthService";
@@ -41,14 +48,15 @@ import { AuthService } from "../../auth/services/AuthService";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
 import { useRestoreFocusOnClose } from "../../../utils/a11yFocus";
-import { SettingsClubDisciplinesSection } from "../components/SettingsClubDisciplinesSection";
-import { SettingsClubSection } from "../components/SettingsClubSection";
-import { SettingsFiltersSection } from "../components/SettingsFiltersSection";
-import { SettingsInterfaceSection } from "../components/SettingsInterfaceSection";
-import { SettingsNotificationsSection } from "../components/SettingsNotificationsSection";
 import { SettingsProfileSection } from "../components/SettingsProfileSection";
 import { SettingsSecuritySection } from "../components/SettingsSecuritySection";
-import { SettingsTechnicalSection } from "../components/SettingsTechnicalSection";
+import { SettingsGroup, SettingsRow } from "../components/SettingsRow";
+import { getAppIdentity } from "../../../utils/appIdentity";
+import type { ThemePreference } from "../../../context/ThemeContext";
+import {
+  SETTINGS_PAGE_TITLES,
+  type SettingsPageId,
+} from "../utils/settingsPages";
 import { TrackCorrectionsSettingsSection } from "../../track-corrections/components/TrackCorrectionsSettingsSection";
 
 type SettingsScreenProps = NativeStackScreenProps<
@@ -58,17 +66,20 @@ type SettingsScreenProps = NativeStackScreenProps<
 
 const logger = createLogger("SettingsScreen");
 
+const THEME_LABELS: Record<ThemePreference, string> = {
+  system: "Thème automatique",
+  light: "Thème clair",
+  dark: "Thème sombre",
+};
+
 export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
   const insets = useSafeAreaInsets();
-  const { state, actions } = useSettingsLogic({ navigation });
+  const { state, actions } = useSettingsLogic();
   const { clubLogoUri, setClubLogo } = useClubLogo();
   const roles = useAuthStore((s) => s.roles);
   const refreshAuth = useAuthStore((s) => s.refreshAuth);
   // Admin actions (impersonation, correction review) follow every role.
   const isAdminAccount = useAuthStore((s) => s.hasRole("ADMIN"));
-  const [deleteAccountModalVisible, setDeleteAccountModalVisible] =
-    React.useState(false);
-  const [exporting, setExporting] = React.useState(false);
   // Impersonation admin (#545) — remplace l'ancien switch de profil preview.
   const [impersonationVisible, setImpersonationVisible] = useState(false);
   // The store-review account is ADMIN but the API refuses its impersonation.
@@ -78,42 +89,22 @@ export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
     currentTheme,
     preference,
     isDark,
-    animationsEnabled,
     biometricsEnabled,
     biometryType,
     photoUri,
-    defaultFilter,
-    defaultCompetitionScope,
-    defaultCompetitionStatus,
     role,
-    registrationPolicy,
-    helloAssoStatus,
-    helloAssoModalVisible,
-    paymentProviderStatus,
-    reportModalVisible,
     changePasswordModalVisible,
     BiometryTypes,
     licenseExpiryDays,
   } = state;
 
   const {
-    setReportModalVisible,
     setChangePasswordModalVisible,
-    setHelloAssoModalVisible,
     loadSettings,
     toggleBiometrics,
     handleLogout,
-    handleAccountDeleted,
     handleGuestSignIn,
     handleSelectPhoto,
-    handleShowTechInfo,
-    handleSetTheme,
-    handleToggleAnimations,
-    handleSetLibraryFilter,
-    handleSetCompetitionScope,
-    handleSetCompetitionStatus,
-    handleSetRegistrationPolicy,
-    handleSetPaymentProvider,
   } = actions;
 
   const handleSelectClubLogo = useCallback(async () => {
@@ -157,94 +148,48 @@ export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
     [refreshAuth, loadSettings],
   );
 
-  const isFaceId = biometryType === BiometryTypes.FaceID;
   const isGuest = role === "GUEST";
 
-  // --- Préférences de notification (#37) ---
+  // --- Préférences de notification (#37) : résumé, réglées dans leur page ---
   const notificationPreferences = useNotificationPreferencesStore(
     (s) => s.preferences,
-  );
-  const notificationPreferencesLoading = useNotificationPreferencesStore(
-    (s) => s.loading,
-  );
-  const notificationPreferencesPending = useNotificationPreferencesStore(
-    (s) => s.pending,
-  );
-  const notificationPreferencesError = useNotificationPreferencesStore(
-    (s) => s.error,
   );
   const loadNotificationPreferences = useNotificationPreferencesStore(
     (s) => s.load,
   );
-  const setNotificationPreference = useNotificationPreferencesStore(
-    (s) => s.setPreference,
-  );
-
   useEffect(() => {
     if (isGuest) return;
     void loadNotificationPreferences();
   }, [isGuest, loadNotificationPreferences]);
+  const enabledCount = notificationPreferences.filter((p) => p.enabled).length;
+  const notificationSummary =
+    notificationPreferences.length > 0
+      ? `${enabledCount} sur ${notificationPreferences.length} activées`
+      : undefined;
+
+  /** Report form: closed, or open on a problem or an idea. */
+  const [reportType, setReportType] = useState<"BUG" | "FEATURE">("BUG");
+  const [reportVisible, setReportVisible] = useState(false);
+  const openReport = (type: "BUG" | "FEATURE") => {
+    setReportType(type);
+    setReportVisible(true);
+  };
+  const openPage = (page: SettingsPageId) =>
+    navigation.navigate("SettingsPage", { page });
   const scrollY = useRef(new Animated.Value(0)).current;
 
   // Screen-reader focus goes back to the row that opened each modal (#22):
   // without it VoiceOver lands on the top of the screen after closing.
   const changePasswordRef = useRef<ViewInstance>(null);
-  const deleteAccountRef = useRef<ViewInstance>(null);
-  const reportRef = useRef<ViewInstance>(null);
-  const helloAssoRef = useRef<ViewInstance>(null);
+  const reportBugRef = useRef<ViewInstance>(null);
+  const reportIdeaRef = useRef<ViewInstance>(null);
   const impersonationRef = useRef<ViewInstance>(null);
   useRestoreFocusOnClose(changePasswordModalVisible, changePasswordRef);
-  useRestoreFocusOnClose(deleteAccountModalVisible, deleteAccountRef);
-  useRestoreFocusOnClose(reportModalVisible, reportRef);
-  useRestoreFocusOnClose(helloAssoModalVisible, helloAssoRef);
-  useRestoreFocusOnClose(impersonationVisible, impersonationRef);
-
-  // --- Confidentialité et données (#424, RGPD) ---
-  const handleExportData = useCallback(() => {
-    setExporting(true);
-    exportAndShareMyData()
-      .catch(() => {
-        Alert.alert(
-          "Erreur",
-          "L'export a échoué. Vérifiez votre connexion et réessayez.",
-        );
-      })
-      .finally(() => setExporting(false));
-  }, []);
-
-  const handleDeleteAccountPress = useCallback(() => {
-    // Première confirmation légère — la modale exige ensuite le mot de passe.
-    Alert.alert(
-      "Supprimer mon compte ?",
-      "Toutes vos données seront définitivement supprimées. Cette action est irréversible.",
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Continuer",
-          style: "destructive",
-          onPress: () => setDeleteAccountModalVisible(true),
-        },
-      ],
-    );
-  }, []);
-
-  const handleOpenLegal = useCallback(
-    (doc: LegalDoc) => {
-      navigation.navigate("Legal", { doc });
-    },
-    [navigation],
+  useRestoreFocusOnClose(
+    reportVisible,
+    reportType === "BUG" ? reportBugRef : reportIdeaRef,
   );
-
-  const securityProps = {
-    theme: currentTheme,
-    biometryType,
-    biometricsEnabled,
-    toggleBiometrics,
-    isFaceId,
-    onChangePassword: () => setChangePasswordModalVisible(true),
-    changePasswordRef,
-    isGuest: role === "GUEST",
-  };
+  useRestoreFocusOnClose(impersonationVisible, impersonationRef);
 
   return (
     <SafeAreaView
@@ -278,36 +223,6 @@ export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
                 onPress={() => navigation.navigate("Notifications")}
               />
             )}
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={() => {
-                if (isGuest) {
-                  handleGuestSignIn();
-                } else {
-                  handleLogout();
-                }
-              }}
-              testID={
-                isGuest ? "settings-login-button" : "settings-logout-button"
-              }
-              accessibilityLabel={isGuest ? "Se connecter" : "Se déconnecter"}
-              accessibilityHint={
-                isGuest
-                  ? "Quitte le mode invité pour se connecter"
-                  : "Déconnecte l'utilisateur de l'application"
-              }
-              style={[
-                styles.logoutButton,
-                isDark ? styles.actionButtonDark : styles.actionButtonLight,
-                { borderColor: currentTheme.border },
-              ]}
-            >
-              {isGuest ? (
-                <LogIn color={currentTheme.text} size={22} />
-              ) : (
-                <LogOut color={currentTheme.text} size={22} />
-              )}
-            </TouchableOpacity>
           </View>
         }
       />
@@ -340,10 +255,11 @@ export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
               { backgroundColor: "#8e44ad18" },
             ]}
           >
-            <UserCog size={20} color="#8e44ad" />
+            <UserCog size={20} color={isDark ? "#BB8FCE" : "#8e44ad"} />
             <AppText
               variant="body"
-              color="#8e44ad"
+              // #8e44ad is 3.4:1 on the dark background.
+              color={isDark ? "#BB8FCE" : "#8e44ad"}
               style={impersonationStyles.text}
             >
               Se connecter en tant que (impersonation)
@@ -385,118 +301,157 @@ export const SettingsScreen = ({ navigation }: SettingsScreenProps) => {
           }}
         />
 
-        {/* Security appears right after profile for both roles */}
-        <SettingsSecuritySection {...securityProps} />
-
-        {role === "CLUB" && (
-          <SettingsClubSection
-            theme={currentTheme}
-            registrationPolicy={registrationPolicy}
-            handleSetRegistrationPolicy={handleSetRegistrationPolicy}
-            helloAssoStatus={helloAssoStatus}
-            paymentProviderStatus={paymentProviderStatus}
-            onSelectPaymentProvider={handleSetPaymentProvider}
-            onOpenHelloAsso={() => setHelloAssoModalVisible(true)}
-            helloAssoRef={helloAssoRef}
-          />
-        )}
-        {role === "CLUB" && (
-          <SettingsClubDisciplinesSection theme={currentTheme} />
+        {isGuest && (
+          <SettingsGroup theme={currentTheme}>
+            <SettingsRow
+              theme={currentTheme}
+              icon={LogIn}
+              label="Se connecter ou créer un compte"
+              first
+              onPress={handleGuestSignIn}
+              accessibilityHint="Quitte le mode invité pour se connecter"
+              testID="settings-login-button"
+            />
+          </SettingsGroup>
         )}
 
-        {role === "LICENSEE" && (
-          <SettingsFiltersSection
-            theme={currentTheme}
-            defaultFilter={defaultFilter}
-            handleSetLibraryFilter={handleSetLibraryFilter}
-            defaultCompetitionScope={defaultCompetitionScope}
-            handleSetCompetitionScope={handleSetCompetitionScope}
-            defaultCompetitionStatus={defaultCompetitionStatus}
-            handleSetCompetitionStatus={handleSetCompetitionStatus}
-          />
-        )}
-
-        <SettingsInterfaceSection
+        <SettingsGroup
           theme={currentTheme}
-          isDark={isDark}
-          preference={preference}
-          handleSetTheme={handleSetTheme}
-          animationsEnabled={animationsEnabled}
-          handleToggleAnimations={handleToggleAnimations}
-        />
+          title={isGuest ? undefined : "Compte"}
+        >
+          {!isGuest && (
+            <SettingsSecuritySection
+              theme={currentTheme}
+              biometryType={biometryType}
+              biometricsEnabled={biometricsEnabled}
+              toggleBiometrics={(on) => {
+                void toggleBiometrics(on);
+              }}
+              isFaceId={biometryType === BiometryTypes.FaceID}
+              onChangePassword={() => {
+                setChangePasswordModalVisible(true);
+              }}
+              changePasswordRef={changePasswordRef}
+            />
+          )}
+          {role === "CLUB" && (
+            <SettingsRow
+              theme={currentTheme}
+              icon={Building2}
+              label={SETTINGS_PAGE_TITLES.club}
+              detail="Inscriptions, paiement en ligne, disciplines"
+              onPress={() => openPage("club")}
+              accessibilityHint="Ouvre les réglages de votre club"
+              testID="settings-open-club"
+            />
+          )}
+          <SettingsRow
+            theme={currentTheme}
+            icon={ShieldCheck}
+            label={SETTINGS_PAGE_TITLES.privacy}
+            first={isGuest}
+            onPress={() => openPage("privacy")}
+            accessibilityHint={
+              isGuest
+                ? "Ouvre le réglage de la mesure d'audience"
+                : "Ouvre l'export de vos données et la suppression du compte"
+            }
+            testID="settings-open-privacy"
+          />
+        </SettingsGroup>
 
-        {/* Les préférences supposent un compte : rien à régler pour un invité. */}
+        <SettingsGroup theme={currentTheme} title="Préférences">
+          {/* Les préférences supposent un compte : rien à régler pour un invité. */}
+          {!isGuest && (
+            <SettingsRow
+              theme={currentTheme}
+              icon={Bell}
+              label={SETTINGS_PAGE_TITLES.notifications}
+              detail={notificationSummary}
+              first
+              onPress={() => openPage("notifications")}
+              accessibilityHint="Choisissez les alertes reçues sur ce téléphone"
+              testID="settings-open-notifications"
+            />
+          )}
+          <SettingsRow
+            theme={currentTheme}
+            icon={Palette}
+            label={SETTINGS_PAGE_TITLES.display}
+            detail={THEME_LABELS[preference]}
+            first={isGuest}
+            onPress={() => openPage("display")}
+            accessibilityHint="Ouvre le thème, les animations et l'affichage à l'ouverture"
+            testID="settings-open-display"
+          />
+          {/* Propositions de correction des musiques : suivi pour tout compte,
+              file de validation pour l'admin. */}
+          {!isGuest && (
+            <TrackCorrectionsSettingsSection
+              theme={currentTheme}
+              isAdmin={isAdminAccount}
+              onOpenMine={() => navigation.navigate("MyTrackCorrections")}
+              onOpenReview={() => navigation.navigate("TrackCorrectionsReview")}
+            />
+          )}
+        </SettingsGroup>
+
+        <SettingsGroup theme={currentTheme} title="Aide">
+          <SettingsRow
+            theme={currentTheme}
+            icon={MessageSquareWarning}
+            label="Signaler un problème"
+            first
+            onPress={() => openReport("BUG")}
+            accessibilityHint="Ouvre le formulaire de signalement"
+            testID="settings-report-bug-button"
+            rowRef={reportBugRef}
+          />
+          <SettingsRow
+            theme={currentTheme}
+            icon={Lightbulb}
+            label="Proposer une idée"
+            onPress={() => openReport("FEATURE")}
+            accessibilityHint="Ouvre le formulaire de suggestion"
+            testID="settings-report-idea-button"
+            rowRef={reportIdeaRef}
+          />
+          <SettingsRow
+            theme={currentTheme}
+            icon={Info}
+            label={SETTINGS_PAGE_TITLES.about}
+            detail={`Version ${getAppIdentity().running}`}
+            onPress={() => openPage("about")}
+            accessibilityHint="Affiche la version, l'état du serveur et les textes légaux"
+            testID="settings-tech-info-button"
+          />
+        </SettingsGroup>
+
         {!isGuest && (
-          <SettingsNotificationsSection
-            theme={currentTheme}
-            preferences={notificationPreferences}
-            loading={notificationPreferencesLoading}
-            pending={notificationPreferencesPending}
-            error={notificationPreferencesError}
-            onToggle={(type, enabled) => {
-              void setNotificationPreference(type, enabled);
-            }}
-          />
+          <SettingsGroup theme={currentTheme}>
+            <SettingsRow
+              theme={currentTheme}
+              icon={LogOut}
+              label="Se déconnecter"
+              first
+              action
+              danger
+              onPress={handleLogout}
+              accessibilityHint="Demande une confirmation"
+              testID="settings-logout-button"
+            />
+          </SettingsGroup>
         )}
-
-        {/* Propositions de correction des musiques : suivi pour tout compte,
-            file de validation pour l'admin. */}
-        {!isGuest && (
-          <TrackCorrectionsSettingsSection
-            theme={currentTheme}
-            isAdmin={isAdminAccount}
-            onOpenMine={() => navigation.navigate("MyTrackCorrections")}
-            onOpenReview={() => navigation.navigate("TrackCorrectionsReview")}
-          />
-        )}
-
-        <SettingsPrivacySection
-          theme={currentTheme}
-          isGuest={isGuest}
-          exporting={exporting}
-          onExportData={handleExportData}
-          onDeleteAccount={handleDeleteAccountPress}
-          onOpenLegal={handleOpenLegal}
-          usageEnabled={state.usageEnabled}
-          onToggleUsage={(on) => void actions.handleToggleUsage(on)}
-          deleteAccountRef={deleteAccountRef}
-        />
-
-        <SettingsTechnicalSection
-          theme={currentTheme}
-          handleShowTechInfo={handleShowTechInfo}
-          onOpenReportModal={() => setReportModalVisible(true)}
-          reportRef={reportRef}
-        />
 
         <ReportModal
-          visible={reportModalVisible}
-          onClose={() => setReportModalVisible(false)}
+          visible={reportVisible}
+          initialType={reportType}
+          onClose={() => setReportVisible(false)}
         />
 
         <ChangePasswordModal
           visible={changePasswordModalVisible}
           onClose={() => setChangePasswordModalVisible(false)}
-        />
-
-        <DeleteAccountModal
-          visible={deleteAccountModalVisible}
-          onClose={() => setDeleteAccountModalVisible(false)}
-          onDeleted={() => {
-            Alert.alert(
-              "Compte supprimé",
-              "Vos données ont été supprimées. Au revoir 👋",
-            );
-            handleAccountDeleted();
-          }}
-        />
-
-        <HelloAssoModal
-          visible={helloAssoModalVisible}
-          onClose={() => setHelloAssoModalVisible(false)}
-          onSuccess={() => {
-            loadSettings().catch(() => {});
-          }}
         />
       </Animated.ScrollView>
 

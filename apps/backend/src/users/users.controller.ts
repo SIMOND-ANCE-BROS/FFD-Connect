@@ -194,6 +194,11 @@ export class UsersController {
               description:
                 "Vrai si le serveur peut produire le pass Apple Wallet : l'app n'affiche le bouton « Ajouter à Apple Wallet » que dans ce cas.",
             },
+            googleWalletAvailable: {
+              type: "boolean",
+              description:
+                "Vrai si le serveur peut produire le pass Google Wallet et si le titulaire est majeur : l'app n'affiche le bouton « Ajouter à Google Wallet » que dans ce cas.",
+            },
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
           },

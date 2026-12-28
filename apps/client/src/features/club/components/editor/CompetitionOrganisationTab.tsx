@@ -3,7 +3,6 @@ import { Copy, QrCode, Trophy, Users, X } from "lucide-react-native";
 import React, { useRef } from "react";
 import {
   Alert,
-  Modal,
   ScrollView,
   Switch,
   TextInput,
@@ -11,6 +10,7 @@ import {
   View,
   type ViewInstance,
 } from "react-native";
+import { AppModal } from "../../../../components/AppModal";
 import QRCode from "react-native-qrcode-svg";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
@@ -218,14 +218,15 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
                   variant="caption"
                   style={{ color: theme.textSecondary }}
                 >
-                  Publiez le classement de votre compétition (fichier CSV)
+                  Publiez le classement de votre compétition (export TopTurnier
+                  ou CSV)
                 </AppText>
               </View>
             </View>
             <View style={styles.mt16}>
               <AppButton
                 title="Importer les résultats"
-                accessibilityHint="Ouvre l'import du classement publié au format CSV"
+                accessibilityHint="Ouvre l'import du classement publié"
                 testID="competition-results-import-button"
                 onPress={onImportResults}
                 variant="outline"
@@ -349,7 +350,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
       </ScrollView>
 
       {/* Layout Item Modal */}
-      <Modal
+      <AppModal
         visible={showLayoutModal}
         transparent
         animationType="slide"
@@ -388,7 +389,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
                     {["TABLE", "GRADIN", "OTHER"].map((type) => {
                       const isSelected = newLayoutType === type;
                       const layoutTypeTextColor = {
-                        color: isSelected ? "#FFF" : theme.primary,
+                        color: isSelected ? theme.onPrimary : theme.primaryText,
                       };
                       return (
                         <TouchableOpacity
@@ -704,7 +705,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
                   )}
                   <AppButton
                     title="Annuler"
-                    variant="secondary"
+                    variant="ghost"
                     onPress={() => setShowLayoutModal(false)}
                     style={styles.flex1}
                   />
@@ -719,10 +720,10 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
             </View>
           </DialogKeyboardView>
         </View>
-      </Modal>
+      </AppModal>
 
       {/* Volunteer Access Modal */}
-      <Modal
+      <AppModal
         visible={!!volunteerToken}
         transparent
         animationType="fade"
@@ -804,14 +805,14 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
                 }}
               >
                 <Copy color={theme.primary} size={20} />
-                <AppText style={[styles.ml8w600, { color: theme.primary }]}>
+                <AppText style={[styles.ml8w600, { color: theme.primaryText }]}>
                   Copier le lien
                 </AppText>
               </TouchableOpacity>
             </View>
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </>
   );
 };

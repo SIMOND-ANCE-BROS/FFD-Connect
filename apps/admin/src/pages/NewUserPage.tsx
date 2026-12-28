@@ -1,3 +1,4 @@
+import { BackToList } from '../components/BackToList';
 import { PageHeader } from '../components/PageHeader';
 import {
   Alert,
@@ -175,11 +176,11 @@ export function NewUserPage() {
       void qc.invalidateQueries({ queryKey: ['admin'] });
       notifications.show(
         data.invitationSent
-          ? { color: 'green', message: 'Utilisateur créé, invitation envoyée' }
+          ? { color: 'green', message: 'Compte créé, invitation envoyée' }
           : {
               color: 'orange',
               message:
-                "Utilisateur créé, mais l'email n'est pas parti : utilisez « Renvoyer l'invitation »",
+                "Compte créé, mais l'email n'est pas parti : utilisez « Renvoyer l'invitation »",
             },
       );
       navigate(`/users/${data.userId}`);
@@ -196,7 +197,8 @@ export function NewUserPage() {
 
   return (
     <Stack maw={640}>
-      <PageHeader title="Nouvel utilisateur" />
+      <BackToList listPath="/users" />
+      <PageHeader title="Créer un compte" />
       {clubs.isError && <Alert color="red">Impossible de charger la liste des clubs.</Alert>}
       {error && (
         <Alert color="red">
@@ -339,7 +341,7 @@ export function NewUserPage() {
             </>
           )}
           <Button type="submit" loading={submitting}>
-            Créer l'utilisateur
+            Créer le compte
           </Button>
         </Stack>
       </form>

@@ -52,6 +52,44 @@ export interface CareerResponse {
   results: CareerResult[];
 }
 
+/**
+ * Ce que l'app sait d'une étape : épreuve disputée (résultat ou check-in),
+ * inscription confirmée, ou rien.
+ */
+export type CareerSelectionStep = "PLAYED" | "REGISTERED" | "NONE";
+
+/** Parcours vers le championnat de France, par spécialité et classe d'âge. */
+export interface CareerSelectionTrack {
+  discipline: "Latin" | "Standard";
+  ageGroup: string;
+  regional: CareerSelectionStep;
+  /** Null : le championnat régional suffit (Juvénile, Junior I). */
+  cups: {
+    /** Nombre de meilleurs résultats retenus par le classement Top Danse. */
+    counted: number;
+    /** Les dernières Coupes de France connues, la plus récente d'abord. */
+    latest: {
+      id: string;
+      title: string;
+      date: string;
+      step: CareerSelectionStep;
+    }[];
+  } | null;
+}
+
+export interface CareerSelection {
+  /** « 2026-2027 » */
+  season: string;
+  /** Année du règlement sportif dont viennent les règles. */
+  rulesYear: number;
+  tracks: CareerSelectionTrack[];
+}
+
+/** Sa propre carrière : le parcours de sélection n'est montré qu'à soi. */
+export interface OwnCareerResponse extends CareerResponse {
+  selection: CareerSelection;
+}
+
 export interface CareerSearchMember {
   id: string;
   firstName: string;

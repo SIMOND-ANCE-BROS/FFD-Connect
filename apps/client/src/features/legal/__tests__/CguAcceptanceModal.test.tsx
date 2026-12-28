@@ -6,6 +6,7 @@ import { CguAcceptanceModal } from "../CguAcceptanceModal";
 import { CGU_VERSION } from "../cguConsent";
 import { currentCguSubject } from "../cguSubject";
 import { CguApi } from "../../../services/api/cgu-api";
+import { useCguStore } from "../../../stores/cgu.store";
 
 jest.mock("../cguSubject", () => ({ currentCguSubject: jest.fn() }));
 jest.mock("../../../services/api/cgu-api", () => ({
@@ -35,10 +36,15 @@ beforeEach(async () => {
   accept.mockResolvedValue("saved");
 });
 
-const Gate = (props: { active?: boolean; isGuest?: boolean }) => (
+const Gate = (props: {
+  active?: boolean;
+  isGuest?: boolean;
+  onDecline?: () => void;
+}) => (
   <CguAcceptanceModal
     active={props.active ?? true}
     isGuest={props.isGuest ?? true}
+    onDecline={props.onDecline ?? jest.fn()}
   />
 );
 
@@ -82,6 +88,38 @@ describe("CguAcceptanceModal", () => {
       name: "Accepter les conditions générales d'utilisation",
     });
     expect(accept.props.testID).toBe("cgu-accept-button");
+  });
+
+  it("refuser ferme la modale sans rien enregistrer (#1417)", async () => {
+    const onDecline = jest.fn();
+    const { findByTestId, queryByTestId } = await render(
+      <Gate onDecline={onDecline} />,
+    );
+    await fireEvent.press(await findByTestId("cgu-decline-button"));
+    expect(onDecline).toHaveBeenCalledTimes(1);
+    expect(queryByTestId("cgu-accept-button")).toBeNull();
+    expect(await AsyncStorage.getItem("cgu_accepted_version")).toBeNull();
+  });
+
+  it("tells when nothing covers the app any more (#1441)", async () => {
+    const settled = () => useCguStore.getState().settled;
+    const { findByTestId, unmount } = await render(<Gate />);
+    const button = await findByTestId("cgu-accept-button");
+    expect(settled()).toBe(false);
+    await fireEvent.press(button);
+    expect(settled()).toBe(true);
+    await unmount();
+
+    // Next launch, already accepted.
+    useCguStore.setState({ settled: false });
+    await render(<Gate />);
+    await waitFor(() => expect(settled()).toBe(true));
+  });
+
+  it("stays unsettled after a refusal (#1441)", async () => {
+    const { findByTestId } = await render(<Gate />);
+    await fireEvent.press(await findByTestId("cgu-decline-button"));
+    expect(useCguStore.getState().settled).toBe(false);
   });
 
   describe("par compte (#894)", () => {

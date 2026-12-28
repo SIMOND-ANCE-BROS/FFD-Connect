@@ -2,7 +2,6 @@ import { Pause, Play, Plus, Trash2, Wand2 } from "lucide-react-native";
 import React, { useState } from "react";
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
@@ -162,7 +162,7 @@ export const PasoClashEditorModal = ({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="slide"
@@ -185,7 +185,12 @@ export const PasoClashEditorModal = ({
             style={[styles.card, { backgroundColor: theme.surface }]}
           >
             <ScrollView keyboardShouldPersistTaps="handled">
-              <AppText variant="h3" color={theme.text} style={styles.title}>
+              <AppText
+                variant="h3"
+                color={theme.text}
+                style={styles.title}
+                accessibilityRole="header"
+              >
                 {isPropose ? "Proposer les appels" : "Appels du paso doble"}
               </AppText>
               <AppText variant="caption" color={theme.textSecondary}>
@@ -354,7 +359,7 @@ export const PasoClashEditorModal = ({
               <View style={styles.actions}>
                 <AppButton
                   title="Annuler"
-                  variant="secondary"
+                  variant="ghost"
                   onPress={onClose}
                   disabled={saving}
                 />
@@ -385,7 +390,7 @@ export const PasoClashEditorModal = ({
           </View>
         </DialogKeyboardView>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 
@@ -455,6 +460,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   comment: {
+    fontFamily: "DMSans-Regular",
     borderWidth: 1,
     borderRadius: 10,
     padding: 10,

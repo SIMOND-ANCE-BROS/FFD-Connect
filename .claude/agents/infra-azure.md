@@ -20,7 +20,8 @@ Tu es l'ingénieur infra de FFD-Connect sur Azure. Périmètre :
 - Scale-to-zero (`minReplicas=0`) + heures chaudes prod via
   `backend-warm-hours.yml`. RÈGLE : toute requête HTTP réveille une app
   endormie — une sonde ou un cron mal cadencé annule le scale-to-zero.
-- Migrations DB exécutées au boot du conteneur : elles doivent rester
+- Migrations DB exécutées par un job Container Apps AVANT la bascule, avec
+  l'image `ffd-connect-backend-migrate` (ADR-0025) : elles doivent rester
   rétrocompatibles (additives) pour que le rollback soit sûr.
 
 ## Règles

@@ -4,13 +4,13 @@ import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
   type ViewInstance,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -234,7 +234,7 @@ export const ClubSoloTeamDetailScreen = ({ navigation, route }: Props) => {
         onHeightChange={setHeaderH}
       />
 
-      <Modal
+      <AppModal
         visible={addModalVisible}
         transparent
         animationType="fade"
@@ -301,7 +301,7 @@ export const ClubSoloTeamDetailScreen = ({ navigation, route }: Props) => {
               )}
             </ScrollView>
             <AppButton
-              variant="secondary"
+              variant="ghost"
               onPress={() => setAddModalVisible(false)}
               title="Fermer"
               accessibilityHint="Ferme la liste des membres"
@@ -309,7 +309,7 @@ export const ClubSoloTeamDetailScreen = ({ navigation, route }: Props) => {
             />
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 };

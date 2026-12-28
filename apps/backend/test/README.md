@@ -43,7 +43,7 @@ Les ports 5440 et 6390 évitent la Postgres et le Redis de `docker compose --pro
 
 ## Base de test : migrations réelles (#272)
 
-Le `globalSetup` de la suite d’intégration construit la base avec **`prisma migrate deploy`**, comme le conteneur au démarrage, puis vérifie avec `prisma migrate diff --exit-code` que le schéma Prisma n’a aucun changement sans migration. Toute migration (schéma et données écrites à la main) est donc rejouée à chaque PR ; une migration cassée ou oubliée fait échouer la CI.
+Le `globalSetup` de la suite d’intégration construit la base avec **`prisma migrate deploy`**, comme le job de migration du déploiement, puis vérifie avec `prisma migrate diff --exit-code` que le schéma Prisma n’a aucun changement sans migration. Toute migration (schéma et données écrites à la main) est donc rejouée à chaque PR ; une migration cassée ou oubliée fait échouer la CI.
 
 - Idempotent : sur une base à jour, `migrate deploy` ne fait rien (verrou consultatif Postgres en cas d’exécutions concurrentes).
 - Une base créée par l’ancien `prisma db push` n’a pas d’historique de migrations : `migrate deploy` la refuse (P3005). Utiliser une base neuve.

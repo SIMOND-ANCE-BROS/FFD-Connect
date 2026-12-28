@@ -5,7 +5,7 @@ import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
 import { announce } from "../../../utils/announce";
-import { useAppleWalletPass } from "../hooks/useAppleWalletPass";
+import { useWalletPass } from "../hooks/useWalletPass";
 import type { LicenseUser } from "./LicenseCard";
 
 export const ADD_TO_APPLE_WALLET_LABEL = "Ajouter à Apple Wallet";
@@ -38,7 +38,7 @@ export const AddToAppleWalletButton: React.FC<AddToAppleWalletButtonProps> = ({
   servedFromSnapshot,
 }) => {
   const { theme } = useTheme();
-  const { state, addToWallet } = useAppleWalletPass(license, {
+  const { state, addToWallet } = useWalletPass("apple", license, {
     servedFromSnapshot,
   });
 

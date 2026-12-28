@@ -5,7 +5,7 @@ import { PrismaClient, UserRole } from "@prisma/client";
 import { DeepMockProxy, mockDeep } from "jest-mock-extended";
 import { PrismaService } from "../prisma/prisma.service";
 import {
-  CLUB_ACCOUNT_UNRESOLVED_MESSAGES,
+  CLUB_ACCOUNT_WITHOUT_CLUB_MESSAGE,
   ClubsService,
 } from "./clubs.service";
 
@@ -97,71 +97,15 @@ describe("ClubsService", () => {
       );
       expect(prisma.club.findMany).not.toHaveBeenCalled();
     });
-  });
 
-  describe("clubIdOfClubAccount — legacy account without clubId (#743)", () => {
-    it("refuses an account without club name", async () => {
-      await expect(
-        service.clubIdOfClubAccount({ clubId: null, clubName: "  " }),
-      ).rejects.toThrow(
-        new BadRequestException(CLUB_ACCOUNT_UNRESOLVED_MESSAGES.noName),
+    it("refuses an account without link, whatever name it carries (#625)", async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        clubAccount({ clubName: "Club A" }),
+      );
+      await expect(service.getClubIdForOrganizer("user-1")).rejects.toThrow(
+        new BadRequestException(CLUB_ACCOUNT_WITHOUT_CLUB_MESSAGE),
       );
       expect(prisma.club.findMany).not.toHaveBeenCalled();
-    });
-
-    it("resolves the one active club its name designates (case, spaces ignored)", async () => {
-      prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
-      prisma.club.findFirst.mockResolvedValue({ id: "club-1" } as never);
-      await expect(
-        service.clubIdOfClubAccount({ clubId: null, clubName: " CLUB a " }),
-      ).resolves.toBe("club-1");
-      expect(prisma.club.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { name: { equals: "CLUB a", mode: "insensitive" } },
-        }),
-      );
-      expect(prisma.club.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: "club-1", disabledAt: null } }),
-      );
-    });
-
-    it("refuses homonyms (two clubs sharing the name up to case)", async () => {
-      prisma.club.findMany.mockResolvedValue([
-        { id: "club-1" },
-        { id: "club-2" },
-      ] as never);
-      await expect(
-        service.clubIdOfClubAccount({ clubId: null, clubName: "Club A" }),
-      ).rejects.toThrow(
-        new BadRequestException(CLUB_ACCOUNT_UNRESOLVED_MESSAGES.ambiguous),
-      );
-    });
-
-    it("refuses a disabled club", async () => {
-      prisma.club.findMany.mockResolvedValue([{ id: "club-1" }] as never);
-      prisma.club.findFirst.mockResolvedValue(null);
-      await expect(
-        service.clubIdOfClubAccount({ clubId: null, clubName: "Club A" }),
-      ).rejects.toThrow(
-        new BadRequestException(CLUB_ACCOUNT_UNRESOLVED_MESSAGES.disabled),
-      );
-    });
-
-    it("refuses an unknown name and never creates a club", async () => {
-      prisma.club.findMany.mockResolvedValue([] as never);
-      await expect(
-        service.clubIdOfClubAccount({ clubId: null, clubName: "Ghost Club" }),
-      ).rejects.toThrow(
-        new BadRequestException(CLUB_ACCOUNT_UNRESOLVED_MESSAGES.none),
-      );
-      expect(prisma.club.create).not.toHaveBeenCalled();
-      expect(prisma.club.upsert).not.toHaveBeenCalled();
-    });
-
-    it("every refusal is a French sentence pointing to the federation", () => {
-      for (const message of Object.values(CLUB_ACCOUNT_UNRESOLVED_MESSAGES)) {
-        expect(message).toMatch(/Contactez la fédération/);
-      }
     });
   });
 });

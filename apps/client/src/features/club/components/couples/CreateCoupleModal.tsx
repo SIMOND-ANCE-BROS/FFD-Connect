@@ -3,11 +3,11 @@ import React from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Modal,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../../components/AppModal";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
 import { DialogKeyboardView } from "../../../../components/DialogKeyboardView";
@@ -55,7 +55,7 @@ export const CreateCoupleModal = React.memo(function CreateCoupleModal({
   handleCreatePartnership,
 }: CreateCoupleModalProps) {
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
@@ -269,11 +269,7 @@ export const CreateCoupleModal = React.memo(function CreateCoupleModal({
               />
             )}
             <View style={styles.modalActions}>
-              <AppButton
-                variant="secondary"
-                onPress={onClose}
-                title="Annuler"
-              />
+              <AppButton variant="ghost" onPress={onClose} title="Annuler" />
               <AppButton
                 onPress={handleCreatePartnership}
                 title="Créer"
@@ -283,6 +279,6 @@ export const CreateCoupleModal = React.memo(function CreateCoupleModal({
           </View>
         </DialogKeyboardView>
       </View>
-    </Modal>
+    </AppModal>
   );
 });

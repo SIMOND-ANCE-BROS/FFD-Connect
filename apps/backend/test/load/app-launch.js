@@ -91,8 +91,11 @@ function think(min, max) {
 export default function (data) {
   const token = data.tokens[Math.floor(Math.random() * data.tokens.length)];
 
-  // Silent pre-warm of the app (backendWake.ts).
-  check(health(), { "health 200": (r) => r.status === 200 });
+  // Silent pre-warm of the app (backendWake.ts). Signed in here, unlike the app:
+  // from one machine, anonymous calls would share 100 requests/min.
+  check(health({ Authorization: `Bearer ${token}` }), {
+    "health 200": (r) => r.status === 200,
+  });
 
   check(apiGet("/users/me", "GET /users/me", token), {
     "me 200": (r) => r.status === 200,

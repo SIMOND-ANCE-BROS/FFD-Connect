@@ -12,6 +12,7 @@ import {
   Matches,
   Max,
   MinLength,
+  ValidateIf,
 } from "class-validator";
 
 /**
@@ -80,6 +81,17 @@ class EnvironmentVariables {
   @IsString()
   @IsOptional()
   FFD_API_PATH?: string;
+
+  // Mot de passe de l'extranet d'essai ; vide pour l'API publique de la FFD.
+  @IsString()
+  @IsOptional()
+  FFD_API_PASSWORD?: string;
+
+  // Relie l'app à l'extranet d'essai (#1346) ; vide : aucun lien.
+  @ValidateIf((env: EnvironmentVariables) => Boolean(env.FFD_LINK_SECRET))
+  @IsString()
+  @MinLength(32)
+  FFD_LINK_SECRET?: string;
 
   @IsString()
   @IsOptional()
@@ -366,6 +378,17 @@ class EnvironmentVariables {
   @IsString()
   @IsOptional()
   WALLET_APPLE_TEAM_ID?: string;
+
+  // Pass Google Wallet de la licence (#165). Les deux sont requises, avec
+  // QR_SIGNING_SECRET ; une seule absente ou invalide ⇒ fonctionnalité
+  // désactivée (503 + `googleWalletAvailable: false`), le backend démarre.
+  @IsString()
+  @IsOptional()
+  WALLET_GOOGLE_ISSUER_ID?: string;
+
+  @IsString()
+  @IsOptional()
+  WALLET_GOOGLE_SERVICE_ACCOUNT_JSON?: string;
 
   // Reverse-proxy hops trusted to compute the client IP (`trust proxy`, #182).
   // Unset: 1 in production (Container Apps ingress), 0 elsewhere.

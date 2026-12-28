@@ -44,6 +44,19 @@ describe("redactUrl", () => {
     expect(out).toContain(R);
   });
 
+  it.each([
+    ["/api/v1/admin/search?q=Zo%C3%A9+Martin", `/api/v1/admin/search?q=${R}`],
+    [
+      "/api/v1/admin/users?skip=0&search=a%40b.fr&take=50",
+      `/api/v1/admin/users?skip=0&search=${R}&take=50`,
+    ],
+    ["/x?filters=%5B%7B%22value%22%3A%220042%22%7D%5D", `/x?filters=${R}`],
+    ["q=0042&take=5", `q=${R}&take=5`],
+    ["/x?seq=1&faq=2", "/x?seq=1&faq=2"],
+  ])("hides a typed search: %s", (url, expected) => {
+    expect(redactUrl(url)).toBe(expected);
+  });
+
   it("keeps what follows the token (query, trailing slash)", () => {
     expect(redactUrl(`/api/v1/licenses/wallet/apple/${TOKEN}?a=1`)).toBe(
       `/api/v1/licenses/wallet/apple/${R}?a=1`,

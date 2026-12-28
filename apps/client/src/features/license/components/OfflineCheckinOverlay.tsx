@@ -24,12 +24,44 @@ interface Verdict {
   message: string;
 }
 
-export function offlineCheckinVerdict(
-  result: OfflineCheckinResult,
-  danger: string,
-): Verdict {
-  switch (result.status) {
-    case "VALID":
+/** « Liste du 26/12 à 08:15 » : the staff judges how old the answer is. */
+function listAge(generatedAt?: string): string {
+  if (!generatedAt) return "";
+  const date = new Date(generatedAt);
+  const day = date.toLocaleDateString("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+  });
+  const time = date.toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return ` (Liste du ${day} à ${time}.)`;
+}
+
+/** Genuine, fresh QR: the entrance list, when there is one, has the last word. */
+function validVerdict(result: OfflineCheckinResult, danger: string): Verdict {
+  const age = listAge(result.listGeneratedAt);
+  switch (result.registration) {
+    case "UNPAID":
+      return {
+        title: "DROITS NON PAYÉS (HORS LIGNE)",
+        color: danger,
+        message: OFFLINE_CHECKIN_MESSAGES.UNPAID + age,
+      };
+    case "NOT_LISTED":
+      return {
+        title: "INSCRIPTION NON TROUVÉE (HORS LIGNE)",
+        color: ORANGE,
+        message: OFFLINE_CHECKIN_MESSAGES.NOT_LISTED + age,
+      };
+    case "PAID":
+      return {
+        title: "INSCRIPTION VÉRIFIÉE (HORS LIGNE)",
+        color: GREEN,
+        message: OFFLINE_CHECKIN_MESSAGES.PAID_QUEUED + age,
+      };
+    case undefined:
       return {
         title: "LICENCE VÉRIFIÉE (HORS LIGNE)",
         color: GREEN,
@@ -37,6 +69,16 @@ export function offlineCheckinVerdict(
           ? OFFLINE_CHECKIN_MESSAGES.VALID_QUEUED
           : OFFLINE_CHECKIN_MESSAGES.VALID_NOT_QUEUED,
       };
+  }
+}
+
+export function offlineCheckinVerdict(
+  result: OfflineCheckinResult,
+  danger: string,
+): Verdict {
+  switch (result.status) {
+    case "VALID":
+      return validVerdict(result, danger);
     case "STALE":
       return {
         title: "QR PÉRIMÉ",
@@ -72,8 +114,9 @@ export function offlineCheckinVerdict(
 
 /**
  * Result of a scan verified without network (#24): green only for a genuine,
- * fresh rotating QR; the holder name comes from the signed QR, for the staff
- * to compare with the person in front of them.
+ * fresh rotating QR not contradicted by the entrance list (#1365). The holder
+ * name comes from the signed QR, for the staff to compare with the person in
+ * front of them.
  */
 export function OfflineCheckinOverlay({
   result,

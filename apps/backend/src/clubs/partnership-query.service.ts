@@ -67,9 +67,7 @@ export class PartnershipQueryService {
       throw new BadRequestException("Only club role can manage club data");
     }
 
-    // The account's club, by id (#749): a legacy account resolving to no
-    // single active club (homonyms…) lists nobody — never a bare name match.
-    const scope = await clubMembersScopeOf(this.prisma, organizer);
+    const scope = clubMembersScopeOf(organizer);
     if (!scope) return [];
 
     const orConditions: Prisma.UserWhereInput[] = [scope.members];

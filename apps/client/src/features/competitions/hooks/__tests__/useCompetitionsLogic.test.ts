@@ -418,6 +418,34 @@ describe("useCompetitionsLogic", () => {
     expect(result.current.state.competitions).toHaveLength(0);
   });
 
+  // ── 10b. Two-day competition on its second day (#1471) ─────────────────────
+
+  it("lists a competition on its second day as LIVE, even with a date period", async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const secondDay = makeCompetition({
+      id: "second-day",
+      date: new Date(Date.now() - DAY).toISOString(),
+      endDate: new Date().toISOString(),
+    });
+    mockGetCompetitions.mockResolvedValue({
+      data: [secondDay],
+      meta: { hasMore: false },
+    });
+
+    const { result } = await renderHook(() => useCompetitionsLogic(), {
+      wrapper: createWrapper(),
+    });
+    await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+    await act(() => {
+      result.current.actions.setStatusFilter("LIVE");
+      result.current.actions.setDatePeriod("MONTH");
+    });
+
+    await waitFor(() =>
+      expect(result.current.state.competitions).toHaveLength(1),
+    );
+  });
+
   // ── 11. Status filter LIVE shows only live competitions ─────────────────────
 
   it("returns only LIVE competitions when statusFilter=LIVE", async () => {
@@ -620,9 +648,16 @@ describe("pollSyncCompletion", () => {
     expect(api.get).toHaveBeenCalledTimes(1);
   });
 
+  it("stops when the server knows no sync", async () => {
+    (api.get as jest.Mock).mockResolvedValue({ data: { status: "idle" } });
+
+    await expect(pollSyncCompletion("job1")).resolves.toBeUndefined();
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
   it("polls multiple times until completed", async () => {
     (api.get as jest.Mock)
-      .mockResolvedValueOnce({ data: { status: "pending" } })
+      .mockResolvedValueOnce({ data: { status: "waiting" } })
       .mockResolvedValueOnce({ data: { status: "active" } })
       .mockResolvedValueOnce({ data: { status: "completed" } });
 

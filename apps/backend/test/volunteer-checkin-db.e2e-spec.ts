@@ -284,6 +284,66 @@ describe("Volunteer Check-in (e2e)", () => {
     });
   });
 
+  describe("Entrance list for a scanner without network (#1365)", () => {
+    const http = () =>
+      request(app.getHttpServer() as Parameters<typeof request>[0]);
+    const list = (token: string) =>
+      http()
+        .get(`/api/v1/competitions/${competitionId}/checkin/list`)
+        .set("Authorization", `Bearer ${token}`);
+    let licenseId: string;
+
+    beforeEach(async () => {
+      const license = await prisma.license.create({
+        data: {
+          number: "FFD-LIST-1",
+          validUntil: new Date(Date.now() + 86_400_000),
+          category: "Adult",
+          clubName: "Club Organisateur",
+          userId: participantId,
+        },
+      });
+      licenseId = license.id;
+    });
+
+    it("gives the organizer and staff licence ids, and nothing that names anyone", async () => {
+      for (const token of [organizerToken, staffToken]) {
+        const { body } = await list(token).expect(200);
+        expect(body).toEqual({
+          paid: [licenseId],
+          unpaid: [],
+          generatedAt: expect.any(String),
+          expiresAt: expect.any(String),
+        });
+      }
+    });
+
+    it("refuses another club, a licensee and anonymous", async () => {
+      await list(otherClubToken).expect(403);
+      await list(userToken).expect(403);
+      await http()
+        .get(`/api/v1/competitions/${competitionId}/checkin/list`)
+        .expect(401);
+    });
+
+    it("gives it to a valid volunteer link only", async () => {
+      const { body: link } = await http()
+        .post(`/api/v1/competitions/${competitionId}/volunteer/token`)
+        .set("Authorization", `Bearer ${organizerToken}`)
+        .send({ name: "Bénévole 1" })
+        .expect(201);
+      const { body } = await http()
+        .post("/api/v1/competitions/checkin/volunteer/list")
+        .send({ competitionId, token: link.token })
+        .expect(200);
+      expect(body.paid).toEqual([licenseId]);
+      await http()
+        .post("/api/v1/competitions/checkin/volunteer/list")
+        .send({ competitionId, token: "wrong" })
+        .expect(401);
+    });
+  });
+
   describe("Post /competitions/checkin/volunteer", () => {
     it("should NOT accept a token issued for another competition", async () => {
       const otherComp = await prisma.competition.create({

@@ -34,6 +34,7 @@ import ffdConfig from "./config/ffd.config";
 import { HealthModule } from "./health/health.module";
 import { LicensesModule } from "./licenses/licenses.module";
 import { NotificationsModule } from "./notifications/notifications.module";
+import { PartnerSearchModule } from "./partner-search/partner-search.module";
 import { ParentalConsentModule } from "./parental-consent/parental-consent.module";
 import { PrivacyPolicyModule } from "./privacy-policy/privacy-policy.module";
 import { CguModule } from "./cgu/cgu.module";
@@ -89,6 +90,7 @@ import { WdsfModule } from "./wdsf/wdsf.module";
     WdsfModule,
     NotificationsModule,
     LicensesModule,
+    PartnerSearchModule,
     ParentalConsentModule,
     PrivacyPolicyModule,
     CguModule,

@@ -218,7 +218,7 @@ export const ClubCompetitionFormScreen: React.FC<Props> = ({
               ? "Modifier"
               : isEvent
                 ? "Nouvel Événement"
-                : "Nouvelle Compétition"}
+                : "Nouvelle compétition"}
           </AppText>
           <View style={styles.w40} />
         </View>

@@ -28,6 +28,7 @@ import {
   FFD_SYNC_QUEUE,
   ffdSyncQueueOptions,
 } from "../src/competitions/sync-queue.config";
+import { FederationChangeService } from "../src/competitions/federation-link/federation-change.service";
 import { SyncProcessor, SyncResult } from "../src/competitions/sync.processor";
 import { buildBullConnection } from "../src/redis/bullmq-connection";
 
@@ -75,6 +76,7 @@ describe.each<{ label: string; protocol?: 2; expectedResp: string }>([
             provide: CompetitionSyncService,
             useValue: { syncFFDCompetitions },
           },
+          { provide: FederationChangeService, useValue: { follow: jest.fn() } },
         ],
       }).compile();
 

@@ -1,11 +1,11 @@
 import React, { useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
-  Modal,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { AppModal } from "./AppModal";
 import { ERROR_MESSAGES } from "../constants/errorMessages";
 import type { AppTheme } from "../context/ThemeContext";
 import { announce } from "../utils/announce";
@@ -68,7 +68,7 @@ export function FormModal({
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.overlay} behavior="padding">
         <View
           style={[styles.box, { backgroundColor: theme.surface }]}
@@ -108,7 +108,7 @@ export function FormModal({
                 />
               )}
               <AppButton
-                variant="secondary"
+                variant="ghost"
                 size="compact"
                 title="Annuler"
                 onPress={onClose}
@@ -129,7 +129,7 @@ export function FormModal({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }
 

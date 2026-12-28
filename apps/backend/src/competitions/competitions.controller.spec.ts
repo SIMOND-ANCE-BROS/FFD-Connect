@@ -23,6 +23,7 @@ import { CompetitionRegistrationService } from "./services/competition-registrat
 import { CompetitionResultsService } from "./services/competition-results.service";
 import { CompetitionResultsImportService } from "./services/competition-results-import.service";
 import { CompetitionTopTurnierImportService } from "./services/competition-topturnier-import.service";
+import { CompetitionCheckInListService } from "./services/competition-checkin-list.service";
 import { CompetitionTopTurnierUrlImportService } from "./services/competition-topturnier-url-import.service";
 import type { CompetitionResultDto } from "./dto/competition-result.dto";
 import { ImportTopTurnierUrlDto } from "./dto/results-import.dto";
@@ -123,6 +124,7 @@ describe("CompetitionsController", () => {
           provide: CompetitionTopTurnierUrlImportService,
           useValue: mockTopTurnierUrlImportService,
         },
+        { provide: CompetitionCheckInListService, useValue: {} },
       ],
     })
       .overrideGuard(ThrottlerUserGuard)

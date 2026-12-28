@@ -4,7 +4,7 @@ import type {
   ProgramEventDto,
 } from '../api/generated/types.gen';
 import { formatDiscipline } from '@ffd-connect/shared';
-import { formatParisDay } from './parisDate';
+import { formatParisDay, parisDaysBetween, parseInstant } from './parisDate';
 
 /** A competition as the back-office lists it. */
 export interface CompetitionSummary {
@@ -22,6 +22,22 @@ export type CompetitionFields = Pick<
   'id' | 'title' | 'date' | 'endDate' | 'location' | 'city' | 'status'
 >;
 
+/**
+ * Status shown for a competition. The stored one is written at creation and may
+ * never follow the calendar (FFD sync), so the dates decide; a cancelled or
+ * live competition stays so.
+ */
+export function shownCompetitionStatus(
+  c: Pick<CompetitionFields, 'date' | 'endDate' | 'status'>,
+  now: Date = new Date(),
+): CompetitionFields['status'] {
+  const first = parseInstant(c.date);
+  if (c.status === 'CANCELLED' || c.status === 'LIVE' || !first) return c.status;
+  const last = parseInstant(c.endDate) ?? first;
+  if (parisDaysBetween(last, now) > 0) return 'PAST';
+  return parisDaysBetween(first, now) >= 0 ? 'LIVE' : 'UPCOMING';
+}
+
 export function toCompetitionSummary(c: CompetitionFields): CompetitionSummary {
   const place = [c.location, c.city].filter((p): p is string => Boolean(p?.trim())).join(', ');
   return {
@@ -30,7 +46,7 @@ export function toCompetitionSummary(c: CompetitionFields): CompetitionSummary {
     date: c.date,
     endDate: c.endDate,
     place: place || null,
-    status: c.status,
+    status: shownCompetitionStatus(c),
   };
 }
 
@@ -40,6 +56,15 @@ export const COMPETITION_STATUS_BADGES: Record<string, { label: string; color: s
   PAST: { label: 'Terminée', color: 'gray' },
   CANCELLED: { label: 'Annulée', color: 'red' },
 };
+
+/** Held, and its last day is behind us in Paris: its results can be expected. */
+export function isHeld(
+  c: Pick<CompetitionSummary, 'date' | 'endDate' | 'status'>,
+  now: Date = new Date(),
+): boolean {
+  const lastDay = parseInstant(c.endDate ?? c.date);
+  return c.status !== 'CANCELLED' && lastDay !== null && parisDaysBetween(lastDay, now) > 0;
+}
 
 /** « 12/10/2026 », or « 12/10/2026 → 13/10/2026 » over several days; « — » when unknown. */
 export function competitionDates(c: { date: string | null; endDate: string | null }): string {
@@ -80,6 +105,15 @@ export function resultsStatusDetail(
   if (s.eventCount === 0) return 'Aucune épreuve';
   const events = s.eventsWithResults > 1 ? 'épreuves' : 'épreuve';
   return `${s.eventsWithResults} ${events} sur ${s.eventCount} avec résultats`;
+}
+
+/** « Toutes les épreuves ont leurs résultats », « 2 épreuves sur 3 sans résultats » (one page). */
+export function awaitingResultsLabel(
+  s: Pick<CompetitionResultsStatusDto, 'eventCount' | 'eventsWithResults'>,
+): string {
+  const missing = s.eventCount - s.eventsWithResults;
+  if (missing === 0) return 'Toutes les épreuves ont leurs résultats';
+  return `${missing} ${missing > 1 ? 'épreuves' : 'épreuve'} sur ${s.eventCount} sans résultats`;
 }
 
 /** « Aucun résultat », « 1 résultat », « 12 résultats » (one event). */

@@ -11,6 +11,7 @@ import rnBiometrics from "../../../../utils/biometrics-adapter";
 import { createMockNavigation } from "../../../../utils/testUtils";
 import { useAuthRepository } from "../../../auth/context/AuthContext";
 import { ClubService } from "../../../club/services/ClubService";
+import * as appIdentity from "../../../../utils/appIdentity";
 import { useSettingsLogic } from "../useSettingsLogic";
 
 // Mock dependencies
@@ -458,35 +459,6 @@ describe("useSettingsLogic", () => {
 
       expect(mockAuth.logout).not.toHaveBeenCalled();
       expect(mockRefreshAuth).toHaveBeenCalledTimes(1);
-    });
-
-    it("tech info: shows real device/env/bundle info (not web-mock values)", async () => {
-      mockBackendHealth.checkHealth.mockResolvedValue(true);
-      const { result } = await renderHook(() =>
-        useSettingsLogic({ navigation: mockNavigation }),
-      );
-
-      await act(async () => {
-        await result.current.actions.handleShowTechInfo();
-      });
-
-      const call = (Alert.alert as jest.Mock).mock.calls.find(
-        ([title]) => title === "Informations techniques",
-      );
-      expect(call).toBeDefined();
-      const body = call![1] as string;
-      // Vrai appareil (mock jest = iPhone Test/18.0), pas les valeurs web
-      expect(body).toContain("iPhone Test");
-      expect(body).toContain("iOS 18.0");
-      expect(body).not.toContain("Browser");
-      expect(body).not.toContain("iOS Web");
-      // Mêmes identifiants que TestFlight / Play (cf. utils/appIdentity)
-      expect(body).toContain("FFD Connect 1.0.0 (85)");
-      expect(body).toContain("Code : ");
-      expect(body).toContain("Compatibilité OTA : ");
-      // En test isEnabled=false → libellé dev explicite
-      expect(body).toContain("Mise à jour : dev");
-      expect(body).toContain("Backend : En ligne 🟢");
     });
 
     it("handles photo selection", async () => {

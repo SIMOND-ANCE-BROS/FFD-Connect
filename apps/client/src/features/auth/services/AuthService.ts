@@ -161,6 +161,8 @@ export interface UserProfile {
     qrCode?: string | null;
     /** Server can issue the Apple Wallet pass (#163) — absent on an older backend. */
     appleWalletAvailable?: boolean;
+    /** Same for Google Wallet, adults only (#166). */
+    googleWalletAvailable?: boolean;
   } | null;
   wdsf?: {
     min: string;

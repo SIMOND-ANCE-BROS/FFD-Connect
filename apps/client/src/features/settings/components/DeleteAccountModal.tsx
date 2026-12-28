@@ -2,7 +2,6 @@ import { Eye, EyeOff, TriangleAlert } from "lucide-react-native";
 import { useState } from "react";
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../components/AppModal";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
@@ -83,7 +83,7 @@ export const DeleteAccountModal = ({
   };
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       transparent
       animationType="fade"
@@ -198,7 +198,7 @@ export const DeleteAccountModal = ({
           </View>
         </DialogKeyboardView>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 
@@ -221,8 +221,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
   },
-  input: { flex: 1, paddingVertical: 10 },
+  input: { fontFamily: "DMSans-Regular", flex: 1, paddingVertical: 10 },
   // Stacked: side by side, the labels are wider than the card on a phone.
   buttons: { gap: 12, marginTop: 20 },
-  footnote: { marginTop: 12, fontSize: 13, textAlign: "center" },
+  footnote: {
+    fontFamily: "DMSans-Regular",
+    marginTop: 12,
+    fontSize: 13,
+    textAlign: "center",
+  },
 });

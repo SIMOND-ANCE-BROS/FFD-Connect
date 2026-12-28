@@ -10,9 +10,14 @@ import { RedisModule } from "../redis/redis.module";
 import { AdminCompetitionsController } from "./admin-competitions.controller";
 import { AdminTopTurnierController } from "./admin-topturnier.controller";
 import { CompetitionsController } from "./competitions.controller";
+import { FederationChangeService } from "./federation-link/federation-change.service";
+import { FederationEntriesService } from "./federation-link/federation-entries.service";
+import { FederationLinkClient } from "./federation-link/federation-link.client";
+import { FederationLinkController } from "./federation-link/federation-link.controller";
 import { LiveGateway } from "./live.gateway";
 import { CompetitionAccessService } from "./services/competition-access.service";
 import { CompetitionCacheService } from "./services/competition-cache.service";
+import { CompetitionCheckInListService } from "./services/competition-checkin-list.service";
 import { CompetitionManagementService } from "./services/competition-management.service";
 import { CompetitionProgramQueryService } from "./services/competition-program-query.service";
 import { CompetitionProgramService } from "./services/competition-program.service";
@@ -31,6 +36,11 @@ import { CompetitionEventsDeductionService } from "./services/competition-events
 import { CompetitionSyncService } from "./services/competition-sync.service";
 import { ffdSyncQueueOptions } from "./sync-queue.config";
 import { SyncProcessor } from "./sync.processor";
+import { FfdApiClient } from "./services/ffd-api.client";
+import { WorkshopQueryService } from "./workshops/workshop-query.service";
+import { WorkshopSyncService } from "./workshops/workshop-sync.service";
+import { WorkshopsController } from "./workshops/workshops.controller";
+import { FederalEventsController } from "./workshops/federal-events.controller";
 
 @Module({
   imports: [
@@ -51,9 +61,13 @@ import { SyncProcessor } from "./sync.processor";
     CompetitionsController,
     AdminTopTurnierController,
     AdminCompetitionsController,
+    FederationLinkController,
+    WorkshopsController,
+    FederalEventsController,
   ],
   providers: [
     CompetitionAccessService,
+    CompetitionCheckInListService,
     CompetitionManagementService,
     CompetitionProgramQueryService,
     CompetitionProgramService,
@@ -70,7 +84,13 @@ import { SyncProcessor } from "./sync.processor";
     ResultsNotificationScheduler,
     CompetitionCacheService,
     CompetitionSyncService,
+    FfdApiClient,
+    WorkshopQueryService,
+    WorkshopSyncService,
     CompetitionEventsDeductionService,
+    FederationLinkClient,
+    FederationEntriesService,
+    FederationChangeService,
     LiveGateway,
     SyncProcessor,
   ],

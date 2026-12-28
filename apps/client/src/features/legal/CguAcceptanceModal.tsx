@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Modal, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { AppModal } from "../../components/AppModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton } from "../../components/AppButton";
 import { AppText } from "../../components/AppText";
 import { getSessionGeneration } from "../../api/tokenStore";
 import { useTheme } from "../../context/ThemeContext";
+import { useCguStore } from "../../stores/cgu.store";
 import { acceptCgu, CguSubject, needsCguAcceptance } from "./cguConsent";
 import { currentCguSubject } from "./cguSubject";
 import { LEGAL_DOCUMENTS } from "./legalContent";
@@ -18,6 +20,8 @@ interface CguAcceptanceModalProps {
   active: boolean;
   /** Guest session: the acceptance belongs to the device, not an account. */
   isGuest: boolean;
+  /** The user refuses: ends the session, back to the login screen. */
+  onDecline: () => void;
 }
 
 /**
@@ -31,14 +35,17 @@ interface CguAcceptanceModalProps {
 export const CguAcceptanceModal = ({
   active,
   isGuest,
+  onDecline,
 }: CguAcceptanceModalProps) => {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   // Who is asked; null = nobody (state unknown, accepted, or not eligible).
   const [pending, setPending] = useState<CguSubject | null>(null);
+  const setSettled = useCguStore((s) => s.setSettled);
 
   useEffect(() => {
     setPending(null);
+    setSettled(false);
     if (!active) return;
     // The identity may change while the check is in flight: a stale answer
     // must never ask the next session.
@@ -50,17 +57,19 @@ export const CguAcceptanceModal = ({
         const generation = getSessionGeneration();
         const subject = await currentCguSubject();
         if (!subject || !(await needsCguAcceptance(subject, generation))) {
+          if (run.current) setSettled(true);
           return;
         }
         if (run.current) setPending(subject);
       } catch {
         // Unreadable state: never block the app, asked again next launch.
+        if (run.current) setSettled(true);
       }
     })();
     return () => {
       run.current = false;
     };
-  }, [active, isGuest]);
+  }, [active, isGuest, setSettled]);
 
   if (!active || pending === null) return null;
 
@@ -68,11 +77,24 @@ export const CguAcceptanceModal = ({
 
   const handleAccept = () => {
     setPending(null);
+    setSettled(true);
     void acceptCgu(pending);
   };
 
+  const handleDecline = () => {
+    setPending(null);
+    onDecline();
+  };
+
   return (
-    <Modal visible transparent animationType="slide">
+    <AppModal
+      visible
+      transparent
+      animationType="slide"
+      // Android back button: a guest just leaves. An account is not signed
+      // out by a stray press, it has the button below.
+      onRequestClose={isGuest ? handleDecline : undefined}
+    >
       <View style={styles.backdrop}>
         <View
           style={[
@@ -128,9 +150,22 @@ export const CguAcceptanceModal = ({
             accessibilityLabel="Accepter les conditions générales d'utilisation"
             accessibilityHint="Enregistre votre acceptation et ferme la fenêtre"
           />
+          <AppButton
+            title="Refuser"
+            variant="secondary"
+            onPress={handleDecline}
+            style={styles.decline}
+            testID="cgu-decline-button"
+            accessibilityLabel="Refuser les conditions générales d'utilisation"
+            accessibilityHint={
+              isGuest
+                ? "Revient à l'écran de connexion"
+                : "Vous déconnecte et revient à l'écran de connexion"
+            }
+          />
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 };
 
@@ -147,6 +182,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: { marginBottom: 4 },
+  decline: { marginTop: 8 },
   scroll: { marginVertical: 14 },
   scrollContent: { paddingBottom: 8 },
   section: { marginBottom: 14 },

@@ -9,11 +9,15 @@ services:
     environment:
       POSTGRES_DB: ffd_connect_staging
     ports:
-      - "5433:5432"
+      - '5433:5432'
 
   redis:
     ports:
-      - "6380:6379"
+      - '6380:6379'
+
+  migrate:
+    environment:
+      DATABASE_URL: postgres://ffd:ffdpassword@db:5432/ffd_connect_staging
 
   backend:
     env_file: apps/backend/.env.staging
@@ -23,11 +27,11 @@ services:
       REDIS_HOST: redis
       PORT: 3000
     ports:
-      - "3001:3000"
+      - '3001:3000'
 
   frontend:
     build:
       args:
         - FRONTEND_DOMAIN=${STAGING_DOMAIN:-staging.ffd-connect.fr}
     ports:
-      - "8081:80"
+      - '8081:80'

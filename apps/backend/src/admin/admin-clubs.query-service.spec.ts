@@ -12,6 +12,7 @@ import {
   adminClubMemberSelect,
   adminClubOptionSelect,
 } from "../utils/prisma-selects";
+import { clubSearchWhere } from "./admin-search.where";
 import { AdminClubsQueryService } from "./admin-clubs.query-service";
 
 const club = {
@@ -80,7 +81,7 @@ describe("AdminClubsQueryService", () => {
 
       expect(prisma.club.findMany).toHaveBeenNthCalledWith(1, {
         where: {
-          nameSearch: { contains: "club", mode: "insensitive" },
+          AND: [clubSearchWhere(["club"])],
           disabledAt: null,
         },
         orderBy: [{ name: "asc" }, { id: "asc" }],

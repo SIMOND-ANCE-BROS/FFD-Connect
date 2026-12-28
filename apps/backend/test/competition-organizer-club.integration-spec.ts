@@ -14,6 +14,7 @@ import { backfillCompetitionOrganizerClub } from "../scripts/backfill-competitio
 import { AdminClubsService } from "../src/admin/admin-clubs.service";
 import { ClubsHelloAssoService } from "../src/clubs/clubs-helloasso.service";
 import { PaginationParamsDto } from "../src/common/dto/pagination-params.dto";
+import { clubIdToLink } from "../src/competitions/competition-organizer";
 import { CompetitionAccessService } from "../src/competitions/services/competition-access.service";
 import { CompetitionManagementService } from "../src/competitions/services/competition-management.service";
 import { CompetitionQueryService } from "../src/competitions/services/competition-query.service";
@@ -385,23 +386,19 @@ describe("Competition organising club by id (#408, integration, real DB)", () =>
       }
     });
 
-    it("grants a legacy account resolved to the one club its name designates", async () => {
+    it("refuses an account without link, even with the exact name of the club", async () => {
       const club = await f.club({ name: `Club Gamma ${suffix}` });
       const competition = await f.competition({
         title: `Compétition Gamma ${suffix}`,
-        organizer: "Ancien libellé",
+        organizer: club.name,
         organizerClubId: club.id,
       });
-      const { user: legacy } = await f.user(UserRole.CLUB, {
-        clubName: `club gamma ${suffix}`,
-      });
+      const { user } = await f.user(UserRole.CLUB, { clubName: club.name });
 
       await expect(
-        access.assertCanManageCompetition(competition.id, clubActor(legacy.id)),
-      ).resolves.toBeUndefined();
-      expect(
-        (await query.findOrganizedByClub(legacy.id)).map((c) => c.id),
-      ).toContain(competition.id);
+        access.assertCanManageCompetition(competition.id, clubActor(user.id)),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(query.findOrganizedByClub(user.id)).resolves.toEqual([]);
     });
 
     it("refuses a legacy account resolving to a disabled club, or with a homonym name, even on its exact label", async () => {
@@ -550,6 +547,9 @@ describe("Competition organising club by id (#408, integration, real DB)", () =>
       // Prisma renders `equals` + insensitive as ILIKE: unescaped, these
       // names would designate `target`.
       for (const pattern of [`Club_Wild ${suffix}`, `Club%Wild ${suffix}`]) {
+        await expect(
+          clubIdToLink(prisma, { clubId: null, clubName: pattern }),
+        ).resolves.toBeNull();
         const { user } = await f.user(UserRole.CLUB, { clubName: pattern });
         await expect(
           access.assertCanManageCompetition(competition.id, clubActor(user.id)),
@@ -578,16 +578,16 @@ describe("Competition organising club by id (#408, integration, real DB)", () =>
         organizer: club.name,
         organizerClubId: club.id,
       });
-      const { user: legacy } = await f.user(UserRole.CLUB, {
-        clubName: club.name,
-      });
 
       await expect(
         helloAsso.getHelloAssoCredentialsForCompetition(linked.id),
       ).resolves.toMatchObject({ organizationSlug: "reel" });
       await expect(
-        access.assertCanManageCompetition(linked.id, clubActor(legacy.id)),
-      ).resolves.toBeUndefined();
+        clubIdToLink(prisma, {
+          clubId: null,
+          clubName: ` ${club.name.toUpperCase()} `,
+        }),
+      ).resolves.toBe(club.id);
     });
   });
 

@@ -28,11 +28,20 @@ import {
 //   keeping the fastest of RUNS runs, so a GC pause or a burst of load spoils
 //   one sample, not the verdict;
 // - a linear parse grows ~8x between the two sizes, a backtracking one ~64x
-//   or more: the growth must stay under MAX_GROWTH, far from both.
+//   or more: the growth must stay under MAX_GROWTH, far from both;
+// - a growth over the limit is measured again, up to MAX_RUNS: a few
+//   milliseconds of parsing can be doubled in all of the first runs by the
+//   garbage collector or the JIT threads, which count in this process. More
+//   runs bring a linear parser back to ~8x; a backtracking one has no fast run
+//   to find, so it stays over the limit.
 const SIZE = 200 * 1024;
 const GROWTH_FACTOR = 8;
 const MAX_GROWTH = 24;
 const RUNS = 3;
+const MAX_RUNS = 20;
+// A large parse slower than this is far above that noise: its first runs are
+// conclusive, and repeating them would only make a real failure slow.
+const CONCLUSIVE_MS = 250;
 // Below this a duration is timer and scheduler noise, not parsing work. It
 // cannot hide a backtracking parser: none parses the large input in under
 // MAX_GROWTH * NOISE_FLOOR_MS (12 ms) — a quadratic rescan of 200 KB is
@@ -60,7 +69,9 @@ function growth(
   parse(small); // warm-up: let V8 compile the parser before timing it
   let smallMs = Infinity;
   let largeMs = Infinity;
-  for (let i = 0; i < RUNS; i++) {
+  const ratio = () => largeMs / Math.max(smallMs, NOISE_FLOOR_MS);
+  const needsMoreRuns = () => ratio() >= MAX_GROWTH && largeMs < CONCLUSIVE_MS;
+  for (let i = 0; i < RUNS || (i < MAX_RUNS && needsMoreRuns()); i++) {
     smallMs = Math.min(
       smallMs,
       cpuMs(() => parse(small)),
@@ -70,7 +81,7 @@ function growth(
       cpuMs(() => parse(large)),
     );
   }
-  return largeMs / Math.max(smallMs, NOISE_FLOOR_MS);
+  return ratio();
 }
 
 const repeat = (piece: string, size: number) =>
@@ -146,6 +157,18 @@ describe("TopTurnier parsing of adversarial pages (ReDoS)", () => {
       expect(growth(parse, makeInput)).toBeLessThan(MAX_GROWTH);
     },
   );
+
+  it("still flags a parser that rescans the page from every position", () => {
+    const rescan = (html: string) => {
+      let found = 0;
+      for (let at = 0; at < html.length; at++) {
+        if (html.indexOf("</a>", at) !== -1) found++;
+      }
+      return found;
+    };
+    const makeInput = (n: number) => repeat("<a href=x>", n);
+    expect(growth(rescan, makeInput, 64 * 1024)).toBeGreaterThan(MAX_GROWTH);
+  });
 
   it("scales linearly on a mix of open tags", () => {
     const parse = (html: string) => {

@@ -1,4 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
+import { EventKind, EventType } from "@prisma/client";
 
 /** Épreuve d'un résultat publié (sous-ensemble de l'épreuve). */
 export class CompetitionResultEventDto {
@@ -10,6 +11,31 @@ export class CompetitionResultEventDto {
 
   @ApiProperty({ example: "Adultes" })
   ageGroup!: string;
+
+  @ApiProperty({
+    type: [String],
+    description: "Classes d'âge réunies d'un open, vide sinon",
+    example: [],
+  })
+  ageGroups!: string[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Niveau d'une classificatrice",
+    example: "Avancé",
+  })
+  level!: string | null;
+
+  @ApiProperty({ enum: EventType, example: "COUPLE" })
+  eventType!: EventType;
+
+  @ApiProperty({
+    enum: [...Object.values(EventKind), null],
+    nullable: true,
+    example: "CLASSIFICATRICE",
+  })
+  eventKind!: EventKind | null;
 }
 
 /**

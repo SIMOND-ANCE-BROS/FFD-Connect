@@ -20,7 +20,7 @@ import {
   ListAdminClubsQueryDto,
 } from "./dto/admin-clubs.dto";
 import { AdminClubOptionDto } from "./dto/admin-reference.dto";
-import { foldSearchText } from "../common/list-filters/search-fold";
+import { clubSearchWhere, searchWords } from "./admin-search.where";
 
 const DEFAULT_TAKE = 50;
 /** Clubs are a small, federation-wide list; 1000 is a safety bound. */
@@ -54,18 +54,16 @@ export class AdminClubsQueryService {
   async list(q: ListAdminClubsQueryDto): Promise<AdminClubsPageDto> {
     const skip = q.skip ?? 0;
     const take = q.take ?? DEFAULT_TAKE;
-    const search = q.search?.trim();
+    const words = searchWords(q.search ?? "");
+    const and: Prisma.ClubWhereInput[] = [
+      ...(words.length > 0 ? [clubSearchWhere(words)] : []),
+      ...listFiltersWhere(ADMIN_CLUBS_FILTER_COLUMNS, q.filters),
+    ];
     const where: Prisma.ClubWhereInput = {
-      // Accent-insensitive too (#566).
-      ...(search && {
-        nameSearch: { contains: foldSearchText(search), mode: "insensitive" },
-      }),
       ...(q.status && {
         disabledAt: q.status === "active" ? null : { not: null },
       }),
-      ...(q.filters?.length && {
-        AND: listFiltersWhere(ADMIN_CLUBS_FILTER_COLUMNS, q.filters),
-      }),
+      ...(and.length > 0 && { AND: and }),
     };
     const [total, rows] = await Promise.all([
       this.prisma.club.count({ where }),

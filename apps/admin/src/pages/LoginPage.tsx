@@ -1,19 +1,6 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Group,
-  Image,
-  Loader,
-  Paper,
-  PasswordInput,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Alert, Button, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { authControllerLogin, healthControllerCheck } from '../api/generated/sdk.gen';
 import type { AuthControllerLoginResponse } from '../api/generated/types.gen';
@@ -48,26 +35,37 @@ export function LoginPage() {
   const [awake, setAwake] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** Settles once the server answers; the sign-in waits for it. */
+  const wakeUp = useRef<Promise<unknown>>(Promise.resolve());
+  const mounted = useRef(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const form = useForm({ initialValues: { email: '', password: '' } });
 
   // Scale-to-zero backend: wake it before the user submits (60-120 s worst case).
   // /health sits outside the global /api/v1 prefix, hence the origin baseUrl.
   useEffect(() => {
-    let alive = true;
-    void healthControllerCheck({ baseUrl: API_ORIGIN })
+    mounted.current = true;
+    wakeUp.current = healthControllerCheck({ baseUrl: API_ORIGIN })
       .catch(() => undefined)
       .finally(() => {
-        if (alive) setAwake(true);
+        if (mounted.current) setAwake(true);
       });
     return () => {
-      alive = false;
+      mounted.current = false;
     };
   }, []);
+
+  // The button loses the focus while it loads: a refusal gives it to the field to correct.
+  useEffect(() => {
+    if (error && !submitting) passwordRef.current?.focus();
+  }, [error, submitting]);
 
   const onSubmit = form.onSubmit(async ({ email, password }) => {
     setError(null);
     setSubmitting(true);
     try {
+      await wakeUp.current;
+      if (!mounted.current) return;
       const { data, response } = await authControllerLogin({
         body: { username: email.trim(), password },
       });
@@ -94,65 +92,62 @@ export function LoginPage() {
   });
 
   return (
-    <Box mih="100dvh" bg="var(--app-canvas)">
-      <Box
-        bg="var(--app-header-bg)"
-        c="white"
-        px="md"
-        pt="calc(3rem + env(safe-area-inset-top))"
-        pb={88}
-        style={{ borderBottom: '1px solid rgba(255,255,255,0.15)' }}
-      >
-        <Stack align="center" gap={6}>
-          <Image src="/icons/icon-192.png" alt="" w={64} h={64} radius="md" />
-          <Text fw={700} fz={26} lh={1.2}>
+    <div className="app-login">
+      {/* Same blue, same place as the menu: signing in unfolds the page beside it. */}
+      <header className="app-login-brand">
+        <div>
+          <Text fw={700} fz={{ base: 20, sm: 24 }} lh={1.2}>
             FFD Connect
           </Text>
           <Text size="sm" c="rgba(255,255,255,0.8)">
-            Back-office d'administration
+            Administration
           </Text>
-        </Stack>
-      </Box>
-      <Box px="md" mt={-56} pb="calc(2rem + env(safe-area-inset-bottom))">
-        <Paper maw={400} mx="auto" p={{ base: 'lg', sm: 'xl' }} withBorder shadow="md">
-          <form onSubmit={onSubmit}>
-            <Stack>
-              <Title order={1} size="h2">
-                Connexion
-              </Title>
-              {!awake && (
-                <Group gap="xs" wrap="nowrap">
-                  <Loader size="xs" />
-                  <Text size="sm" c="dimmed">
-                    Réveil du serveur… (jusqu'à 2 minutes)
-                  </Text>
-                </Group>
-              )}
-              {error && <Alert color="red">{error}</Alert>}
-              <TextInput
-                label="Email"
-                type="email"
-                autoComplete="username"
-                inputMode="email"
-                required
-                {...form.getInputProps('email')}
-              />
-              <PasswordInput
-                label="Mot de passe"
-                autoComplete="current-password"
-                required
-                visibilityToggleButtonProps={{
-                  'aria-label': 'Afficher ou masquer le mot de passe',
-                }}
-                {...form.getInputProps('password')}
-              />
-              <Button type="submit" fullWidth mt="xs" loading={submitting} disabled={!awake}>
-                Se connecter
-              </Button>
-            </Stack>
-          </form>
-        </Paper>
-      </Box>
-    </Box>
+        </div>
+        <img src="/icons/mark.png" alt="" className="app-login-mark" />
+      </header>
+      <main className="app-login-main">
+        <form onSubmit={onSubmit} className="app-login-form">
+          <Stack>
+            <Title order={1}>Connexion</Title>
+            {error && <Alert color="red">{error}</Alert>}
+            <TextInput
+              label="Email"
+              type="email"
+              size="md"
+              autoComplete="username"
+              // What was sent stays what is shown while the server wakes up.
+              readOnly={submitting}
+              inputMode="email"
+              required
+              withAsterisk={false}
+              {...form.getInputProps('email')}
+            />
+            <PasswordInput
+              label="Mot de passe"
+              size="md"
+              ref={passwordRef}
+              autoComplete="current-password"
+              readOnly={submitting}
+              required
+              withAsterisk={false}
+              visibilityToggleButtonProps={{
+                'aria-label': 'Afficher ou masquer le mot de passe',
+              }}
+              {...form.getInputProps('password')}
+            />
+            <Button type="submit" size="md" fullWidth mt="xs" loading={submitting}>
+              Se connecter
+            </Button>
+            {/* Always there: the form does not move when the server answers. */}
+            <Text size="sm" c="dimmed" mih="3rem" role="status">
+              {!awake &&
+                (submitting
+                  ? 'Réveil du serveur, jusqu’à 2 minutes. La connexion se fera dès qu’il répond.'
+                  : 'Le serveur se réveille. Vous pouvez déjà vous connecter.')}
+            </Text>
+          </Stack>
+        </form>
+      </main>
+    </div>
   );
 }

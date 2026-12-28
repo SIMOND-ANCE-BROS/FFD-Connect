@@ -94,6 +94,7 @@ describe('LoginPage', () => {
     renderLogin();
     await submit();
     expect(await screen.findByText(/identifiants incorrects/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/mot de passe/i, { selector: 'input' })).toHaveFocus();
   });
 
   it('reports an unavailable server (not a password error) on network failure', async () => {
@@ -135,7 +136,7 @@ describe('LoginPage', () => {
     expect(API_ORIGIN).not.toMatch(/\/api\/v1\/?$/);
   });
 
-  it('shows the wake-up state while the server is cold', async () => {
+  it('signs in as soon as a cold server answers', async () => {
     let wake: () => void = () => {};
     vi.spyOn(sdk, 'healthControllerCheck').mockReturnValue(
       new Promise((resolve) => {
@@ -143,9 +144,14 @@ describe('LoginPage', () => {
       }) as never,
     );
     renderLogin();
-    expect(await screen.findByText(/réveil du serveur/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /se connecter/i })).toBeDisabled();
+    const login = vi.spyOn(sdk, 'authControllerLogin').mockResolvedValue(loginOk('ADMIN') as never);
+    expect(screen.getByRole('status')).toHaveTextContent('Le serveur se réveille.');
+    await submit();
+    expect(screen.getByRole('status')).toHaveTextContent('La connexion se fera dès qu’il répond.');
+    expect(login).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/email/i)).toHaveAttribute('readonly');
     wake();
-    expect(await screen.findByRole('button', { name: /se connecter/i })).toBeEnabled();
+    expect(await screen.findByText('home page')).toBeInTheDocument();
+    expect(login).toHaveBeenCalledTimes(1);
   });
 });

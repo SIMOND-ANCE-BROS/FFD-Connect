@@ -5,6 +5,7 @@ import { offlineCheckinVerdict } from "../../license/components/OfflineCheckinOv
 import {
   checkInOffline,
   purgeExpiredCheckins,
+  refreshCheckinList,
   refreshCheckinPolicy,
   refreshEntryQrKeys,
   type OfflineCheckinResult,
@@ -39,10 +40,12 @@ export const useVolunteerCheckinLogic = (
   }, []);
 
   // The competition's check-in policy (#668), cached for the venue: a static
-  // QR is refused offline too when the rotating QR is mandatory.
+  // QR is refused offline too when the rotating QR is mandatory; and its
+  // entrance list (#1365).
   useEffect(() => {
     refreshCheckinPolicy(competitionId).catch(() => {});
-  }, [competitionId]);
+    refreshCheckinList(competitionId, token).catch(() => {});
+  }, [competitionId, token]);
 
   const handleBarCodeScanned = useCallback(
     async (qrData: string) => {

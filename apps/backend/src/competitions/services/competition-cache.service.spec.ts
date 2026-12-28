@@ -103,7 +103,7 @@ describe("CompetitionCacheService", () => {
 
       expect(redisService.delete).toHaveBeenCalledTimes(2);
       expect(redisService.delete).toHaveBeenCalledWith(
-        "competitions:results:v2:comp-7",
+        "competitions:results:v3:comp-7",
       );
       expect(redisService.delete).toHaveBeenCalledWith(
         "competitions:results:comp-7",
@@ -111,7 +111,7 @@ describe("CompetitionCacheService", () => {
     });
 
     it("builds the versioned key read by the results service", () => {
-      expect(resultsCacheKey("comp-7")).toBe("competitions:results:v2:comp-7");
+      expect(resultsCacheKey("comp-7")).toBe("competitions:results:v3:comp-7");
     });
 
     it("does not call deleteByPattern", async () => {

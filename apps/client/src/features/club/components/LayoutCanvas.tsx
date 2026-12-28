@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Dimensions, LayoutChangeEvent, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -9,6 +9,10 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppText } from "../../../components/AppText";
 import { AppTheme } from "../../../context/ThemeContext";
+import {
+  focusAccessibility,
+  type A11yFocusTarget,
+} from "../../../utils/a11yFocus";
 import type { LayoutItem } from "../hooks/useClubCompetitionEditorLogic";
 import { AddElementPalette } from "./layout/AddElementPalette";
 import { DraggableLayoutItem } from "./layout/DraggableLayoutItem";
@@ -47,6 +51,39 @@ export function LayoutCanvas({
 }: LayoutCanvasProps) {
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [popupItem, setPopupItem] = useState<LayoutItem | null>(null);
+
+  // Screen reader focus (#22): closing the details panel goes back to the
+  // block it was opened from. The panel closes itself before « Modifier » or
+  // « Dupliquer »: those cancel the move, the next window owns the focus.
+  const itemNodes = useRef(new Map<string, A11yFocusTarget>());
+  const cancelFocus = useRef<(() => void) | null>(null);
+  const registerRef = useCallback(
+    (id: string, node: A11yFocusTarget | null) => {
+      if (node) itemNodes.current.set(id, node);
+      else itemNodes.current.delete(id);
+    },
+    [],
+  );
+  useEffect(() => () => cancelFocus.current?.(), []);
+
+  const closePopup = () => {
+    const id = popupItem?.id;
+    setPopupItem(null);
+    cancelFocus.current?.();
+    if (id) {
+      cancelFocus.current = focusAccessibility(() => itemNodes.current.get(id));
+    }
+  };
+  const editFromPopup = (item: LayoutItem) => {
+    cancelFocus.current?.();
+    onEditElement(item);
+  };
+  const quickEditFromPopup = onQuickEditElement
+    ? (item: LayoutItem) => {
+        cancelFocus.current?.();
+        onQuickEditElement(item);
+      }
+    : undefined;
 
   const baseScale = useSharedValue(1);
   const pinchScale = useSharedValue(1);
@@ -158,6 +195,7 @@ export function LayoutCanvas({
                 zoomScale={jsScale}
                 onPositionChange={onPositionChange}
                 onBlockPress={setPopupItem}
+                registerRef={registerRef}
                 onQuickEdit={onQuickEditElement ?? onEditElement}
               />
             ))}
@@ -168,9 +206,9 @@ export function LayoutCanvas({
       <ItemPopupModal
         item={currentPopupItem}
         theme={theme}
-        onClose={() => setPopupItem(null)}
-        onEditElement={onEditElement}
-        onQuickEditElement={onQuickEditElement}
+        onClose={closePopup}
+        onEditElement={editFromPopup}
+        onQuickEditElement={quickEditFromPopup}
         onToggleSeatLock={onToggleSeatLock}
         onCycleOrientation={onCycleOrientation}
       />

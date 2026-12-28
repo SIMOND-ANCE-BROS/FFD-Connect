@@ -132,6 +132,10 @@ export class CompetitionResultsService {
             id: event.id,
             category: event.category,
             ageGroup: event.ageGroup,
+            ageGroups: event.ageGroups,
+            level: event.level,
+            eventType: event.eventType,
+            eventKind: event.eventKind,
           },
         })),
     );
@@ -474,12 +478,8 @@ export class CompetitionResultsService {
     };
   }
 
-  async checkInAsVolunteer(
-    competitionId: string,
-    token: string,
-    qrData: string,
-    scannedAt?: string,
-  ) {
+  /** The link gives access to the entrance of that competition, today. */
+  async assertVolunteerLink(competitionId: string, token: string) {
     const volunteerToken = await this.prisma.volunteerToken.findUnique({
       where: { token: hashToken(token) },
       select: volunteerTokenAuthSelect,
@@ -493,7 +493,16 @@ export class CompetitionResultsService {
     }
 
     // The link id only: its name is free text, often a person's (RGPD, #529).
-    this.logger.log(`Volunteer link ${volunteerToken.id} performing check-in`);
+    this.logger.log(`Volunteer link ${volunteerToken.id} at the entrance`);
+  }
+
+  async checkInAsVolunteer(
+    competitionId: string,
+    token: string,
+    qrData: string,
+    scannedAt?: string,
+  ) {
+    await this.assertVolunteerLink(competitionId, token);
     return this.checkIn(competitionId, qrData, scannedAt);
   }
 }

@@ -792,7 +792,7 @@ jobs:
     # Record only, no reviewer — this is the internal preview channel.
     environment:
       name: preview
-    # contents: write — tag + GitHub Release of the preview OTA.
+    # contents: write — tag of the preview OTA.
     permissions:
       contents: write
 
@@ -800,7 +800,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-          # Tags + history: the release notes list the commits since the
+          # Tags + history: the run summary lists the commits since the
           # previous preview OTA.
           fetch-depth: 0
 
@@ -843,10 +843,11 @@ jobs:
           # Avertit seulement : build-staging tourne peut-être en parallèle.
           ../../scripts/check-ota-reach.sh preview "$RUNNER_TEMP/eas-update.json"
 
-      # One prerelease per preview OTA, so every bundle shipped to the preview
-      # app is traceable (commit + changes since the previous preview OTA). The
-      # `preview-*` tag never matches `beta-*`: the beta notes base is untouched.
-      - name: Tag & GitHub Release (preview OTA, prerelease)
+      # One tag per preview OTA, so every bundle shipped to the preview app is
+      # traceable; its changes go to the run summary. No GitHub Release: they
+      # buried the beta ones. The `preview-*` tag never matches `beta-*`: the
+      # beta notes base is untouched.
+      - name: Tag (preview OTA)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -858,25 +859,20 @@ jobs:
             exit 1
           fi
           TAG="preview-$VERSION-ota-$(date -u +%Y%m%d)-${SHA:0:7}"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "::notice::Release $TAG already exists (re-run) - nothing to do."
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            echo "::notice::Tag $TAG already exists (re-run) - nothing to do."
             exit 0
           fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" > /dev/null
           # Base = previous preview OTA, else the generator's default (last beta-* tag).
           SINCE=()
           if PREV=$(git describe --tags --match 'preview-*-ota-*' --abbrev=0 "$SHA^" 2> /dev/null); then
             SINCE=(--since "$PREV")
           fi
           {
-            printf 'OTA update on the preview channel (iOS and Android), commit %s.\n\n' "${SHA:0:7}"
+            printf '🏷️ Tag `%s`\n\n' "$TAG"
             node scripts/generate-changelog.mjs "${SINCE[@]}" --format markdown --heading none
-          } > "$RUNNER_TEMP/release-notes.md"
-          gh release create "$TAG" \
-            --title "Preview OTA $VERSION — ${SHA:0:7}" \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
-            --prerelease \
-            --target "$SHA"
-          echo "🏷️ Tag \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ============================================================
   # PROMOTION MANUELLE — staging → bêta testeurs, iOS ET Android
@@ -978,18 +974,47 @@ jobs:
     permissions:
       contents: read
     steps:
-      # #511: egress audit (StepSecurity Harden-Runner, free Community tier on
-      # a public repository, macOS in audit mode only). Records every outbound
-      # connection of the job (pnpm postinstall, CocoaPods, Gradle, the
-      # eas-cli-local-build-plugin) to draft the allow-list before a later
-      # switch to `block` (Linux only). First step on purpose: it only sees
-      # what runs after it. Never blocking: an agent failure must not cost a
-      # native build. Insights are public on app.stepsecurity.io (public repo).
-      - name: Harden runner (egress audit)
+      # #511: Harden-Runner (StepSecurity, free Community tier on a public
+      # repository). Android built on this runner: only the hosts below can be
+      # reached, so a compromised dependency (pnpm postinstall, Gradle plugin)
+      # cannot send the build secrets elsewhere. List = the hosts seen in the
+      # audits of runs 51614500649 and 51641271764. A new host (Gradle plugin,
+      # SDK) fails the build: read it on app.stepsecurity.io (link in the run
+      # summary) and add it here. Every other leg stays in audit mode: macOS
+      # cannot block, the OTA, resume and distribute legs have other hosts.
+      # First step on purpose: it only sees what runs after it. An agent that
+      # cannot start must not cost a native build (continue-on-error).
+      - name: Harden runner (egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         continue-on-error: true
         with:
-          egress-policy: audit
+          egress-policy: >-
+            ${{ inputs.action == 'build' && inputs.builder != 'eas'
+            && matrix.platform == 'android' && 'block' || 'audit' }}
+          allowed-endpoints: >
+            api.expo.dev:443
+            api.github.com:443
+            cdp.expo.dev:443
+            checkpoint.prisma.io:443
+            de.sentry.io:443
+            dl.google.com:443
+            exp.host:443
+            github.com:443
+            nodejs.org:443
+            o1.ingest.sentry.io:443
+            plugins-artifacts.gradle.org:443
+            plugins.gradle.org:443
+            raw.githubusercontent.com:443
+            reactnative.directory:443
+            registry.npmjs.org:443
+            release-assets.githubusercontent.com:443
+            repo.maven.apache.org:443
+            repo.reactnative.dev:443
+            sentry.io:443
+            services.gradle.org:443
+            storage.googleapis.com:443
+            update-embedded-upload-production.storage.googleapis.com:443
+            www.jitpack.io:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:

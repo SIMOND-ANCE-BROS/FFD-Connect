@@ -49,7 +49,7 @@ export const RegulationsScreen = () => {
           key={index}
           variant="body"
           weight="bold"
-          color={theme.primary}
+          color={theme.primaryText}
           style={{ backgroundColor: `${theme.primary}26` }}
         >
           {part.text}

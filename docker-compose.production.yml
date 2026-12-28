@@ -17,6 +17,10 @@ services:
   redis:
     restart: always
 
+  migrate:
+    environment:
+      DATABASE_URL: postgres://ffd:ffdpassword@db:5432/ffd_connect_prod
+
   backend:
     env_file: apps/backend/.env.production
     environment:

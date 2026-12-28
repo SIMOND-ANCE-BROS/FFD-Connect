@@ -145,16 +145,20 @@ export const userDisciplineSelect = {
   ...userDisciplineRowsSelect,
 } as const;
 
-/** Licence + profil de discipline de son titulaire (carte de licence, #552). */
+/**
+ * Licence + profil de discipline de son titulaire (carte de licence, #552) et
+ * sa date de naissance (pass Google Wallet réservé aux majeurs, #165).
+ */
 export const licenseWithHolderDisciplineSelect = {
   ...licenseBaseSelect,
-  user: { select: userDisciplineSelect },
+  user: { select: { ...userDisciplineSelect, birthDate: true } },
 } as const;
 
 /**
- * Champs d'une licence nécessaires au pass Apple Wallet (#162) : contenu du
- * pass + nom et discipline(s) pratiquée(s) du titulaire (#552). Rien d'autre
- * (minimisation).
+ * Champs d'une licence nécessaires aux pass Apple et Google Wallet (#162,
+ * #165) : contenu du pass, nom et discipline(s) pratiquée(s) du titulaire
+ * (#552), et sa date de naissance (Google réservé aux majeurs, jamais écrite
+ * sur le pass). Rien d'autre (minimisation).
  */
 export const licenseWalletPassSelect = {
   id: true,
@@ -162,8 +166,19 @@ export const licenseWalletPassSelect = {
   validUntil: true,
   category: true,
   user: {
-    select: { firstName: true, lastName: true, ...userDisciplineSelect },
+    select: {
+      firstName: true,
+      lastName: true,
+      birthDate: true,
+      ...userDisciplineSelect,
+    },
   },
+} as const;
+
+/** Holder's age of a licence, before emptying its Google Wallet pass. */
+export const googleWalletHolderSelect = {
+  id: true,
+  user: { select: { birthDate: true } },
 } as const;
 
 /**
@@ -522,6 +537,24 @@ export const registrationBibUserSelect = {
   partnerUserId: true,
 } as const;
 
+/** Compétition reliée à l'extranet d'essai (#1346) : identifiant, programme. */
+export const federationCompetitionSelect = {
+  id: true,
+  ffdId: true,
+  eventsDescription: true,
+} as const;
+
+/** Inscription rapprochée de celles de l'extranet d'essai (#1346). */
+export const federationRegistrationSelect = {
+  id: true,
+  eventId: true,
+  userId: true,
+  partnerUserId: true,
+  status: true,
+  bibNumber: true,
+  createdAt: true,
+} as const;
+
 /** « Résultats disponibles » (#652) : titre et réservation de l'envoi. */
 export const competitionResultsNotificationSelect = {
   id: true,
@@ -543,6 +576,10 @@ export const competitionPublicResultsSelect = {
       id: true,
       category: true,
       ageGroup: true,
+      ageGroups: true,
+      level: true,
+      eventType: true,
+      eventKind: true,
       results: {
         select: publicResultSelect,
         orderBy: { ranking: "asc" },
@@ -976,6 +1013,12 @@ export const checkInLicenseSelect = {
   user: { select: userNameSelect },
 } as const;
 
+/** Entrance list kept by a scanner (#1365): paid or not, and the licence id. */
+export const checkInListRegistrationSelect = {
+  feePaid: true,
+  user: { select: { license: { select: idOnlySelect } } },
+} as const;
+
 /** Existence d'un numéro de licence retiré (clé primaire seule, #466). */
 export const retiredLicenseNumberSelect = {
   number: true,
@@ -1375,6 +1418,33 @@ export const adminUserListSelect = {
   license: { select: { number: true, validUntil: true } },
 } as const;
 
+/** Back-office search field (#1423): enough to tell two people apart. */
+export const adminSearchUserSelect = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  clubName: true,
+  disabledAt: true,
+  license: { select: { number: true } },
+} as const;
+
+/** Back-office search field (#1423). */
+export const adminSearchClubSelect = {
+  id: true,
+  name: true,
+  disabledAt: true,
+} as const;
+
+/** Back-office search field (#1423). */
+export const adminSearchCompetitionSelect = {
+  id: true,
+  title: true,
+  date: true,
+  endDate: true,
+  city: true,
+} as const;
+
 /** Back-office user page. Never select password. */
 export const adminUserDetailSelect = {
   ...adminUserListSelect,
@@ -1602,9 +1672,8 @@ export const clubNameRegistrationModeSelect = {
 } as const;
 
 /** A user's club reference: linked id, or the legacy free-text name. */
-export const userClubRefSelect = {
+export const userClubIdSelect = {
   clubId: true,
-  clubName: true,
 } as const;
 
 /** Back-office club page: one member row. */
@@ -2050,7 +2119,6 @@ export const clubDisciplineSelect = {
  */
 export const userCapabilitySourceSelect = {
   clubId: true,
-  clubName: true,
   disciplines: {
     select: {
       discipline: { select: { domain: { select: { capabilities: true } } } },
@@ -2206,3 +2274,215 @@ export const clubMembershipExportSelect = {
   createdAt: true,
   campaign: { select: { season: true, club: { select: { name: true } } } },
 } as const;
+
+/** A workshop of the federal calendar, as listed in the app (#1344). */
+export const workshopSelect = {
+  id: true,
+  title: true,
+  startsAt: true,
+  endsAt: true,
+  city: true,
+  organizer: true,
+  url: true,
+} satisfies Prisma.WorkshopSelect;
+
+/** Any event of the federal calendar but a competition (#1443). */
+export const federalEventSelect = {
+  ...workshopSelect,
+  type: true,
+} satisfies Prisma.WorkshopSelect;
+
+/** What decides whether an account may use the partner search (#8). */
+export const partnerSearchEligibilitySelect = {
+  id: true,
+  role: true,
+  extraRoles: true,
+  birthDate: true,
+  ageGroup: true,
+  license: { select: { number: true, validUntil: true } },
+  partnerSearchSuspension: { select: { userId: true } },
+} as const satisfies Prisma.UserSelect;
+
+/** Own profile of the partner search, with every photo and its status. */
+export const partnerSearchOwnProfileSelect = {
+  id: true,
+  visible: true,
+  styles: true,
+  danceRole: true,
+  seekingRole: true,
+  goal: true,
+  heightCm: true,
+  minHeightCm: true,
+  maxHeightCm: true,
+  region: true,
+  about: true,
+  photos: {
+    select: { id: true, status: true },
+    orderBy: { createdAt: "asc" },
+    take: 20,
+  },
+} as const satisfies Prisma.PartnerSearchProfileSelect;
+
+/** Shown to the other dancers: nothing here leads to the account. */
+const partnerSearchPublicProfileSelect = {
+  id: true,
+  styles: true,
+  danceRole: true,
+  seekingRole: true,
+  goal: true,
+  heightCm: true,
+  minHeightCm: true,
+  maxHeightCm: true,
+  region: true,
+  about: true,
+  photos: {
+    select: { id: true },
+    where: { status: "APPROVED" },
+    orderBy: { createdAt: "asc" },
+    take: 10,
+  },
+} as const satisfies Prisma.PartnerSearchProfileSelect;
+
+/** The person behind a profile: checked again at each read, never returned. */
+const partnerSearchPersonSelect = {
+  ...partnerSearchEligibilitySelect,
+  ...competitionLevelsSelect,
+  passportLevelLatin: true,
+  passportLevelStandard: true,
+  firstName: true,
+  lastName: true,
+  disabledAt: true,
+} as const satisfies Prisma.UserSelect;
+
+export const partnerSearchCandidateSelect = {
+  ...partnerSearchPublicProfileSelect,
+  visible: true,
+  user: { select: partnerSearchPersonSelect },
+} as const satisfies Prisma.PartnerSearchProfileSelect;
+
+export const partnerSearchMessageSelect = {
+  id: true,
+  senderId: true,
+  body: true,
+  createdAt: true,
+  readAt: true,
+} as const satisfies Prisma.PartnerSearchMessageSelect;
+
+const partnerSearchMatchPersonSelect = {
+  ...partnerSearchPersonSelect,
+  partnerSearchProfile: { select: partnerSearchPublicProfileSelect },
+} as const satisfies Prisma.UserSelect;
+
+/** A conversation and the two people in it. */
+export const partnerSearchMatchSelect = {
+  id: true,
+  userAId: true,
+  userBId: true,
+  createdAt: true,
+  lastActivityAt: true,
+  closedAt: true,
+  closedById: true,
+  userA: { select: partnerSearchMatchPersonSelect },
+  userB: { select: partnerSearchMatchPersonSelect },
+} as const satisfies Prisma.PartnerSearchMatchSelect;
+
+export const partnerSearchMatchListSelect = {
+  ...partnerSearchMatchSelect,
+  messages: {
+    select: partnerSearchMessageSelect,
+    orderBy: { createdAt: "desc" },
+    take: 1,
+  },
+} as const satisfies Prisma.PartnerSearchMatchSelect;
+
+export const partnerSearchBlockSelect = {
+  id: true,
+  createdAt: true,
+  blocked: { select: { firstName: true, lastName: true } },
+} as const satisfies Prisma.PartnerSearchBlockSelect;
+
+/** File of a partner search photo, to serve or erase it. */
+export const partnerSearchPhotoFileSelect = {
+  id: true,
+  status: true,
+  filePath: true,
+  profile: { select: { userId: true } },
+} as const satisfies Prisma.PartnerSearchPhotoSelect;
+
+/** Photos waiting for a moderator (#8). */
+export const partnerSearchPhotoReviewSelect = {
+  id: true,
+  createdAt: true,
+  profile: {
+    select: {
+      user: { select: { id: true, firstName: true, lastName: true } },
+    },
+  },
+} as const satisfies Prisma.PartnerSearchPhotoSelect;
+
+const personSelect = { id: true, firstName: true, lastName: true } as const;
+
+export const partnerSearchReportListSelect = {
+  id: true,
+  reason: true,
+  status: true,
+  createdAt: true,
+  reviewedAt: true,
+  reported: {
+    select: {
+      ...personSelect,
+      partnerSearchSuspension: { select: { userId: true } },
+    },
+  },
+} as const satisfies Prisma.PartnerSearchReportSelect;
+
+export const partnerSearchReportDetailSelect = {
+  ...partnerSearchReportListSelect,
+  comment: true,
+  messages: true,
+  reporter: { select: personSelect },
+  reported: {
+    select: {
+      ...partnerSearchReportListSelect.reported.select,
+      partnerSearchProfile: { select: partnerSearchPublicProfileSelect },
+    },
+  },
+} as const satisfies Prisma.PartnerSearchReportSelect;
+
+/** GDPR export: own words and choices, never what the others wrote. */
+export const partnerSearchProfileExportSelect = {
+  visible: true,
+  styles: true,
+  danceRole: true,
+  seekingRole: true,
+  goal: true,
+  heightCm: true,
+  minHeightCm: true,
+  maxHeightCm: true,
+  region: true,
+  about: true,
+  createdAt: true,
+  updatedAt: true,
+  photos: { select: { status: true, createdAt: true }, take: 100 },
+} as const satisfies Prisma.PartnerSearchProfileSelect;
+
+export const partnerSearchMessageExportSelect = {
+  body: true,
+  createdAt: true,
+} as const satisfies Prisma.PartnerSearchMessageSelect;
+
+export const partnerSearchChoiceExportSelect = {
+  liked: true,
+  createdAt: true,
+} as const satisfies Prisma.PartnerSearchChoiceSelect;
+
+export const partnerSearchBlockExportSelect = {
+  createdAt: true,
+} as const satisfies Prisma.PartnerSearchBlockSelect;
+
+export const partnerSearchReportExportSelect = {
+  reason: true,
+  comment: true,
+  status: true,
+  createdAt: true,
+} as const satisfies Prisma.PartnerSearchReportSelect;

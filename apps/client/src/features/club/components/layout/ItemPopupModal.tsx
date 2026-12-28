@@ -1,13 +1,13 @@
 import { Lock, RotateCw, X } from "lucide-react-native";
 import React from "react";
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
+import { AppModal } from "../../../../components/AppModal";
 import { AppText } from "../../../../components/AppText";
 import { AppTheme } from "../../../../context/ThemeContext";
 import type { LayoutItem } from "../../hooks/useClubCompetitionEditorLogic";
@@ -46,7 +46,7 @@ export function ItemPopupModal({
   const closeButtonLabelStyle = { color: theme.text };
 
   return (
-    <Modal
+    <AppModal
       visible={!!item}
       transparent
       animationType="fade"
@@ -70,7 +70,11 @@ export function ItemPopupModal({
           {item && (
             <>
               <View style={styles.popupHeader}>
-                <AppText variant="h3" style={popupTitleStyle}>
+                <AppText
+                  variant="h3"
+                  style={popupTitleStyle}
+                  accessibilityRole="header"
+                >
                   {item.label}
                 </AppText>
                 <TouchableOpacity
@@ -278,6 +282,6 @@ export function ItemPopupModal({
           )}
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }

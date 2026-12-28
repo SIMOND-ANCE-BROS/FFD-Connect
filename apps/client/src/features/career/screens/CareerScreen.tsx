@@ -40,15 +40,17 @@ import type {
   CareerSearchMember,
 } from "../../../services/BackendService";
 import { BackendService } from "../../../services/BackendService";
-import { getPodiumStyle } from "../../../utils/podium";
+import { getPodiumStyle, rankLabel } from "../../../utils/podium";
 import {
   registrationStatusColor,
   registrationStatusLabel,
 } from "../utils/registrationStatus";
 import { useCareerLogic } from "../hooks/useCareerLogic";
 import { usePartnerRequests } from "../hooks/usePartnerRequests";
+import { PartnerSearchEntry } from "../../partner-search/components/PartnerSearchEntry";
 import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
 import { CareerLoadError, NOT_LOADED } from "../components/CareerLoadError";
+import { SelectionPathSection } from "../components/SelectionPathSection";
 import { ClubMembershipSection } from "../components/ClubMembershipSection";
 import { useMyClubMemberships } from "../hooks/useMyClubMemberships";
 import { formatDiscipline } from "@ffd-connect/shared";
@@ -70,9 +72,6 @@ function formatDate(iso: string): string {
   });
 }
 
-/** French ordinal: « 1er », then « 2e », « 3e »… */
-const rankLabel = (rank: number): string => (rank === 1 ? "1er" : `${rank}e`);
-
 const SEARCH_DEBOUNCE_MS = 350;
 
 export const CareerScreen = ({ navigation }: Props) => {
@@ -86,6 +85,7 @@ export const CareerScreen = ({ navigation }: Props) => {
     partnerships,
     registrations,
     results,
+    selection,
     isFirstLoad,
     refreshing,
     loadError,
@@ -257,6 +257,15 @@ export const CareerScreen = ({ navigation }: Props) => {
                       ))}
                     </>
                   )}
+                  <PartnerSearchEntry
+                    onPress={() =>
+                      navigation
+                        .getParent<
+                          NativeStackNavigationProp<RootStackParamList>
+                        >()
+                        .navigate("PartnerSearch")
+                    }
+                  />
                   {/* Available with partnerships too: a dancer may change
                     partner. */}
                   <PartnerRequestsSection
@@ -273,6 +282,11 @@ export const CareerScreen = ({ navigation }: Props) => {
                   />
                 </View>
               )}
+
+              <SelectionPathSection
+                theme={currentTheme}
+                selection={selection}
+              />
 
               {/* Compétitions (inscriptions) */}
               <View style={styles.section}>

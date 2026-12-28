@@ -5,6 +5,9 @@ const palette = {
   // Darker cyan for light surfaces and under white text: #0088CE only reaches
   // 3.88:1 against white, this tone reaches 4.87:1 (WCAG AA, issue #22).
   ffdCyanDeep: "#0077B6",
+  // Lighter cyan for text on a cyan tint in dark mode, where #0088CE drops to
+  // 3.9:1 (2.9:1 under the focused tab). This tone stays above 4.9:1.
+  ffdCyanBright: "#4DB5EB",
   ffdRed: "#E30613", // Official Red
 
   // Neutrals (Slate - Premium Blue-Grays)
@@ -60,6 +63,8 @@ export const theme = {
     // Input placeholder (inputs sit on slate100 in light mode).
     placeholder: palette.slate550,
     primary: palette.ffdBlue,
+    // Text on a tint of primary (`${primary}10` to `26`): primary is enough.
+    primaryText: palette.ffdBlue,
     // Fill of buttons, chips, badges and FABs that carry white text
     // (onPrimary): primary itself, white on ffdBlue is 9.8:1.
     primaryFill: palette.ffdBlue,
@@ -97,6 +102,8 @@ export const theme = {
     // 3.07:1 there, slate400 reaches 5.71:1.
     placeholder: palette.slate400,
     primary: palette.ffdCyan, // Lighter blue pops better on dark
+    // Text on a tint of primary (issue #22).
+    primaryText: palette.ffdCyanBright,
     // Fill under white text (onPrimary): #0088CE only reaches 3.88:1 under
     // white, the deep cyan reaches 4.87:1 (WCAG AA, issue #22). primary stays
     // the bright cyan for text, icons and borders on the dark surfaces.

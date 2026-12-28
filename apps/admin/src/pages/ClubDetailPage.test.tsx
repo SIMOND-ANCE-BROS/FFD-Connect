@@ -69,6 +69,12 @@ function renderPage(club: object) {
 
 let user: UserEvent;
 
+const openTab = async (name: string) => user.click(await screen.findByRole('tab', { name }));
+const editClub = async () =>
+  user.click(
+    await screen.findByRole('button', { name: 'Modifier : Nom, inscriptions et paiement' }),
+  );
+
 describe('ClubDetailPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -93,6 +99,7 @@ describe('ClubDetailPage', () => {
       error: undefined,
     } as never);
     renderPage(empty);
+    await editClub();
     const name = await screen.findByLabelText(/^Nom du club/);
     await fill(user, name, 'Club Z');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -106,17 +113,14 @@ describe('ClubDetailPage', () => {
 
   it('shows the club payment connector and its state (#665)', async () => {
     renderPage({ ...empty, helloAssoConfigured: true });
-    expect(
-      await screen.findByText('Paiement en ligne : HelloAsso (configuré)'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('HelloAsso (configuré)')).toBeInTheDocument();
+    await editClub();
     expect(screen.getByRole('textbox', { name: /Paiement en ligne/ })).toHaveValue('HelloAsso');
   });
 
   it('says when the connector has no credentials yet (#665)', async () => {
     renderPage(empty);
-    expect(
-      await screen.findByText('Paiement en ligne : HelloAsso (non configuré)'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('HelloAsso (non configuré)')).toBeInTheDocument();
   });
 
   it('shows the server message when the new name is taken', async () => {
@@ -126,6 +130,7 @@ describe('ClubDetailPage', () => {
       response: new Response(null, { status: 409 }),
     } as never);
     renderPage(empty);
+    await editClub();
     const name = await screen.findByLabelText(/^Nom du club/);
     await fill(user, name, 'Club B');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -143,6 +148,7 @@ describe('ClubDetailPage', () => {
       response: new Response(null, { status: 409 }),
     } as never);
     renderPage(empty);
+    await editClub();
     const name = await screen.findByLabelText(/^Nom du club/);
     await fill(user, name, 'Club Z');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -157,6 +163,7 @@ describe('ClubDetailPage', () => {
       error: undefined,
     } as never);
     renderPage(empty);
+    await openTab('Accès et suppression');
     await user.click(await screen.findByRole('button', { name: 'Désactiver le club' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/licenciés ne sont pas affectés/);
@@ -164,13 +171,14 @@ describe('ClubDetailPage', () => {
     expect(setStatus).toHaveBeenCalledWith({ path: { id: 'c1' }, body: { active: false } });
   });
 
-  it('blocks the deletion of a club in use, lists why, and offers to deactivate instead', async () => {
+  it('blocks the deletion of a club in use, lists why, and still lets it be deactivated', async () => {
     renderPage(busy);
+    await openTab('Accès et suppression');
     expect(await screen.findByText('2 membres')).toBeInTheDocument();
     expect(screen.getByText('1 compte Club')).toBeInTheDocument();
     expect(screen.getByText('1 compétition organisée')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Supprimer le club' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Désactiver à la place' }));
+    await user.click(screen.getByRole('button', { name: 'Désactiver le club' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Désactiver ce club');
   });
 
@@ -181,7 +189,9 @@ describe('ClubDetailPage', () => {
     expect(
       await screen.findByText('Compte de validation App Store / Google Play'),
     ).toBeInTheDocument();
+    await editClub();
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
+    await openTab('Accès et suppression');
 
     await user.click(screen.getByRole('button', { name: 'Supprimer le club' }));
     let dialog = await screen.findByRole('dialog');
@@ -204,6 +214,7 @@ describe('ClubDetailPage', () => {
       response: new Response(null, { status: 204 }),
     } as never);
     renderPage(empty);
+    await openTab('Accès et suppression');
     await user.click(await screen.findByRole('button', { name: 'Supprimer le club' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {
@@ -229,6 +240,7 @@ describe('ClubDetailPage', () => {
       response: new Response(null, { status: 409 }),
     } as never);
     renderPage(empty);
+    await openTab('Accès et suppression');
     await user.click(await screen.findByRole('button', { name: 'Supprimer le club' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer définitivement' }));
@@ -238,6 +250,7 @@ describe('ClubDetailPage', () => {
 
   it('links each member to their page and flags disabled ones', async () => {
     renderPage(busy);
+    await openTab('Membres');
     expect(await screen.findByRole('link', { name: 'Martin Jeanne' })).toHaveAttribute(
       'href',
       '/users/u1',
@@ -248,6 +261,7 @@ describe('ClubDetailPage', () => {
   });
   it('badges a member extra role next to the main role', async () => {
     renderPage(busy);
+    await openTab('Membres');
     const row = (await screen.findByRole('link', { name: 'Martin Jeanne' })).closest(
       'tr',
     ) as HTMLElement;
@@ -263,6 +277,7 @@ describe('ClubDetailPage', () => {
       response: undefined,
     } as never);
     renderPage(empty);
+    await openTab('Accès et suppression');
     await user.click(await screen.findByRole('button', { name: 'Supprimer le club' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer définitivement' }));
@@ -277,15 +292,31 @@ describe('ClubDetailPage', () => {
       error: { message: 'boom' },
     } as never);
     renderPage(empty);
+    await openTab('Historique');
     expect(await screen.findByText("Impossible de charger l'historique.")).toBeInTheDocument();
     expect(screen.queryByText('Aucune modification admin.')).toBeNull();
   });
 
   it('disables « Lier un membre » on a disabled club', async () => {
     renderPage({ ...empty, disabledAt: '2026-10-07T10:00:00.000Z' });
+    await openTab('Membres');
     const button = await screen.findByRole('button', { name: 'Lier un membre' });
     expect(button).toBeDisabled();
     expect(within(button.parentElement as HTMLElement).getByText('Club désactivé')).toBeVisible();
+  });
+
+  it('reactivates a disabled club that still has members', async () => {
+    const setStatus = vi.spyOn(sdk, 'adminControllerSetClubStatus').mockResolvedValue({
+      data: busy,
+      error: undefined,
+    } as never);
+    renderPage({ ...busy, disabledAt: '2026-10-07T10:00:00.000Z' });
+    await openTab('Accès et suppression');
+    await user.click(await screen.findByRole('button', { name: 'Réactiver le club' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Réactiver' }),
+    );
+    expect(setStatus).toHaveBeenCalledWith({ path: { id: 'c1' }, body: { active: true } });
   });
 
   // Multi-step flows (search, tick, review, confirm, result): same budget as
@@ -317,6 +348,7 @@ describe('ClubDetailPage', () => {
         error: undefined,
       } as never);
     const openSearch = async (term = 'anna') => {
+      await openTab('Membres');
       await user.click(await screen.findByRole('button', { name: 'Lier un membre' }));
       await fill(user, await screen.findByLabelText('Rechercher un utilisateur'), term);
     };
@@ -503,6 +535,7 @@ describe('ClubDetailPage', () => {
         error: undefined,
       } as never);
       renderPage(empty);
+      await openTab('Membres');
       await user.click(await screen.findByRole('button', { name: 'Lier un membre' }));
       await tick('Anna Petit');
 
@@ -534,6 +567,7 @@ describe('ClubDetailPage', () => {
         }),
       );
       renderPage(empty);
+      await openTab('Membres');
       await user.click(await screen.findByRole('button', { name: 'Lier un membre' }));
       await screen.findByText('anna@x.fr');
       const all = screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' });
@@ -548,6 +582,7 @@ describe('ClubDetailPage', () => {
     it('filters the list with the operators of the users list, without leaving the club', async () => {
       const list = search(candidate({}));
       renderPage(empty);
+      await openTab('Membres');
       await user.click(await screen.findByRole('button', { name: 'Lier un membre' }));
       await screen.findByText('anna@x.fr');
       await user.click(screen.getByRole('button', { name: /^Filtrer : Club/ }));
@@ -589,6 +624,7 @@ describe('ClubDetailPage', () => {
     it('reports an empty or failed list', async () => {
       const list = search();
       renderPage(empty);
+      await openTab('Membres');
       await user.click(await screen.findByRole('button', { name: 'Lier un membre' }));
       expect(await screen.findByText('Aucun utilisateur')).toBeInTheDocument();
       list.mockResolvedValue({ data: undefined, error: { message: 'Panne' } } as never);

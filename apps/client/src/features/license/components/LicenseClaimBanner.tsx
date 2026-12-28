@@ -39,7 +39,7 @@ export const LicenseClaimBanner: React.FC<LicenseClaimBannerProps> = ({
     >
       <Icon size={20} color={theme.primary} />
       <View style={styles.textWrap}>
-        <AppText variant="body" weight="600" color={theme.primary}>
+        <AppText variant="body" weight="600" color={theme.primaryText}>
           {title}
         </AppText>
         <AppText variant="caption" color={theme.textSecondary}>

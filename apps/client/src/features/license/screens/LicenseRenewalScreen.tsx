@@ -1,4 +1,3 @@
-/* eslint-disable react-native-a11y/has-valid-accessibility-descriptors */
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
   CheckCircle2,
@@ -141,7 +140,11 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
           style={[styles.docHeader, { borderBottomColor: currentTheme.border }]}
         >
           <Icon size={22} color={currentTheme.primary} />
-          <AppText variant="h3" style={docTitleStyle}>
+          <AppText
+            variant="h3"
+            style={docTitleStyle}
+            accessibilityRole="header"
+          >
             {label}
           </AppText>
           {doc && (
@@ -160,6 +163,13 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
         </View>
         {doc && renderOcrSummary(doc)}
         <TouchableOpacity
+          accessibilityRole="button"
+          // Two cards share the same visible label: name the document. Also
+          // keeps a name while the spinner replaces the text.
+          accessibilityLabel={`${doc ? "Remplacer" : "Ajouter"} : ${label}`}
+          accessibilityHint="Ouvre le choix du document"
+          accessibilityState={{ disabled: !!uploadingType, busy: isUploading }}
+          testID={`license-renewal-upload-${type}`}
           style={[
             styles.uploadBtn,
             {
@@ -246,6 +256,7 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
               documents avant de valider le renouvellement.
             </AppText>
             <TouchableOpacity
+              accessibilityRole="button"
               style={[
                 styles.primaryButton,
                 { backgroundColor: currentTheme.primaryFill },
@@ -279,6 +290,8 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
               }}
               disabled={!canSubmit || submitting}
               accessibilityRole="button"
+              accessibilityLabel="Soumettre la demande"
+              accessibilityHint="Envoie les deux documents pour validation"
               accessibilityState={{
                 disabled: !canSubmit || submitting,
                 busy: submitting,
@@ -310,7 +323,11 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
             ]}
           >
             <FileText size={48} color={currentTheme.primary} />
-            <AppText variant="h2" style={statusTitleStyle}>
+            <AppText
+              variant="h2"
+              style={statusTitleStyle}
+              accessibilityRole="header"
+            >
               Demande soumise
             </AppText>
             <AppText variant="body" style={statusSubtitleStyle}>
@@ -331,7 +348,11 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
             ]}
           >
             <CheckCircle2 size={48} color="#4CAF50" />
-            <AppText variant="h2" style={statusTitleStyle}>
+            <AppText
+              variant="h2"
+              style={statusTitleStyle}
+              accessibilityRole="header"
+            >
               Licence renouvelée
             </AppText>
             <AppText variant="body" style={statusSubtitleStyle}>
@@ -353,7 +374,11 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
             ]}
           >
             <XCircle size={48} color={currentTheme.danger} />
-            <AppText variant="h2" style={statusTitleStyle}>
+            <AppText
+              variant="h2"
+              style={statusTitleStyle}
+              accessibilityRole="header"
+            >
               Demande refusée
             </AppText>
             {rejectionLabel ? (
@@ -395,6 +420,7 @@ export const LicenseRenewalScreen: React.FC<Props> = ({ navigation }) => {
               </AppText>
             )}
             <TouchableOpacity
+              accessibilityRole="button"
               style={retryButtonStyle}
               onPress={() => {
                 startOrGetDraft().catch(() => {});

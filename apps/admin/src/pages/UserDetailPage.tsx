@@ -1,8 +1,9 @@
 import { BackToList } from '../components/BackToList';
 import { PageHeader } from '../components/PageHeader';
 import {
-  Fieldset,
   Alert,
+  Anchor,
+  Badge,
   Button,
   Card,
   Checkbox,
@@ -16,11 +17,11 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useForm } from '@mantine/form';
+import { useForm, type UseFormReturnType } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { type ReactNode, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ListSkeleton } from '../components/ListStates';
 import {
   adminControllerDeleteUser,
@@ -28,23 +29,22 @@ import {
   adminControllerSetUserStatus,
   adminControllerUpdateUser,
 } from '../api/generated/sdk.gen';
-import type { AdminControllerUpdateUserData, UserRole } from '../api/generated/types.gen';
-import {
-  auditQuery,
-  clubOptionsQuery,
-  ensureOk,
-  referenceQuery,
-  unwrap,
-  userQuery,
-} from '../api/queries';
-import { ChangeSummary } from '../components/ChangeSummary';
+import type {
+  AdminControllerUpdateUserData,
+  AdminUserDetailDto,
+  UserRole,
+} from '../api/generated/types.gen';
+import { clubOptionsQuery, ensureOk, referenceQuery, unwrap, userQuery } from '../api/queries';
+import { AdminHistory } from '../components/AdminHistory';
+import { ConfirmChangesModal } from '../components/ConfirmChangesModal';
 import { HealthAccessHistory } from '../components/HealthAccessHistory';
+import { BlockFormActions, FactList, RecordBlock } from '../components/RecordBlock';
+import { RecordTabs } from '../components/RecordTabs';
 import { StoreReviewBlockedModal, StoreReviewNotice } from '../components/StoreReview';
 import { UserIdentifiers } from '../components/UserIdentifiers';
-import { apiErrorMessage } from '../lib/apiError';
-import { ACTION_LABELS } from '../lib/auditLabels';
-import { ROLE_LABELS } from '../lib/labels';
+import { extraRoleLabels, ROLE_LABELS, passportLabel } from '../lib/labels';
 import { changedFields, type EditableFields, withLegacy } from '../lib/diff';
+import { formatLicenseValidUntil } from '../lib/licenseDate';
 import { formatDiscipline } from '@ffd-connect/shared';
 import { protectedActionError, type ProtectedAction } from '../lib/storeReview';
 import { useSession } from '../session/sessionStore';
@@ -62,81 +62,98 @@ function toUpdateBody(changes: Partial<EditableFields>): UpdateBody {
   return changes as UpdateBody;
 }
 
-export function UserDetailPage() {
-  const { id = '' } = useParams();
-  const me = useSession((s) => s.user);
-  const qc = useQueryClient();
-  const user = useQuery(userQuery(id));
-  const clubs = useQuery(clubOptionsQuery(user.data?.clubId));
-  const ref = useQuery(referenceQuery);
-  const history = useQuery(auditQuery({ targetType: 'USER', targetId: id, skip: 0, take: 20 }));
-  const [pending, setPending] = useState<Partial<EditableFields> | null>(null);
-  const navigate = useNavigate();
-  const [statusOpen, setStatusOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [typedEmail, setTypedEmail] = useState('');
-  const [blocked, setBlocked] = useState<ProtectedAction | null>(null);
+const editableFields = (u: AdminUserDetailDto): EditableFields => ({
+  firstName: u.firstName,
+  lastName: u.lastName,
+  clubId: u.clubId,
+  category: u.category,
+  ageGroup: u.ageGroup,
+  passportLevelLatin: u.passportLevelLatin ?? null,
+  passportLevelStandard: u.passportLevelStandard ?? null,
+  competitionLevelLatin: u.competitionLevelLatin ?? null,
+  competitionLevelStandard: u.competitionLevelStandard ?? null,
+  nationalRanking: u.nationalRanking,
+  role: u.role,
+  extraRoles: u.extraRoles,
+});
 
-  const initial = useMemo<EditableFields | null>(() => {
-    const u = user.data;
-    if (!u) return null;
-    return {
-      firstName: u.firstName,
-      lastName: u.lastName,
-      clubId: u.clubId,
-      category: u.category,
-      ageGroup: u.ageGroup,
-      passportLevelLatin: u.passportLevelLatin ?? null,
-      passportLevelStandard: u.passportLevelStandard ?? null,
-      competitionLevelLatin: u.competitionLevelLatin ?? null,
-      competitionLevelStandard: u.competitionLevelStandard ?? null,
-      nationalRanking: u.nationalRanking,
-      role: u.role,
-      extraRoles: u.extraRoles,
-    };
-  }, [user.data]);
+const NONE = 'Non renseigné';
 
+/**
+ * Form of one block. It holds the values read when « Modifier » was pressed:
+ * a block saved meanwhile neither changes nor overwrites this one.
+ */
+function BlockForm({
+  user,
+  onReview,
+  onCancel,
+  children,
+}: {
+  user: AdminUserDetailDto;
+  onReview: (changes: Partial<EditableFields>) => void;
+  onCancel: () => void;
+  children: (form: UseFormReturnType<EditableFields>) => ReactNode;
+}) {
+  const [initial] = useState(() => editableFields(user));
   const form = useForm<EditableFields>({
-    initialValues: {
-      firstName: '',
-      lastName: '',
-      clubId: null,
-      category: null,
-      ageGroup: null,
-      passportLevelLatin: null,
-      passportLevelStandard: null,
-      competitionLevelLatin: null,
-      competitionLevelStandard: null,
-      nationalRanking: null,
-      role: '',
-      extraRoles: [],
-    },
+    initialValues: initial,
     // The backend rejects null names; block the save instead of a 400.
     validate: {
       firstName: (v) => (v.trim() ? null : 'Obligatoire'),
       lastName: (v) => (v.trim() ? null : 'Obligatoire'),
     },
   });
-  const { setValues } = form;
-  useEffect(() => {
-    if (initial) setValues(initial);
-  }, [initial, setValues]);
+  const submit = form.onSubmit((values) => {
+    const changes = changedFields(initial, values);
+    if (Object.keys(changes).length) onReview(changes);
+    else onCancel();
+  });
+  return (
+    <form onSubmit={submit}>
+      <Stack gap="md">
+        {children(form)}
+        <BlockFormActions onCancel={onCancel} />
+      </Stack>
+    </form>
+  );
+}
+
+/** Changes of a block waiting for the confirmation; `close` ends its edition. */
+interface PendingSave {
+  changes: Partial<EditableFields>;
+  close: () => void;
+}
+
+export function UserDetailPage() {
+  const { id = '' } = useParams();
+  // Another account starts afresh: no draft or open dialog carries over.
+  return <UserRecord key={id} id={id} />;
+}
+
+function UserRecord({ id }: { id: string }) {
+  const me = useSession((s) => s.user);
+  const qc = useQueryClient();
+  const user = useQuery(userQuery(id));
+  const clubs = useQuery(clubOptionsQuery(user.data?.clubId));
+  const ref = useQuery(referenceQuery);
+  const [pending, setPending] = useState<PendingSave | null>(null);
+  const navigate = useNavigate();
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [typedEmail, setTypedEmail] = useState('');
+  const [blocked, setBlocked] = useState<ProtectedAction | null>(null);
 
   const save = useMutation({
-    mutationFn: (body: Partial<EditableFields>) =>
-      unwrap(adminControllerUpdateUser({ path: { id }, body: toUpdateBody(body) })),
-    onSuccess: (updated) => {
+    mutationFn: ({ changes }: PendingSave) =>
+      unwrap(adminControllerUpdateUser({ path: { id }, body: toUpdateBody(changes) })),
+    onSuccess: (updated, { close }) => {
       qc.setQueryData(userQuery(id).queryKey, updated);
       void qc.invalidateQueries({ queryKey: ['admin', 'users'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'audit'] });
       setPending(null);
+      close();
       notifications.show({ color: 'green', message: 'Fiche mise à jour' });
     },
-    onError: (e) =>
-      notifications.show({
-        color: 'red',
-        message: apiErrorMessage(e, "Échec de l'enregistrement"),
-      }),
   });
 
   const resend = useMutation({
@@ -193,11 +210,17 @@ export function UserDetailPage() {
     },
   });
 
-  if (user.isError) {
-    return <Alert color="red">Utilisateur introuvable ou erreur serveur.</Alert>;
+  // A failed refresh keeps the record, and the drafts, on screen.
+  if (!user.data) {
+    return user.isError ? (
+      <Alert color="red">Utilisateur introuvable ou erreur serveur.</Alert>
+    ) : (
+      <ListSkeleton rows={5} />
+    );
   }
-  if (!user.data || !initial || !ref.data) return <ListSkeleton rows={5} />;
   const u = user.data;
+  const current = editableFields(u);
+  const reference = ref.data;
   const isSelf = me?.id === u.id;
   const disabled = u.disabledAt != null;
   const storeReview = u.isStoreReview;
@@ -223,32 +246,255 @@ export function UserDetailPage() {
   const clubName = (cid: unknown) =>
     clubs.data?.find((c) => c.id === cid)?.name ?? (cid ? String(cid) : null);
   const displayBefore = (k: string): unknown =>
-    k === 'clubId' ? u.clubName : initial[k as keyof EditableFields];
+    k === 'clubId' ? u.clubName : current[k as keyof EditableFields];
 
-  const onSubmit = form.onSubmit((values) => {
-    const changes = changedFields(initial, values);
-    if (Object.keys(changes).length) setPending(changes);
-  });
+  const review = (close: () => void) => (changes: Partial<EditableFields>) => {
+    save.reset();
+    setPending({ changes, close });
+  };
+
+  const profile = (
+    <>
+      <RecordBlock
+        title="Identité et club"
+        form={(close) => (
+          <BlockForm user={u} onReview={review(close)} onCancel={close}>
+            {(form) => (
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <TextInput label="Prénom" withAsterisk {...form.getInputProps('firstName')} />
+                <TextInput label="Nom" withAsterisk {...form.getInputProps('lastName')} />
+                <Select
+                  label="Club"
+                  clearable
+                  searchable
+                  disabled={!clubs.data}
+                  error={clubs.isError ? 'Impossible de charger la liste des clubs' : undefined}
+                  data={(clubs.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+                  {...form.getInputProps('clubId')}
+                />
+              </SimpleGrid>
+            )}
+          </BlockForm>
+        )}
+      >
+        <FactList
+          facts={[
+            { label: 'Prénom', value: u.firstName },
+            { label: 'Nom', value: u.lastName },
+            { label: 'Club', value: u.clubName ?? 'Aucun' },
+            { label: 'WDSF', value: u.wdsfMin ?? NONE },
+            { label: 'Inscription', value: formatParisDay(u.createdAt) },
+          ]}
+        />
+      </RecordBlock>
+      <RecordBlock title="Email et numéro de licence">
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <UserIdentifiers user={u} editable={!isSelf} />
+        </SimpleGrid>
+        {!isSelf && !storeReview && (
+          <Text size="sm" c="dimmed">
+            {u.licenseNumber
+              ? 'Cliquez sur une valeur pour la modifier.'
+              : "Cliquez sur l'email pour le modifier."}
+          </Text>
+        )}
+      </RecordBlock>
+      <RecordBlock
+        title="Parcours sportif"
+        canEdit={reference !== undefined}
+        form={(close) => (
+          <BlockForm user={u} onReview={review(close)} onCancel={close}>
+            {(form) =>
+              reference && (
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                  <Select
+                    label="Catégorie"
+                    clearable
+                    data={withLegacy(reference.categories, current.category, formatDiscipline)}
+                    {...form.getInputProps('category')}
+                  />
+                  <Select
+                    label="Classe d'âge"
+                    clearable
+                    searchable
+                    data={withLegacy(reference.ageGroups, current.ageGroup)}
+                    {...form.getInputProps('ageGroup')}
+                  />
+                  <Select
+                    label="Niveau Latines"
+                    clearable
+                    data={withLegacy(reference.competitionLevels, current.competitionLevelLatin)}
+                    {...form.getInputProps('competitionLevelLatin')}
+                  />
+                  <Select
+                    label="Niveau Standards"
+                    clearable
+                    data={withLegacy(reference.competitionLevels, current.competitionLevelStandard)}
+                    {...form.getInputProps('competitionLevelStandard')}
+                  />
+                  <Select
+                    label="Passeport Latine"
+                    clearable
+                    data={reference.passportLevels.map((value) => ({
+                      value,
+                      label: passportLabel(value),
+                    }))}
+                    {...form.getInputProps('passportLevelLatin')}
+                  />
+                  <Select
+                    label="Passeport Standard"
+                    clearable
+                    data={reference.passportLevels.map((value) => ({
+                      value,
+                      label: passportLabel(value),
+                    }))}
+                    {...form.getInputProps('passportLevelStandard')}
+                  />
+                  <NumberInput
+                    label="Classement national"
+                    min={1}
+                    max={100000}
+                    allowDecimal={false}
+                    {...form.getInputProps('nationalRanking')}
+                  />
+                </SimpleGrid>
+              )
+            }
+          </BlockForm>
+        )}
+      >
+        <FactList
+          facts={[
+            { label: 'Catégorie', value: u.category ? formatDiscipline(u.category) : NONE },
+            { label: "Classe d'âge", value: u.ageGroup ?? NONE },
+            { label: 'Niveau Latines', value: u.competitionLevelLatin ?? NONE },
+            { label: 'Niveau Standards', value: u.competitionLevelStandard ?? NONE },
+            {
+              label: 'Passeport Latine',
+              value: u.passportLevelLatin ? passportLabel(u.passportLevelLatin) : NONE,
+            },
+            {
+              label: 'Passeport Standard',
+              value: u.passportLevelStandard ? passportLabel(u.passportLevelStandard) : NONE,
+            },
+            { label: 'Classement national', value: u.nationalRanking ?? NONE },
+          ]}
+        />
+      </RecordBlock>
+    </>
+  );
+
+  const access = (
+    <>
+      <RecordBlock
+        title="Rôles"
+        canEdit={reference !== undefined}
+        form={(close) => (
+          <BlockForm user={u} onReview={review(close)} onCancel={close}>
+            {(form) => (
+              <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                <Select
+                  label="Rôle"
+                  data={(reference?.roles ?? []).map((r) => ({
+                    value: r,
+                    label: ROLE_LABELS[r as UserRole] ?? r,
+                  }))}
+                  disabled={isSelf}
+                  description={isSelf ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
+                  {...form.getInputProps('role')}
+                  onChange={(v) => {
+                    form.setFieldValue('role', v ?? '');
+                    form.setFieldValue(
+                      'extraRoles',
+                      form.values.extraRoles.filter((r) => r !== v),
+                    );
+                  }}
+                />
+                <Checkbox.Group
+                  label="Rôles supplémentaires"
+                  description="Droits cumulés avec le rôle principal"
+                  {...form.getInputProps('extraRoles')}
+                >
+                  <Group mt="xs">
+                    {(Object.keys(ROLE_LABELS) as UserRole[])
+                      .filter((r) => r !== form.values.role)
+                      .map((r) => (
+                        <Checkbox
+                          key={r}
+                          value={r}
+                          label={ROLE_LABELS[r]}
+                          disabled={isSelf && r === 'ADMIN' && u.role !== 'ADMIN'}
+                        />
+                      ))}
+                  </Group>
+                </Checkbox.Group>
+              </SimpleGrid>
+            )}
+          </BlockForm>
+        )}
+      >
+        <FactList
+          facts={[
+            { label: 'Rôle', value: ROLE_LABELS[u.role] },
+            {
+              label: 'Rôles supplémentaires',
+              value: u.extraRoles.map((r) => ROLE_LABELS[r]).join(', ') || 'Aucun',
+            },
+          ]}
+        />
+      </RecordBlock>
+      <Card withBorder>
+        <Stack gap="md" align="flex-start">
+          <Title order={2} size="h4">
+            {disabled ? 'Réactiver ou supprimer' : 'Désactiver ou supprimer'}
+          </Title>
+          {isSelf ? (
+            <Text size="sm">
+              Vous ne pouvez ni désactiver ni supprimer votre propre compte : un autre
+              administrateur peut le faire.
+            </Text>
+          ) : (
+            <>
+              <Text size="sm">
+                La désactivation coupe la connexion et se défait à tout moment. La suppression
+                efface définitivement le compte et ses données personnelles (droit à l'oubli).
+              </Text>
+              <Group gap="xs">
+                <Button variant="light" color={disabled ? 'green' : 'red'} onClick={openStatus}>
+                  {disabled ? 'Réactiver' : 'Désactiver'}
+                </Button>
+                <Button color="red" variant="outline" onClick={openDelete}>
+                  Supprimer le compte
+                </Button>
+              </Group>
+            </>
+          )}
+        </Stack>
+      </Card>
+    </>
+  );
 
   return (
     <Stack>
       <BackToList listPath="/users" />
       <PageHeader
         title={`${u.firstName} ${u.lastName}`}
-        description="Identité, parcours sportif et accès au compte."
-        actions={
+        badges={
           <>
-            {canResend && (
-              <Button variant="light" loading={resend.isPending} onClick={() => resend.mutate()}>
-                Renvoyer l'invitation
-              </Button>
-            )}
-            {!isSelf && (
-              <Button variant="light" color={disabled ? 'green' : 'red'} onClick={openStatus}>
-                {disabled ? 'Réactiver' : 'Désactiver'}
-              </Button>
-            )}
+            <Badge variant="light">{ROLE_LABELS[u.role]}</Badge>
+            {extraRoleLabels(u.extraRoles).map((l) => (
+              <Badge key={l} variant="outline">
+                {l}
+              </Badge>
+            ))}
           </>
+        }
+        actions={
+          canResend && (
+            <Button variant="light" loading={resend.isPending} onClick={() => resend.mutate()}>
+              Renvoyer l'invitation
+            </Button>
+          )
         }
       />
       {storeReview && <StoreReviewNotice target="user" />}
@@ -264,170 +510,84 @@ export function UserDetailPage() {
           réactivé.
         </Alert>
       )}
-      <Card withBorder>
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <UserIdentifiers user={u} editable={!isSelf} />
-          <Text size="sm">WDSF : {u.wdsfMin ?? '—'}</Text>
-          <Text size="sm">Inscription : {formatParisDay(u.createdAt)}</Text>
-          <Text size="sm">
-            Dernière connexion : {u.lastLoginAt ? formatParisDateTime(u.lastLoginAt) : 'inconnue'}
-          </Text>
-        </SimpleGrid>
-      </Card>
-      <form onSubmit={onSubmit}>
-        <Stack>
-          <Fieldset legend="Identité et club">
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <TextInput label="Prénom" withAsterisk {...form.getInputProps('firstName')} />
-              <TextInput label="Nom" withAsterisk {...form.getInputProps('lastName')} />
-              <Select
-                label="Club"
-                clearable
-                searchable
-                data={(clubs.data ?? []).map((c) => ({
-                  value: c.id,
-                  label: c.name,
-                }))}
-                {...form.getInputProps('clubId')}
-              />
-            </SimpleGrid>
-          </Fieldset>
-          <Fieldset legend="Parcours sportif">
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <Select
-                label="Catégorie"
-                clearable
-                data={withLegacy(ref.data.categories, initial.category, formatDiscipline)}
-                {...form.getInputProps('category')}
-              />
-              <Select
-                label="Classe d'âge"
-                clearable
-                searchable
-                data={withLegacy(ref.data.ageGroups, initial.ageGroup)}
-                {...form.getInputProps('ageGroup')}
-              />
-              <Select
-                label="Niveau Latines"
-                clearable
-                data={withLegacy(ref.data.competitionLevels, initial.competitionLevelLatin)}
-                {...form.getInputProps('competitionLevelLatin')}
-              />
-              <Select
-                label="Niveau Standards"
-                clearable
-                data={withLegacy(ref.data.competitionLevels, initial.competitionLevelStandard)}
-                {...form.getInputProps('competitionLevelStandard')}
-              />
-              <Select
-                label="Passeport Latine"
-                clearable
-                data={ref.data.passportLevels}
-                {...form.getInputProps('passportLevelLatin')}
-              />
-              <Select
-                label="Passeport Standard"
-                clearable
-                data={ref.data.passportLevels}
-                {...form.getInputProps('passportLevelStandard')}
-              />
-              <NumberInput
-                label="Classement national"
-                min={1}
-                max={100000}
-                allowDecimal={false}
-                {...form.getInputProps('nationalRanking')}
-              />
-            </SimpleGrid>
-          </Fieldset>
-          <Fieldset legend="Rôles et permissions">
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <Select
-                label="Rôle"
-                data={ref.data.roles.map((r) => ({
-                  value: r,
-                  label: ROLE_LABELS[r as UserRole] ?? r,
-                }))}
-                disabled={isSelf}
-                description={isSelf ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
-                {...form.getInputProps('role')}
-                onChange={(v) => {
-                  form.setFieldValue('role', v ?? '');
-                  form.setFieldValue(
-                    'extraRoles',
-                    form.values.extraRoles.filter((r) => r !== v),
-                  );
-                }}
-              />
-              <Checkbox.Group
-                label="Rôles supplémentaires"
-                description="Droits cumulés avec le rôle principal"
-                {...form.getInputProps('extraRoles')}
-              >
-                <Group mt="xs">
-                  {(Object.keys(ROLE_LABELS) as UserRole[])
-                    .filter((r) => r !== form.values.role)
-                    .map((r) => (
-                      <Checkbox
-                        key={r}
-                        value={r}
-                        label={ROLE_LABELS[r]}
-                        disabled={isSelf && r === 'ADMIN' && u.role !== 'ADMIN'}
-                      />
-                    ))}
-                </Group>
-              </Checkbox.Group>
-            </SimpleGrid>
-          </Fieldset>
-          <Group mt="md">
-            <Button type="submit">Enregistrer</Button>
-          </Group>
-        </Stack>
-      </form>
-
-      <Modal
-        opened={pending !== null}
-        onClose={() => setPending(null)}
-        title="Confirmer les modifications"
-      >
-        {pending && (
-          <Stack>
-            <ChangeSummary
-              before={Object.fromEntries(Object.keys(pending).map((k) => [k, displayBefore(k)]))}
-              after={Object.fromEntries(
-                Object.entries(pending).map(([k, v]) => [k, k === 'clubId' ? clubName(v) : v]),
-              )}
-            />
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setPending(null)}>
-                Annuler
-              </Button>
-              <Button loading={save.isPending} onClick={() => save.mutate(pending)}>
-                Confirmer
-              </Button>
-            </Group>
-          </Stack>
-        )}
-      </Modal>
-
-      {!isSelf && (
-        <Card withBorder style={{ borderColor: 'var(--mantine-color-red-6)' }}>
-          <Stack gap="xs">
-            <Title order={2} size="h4" c="red">
-              Zone dangereuse
-            </Title>
-            <Text size="sm">
-              La suppression efface définitivement le compte et ses données personnelles (droit à
-              l'oubli). Pour une mesure réversible, désactivez le compte.
-            </Text>
-            <Group>
-              <Button color="red" variant="outline" onClick={openDelete}>
-                Supprimer le compte
-              </Button>
-            </Group>
-          </Stack>
-        </Card>
+      {ref.isError && (
+        <Alert color="red">
+          Les listes de choix n'ont pas pu être chargées : le parcours sportif et les rôles ne
+          peuvent pas être modifiés pour le moment.
+        </Alert>
       )}
+      <Card withBorder>
+        <FactList
+          facts={[
+            {
+              label: 'Club',
+              value: u.clubId ? (
+                <Anchor component={Link} to={`/clubs/${u.clubId}`} fw={500}>
+                  {u.clubName}
+                </Anchor>
+              ) : (
+                (u.clubName ?? 'Aucun')
+              ),
+            },
+            {
+              label: u.licenseNumber ? `Licence n° ${u.licenseNumber}` : 'Licence',
+              value: u.licenseValidUntil
+                ? `Jusqu'au ${formatLicenseValidUntil(u.licenseValidUntil)}`
+                : u.licenseNumber
+                  ? 'Date de fin inconnue'
+                  : 'Aucune licence rattachée',
+            },
+            {
+              label: 'Danse',
+              value:
+                [u.category && formatDiscipline(u.category), u.ageGroup]
+                  .filter(Boolean)
+                  .join(', ') || NONE,
+            },
+            {
+              label: 'Dernière connexion',
+              value: u.lastLoginAt ? formatParisDateTime(u.lastLoginAt) : 'Inconnue',
+            },
+          ]}
+        />
+      </Card>
+      <RecordTabs
+        label="Parties de la fiche"
+        tabs={[
+          { value: 'profil', label: 'Profil', content: profile },
+          { value: 'acces', label: 'Accès au compte', content: access },
+          {
+            value: 'historique',
+            label: 'Historique',
+            content: (
+              <>
+                <AdminHistory targetType="USER" id={u.id} />
+                <HealthAccessHistory userId={u.id} />
+              </>
+            ),
+          },
+        ]}
+      />
+
+      <ConfirmChangesModal
+        changes={
+          pending && {
+            before: Object.fromEntries(
+              Object.keys(pending.changes).map((k) => [k, displayBefore(k)]),
+            ),
+            after: Object.fromEntries(
+              Object.entries(pending.changes).map(([k, v]) => [
+                k,
+                k === 'clubId' ? clubName(v) : v,
+              ]),
+            ),
+          }
+        }
+        error={save.error}
+        saving={save.isPending}
+        onCancel={() => setPending(null)}
+        onConfirm={() => pending && save.mutate(pending)}
+      />
 
       <Modal
         opened={statusOpen}
@@ -497,27 +657,6 @@ export function UserDetailPage() {
       </Modal>
 
       <StoreReviewBlockedModal target="user" action={blocked} onClose={() => setBlocked(null)} />
-
-      <HealthAccessHistory userId={u.id} />
-
-      <Title order={2} size="h4">
-        Historique admin
-      </Title>
-      {history.data?.data.length ? (
-        history.data.data.map((h) => (
-          <Card key={h.id} withBorder p="xs">
-            <Text size="sm" fw={500}>
-              {formatParisDateTime(h.createdAt)} — {ACTION_LABELS[h.action] ?? h.action} par{' '}
-              {h.actorName ?? 'admin supprimé'}
-            </Text>
-            {h.after && <ChangeSummary before={h.before ?? {}} after={h.after} />}
-          </Card>
-        ))
-      ) : (
-        <Text size="sm" c="dimmed">
-          Aucune modification admin.
-        </Text>
-      )}
     </Stack>
   );
 }

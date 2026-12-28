@@ -1,13 +1,13 @@
 import { PrismaClient } from "@prisma/client";
 import { DeepMockProxy, mockDeep } from "jest-mock-extended";
 import {
-  clubManagersOfClubWhere,
+  clubIdToLink,
   clubMembersScopeOf,
   findClubIdByName,
   isOrganizedBy,
+  isSameClub,
   matchClubByName,
   organizedByClubWhere,
-  organizerActorOf,
 } from "./competition-organizer";
 
 describe("competition-organizer (#408)", () => {
@@ -73,50 +73,50 @@ describe("competition-organizer (#408)", () => {
     });
   });
 
-  describe("organizerActorOf (#625)", () => {
-    it("uses the club id, never a name, for a linked account", async () => {
+  describe("clubIdToLink (#625)", () => {
+    it("keeps the link an account already has, without lookup", async () => {
       await expect(
-        organizerActorOf(prisma, {
+        clubIdToLink(prisma, {
           clubId: "c1",
           clubName: "Stale copy",
         }),
-      ).resolves.toEqual({ clubId: "c1" });
+      ).resolves.toBe("c1");
       expect(prisma.club.findMany).not.toHaveBeenCalled();
     });
 
-    it("resolves a legacy account to the one active club its name designates", async () => {
+    it("finds the one active club the name designates", async () => {
       prisma.club.findMany.mockResolvedValue([{ id: "c7" }] as never);
       prisma.club.findFirst.mockResolvedValue({ id: "c7" } as never);
       await expect(
-        organizerActorOf(prisma, { clubId: null, clubName: " Club A " }),
-      ).resolves.toEqual({ clubId: "c7" });
+        clubIdToLink(prisma, { clubId: null, clubName: " Club A " }),
+      ).resolves.toBe("c7");
       expect(prisma.club.findFirst).toHaveBeenCalledWith({
         where: { id: "c7", disabledAt: null },
         select: { id: true },
       });
     });
 
-    it("leaves a legacy account of a disabled club without id", async () => {
+    it("links nobody to a disabled club", async () => {
       prisma.club.findMany.mockResolvedValue([{ id: "c7" }] as never);
       prisma.club.findFirst.mockResolvedValue(null);
       await expect(
-        organizerActorOf(prisma, { clubId: null, clubName: "Club A" }),
-      ).resolves.toEqual({ clubId: null });
+        clubIdToLink(prisma, { clubId: null, clubName: "Club A" }),
+      ).resolves.toBeNull();
     });
 
-    it("leaves a legacy account with an ambiguous or unknown name without id", async () => {
+    it("links nobody on an ambiguous or unknown name", async () => {
       prisma.club.findMany.mockResolvedValueOnce([
         { id: "c1" },
         { id: "c2" },
       ] as never);
       await expect(
-        organizerActorOf(prisma, { clubId: null, clubName: "Club X" }),
-      ).resolves.toEqual({ clubId: null });
+        clubIdToLink(prisma, { clubId: null, clubName: "Club X" }),
+      ).resolves.toBeNull();
 
       prisma.club.findMany.mockResolvedValueOnce([]);
       await expect(
-        organizerActorOf(prisma, { clubId: null, clubName: "Inconnu" }),
-      ).resolves.toEqual({ clubId: null });
+        clubIdToLink(prisma, { clubId: null, clubName: "Inconnu" }),
+      ).resolves.toBeNull();
       expect(prisma.club.findFirst).not.toHaveBeenCalled();
     });
   });
@@ -133,89 +133,28 @@ describe("competition-organizer (#408)", () => {
     });
   });
 
-  describe("clubManagersOfClubWhere (#625)", () => {
-    it("addresses linked managers and legacy accounts named after a unique club", async () => {
-      prisma.club.findMany.mockResolvedValue([{ id: "c1" }] as never);
-      await expect(
-        clubManagersOfClubWhere(prisma, { id: "c1", name: " Club_A " }),
-      ).resolves.toEqual({
-        OR: [
-          { clubId: "c1" },
-          {
-            clubId: null,
-            clubName: { equals: "Club\\_A", mode: "insensitive" },
-          },
-        ],
-      });
-    });
-
-    it("addresses linked managers only when a homonym club exists", async () => {
-      prisma.club.findMany.mockResolvedValue([
-        { id: "c1" },
-        { id: "c2" },
-      ] as never);
-      await expect(
-        clubManagersOfClubWhere(prisma, { id: "c1", name: "Club X" }),
-      ).resolves.toEqual({ clubId: "c1" });
+  describe("isSameClub (#625)", () => {
+    it.each([
+      ["same club", "c1", "c1", true],
+      ["another club", "c1", "c2", false],
+      ["two accounts without club", null, null, false],
+    ])("%s", (_case, account, member, expected) => {
+      expect(isSameClub({ clubId: account }, { clubId: member })).toBe(
+        expected,
+      );
     });
   });
 
   describe("clubMembersScopeOf (#749)", () => {
-    it("scopes a linked account to its club id, without any name lookup", async () => {
-      await expect(
-        clubMembersScopeOf(prisma, { clubId: "c1", clubName: "Club A" }),
-      ).resolves.toEqual({ clubId: "c1", members: { clubId: "c1" } });
-      expect(prisma.club.findMany).not.toHaveBeenCalled();
-    });
-
-    it("scopes a legacy account to the one active club its name designates", async () => {
-      prisma.club.findMany.mockResolvedValue([{ id: "c1" }] as never);
-      prisma.club.findFirst.mockResolvedValue({ id: "c1" } as never);
-      await expect(
-        clubMembersScopeOf(prisma, { clubId: null, clubName: " Club_A " }),
-      ).resolves.toEqual({
+    it("scopes an account to the members linked to its club", () => {
+      expect(clubMembersScopeOf({ clubId: "c1" })).toEqual({
         clubId: "c1",
-        members: {
-          OR: [
-            { clubId: "c1" },
-            {
-              clubId: null,
-              clubName: { equals: "Club\\_A", mode: "insensitive" },
-            },
-          ],
-        },
+        members: { clubId: "c1" },
       });
-      expect(prisma.club.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: "c1", disabledAt: null } }),
-      );
     });
 
-    it("scopes nobody when the legacy name designates homonym clubs", async () => {
-      prisma.club.findMany.mockResolvedValue([
-        { id: "c1" },
-        { id: "c2" },
-      ] as never);
-      await expect(
-        clubMembersScopeOf(prisma, { clubId: null, clubName: "Club A" }),
-      ).resolves.toBeNull();
+    it("scopes nobody for an account without club", () => {
+      expect(clubMembersScopeOf({ clubId: null })).toBeNull();
     });
-
-    it("scopes nobody when the legacy name designates a disabled club", async () => {
-      prisma.club.findMany.mockResolvedValue([{ id: "c1" }] as never);
-      prisma.club.findFirst.mockResolvedValue(null);
-      await expect(
-        clubMembersScopeOf(prisma, { clubId: null, clubName: "Club A" }),
-      ).resolves.toBeNull();
-    });
-
-    it.each([null, "", "  "])(
-      "scopes nobody for a legacy account without a name (%p), without lookup",
-      async (clubName) => {
-        await expect(
-          clubMembersScopeOf(prisma, { clubId: null, clubName }),
-        ).resolves.toBeNull();
-        expect(prisma.club.findMany).not.toHaveBeenCalled();
-      },
-    );
   });
 });

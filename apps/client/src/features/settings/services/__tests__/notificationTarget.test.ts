@@ -119,4 +119,15 @@ describe("notificationTargetOf", () => {
       }),
     ).toEqual({ screen: "Main", params: { screen: "Career" } });
   });
+
+  // Partner search (#8).
+  it("opens the conversation of a match or a message, else my profile", () => {
+    expect(
+      notificationTargetOf({ type: "PARTNER_SEARCH", matchId: "m1" }),
+    ).toEqual({ screen: "PartnerConversation", params: { matchId: "m1" } });
+    expect(notificationTargetOf({ type: "PARTNER_SEARCH" })).toEqual({
+      screen: "PartnerSearchMe",
+      params: undefined,
+    });
+  });
 });

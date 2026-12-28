@@ -20,6 +20,7 @@ import { PaginationParamsDto } from "../common/dto/pagination-params.dto";
 import { createPaginatedResponse } from "../common/utils/pagination.util";
 import { LicenseQrService } from "../licenses/qr/license-qr.service";
 import { AppleWalletPassGenerator } from "../licenses/wallet/apple-wallet-pass.generator";
+import { GoogleWalletPassService } from "../licenses/wallet/google-wallet-pass.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { publicTrackName } from "../tracks/track-visibility.util";
 import {
@@ -33,6 +34,11 @@ import {
   licenseBaseSelect,
   clubMembershipExportSelect,
   licenseClaimExportSelect,
+  partnerSearchBlockExportSelect,
+  partnerSearchChoiceExportSelect,
+  partnerSearchMessageExportSelect,
+  partnerSearchProfileExportSelect,
+  partnerSearchReportExportSelect,
   licenseRenewalRequestExportSelect,
   notificationPreferenceExportSelect,
   partnerRegistrationExportSelect,
@@ -198,6 +204,10 @@ const EXPORT_LIST_LIMITS = {
   // used around the clock, the list is reported as truncated.
   refreshTokens: 720,
   parentalConsents: 100,
+  partnerSearchMessagesSent: 1000,
+  partnerSearchChoicesMade: 500,
+  partnerSearchBlocksMade: 200,
+  partnerSearchReportsMade: 100,
   results: 1000,
   bugReports: 200,
   impersonationsReceived: 200,
@@ -227,6 +237,7 @@ export class UsersService {
     private accountDeletion: AccountDeletionService,
     private licenseQrService: LicenseQrService,
     private appleWalletPassGenerator: AppleWalletPassGenerator,
+    private googleWalletPassService: GoogleWalletPassService,
     private wdsfService: WdsfService,
     private healthAccess: HealthDataAccessLogService,
   ) {}
@@ -255,7 +266,7 @@ export class UsersService {
   ) {
     const { skip, take } = pagination;
 
-    // 1. Fetch Organizer to get their club (clubId or clubName)
+    // 1. Fetch Organizer to get their club
     const organizer = await this.prisma.user.findUnique({
       where: { id: organizerId },
       select: userRolesClubSelect,
@@ -265,13 +276,8 @@ export class UsersService {
       throw new NotFoundException("Organizer not found or invalid role");
     }
 
-    if (!organizer.clubId && !organizer.clubName?.trim()) {
-      throw new NotFoundException("Organizer has no club assigned");
-    }
-    // The account's club, by id (#749): a legacy account resolving to no
-    // single active club (homonyms…) lists nobody.
-    const scope = await clubMembersScopeOf(this.prisma, organizer);
-    if (!scope) return createPaginatedResponse([], 0, skip ?? 0, take ?? 10);
+    const scope = clubMembersScopeOf(organizer);
+    if (!scope) throw new NotFoundException("Organizer has no club assigned");
 
     // 2. Fetch the club's members (dancers only) with pagination
     const membersWhere: Prisma.UserWhereInput = {
@@ -401,6 +407,10 @@ export class UsersService {
           // The app shows "Add to Apple Wallet" only when true (#162).
           appleWalletAvailable:
             !supportAccess && this.appleWalletPassGenerator.isAvailable(),
+          // Same for "Add to Google Wallet", adults only (#165).
+          googleWalletAvailable:
+            !supportAccess &&
+            this.googleWalletPassService.isAvailableFor(profile.birthDate),
         }
       : null;
     return {
@@ -662,6 +672,29 @@ export class UsersService {
         // Preuve de licence (#987) : l'état de la demande, sans le fichier ni
         // l'administrateur.
         licenseClaim: { select: licenseClaimExportSelect },
+        // Recherche de partenaire (#8) : son profil, ce qu'il a écrit et ses
+        // choix. Jamais les messages, le nom ni le choix d'une autre personne.
+        partnerSearchProfile: { select: partnerSearchProfileExportSelect },
+        partnerSearchMessagesSent: {
+          select: partnerSearchMessageExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerSearchMessagesSent,
+        },
+        partnerSearchChoicesMade: {
+          select: partnerSearchChoiceExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerSearchChoicesMade,
+        },
+        partnerSearchBlocksMade: {
+          select: partnerSearchBlockExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerSearchBlocksMade,
+        },
+        partnerSearchReportsMade: {
+          select: partnerSearchReportExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.partnerSearchReportsMade,
+        },
         soloTeamMemberships: {
           select: soloTeamMembershipExportSelect,
           orderBy: { createdAt: "desc" },
@@ -716,6 +749,10 @@ export class UsersService {
             submittedTracks: true,
             refreshTokens: true,
             parentalConsents: true,
+            partnerSearchMessagesSent: true,
+            partnerSearchChoicesMade: true,
+            partnerSearchBlocksMade: true,
+            partnerSearchReportsMade: true,
           },
         },
       },
