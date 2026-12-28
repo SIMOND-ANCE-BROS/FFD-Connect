@@ -28,6 +28,7 @@ describe("AccountDeletionService", () => {
     prisma = mockDeep<PrismaClient>();
     prisma.$transaction.mockResolvedValue([] as never);
     prisma.licenseRenewalDocument.findMany.mockResolvedValue([]);
+    prisma.partnerSearchPhoto.findMany.mockResolvedValue([]);
     prisma.result.findMany.mockResolvedValue([]);
     prisma.registration.findMany.mockResolvedValue([]);
     prisma.partnership.findMany.mockResolvedValue([]);

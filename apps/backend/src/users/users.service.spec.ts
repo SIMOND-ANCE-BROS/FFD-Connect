@@ -1725,6 +1725,7 @@ describe("UsersService", () => {
       } as never);
       prisma.$transaction.mockResolvedValue([] as never);
       prisma.licenseRenewalDocument.findMany.mockResolvedValue([]);
+      prisma.partnerSearchPhoto.findMany.mockResolvedValue([]);
       // Partner-name scrub (#395): no couple to look up.
       prisma.registration.findMany.mockResolvedValue([]);
       prisma.result.findMany.mockResolvedValue([]);

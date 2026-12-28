@@ -44,6 +44,8 @@ describe("ListAuditLogQueryDto", () => {
       "TRACK",
       "LICENSE_RENEWAL",
       "LICENSE_CLAIM",
+      "PARTNER_PHOTO",
+      "PARTNER_REPORT",
       "COMPETITION",
       "DANCE_DOMAIN",
       "DISCIPLINE",
