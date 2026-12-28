@@ -1,3 +1,4 @@
+# Font and share sheet, location already granted.
 appId: fr.ffdanse.connect.beta
 ---
 - runFlow: { file: signin-allow.yaml, env: { EMAIL: "test.e2e@ffd.com" } }

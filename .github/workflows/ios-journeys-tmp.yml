@@ -201,6 +201,7 @@ jobs:
             xcrun simctl terminate "$UDID" "$APP" 2>/dev/null; xcrun simctl uninstall "$UDID" "$APP"
             xcrun simctl keychain "$UDID" reset
             xcrun simctl install "$UDID" "$BUNDLE"; sleep 5
+            xcrun simctl privacy "$UDID" grant location "$APP"
             for _ in 1 2 3 4 5; do xcrun simctl launch "$UDID" "$APP" > /dev/null && break; sleep 10; done; sleep 10
             perl -e 'alarm shift; exec @ARGV' 1500 maestro test --no-reinstall-driver --debug-output "$OUT/debug/$2" "$1" > "$OUT/$2.log" 2>&1
             local rc=$?
