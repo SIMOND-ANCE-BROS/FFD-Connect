@@ -7,6 +7,7 @@ import { PermissionStatus } from "expo";
 import { Alert, Platform } from "react-native";
 import type { FederalEventDto } from "../../../services/api/federal-events-api";
 import { PARIS_TIME_ZONE, parisDayIndex } from "../../../utils/parisDay";
+import { formatVenueAddress } from "./venueAddress";
 
 /** Champs de la compétition nécessaires à la création d'événement calendrier. */
 export interface CalendarCompetitionDetails {
@@ -48,7 +49,7 @@ export async function addCompetitionToCalendar(
       startDate,
       endDate: new Date(startDate.getTime() + DEFAULT_DURATION_MS),
       location: details.address
-        ? `${details.address}, ${details.zipCode ?? ""} ${details.city ?? details.location}`
+        ? formatVenueAddress(details)
         : details.location,
       notes: details.description ?? undefined,
       timeZone: PARIS_TIME_ZONE,
