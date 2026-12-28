@@ -213,6 +213,30 @@ if (!FIREBASE_ENABLED) {
   }
 }
 
+// The theme names a face ("DMSans-Medium"), sometimes with another fontWeight on
+// top. iOS finds the family from the face and picks the closest weight. Android
+// only knows the names declared here, so each one is declared with every weight:
+// a name with a missing weight would fall back to the system font.
+const DM_SANS_FACES = [
+  ["DMSans-Regular", 400],
+  ["DMSans-Medium", 500],
+  ["DMSans-SemiBold", 600],
+  ["DMSans-Bold", 700],
+];
+const dmSansFile = (face) => `./assets/fonts/${face}.ttf`;
+const DM_SANS = {
+  ios: { fonts: DM_SANS_FACES.map(([face]) => dmSansFile(face)) },
+  android: {
+    fonts: DM_SANS_FACES.map(([fontFamily]) => ({
+      fontFamily,
+      fontDefinitions: DM_SANS_FACES.map(([face, weight]) => ({
+        path: dmSansFile(face),
+        weight,
+      })),
+    })),
+  },
+};
+
 module.exports = {
   expo: {
     name: APP_NAME,
@@ -302,6 +326,8 @@ module.exports = {
       bundler: "metro",
     },
     plugins: [
+      // DM Sans (#1468), embedded in the binary: no loading step at launch.
+      ["expo-font", DM_SANS],
       // Stockage sécurisé (Keychain iOS / Keystore Android) pour les tokens auth.
       "expo-secure-store",
       // Expo build properties (intégration native avancée: Firebase, frameworks, etc.)

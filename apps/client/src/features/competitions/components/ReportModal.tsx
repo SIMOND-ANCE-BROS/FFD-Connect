@@ -291,6 +291,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 12 },

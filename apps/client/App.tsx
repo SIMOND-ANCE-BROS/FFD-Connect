@@ -194,6 +194,7 @@ const styles = StyleSheet.create({
   },
   debugBannerText: {
     color: "#fff",
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
     fontWeight: "600",
   },

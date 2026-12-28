@@ -590,6 +590,7 @@ const styles = StyleSheet.create({
   inputIcon: { marginRight: 12 },
   input: {
     flex: 1,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     height: "100%",
   },

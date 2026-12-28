@@ -560,6 +560,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   input: {
+    fontFamily: "DMSans-Regular",
     height: 48,
     borderRadius: 12,
     paddingHorizontal: 16,
@@ -586,6 +587,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 48,
     paddingHorizontal: 16,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   eyeIcon: {

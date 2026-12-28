@@ -404,6 +404,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   policyItem: {
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
     marginBottom: 4,
   },
@@ -421,6 +422,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   eyeButton: {

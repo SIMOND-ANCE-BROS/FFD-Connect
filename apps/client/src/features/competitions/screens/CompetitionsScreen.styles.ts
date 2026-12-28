@@ -232,6 +232,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   dateRangeRow: {

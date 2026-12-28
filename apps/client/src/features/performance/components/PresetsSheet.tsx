@@ -425,6 +425,7 @@ const styles = StyleSheet.create({
   input: {
     padding: 12,
     borderRadius: radii.md,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     borderWidth: 1,
   },
