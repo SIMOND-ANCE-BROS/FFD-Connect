@@ -4,7 +4,12 @@ import { BackendService } from "../../../../services/BackendService";
 import { refreshSession } from "../../../../api/sessionRefresh";
 import { HttpError } from "../../../../utils/httpInterceptor";
 import { isSameSession } from "../../../../utils/sessionGeneration";
+import { syncCompetitionEveReminders } from "../../../../utils/competitionEveReminder";
 import { useCareerLogic } from "../useCareerLogic";
+
+jest.mock("../../../../utils/competitionEveReminder", () => ({
+  syncCompetitionEveReminders: jest.fn().mockResolvedValue(undefined),
+}));
 
 jest.mock("../../../../api/sessionRefresh", () => ({
   refreshSession: jest.fn(),
@@ -56,6 +61,36 @@ describe("useCareerLogic", () => {
       },
     );
     (AuthContext.useAuthRepository as jest.Mock).mockReturnValue(mockAuth);
+  });
+
+  describe("reminders the day before (#1459)", () => {
+    beforeEach(() => {
+      mockAuth.getAuthConfig.mockResolvedValue({
+        authToken: "token",
+        isLoggedIn: true,
+      });
+    });
+
+    it("follow the registrations just read", async () => {
+      mockGetMyCareer.mockResolvedValue(mockCareerData);
+      const { result } = await renderHook(() => useCareerLogic());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(syncCompetitionEveReminders).toHaveBeenLastCalledWith(
+        mockCareerData.registrations,
+      );
+    });
+
+    it("stay as they are when the career cannot be read", async () => {
+      mockWithErrorHandling.mockImplementation(
+        async (fn: () => Promise<void>) => {
+          await fn().catch(() => {});
+        },
+      );
+      mockGetMyCareer.mockRejectedValue(new Error("offline"));
+      const { result } = await renderHook(() => useCareerLogic());
+      await waitFor(() => expect(result.current.loadError).toBe(true));
+      expect(syncCompetitionEveReminders).not.toHaveBeenCalled();
+    });
   });
 
   describe("when not authenticated", () => {

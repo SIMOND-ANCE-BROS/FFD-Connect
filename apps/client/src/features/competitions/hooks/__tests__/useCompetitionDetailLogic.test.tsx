@@ -21,6 +21,11 @@ import { createPartialEvent } from "../../../../hooks/__mocks__/types";
 import { useCompetitionRepository } from "../../context/CompetitionContext";
 import { useCompetitionDetailLogic } from "../useCompetitionDetailLogic";
 
+const mockSyncReminder = jest.fn();
+jest.mock("../../../../utils/competitionEveReminder", () => ({
+  syncCompetitionEveReminder: (...args: unknown[]) => mockSyncReminder(...args),
+}));
+
 // Mock dependencies
 jest.mock("../../../../features/auth/context/AuthContext", () => ({
   useAuthRepository: jest.fn(),
@@ -186,6 +191,28 @@ describe("useCompetitionDetailLogic", () => {
       expect(mockGetResults).not.toHaveBeenCalled();
     });
   });
+
+  it.each([
+    ["confirmed", [{ eventId: "evt-1", status: "CONFIRMED" }], true],
+    ["waiting for the club", [{ eventId: "evt-1", status: "PENDING" }], false],
+    ["another competition", [{ eventId: "x", status: "CONFIRMED" }], false],
+  ])(
+    "syncs the reminder of the day before (#1459): %s",
+    async (_name, registrations, isConfirmed) => {
+      mockGetUserRegistrations.mockResolvedValue(registrations);
+      await renderHook(
+        () =>
+          useCompetitionDetailLogic(mockCompetitionId, mockNavigation as never),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() =>
+        expect(mockSyncReminder).toHaveBeenLastCalledWith(
+          expect.objectContaining({ id: mockCompetitionId }),
+          isConfirmed,
+        ),
+      );
+    },
+  );
 
   it("waits for the network when the competition was never read (#1404)", async () => {
     onlineManager.setOnline(false);

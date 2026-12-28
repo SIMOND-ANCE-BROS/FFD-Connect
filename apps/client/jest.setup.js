@@ -484,7 +484,9 @@ jest.mock("expo-notifications", () => ({
   requestPermissionsAsync: jest.fn().mockResolvedValue({ status: "denied" }),
   scheduleNotificationAsync: jest.fn().mockResolvedValue("notif-id"),
   cancelScheduledNotificationAsync: jest.fn().mockResolvedValue(undefined),
+  getAllScheduledNotificationsAsync: jest.fn().mockResolvedValue([]),
   SchedulableTriggerInputTypes: { DATE: 0 },
+  PermissionStatus: { GRANTED: "granted" },
 }));
 
 jest.mock("@react-native-community/slider", () => "Slider");
