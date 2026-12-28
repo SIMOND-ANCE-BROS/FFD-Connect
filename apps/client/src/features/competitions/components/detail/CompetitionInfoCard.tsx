@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { AppText } from "../../../../components/AppText";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import type { Competition } from "../../context/CompetitionContext";
+import { formatParisRange } from "../../utils/competitionCard";
 import { formatVenueAddress } from "../../utils/venueAddress";
 import { styles } from "./competition-detail.styles";
 
@@ -29,7 +30,7 @@ export function CompetitionInfoCard({
             Date
           </AppText>
           <AppText variant="body" color={currentTheme.text}>
-            {new Date(details.date).toLocaleDateString("fr-FR")}
+            {formatParisRange(details.date, details.endDate)}
           </AppText>
         </View>
       </View>

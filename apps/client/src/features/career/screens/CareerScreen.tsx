@@ -54,6 +54,7 @@ import { SelectionPathSection } from "../components/SelectionPathSection";
 import { ClubMembershipSection } from "../components/ClubMembershipSection";
 import { useMyClubMemberships } from "../hooks/useMyClubMemberships";
 import { formatDiscipline } from "@ffd-connect/shared";
+import { formatParisShortDate } from "../../competitions/utils/competitionCard";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { useHasCapability } from "../../../stores/capability.store";
 
@@ -61,16 +62,6 @@ type Props = CompositeScreenProps<
   BottomTabScreenProps<TabParamList, "Career">,
   NativeStackScreenProps<RootStackParamList>
 >;
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -318,7 +309,7 @@ export const CareerScreen = ({ navigation }: Props) => {
                         r.competition.title,
                         `inscription ${registrationStatusLabel(r.status).toLowerCase()}`,
                         r.competition.location,
-                        formatDate(r.competition.date),
+                        formatParisShortDate(r.competition.date),
                         formatDiscipline(r.event.category),
                         r.event.ageGroup,
                         r.bibNumber != null ? `dossard ${r.bibNumber}` : null,
@@ -376,7 +367,7 @@ export const CareerScreen = ({ navigation }: Props) => {
                           ]}
                         >
                           {r.competition.location} ·{" "}
-                          {formatDate(r.competition.date)}
+                          {formatParisShortDate(r.competition.date)}
                         </AppText>
                       </View>
                       <AppText
@@ -436,7 +427,7 @@ export const CareerScreen = ({ navigation }: Props) => {
                           formatDiscipline(r.event.category),
                           r.event.ageGroup,
                           r.round,
-                          formatDate(r.competition.date),
+                          formatParisShortDate(r.competition.date),
                         ])}
                         accessibilityHint="Ouvre les résultats de la compétition"
                         style={[
@@ -499,7 +490,7 @@ export const CareerScreen = ({ navigation }: Props) => {
                               {formatDiscipline(r.event.category)} ·{" "}
                               {r.event.ageGroup}
                               {r.round ? ` · ${r.round}` : ""} ·{" "}
-                              {formatDate(r.competition.date)}
+                              {formatParisShortDate(r.competition.date)}
                             </AppText>
                             <AppText
                               variant="caption"
@@ -686,8 +677,8 @@ function PartnershipCard({
         style={[styles.partnerDate, { color: theme.textSecondary }]}
       >
         {isCurrent ? "Depuis " : "Du "}
-        {formatDate(item.startDate)}
-        {item.endDate ? ` au ${formatDate(item.endDate)}` : ""}
+        {formatParisShortDate(item.startDate)}
+        {item.endDate ? ` au ${formatParisShortDate(item.endDate)}` : ""}
       </AppText>
     </View>
   );

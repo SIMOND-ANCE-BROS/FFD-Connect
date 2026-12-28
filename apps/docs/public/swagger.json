@@ -26632,6 +26632,15 @@
             }
           },
           {
+            "name": "excludeLive",
+            "required": false,
+            "in": "query",
+            "description": "`true` = retire des périodes `UPCOMING` et `PAST` les compétitions en cours, qui y restent sinon pour les anciennes versions de l'application.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -43137,7 +43146,7 @@
             }
           },
           "503": {
-            "description": "HelloAsso injoignable lors de la reprise d'un paiement"
+            "description": "HelloAsso injoignable, au premier paiement comme à sa reprise"
           }
         },
         "security": [

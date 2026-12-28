@@ -81,14 +81,16 @@ describe('parental consent page logic (#61)', () => {
       expect(describeOutcome({ status: 200, body: null }).panel).toBe('error');
     });
 
-    it("shows the backend's 400 message (string or list)", () => {
+    it("shows the backend's 400 message, but not its validation errors (#1494)", () => {
       expect(
         describeOutcome({ status: 400, body: { message: 'Ce lien a expiré.' } }).lines,
       ).toEqual(['Ce lien a expiré.']);
-      expect(describeOutcome({ status: 400, body: { message: ['a', 2, 'b'] } }).lines).toEqual([
-        'a',
-        'b',
-      ]);
+      expect(
+        describeOutcome({
+          status: 400,
+          body: { message: ['token must be longer than or equal to 64 characters'] },
+        }).lines,
+      ).toEqual([expect.stringContaining('Utilisez le lien du dernier e-mail reçu')]);
       expect(describeOutcome({ status: 400, body: { message: [] } }).lines[0]).toContain(
         'invalide',
       );
