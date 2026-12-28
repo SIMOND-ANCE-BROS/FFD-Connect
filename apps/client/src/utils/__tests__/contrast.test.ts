@@ -128,6 +128,35 @@ describe("theme contrast (WCAG AA)", () => {
       .join("")}`;
   };
 
+  // Text on a tint of the brand colour: selected chips, badges, licence
+  // banners, highlighted search words. `10` to `26` are the tints in use.
+  it.each(
+    [
+      ["light", light],
+      ["dark", dark],
+    ].flatMap(([name, t]) =>
+      [0x10, 0x15, 0x1a, 0x20, 0x26].map((alpha) => [name, alpha, t] as const),
+    ),
+  )("%s: primaryText on a primary tint (%i/255) meets AA", (_n, alpha, t) => {
+    const mode = t as typeof light | typeof dark;
+    for (const under of [mode.surface, mode.background]) {
+      expect(
+        meetsWcagAA(mode.primaryText, tint(mode.primary, alpha / 255, under)),
+      ).toBe(true);
+    }
+  });
+
+  it("dark: the focused tab label meets AA on its indicator", () => {
+    expect(
+      meetsWcagAA(dark.primaryText, tint(colors.white, 0.15, dark.surface)),
+    ).toBe(true);
+  });
+
+  it("the « Tirer pour ajouter » caption meets AA on its header", () => {
+    expect(meetsWcagAA(light.onDisabled, colors.slate200)).toBe(true);
+    expect(meetsWcagAA(dark.onDisabled, colors.slate700)).toBe(true);
+  });
+
   // License-expiry / parental-consent banners: text tone on a ~10 % tint
   // (`${color}1A`) of the fill tone, over the light background.
   it.each([

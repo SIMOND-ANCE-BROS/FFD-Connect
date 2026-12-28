@@ -87,7 +87,7 @@ export const CompetitionProgramSection = ({
           <AppText
             variant="caption"
             weight="600"
-            style={{ color: theme.primary }}
+            style={{ color: theme.primaryText }}
           >
             {label}
           </AppText>

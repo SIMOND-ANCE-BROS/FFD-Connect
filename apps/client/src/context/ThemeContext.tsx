@@ -20,6 +20,8 @@ export interface AppTheme {
   placeholder: string;
   /** Brand colour for text, icons and borders on surface/background. */
   primary: string;
+  /** Text on a tint of `primary` (`${primary}10` to `26`), AA in both themes. */
+  primaryText: string;
   /**
    * Solid fill of buttons, chips, badges, FABs and selected states that carry
    * `onPrimary` text (WCAG AA in both themes). Tints (`${primary}1A`) and

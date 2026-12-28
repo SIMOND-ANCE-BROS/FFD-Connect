@@ -389,7 +389,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
                     {["TABLE", "GRADIN", "OTHER"].map((type) => {
                       const isSelected = newLayoutType === type;
                       const layoutTypeTextColor = {
-                        color: isSelected ? "#FFF" : theme.primary,
+                        color: isSelected ? theme.onPrimary : theme.primaryText,
                       };
                       return (
                         <TouchableOpacity
@@ -805,7 +805,7 @@ export const CompetitionOrganisationTab: React.FC<Props> = ({
                 }}
               >
                 <Copy color={theme.primary} size={20} />
-                <AppText style={[styles.ml8w600, { color: theme.primary }]}>
+                <AppText style={[styles.ml8w600, { color: theme.primaryText }]}>
                   Copier le lien
                 </AppText>
               </TouchableOpacity>

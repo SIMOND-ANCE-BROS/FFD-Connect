@@ -365,7 +365,7 @@ const FloatingGlassTabBar = ({
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key];
             const focused = state.index === index;
-            const color = focused ? theme.primary : theme.textSecondary;
+            const color = focused ? theme.primaryText : theme.textSecondary;
 
             const labelValue =
               options.tabBarLabel ?? options.title ?? route.name;
