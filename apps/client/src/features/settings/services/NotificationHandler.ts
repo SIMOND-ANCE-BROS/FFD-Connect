@@ -2,7 +2,7 @@ import messaging, {
   type RemoteMessage,
 } from "@react-native-firebase/messaging";
 import * as Notifications from "expo-notifications";
-import { Alert, AppState, Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
 import { createLogger } from "../../../utils/logger";
 import { refreshOpenConversation } from "../../partner-search/utils/openConversation";
@@ -41,8 +41,8 @@ const isDeviceRegistrationLimit = (error: unknown): boolean =>
  * et non rien : l'utilisateur a tapé, il doit arriver quelque part — ne
  * serait-ce que là où la notification est lisible en entier.
  */
-const openFromPush = (remoteMessage: RemoteMessage): void => {
-  const target = notificationTargetOf(remoteMessage.data);
+const openFromPush = (data: unknown): void => {
+  const target = notificationTargetOf(data);
   useAuthStore
     .getState()
     .setPendingDeepLink(
@@ -50,32 +50,39 @@ const openFromPush = (remoteMessage: RemoteMessage): void => {
     );
 };
 
-/** The push that started the app, readable only on the launch it caused. */
-const readInitialNotification = (): void => {
+/** Taps on iOS: RNFB reports both the running and the closed app. */
+const listenToTapsWithFirebase = (): void => {
+  // Tap sur la push alors que l'application tourne en arrière-plan.
+  messaging().onNotificationOpenedApp((remoteMessage) => {
+    openFromPush(remoteMessage.data);
+  });
+
+  // Tap sur la push alors que l'application était fermée : le message n'est
+  // lisible qu'au lancement qu'il a provoqué, d'où cette lecture unique.
   messaging()
     .getInitialNotification()
     .then((remoteMessage) => {
-      if (remoteMessage) openFromPush(remoteMessage);
+      if (remoteMessage) openFromPush(remoteMessage.data);
     })
     .catch(() => {});
 };
 
 /**
- * Runs `callback` once the app is on screen. On Android a push received while
- * the app is closed starts its JavaScript in the background; a tap then mounts
- * the tree before the activity has resumed. RNFB finds no activity at that
- * point, answers « no notification », and the tap opened the home tab (#1490).
+ * Taps on Android, read through Expo. When Android has killed the app but kept
+ * its task, the tapped push reaches the restored activity as a new intent,
+ * usually before the JavaScript runs: React Native drops it, so RNFB has
+ * nothing to report and the app opened on the home tab (#1490). Expo listens to
+ * the activity itself and keeps the tap until it is read. Local reminders come
+ * through here too, with the same `data`.
  */
-const whenOnScreen = (callback: () => void): void => {
-  if (Platform.OS !== "android" || AppState.currentState === "active") {
-    callback();
-    return;
-  }
-  const subscription = AppState.addEventListener("change", (state) => {
-    if (state !== "active") return;
-    subscription.remove();
-    callback();
-  });
+const listenToTapsWithExpo = (): void => {
+  const open = (response: Notifications.NotificationResponse): void => {
+    Notifications.clearLastNotificationResponse();
+    openFromPush(response.notification.request.content.data);
+  };
+  Notifications.addNotificationResponseReceivedListener(open);
+  const launchedBy = Notifications.getLastNotificationResponse();
+  if (launchedBy) open(launchedBy);
 };
 
 /**
@@ -176,14 +183,8 @@ class NotificationHandler {
       }
     });
 
-    // Tap sur la push alors que l'application tourne en arrière-plan.
-    messaging().onNotificationOpenedApp((remoteMessage) => {
-      openFromPush(remoteMessage);
-    });
-
-    // Tap sur la push alors que l'application était fermée : le message n'est
-    // lisible qu'au lancement qu'il a provoqué, d'où cette lecture unique.
-    whenOnScreen(readInitialNotification);
+    if (Platform.OS === "android") listenToTapsWithExpo();
+    else listenToTapsWithFirebase();
 
     return unsubscribe;
   }

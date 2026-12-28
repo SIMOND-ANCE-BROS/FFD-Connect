@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { Appearance } from "react-native";
 import { AuthProvider } from "../../features/auth/context/AuthContext";
 import { ThemeProvider, useTheme } from "../ThemeContext";
 
@@ -11,6 +12,7 @@ jest.mock("react-native", (): Record<string, unknown> => {
     ...actual,
     Platform: { OS: "ios", select: (obj: Record<string, unknown>) => obj.ios },
     useColorScheme: jest.fn(() => "dark"),
+    Appearance: { setColorScheme: jest.fn() },
   };
 });
 
@@ -71,5 +73,16 @@ describe("ThemeContext", () => {
       await result.current.toggleAnimations();
     });
     expect(mockAuth.setAnimationsEnabled).toHaveBeenCalled();
+  });
+
+  it("gives its setting to the system, once loaded (#1490)", async () => {
+    const setScheme = jest.mocked(Appearance.setColorScheme);
+    mockAuth.getAuthConfig.mockResolvedValue({ appTheme: "light" });
+    const { result } = await renderHook(() => useTheme(), { wrapper });
+    await waitFor(() => expect(setScheme).toHaveBeenCalledWith("light"));
+    expect(setScheme).toHaveBeenCalledTimes(1);
+
+    await act(() => result.current.setPreference("system"));
+    expect(setScheme).toHaveBeenLastCalledWith("auto");
   });
 });
