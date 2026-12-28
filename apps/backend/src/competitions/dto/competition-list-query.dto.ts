@@ -43,6 +43,18 @@ export class CompetitionListQueryDto extends PaginationParamsDto {
   registered?: boolean;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      "`true` = retire des périodes `UPCOMING` et `PAST` les compétitions en cours, qui y restent sinon pour les anciennes versions de l'application.",
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === "true" ? true : value === "false" ? false : value,
+  )
+  @IsBoolean()
+  excludeLive?: boolean;
+
+  @ApiPropertyOptional({
     description: "Titre ou ville : chaque mot doit s'y trouver.",
   })
   @IsOptional()

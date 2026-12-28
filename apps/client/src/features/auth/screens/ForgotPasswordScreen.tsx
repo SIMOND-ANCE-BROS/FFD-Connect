@@ -3,9 +3,6 @@ import { Mail } from "lucide-react-native";
 import React, { useState } from "react";
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StatusBar,
   StyleSheet,
   TextInput,
@@ -16,6 +13,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { FormScrollView } from "../../../components/FormScrollView";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
@@ -89,104 +87,98 @@ export const ForgotPasswordScreen = ({
       edges={["left", "right"]}
     >
       <StatusBar barStyle={currentTheme.statusBarStyle} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.keyboardView}
+      <FormScrollView
+        contentContainerStyle={{
+          ...styles.scrollContent,
+          paddingTop: headerH,
+        }}
       >
-        <ScrollView
-          contentContainerStyle={{
-            ...styles.scrollContent,
-            paddingTop: headerH,
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Content */}
-          <View style={styles.content}>
+        {/* Content */}
+        <View style={styles.content}>
+          <View
+            style={styles.iconContainer}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
             <View
-              style={styles.iconContainer}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
+              style={[
+                styles.iconCircle,
+                { backgroundColor: `${currentTheme.primary}20` },
+              ]}
             >
-              <View
-                style={[
-                  styles.iconCircle,
-                  { backgroundColor: `${currentTheme.primary}20` },
-                ]}
-              >
-                <Mail size={48} color={currentTheme.primary} />
-              </View>
+              <Mail size={48} color={currentTheme.primary} />
             </View>
-
-            <AppText
-              variant="body"
-              color={currentTheme.text}
-              style={styles.description}
-            >
-              Entrez votre adresse email et nous vous enverrons un lien pour
-              réinitialiser votre mot de passe.
-            </AppText>
-
-            {/* Email Input */}
-            <View style={styles.inputContainer}>
-              <View
-                style={[
-                  styles.inputWrapper,
-                  {
-                    backgroundColor: inputBgColor,
-                    borderColor: currentTheme.border,
-                  },
-                ]}
-              >
-                <Mail size={20} color={currentTheme.textSecondary} />
-                <TextInput
-                  accessibilityLabel="E-mail"
-                  accessibilityHint="Saisissez l'e-mail de votre compte pour recevoir le lien de réinitialisation"
-                  testID="forgot-password-email-input"
-                  style={[styles.input, { color: currentTheme.text }]}
-                  placeholder="Votre adresse email"
-                  placeholderTextColor={currentTheme.textSecondary}
-                  onChangeText={(text) => {
-                    emailRef.current = text;
-                  }}
-                  onSubmitEditing={() => {
-                    handleSubmit().catch(() => {});
-                  }}
-                  returnKeyType="send"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                />
-              </View>
-            </View>
-
-            <AppButton
-              testID="forgot-password-submit"
-              title={loading ? "Envoi en cours..." : "Envoyer"}
-              accessibilityLabel="Envoyer le lien de réinitialisation"
-              accessibilityHint="Envoie un e-mail avec le lien pour choisir un nouveau mot de passe"
-              onPress={() => {
-                handleSubmit().catch(() => {});
-              }}
-              loading={loading}
-              style={styles.submitButton}
-            />
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Retour à la connexion"
-              accessibilityHint="Revient à l'écran de connexion"
-              onPress={() => navigation.goBack()}
-              style={styles.backLink}
-            >
-              <AppText variant="caption" color={currentTheme.primary}>
-                Retour à la connexion
-              </AppText>
-            </TouchableOpacity>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+
+          <AppText
+            variant="body"
+            color={currentTheme.text}
+            style={styles.description}
+          >
+            Entrez votre adresse email et nous vous enverrons un lien pour
+            réinitialiser votre mot de passe.
+          </AppText>
+
+          {/* Email Input */}
+          <View style={styles.inputContainer}>
+            <View
+              style={[
+                styles.inputWrapper,
+                {
+                  backgroundColor: inputBgColor,
+                  borderColor: currentTheme.border,
+                },
+              ]}
+            >
+              <Mail size={20} color={currentTheme.textSecondary} />
+              <TextInput
+                accessibilityLabel="E-mail"
+                accessibilityHint="Saisissez l'e-mail de votre compte pour recevoir le lien de réinitialisation"
+                testID="forgot-password-email-input"
+                style={[styles.input, { color: currentTheme.text }]}
+                placeholder="Votre adresse email"
+                placeholderTextColor={currentTheme.textSecondary}
+                onChangeText={(text) => {
+                  emailRef.current = text;
+                }}
+                onSubmitEditing={() => {
+                  handleSubmit().catch(() => {});
+                }}
+                returnKeyType="send"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+              />
+            </View>
+          </View>
+
+          <AppButton
+            testID="forgot-password-submit"
+            title={loading ? "Envoi en cours..." : "Envoyer"}
+            accessibilityLabel="Envoyer le lien de réinitialisation"
+            accessibilityHint="Envoie un e-mail avec le lien pour choisir un nouveau mot de passe"
+            onPress={() => {
+              handleSubmit().catch(() => {});
+            }}
+            loading={loading}
+            style={styles.submitButton}
+          />
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Retour à la connexion"
+            accessibilityHint="Revient à l'écran de connexion"
+            onPress={() => navigation.goBack()}
+            style={styles.backLink}
+          >
+            <AppText variant="caption" color={currentTheme.primary}>
+              Retour à la connexion
+            </AppText>
+          </TouchableOpacity>
+        </View>
+      </FormScrollView>
 
       <PinnedHeader
         theme={currentTheme}
@@ -201,9 +193,6 @@ export const ForgotPasswordScreen = ({
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-  },
-  keyboardView: {
     flex: 1,
   },
   scrollContent: {

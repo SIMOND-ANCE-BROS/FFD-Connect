@@ -55,7 +55,9 @@ describe('CompetitionsPage', () => {
     expect(within(table).getByText('Gymnase, Lyon')).toBeInTheDocument();
     expect(within(table).getByText('À venir')).toBeInTheDocument();
     expect(screen.getByText('1 compétition')).toBeInTheDocument();
-    expect(list).toHaveBeenCalledWith({ query: { skip: 0, take: 50, period: 'UPCOMING' } });
+    expect(list).toHaveBeenCalledWith({
+      query: { skip: 0, take: 50, period: 'UPCOMING', excludeLive: true },
+    });
   });
 
   it('pages through the list', async () => {
@@ -66,7 +68,9 @@ describe('CompetitionsPage', () => {
     renderPage();
     await screen.findByText('120 compétitions');
     await user.click(screen.getByRole('button', { name: '2' }));
-    expect(list).toHaveBeenLastCalledWith({ query: { skip: 50, take: 50, period: 'UPCOMING' } });
+    expect(list).toHaveBeenLastCalledWith({
+      query: { skip: 50, take: 50, period: 'UPCOMING', excludeLive: true },
+    });
   });
 
   it('switches to the past ones, then to all, from the first page (#1464)', async () => {
@@ -77,7 +81,9 @@ describe('CompetitionsPage', () => {
     renderPage('/competitions?page=2');
     await screen.findByText('120 compétitions');
     await user.click(screen.getByRole('radio', { name: 'Terminées' }));
-    expect(list).toHaveBeenLastCalledWith({ query: { skip: 0, take: 50, period: 'PAST' } });
+    expect(list).toHaveBeenLastCalledWith({
+      query: { skip: 0, take: 50, period: 'PAST', excludeLive: true },
+    });
     await user.click(screen.getByRole('radio', { name: 'Toutes' }));
     expect(list).toHaveBeenLastCalledWith({ query: { skip: 0, take: 50 } });
   });
@@ -92,7 +98,7 @@ describe('CompetitionsPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Rechercher une compétition' }), 'nantes');
     await waitFor(() =>
       expect(list).toHaveBeenLastCalledWith({
-        query: { skip: 0, take: 50, period: 'UPCOMING', search: 'nantes' },
+        query: { skip: 0, take: 50, period: 'UPCOMING', excludeLive: true, search: 'nantes' },
       }),
     );
   });
@@ -103,27 +109,13 @@ describe('CompetitionsPage', () => {
     expect(await screen.findByText('Aucune compétition en cours')).toBeInTheDocument();
   });
 
-  it('lists a competition under way under « En cours » only (#1471)', async () => {
-    const day = 24 * 60 * 60 * 1000;
-    vi.spyOn(sdk, 'competitionsControllerFindAll').mockResolvedValue(
-      page([
-        competition({
-          id: 'c9',
-          title: 'Terminée hier',
-          date: new Date(Date.now() - day).toISOString(),
-          endDate: null,
-        }),
-        competition({
-          id: 'c8',
-          title: 'Encore en cours',
-          date: new Date(Date.now() - day).toISOString(),
-          endDate: new Date().toISOString(),
-        }),
-      ]) as never,
-    );
-    renderPage('/competitions?period=PAST');
-    expect(await screen.findByText('Terminée hier')).toBeInTheDocument();
-    expect(screen.queryByText('Encore en cours')).not.toBeInTheDocument();
+  it('leaves those under way to « En cours », so that the total matches the rows (#1494)', async () => {
+    const list = vi
+      .spyOn(sdk, 'competitionsControllerFindAll')
+      .mockResolvedValue(page([competition()]) as never);
+    renderPage('/competitions?period=LIVE');
+    await screen.findByText('1 compétition');
+    expect(list).toHaveBeenLastCalledWith({ query: { skip: 0, take: 50, period: 'LIVE' } });
   });
 
   it('says when the list cannot be loaded', async () => {

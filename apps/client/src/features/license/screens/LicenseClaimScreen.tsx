@@ -10,9 +10,6 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StatusBar,
   StyleSheet,
   TextInput,
@@ -22,6 +19,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { FormScrollView } from "../../../components/FormScrollView";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
@@ -266,17 +264,11 @@ export const LicenseClaimScreen: React.FC<Props> = ({ navigation }) => {
       edges={["left", "right"]}
     >
       <StatusBar barStyle={theme.statusBarStyle} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.container}
+      <FormScrollView
+        contentContainerStyle={[styles.content, { paddingTop: headerH + 20 }]}
       >
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingTop: headerH + 20 }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {content()}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        {content()}
+      </FormScrollView>
       <PinnedHeader
         theme={theme}
         isDark={isDark}

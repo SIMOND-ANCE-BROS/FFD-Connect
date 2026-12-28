@@ -3,7 +3,9 @@ import {
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
+  type LayoutChangeEvent,
 } from "react-native";
 import { AppModal } from "./AppModal";
 import { ERROR_MESSAGES } from "../constants/errorMessages";
@@ -11,6 +13,9 @@ import type { AppTheme } from "../context/ThemeContext";
 import { announce } from "../utils/announce";
 import { AppButton } from "./AppButton";
 import { AppText } from "./AppText";
+
+/** Kept free under the focused field. */
+const FIELD_MARGIN = 12;
 
 interface FormModalProps {
   theme: AppTheme;
@@ -46,6 +51,24 @@ export function FormModal({
   // Synchronous guard: two taps in the same frame would both see the state.
   const inFlight = useRef(false);
 
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const content = useRef<React.ComponentRef<typeof View>>(null);
+
+  // The dialog shrinks when the keyboard opens. Android then scrolls to the
+  // focused field by itself; iOS leaves it below the fold.
+  const revealFocusedField = ({ nativeEvent }: LayoutChangeEvent) => {
+    const viewport = nativeEvent.layout.height;
+    if (!content.current) return;
+    TextInput.State.currentlyFocusedInput()?.measureLayout(
+      content.current,
+      (_x, y, _width, height) =>
+        scroll.current?.scrollTo({
+          y: Math.max(0, y + height + FIELD_MARGIN - viewport),
+          animated: false,
+        }),
+    );
+  };
+
   const submit = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -76,57 +99,66 @@ export function FormModal({
           onAccessibilityEscape={onClose}
           testID={testID}
         >
-          <ScrollView keyboardShouldPersistTaps="handled">
-            <AppText
-              variant="h3"
-              accessibilityRole="header"
-              style={[styles.title, { color: theme.text }]}
-            >
-              {title}
-            </AppText>
-            {children}
-            {error ? (
+          <ScrollView
+            ref={scroll}
+            style={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            onLayout={revealFocusedField}
+            testID={`${testID}-scroll`}
+          >
+            <View ref={content} collapsable={false}>
               <AppText
-                variant="caption"
-                testID={`${testID}-error`}
-                accessibilityLiveRegion="polite"
-                style={{ color: theme.dangerText }}
+                variant="h3"
+                accessibilityRole="header"
+                style={[styles.title, { color: theme.text }]}
               >
-                {error}
+                {title}
               </AppText>
-            ) : null}
-            <View style={styles.actions}>
-              {destructive && (
-                <AppButton
-                  variant="outline"
-                  size="compact"
-                  title={destructive.title}
-                  disabled={submitting}
-                  onPress={destructive.onPress}
-                  testID={`${testID}-destructive`}
-                  accessibilityHint="Demande une confirmation"
-                />
-              )}
-              <AppButton
-                variant="ghost"
-                size="compact"
-                title="Annuler"
-                onPress={onClose}
-                accessibilityHint="Ferme sans enregistrer"
-              />
-              <AppButton
-                size="compact"
-                title={submitTitle}
-                loading={submitting}
-                disabled={submitDisabled || submitting}
-                onPress={() => {
-                  submit().catch(() => {});
-                }}
-                testID={`${testID}-submit`}
-                accessibilityHint="Enregistre et ferme"
-              />
+              {children}
             </View>
           </ScrollView>
+          {/* Out of the scrolling part: always reachable with the keyboard open. */}
+          {error ? (
+            <AppText
+              variant="caption"
+              testID={`${testID}-error`}
+              accessibilityLiveRegion="polite"
+              style={{ color: theme.dangerText }}
+            >
+              {error}
+            </AppText>
+          ) : null}
+          <View style={styles.actions}>
+            {destructive && (
+              <AppButton
+                variant="outline"
+                size="compact"
+                title={destructive.title}
+                disabled={submitting}
+                onPress={destructive.onPress}
+                testID={`${testID}-destructive`}
+                accessibilityHint="Demande une confirmation"
+              />
+            )}
+            <AppButton
+              variant="ghost"
+              size="compact"
+              title="Annuler"
+              onPress={onClose}
+              accessibilityHint="Ferme sans enregistrer"
+            />
+            <AppButton
+              size="compact"
+              title={submitTitle}
+              loading={submitting}
+              disabled={submitDisabled || submitting}
+              onPress={() => {
+                submit().catch(() => {});
+              }}
+              testID={`${testID}-submit`}
+              accessibilityHint="Enregistre et ferme"
+            />
+          </View>
         </View>
       </KeyboardAvoidingView>
     </AppModal>
@@ -148,6 +180,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 20,
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   title: { marginBottom: 16 },
   actions: {
     flexDirection: "row",

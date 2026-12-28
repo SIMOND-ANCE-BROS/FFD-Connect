@@ -3,7 +3,7 @@
  *
  * Creates (idempotent, fixed ids):
  * - LOAD_LICENSEE_COUNT licensees `load-licensee-0001@load.invalid`… with a
- *   valid licence `LOAD-0001`…;
+ *   valid licence `LOAD-0001`…, all adults;
  * - LOAD_SCANNER_COUNT STAFF accounts `load-scanner-0001@load.invalid`…;
  * - the CLUB account `load-club@load.invalid`, whose club organises the
  *   competition (device trials: club area, results import);
@@ -154,6 +154,8 @@ async function seed(): Promise<void> {
       firstName: "Charge",
       lastName: `Licencié ${pad(i + 1)}`,
       role: UserRole.LICENSEE,
+      // Adults: the partner search refuses an unknown age (#8).
+      birthDate: new Date("1995-06-15"),
     })),
     ...Array.from({ length: scanners }, (_, i) => ({
       id: `load-scanner-${pad(i + 1)}`,

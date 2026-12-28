@@ -119,11 +119,13 @@ const ACTIVE_REGISTRATION_STATUSES = [
  *
  * While it is under way it also stays where it was before: UPCOMING on its
  * first day, PAST on the next ones. Installed app versions look for it there
- * and drop it from LIVE; the current app and the back-office leave it out.
+ * and drop it from LIVE. The current app leaves it out after the answer; the
+ * back-office, which shows the total, asks for `excludeLive` (#1494).
  */
 function periodWhere(
   period: CompetitionListPeriod | undefined,
   now: Date,
+  excludeLive = false,
 ): Prisma.CompetitionWhereInput {
   if (!period) return {};
   const today = parisMidnightInDays(now, 0);
@@ -143,11 +145,24 @@ function periodWhere(
       return {
         status: { not: CompetitionStatus.LIVE },
         date: { lt: today },
+        ...(excludeLive && {
+          OR: [
+            { status: CompetitionStatus.CANCELLED },
+            { endDate: null },
+            { endDate: { lt: today } },
+          ],
+        }),
       };
     case CompetitionListPeriod.UPCOMING:
       return {
         status: { not: CompetitionStatus.LIVE },
         date: { gte: today },
+        ...(excludeLive && {
+          OR: [
+            { status: CompetitionStatus.CANCELLED },
+            { date: { gte: parisMidnightInDays(now, 1) } },
+          ],
+        }),
       };
   }
 }
@@ -168,14 +183,14 @@ export class CompetitionQueryService {
     userId?: string,
     query: CompetitionListQueryDto = new CompetitionListQueryDto(),
   ) {
-    const { skip, take, period } = query;
+    const { skip, take, period, excludeLive } = query;
     // Without an account there is no registration to filter on.
     const registeredUserId = query.registered ? userId : undefined;
     const words = searchWords(query.search ?? "");
     const searchKey = words.length
       ? `:q=${encodeURIComponent(words.join(" ").toLowerCase())}`
       : "";
-    const filterKey = `${period ? `:${period}` : ""}${registeredUserId ? ":registered" : ""}${searchKey}`;
+    const filterKey = `${period ? `:${period}` : ""}${excludeLive ? ":no-live" : ""}${registeredUserId ? ":registered" : ""}${searchKey}`;
     const cacheKey = `${CACHE_PREFIX}all:${userId ?? "public"}:${skip}:${take}${filterKey}`;
 
     const cached = await this.redisService.get(cacheKey);
@@ -193,7 +208,7 @@ export class CompetitionQueryService {
     }
 
     const where: Prisma.CompetitionWhereInput = {
-      ...periodWhere(period, new Date()),
+      ...periodWhere(period, new Date(), excludeLive),
       ...(words.length > 0 && competitionSearchWhere(words)),
       ...(registeredUserId && {
         events: {
