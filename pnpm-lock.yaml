@@ -343,8 +343,8 @@ importers:
         specifier: ^10.0.0
         version: 10.0.0
       passkit-generator:
-        specifier: 3.7.1
-        version: 3.7.1
+        specifier: 3.7.2
+        version: 3.7.2
       passport:
         specifier: ^0.7.0
         version: 0.7.0
@@ -11125,8 +11125,8 @@ packages:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
     engines: {node: '>= 0.8'}
 
-  passkit-generator@3.7.1:
-    resolution: {integrity: sha512-DZ2osH6d4Lcbm8frwXDmyOHt+Ug/nCbl/eU8C/dV5wVwEnRg8xh6nVHH2dIV3Y35jl3uChKcsY7ex5OK09wRnA==}
+  passkit-generator@3.7.2:
+    resolution: {integrity: sha512-Qt9SRGartnXVBZjdeBKBXe3Tod6+Uo9TwvI0QTIecOOXddmXzWK/8vPF1ouk9E4UzIvWRsatIUKDyKSRxb807g==}
     engines: {node: '>=14.21.3'}
 
   passport-jwt@4.0.1:
@@ -25954,7 +25954,7 @@ snapshots:
 
   parseurl@1.3.3: {}
 
-  passkit-generator@3.7.1:
+  passkit-generator@3.7.2:
     dependencies:
       do-not-zip: 1.0.0
       joi: 18.3.1
