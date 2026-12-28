@@ -333,7 +333,7 @@ overrides:
   # 1.4.1 (`pem.decode()` sur un Buffer). Consommateurs : @expo/cli (^1.3.3),
   # @expo/code-signing-certificates (^1.4.0), passkit-generator (^1.4.0) —
   # tous acceptent la 1.4.2. Remplace l'ancien `>=1.4.0` nu.
-  'node-forge@<1.4.4': '^1.4.4'
+  'node-forge@<1.5.0': '^1.5.0'
   #
   # image-size (GHSA-5p2g-fcmc-qvqq, GHSA-w3rx-r6r6-pgpr) : PAS d'override.
   # Il n'etait tire que par metro 0.83.x <- react-native 0.81.5 (+ RNTL 13),
