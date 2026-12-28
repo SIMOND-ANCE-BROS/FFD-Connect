@@ -22,6 +22,7 @@ import { retireLicenseNumberOperation } from "../src/licenses/retired-license-nu
 import {
   licenseNumbersOfUserSelect,
   licenseClaimDocumentSelect,
+  partnerSearchPhotoFileSelect,
   licenseRenewalDocumentFileSelect,
 } from "../src/utils/prisma-selects";
 
@@ -268,6 +269,11 @@ export async function purgeTestUser(
     where: { userId },
     select: licenseClaimDocumentSelect,
   });
+  const photos = await prisma.partnerSearchPhoto.findMany({
+    where: { profile: { userId } },
+    select: partnerSearchPhotoFileSelect,
+    take: MAX_RENEWAL_DOCUMENTS_PER_USER,
+  });
   if (documents.length === MAX_RENEWAL_DOCUMENTS_PER_USER) {
     deps.warn(
       `renewal document read hit the ${MAX_RENEWAL_DOCUMENTS_PER_USER} cap — remaining files may be orphaned, run scripts/list-orphan-renewal-blobs.ts`,
@@ -284,6 +290,7 @@ export async function purgeTestUser(
   const filePaths = [
     ...documents.map((d) => d.filePath),
     ...(claim?.documentPath ? [claim.documentPath] : []),
+    ...photos.flatMap((photo) => photo.filePath ?? []),
   ];
   const deleted = await deps.files.deleteFiles(filePaths, "account-deletion");
 

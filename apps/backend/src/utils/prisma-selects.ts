@@ -2291,3 +2291,198 @@ export const federalEventSelect = {
   ...workshopSelect,
   type: true,
 } satisfies Prisma.WorkshopSelect;
+
+/** What decides whether an account may use the partner search (#8). */
+export const partnerSearchEligibilitySelect = {
+  id: true,
+  role: true,
+  extraRoles: true,
+  birthDate: true,
+  ageGroup: true,
+  license: { select: { number: true, validUntil: true } },
+  partnerSearchSuspension: { select: { userId: true } },
+} as const satisfies Prisma.UserSelect;
+
+/** Own profile of the partner search, with every photo and its status. */
+export const partnerSearchOwnProfileSelect = {
+  id: true,
+  visible: true,
+  styles: true,
+  danceRole: true,
+  seekingRole: true,
+  goal: true,
+  heightCm: true,
+  minHeightCm: true,
+  maxHeightCm: true,
+  region: true,
+  about: true,
+  photos: {
+    select: { id: true, status: true },
+    orderBy: { createdAt: "asc" },
+    take: 20,
+  },
+} as const satisfies Prisma.PartnerSearchProfileSelect;
+
+/** Shown to the other dancers: nothing here leads to the account. */
+const partnerSearchPublicProfileSelect = {
+  id: true,
+  styles: true,
+  danceRole: true,
+  seekingRole: true,
+  goal: true,
+  heightCm: true,
+  minHeightCm: true,
+  maxHeightCm: true,
+  region: true,
+  about: true,
+  photos: {
+    select: { id: true },
+    where: { status: "APPROVED" },
+    orderBy: { createdAt: "asc" },
+    take: 10,
+  },
+} as const satisfies Prisma.PartnerSearchProfileSelect;
+
+/** The person behind a profile: checked again at each read, never returned. */
+const partnerSearchPersonSelect = {
+  ...partnerSearchEligibilitySelect,
+  ...competitionLevelsSelect,
+  passportLevelLatin: true,
+  passportLevelStandard: true,
+  firstName: true,
+  lastName: true,
+  disabledAt: true,
+} as const satisfies Prisma.UserSelect;
+
+export const partnerSearchCandidateSelect = {
+  ...partnerSearchPublicProfileSelect,
+  visible: true,
+  user: { select: partnerSearchPersonSelect },
+} as const satisfies Prisma.PartnerSearchProfileSelect;
+
+export const partnerSearchMessageSelect = {
+  id: true,
+  senderId: true,
+  body: true,
+  createdAt: true,
+  readAt: true,
+} as const satisfies Prisma.PartnerSearchMessageSelect;
+
+const partnerSearchMatchPersonSelect = {
+  ...partnerSearchPersonSelect,
+  partnerSearchProfile: { select: partnerSearchPublicProfileSelect },
+} as const satisfies Prisma.UserSelect;
+
+/** A conversation and the two people in it. */
+export const partnerSearchMatchSelect = {
+  id: true,
+  userAId: true,
+  userBId: true,
+  createdAt: true,
+  lastActivityAt: true,
+  closedAt: true,
+  closedById: true,
+  userA: { select: partnerSearchMatchPersonSelect },
+  userB: { select: partnerSearchMatchPersonSelect },
+} as const satisfies Prisma.PartnerSearchMatchSelect;
+
+export const partnerSearchMatchListSelect = {
+  ...partnerSearchMatchSelect,
+  messages: {
+    select: partnerSearchMessageSelect,
+    orderBy: { createdAt: "desc" },
+    take: 1,
+  },
+} as const satisfies Prisma.PartnerSearchMatchSelect;
+
+export const partnerSearchBlockSelect = {
+  id: true,
+  createdAt: true,
+  blocked: { select: { firstName: true, lastName: true } },
+} as const satisfies Prisma.PartnerSearchBlockSelect;
+
+/** File of a partner search photo, to serve or erase it. */
+export const partnerSearchPhotoFileSelect = {
+  id: true,
+  status: true,
+  filePath: true,
+  profile: { select: { userId: true } },
+} as const satisfies Prisma.PartnerSearchPhotoSelect;
+
+/** Photos waiting for a moderator (#8). */
+export const partnerSearchPhotoReviewSelect = {
+  id: true,
+  createdAt: true,
+  profile: {
+    select: {
+      user: { select: { id: true, firstName: true, lastName: true } },
+    },
+  },
+} as const satisfies Prisma.PartnerSearchPhotoSelect;
+
+const personSelect = { id: true, firstName: true, lastName: true } as const;
+
+export const partnerSearchReportListSelect = {
+  id: true,
+  reason: true,
+  status: true,
+  createdAt: true,
+  reviewedAt: true,
+  reported: {
+    select: {
+      ...personSelect,
+      partnerSearchSuspension: { select: { userId: true } },
+    },
+  },
+} as const satisfies Prisma.PartnerSearchReportSelect;
+
+export const partnerSearchReportDetailSelect = {
+  ...partnerSearchReportListSelect,
+  comment: true,
+  messages: true,
+  reporter: { select: personSelect },
+  reported: {
+    select: {
+      ...partnerSearchReportListSelect.reported.select,
+      partnerSearchProfile: { select: partnerSearchPublicProfileSelect },
+    },
+  },
+} as const satisfies Prisma.PartnerSearchReportSelect;
+
+/** GDPR export: own words and choices, never what the others wrote. */
+export const partnerSearchProfileExportSelect = {
+  visible: true,
+  styles: true,
+  danceRole: true,
+  seekingRole: true,
+  goal: true,
+  heightCm: true,
+  minHeightCm: true,
+  maxHeightCm: true,
+  region: true,
+  about: true,
+  createdAt: true,
+  updatedAt: true,
+  photos: { select: { status: true, createdAt: true }, take: 100 },
+} as const satisfies Prisma.PartnerSearchProfileSelect;
+
+export const partnerSearchMessageExportSelect = {
+  body: true,
+  createdAt: true,
+} as const satisfies Prisma.PartnerSearchMessageSelect;
+
+export const partnerSearchChoiceExportSelect = {
+  liked: true,
+  createdAt: true,
+} as const satisfies Prisma.PartnerSearchChoiceSelect;
+
+export const partnerSearchBlockExportSelect = {
+  createdAt: true,
+} as const satisfies Prisma.PartnerSearchBlockSelect;
+
+export const partnerSearchReportExportSelect = {
+  reason: true,
+  comment: true,
+  status: true,
+  createdAt: true,
+} as const satisfies Prisma.PartnerSearchReportSelect;

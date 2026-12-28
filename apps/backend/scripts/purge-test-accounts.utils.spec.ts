@@ -385,6 +385,10 @@ describe("purgeTestUser (#430)", () => {
       { filePath: "document-1.pdf" },
       { filePath: "document-2.jpg" },
     ] as never);
+    prisma.partnerSearchPhoto.findMany.mockResolvedValue([
+      { filePath: "photo-1.jpg" },
+      { filePath: null },
+    ] as never);
     // Unknown user for the partner-name scrub; no result of their own.
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.result.findMany.mockResolvedValue([]);
@@ -394,7 +398,9 @@ describe("purgeTestUser (#430)", () => {
     prisma.notification.findMany.mockResolvedValue([]);
     prisma.$transaction.mockResolvedValue([{ count: 1 }] as never);
     files = {
-      deleteFiles: jest.fn().mockResolvedValue(new Set(["document-1.pdf"])),
+      deleteFiles: jest
+        .fn()
+        .mockResolvedValue(new Set(["document-1.pdf", "photo-1.jpg"])),
     };
     warn = jest.fn();
   });
@@ -417,7 +423,7 @@ describe("purgeTestUser (#430)", () => {
     const report = await run();
 
     expect(files.deleteFiles).toHaveBeenCalledWith(
-      ["document-1.pdf", "document-2.jpg"],
+      ["document-1.pdf", "document-2.jpg", "photo-1.jpg"],
       "account-deletion",
     );
     expect(prisma.$transaction.mock.invocationCallOrder[0]).toBeLessThan(
@@ -428,7 +434,7 @@ describe("purgeTestUser (#430)", () => {
       partnerNameCopiesScrubbed: 0,
       seededLicensesDeleted: 1,
       licensesUnlinked: 1,
-      renewalFilesDeleted: 1,
+      renewalFilesDeleted: 2,
       renewalFilesFailed: 1,
     });
   });

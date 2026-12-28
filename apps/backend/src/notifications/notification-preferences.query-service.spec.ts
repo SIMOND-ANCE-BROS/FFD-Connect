@@ -125,6 +125,7 @@ describe("NotificationPreferencesQueryService", () => {
         NotificationType.LICENSE_RENEWAL_DECISION,
         NotificationType.FEDERATION_ANNOUNCEMENT,
         NotificationType.CLUB_ANNOUNCEMENT,
+        NotificationType.PARTNER_SEARCH,
       ]);
     });
 
