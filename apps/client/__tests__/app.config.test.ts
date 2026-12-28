@@ -19,7 +19,7 @@ interface EvaluatedConfig {
       entitlements?: Record<string, string>;
       infoPlist: Record<string, unknown>;
     };
-    android: { googleServicesFile?: string };
+    android: { googleServicesFile?: string; blockedPermissions?: string[] };
   };
 }
 
@@ -366,5 +366,20 @@ describe("app.config.js — DM Sans (#1468)", () => {
         400, 500, 600, 700,
       ]);
     }
+  });
+});
+
+describe("calendar access (#1504)", () => {
+  it("is not requested on Android, nor in full on iOS", () => {
+    const expo = loadConfig({ EXPO_PUBLIC_APP_ENV: "beta" });
+
+    expect(expo.android.blockedPermissions).toEqual([
+      "android.permission.READ_CALENDAR",
+      "android.permission.WRITE_CALENDAR",
+    ]);
+    expect(expo.plugins).toContainEqual([
+      "expo-calendar",
+      expect.objectContaining({ writeOnlyAccess: true }),
+    ]);
   });
 });

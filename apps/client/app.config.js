@@ -316,6 +316,10 @@ module.exports = {
       },
       package: BUNDLE_ID,
       versionCode: 1,
+      blockedPermissions: [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+      ],
       // Config Firebase Android de la variante courante (même résolution).
       ...(FIREBASE_ANDROID_FILE
         ? { googleServicesFile: FIREBASE_ANDROID_FILE }
@@ -474,11 +478,16 @@ module.exports = {
             "$(PRODUCT_NAME) utilise votre position pour afficher la distance aux compétitions.",
         },
       ],
-      // Calendar - add competition to calendar
+      // Calendar: the phone's own "new event" screen, which needs no access
+      // (#1504). iOS 16 still asks (calendarPermission). Android's two
+      // permissions, added by this plugin, are blocked in `android` above.
       [
         "expo-calendar",
         {
           calendarPermission:
+            "$(PRODUCT_NAME) peut ajouter des compétitions à votre calendrier.",
+          writeOnlyAccess: true,
+          writeOnlyCalendarPermission:
             "$(PRODUCT_NAME) peut ajouter des compétitions à votre calendrier.",
         },
       ],
