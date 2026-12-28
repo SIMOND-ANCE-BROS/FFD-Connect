@@ -32,3 +32,4 @@ Ce dossier contient les ADRs (Architecture Decision Records) du projet FFD-Conne
 | [0026](0026-referentiel-disciplines-capacites-par-domaine.md)    | Referentiel de disciplines et capacites par domaine        | accepted   | 2026-11-24 |
 | [0027](0027-preuve-de-licence.md)                                | Preuve de licence avant tout rattachement a un compte      | proposed   | 2026-12-23 |
 | [0028](0028-stages-federaux-table-a-part.md)                     | Stages du calendrier federal dans une table a part         | accepted   | 2026-12-25 |
+| [0029](0029-acces-prive-base-de-donnees.md)                      | Acces prive a la base de donnees de production             | proposed   | 2026-12-28 |
