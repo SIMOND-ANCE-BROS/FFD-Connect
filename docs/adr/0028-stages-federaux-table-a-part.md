@@ -52,7 +52,8 @@ Un stage est un modèle Prisma `Workshop`, dans sa propre table, sans relation a
 
 La décision tient : une table à part, sans relation avec `Competition`. Son contenu s'élargit.
 
-- `WorkshopSyncService` lit tout le calendrier (danses latines et standards), puis en retire ce que la catégorie des compétitions liste. La table garde son nom, `Workshop`, pour rester sur une migration additive ; une colonne `type` porte le type donné par le calendrier.
+- `WorkshopSyncService` lit tout le calendrier (danses latines et standards), puis en retire ce que la catégorie des compétitions liste, y compris une compétition annoncée une seconde fois sous un autre type (même titre, même date, même ville). La table garde son nom, `Workshop`, pour rester sur une migration additive ; une colonne `type` porte le type donné par le calendrier.
 - `GET /federal-events` renvoie tous ces événements avec leur type. `GET /workshops` ne renvoie que les stages, pour l'onglet « Stages » des applications déjà installées.
 - L'onglet s'appelle « Événements » et propose une puce par type présent. Aucun type n'est écrit dans le code.
 - Si la liste des compétitions à venir est vide ou incomplète, la copie s'arrête : sans elle, les compétitions passeraient pour d'autres événements.
+- Une compétition que la fédération publie hors de la catégorie « Compétitions » (tournoi de proximité, par exemple) reste dans l'onglet « Événements », avec son type. La faire passer dans `Competition` lui donnerait des épreuves déduites et ouvrirait une inscription que rien ne confirme.
