@@ -49,7 +49,8 @@ export class CompetitionListQueryDto extends PaginationParamsDto {
   @IsString()
   @MaxLength(100)
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.trim() : value,
+    // PostgreSQL refuses a NUL in text.
+    typeof value === "string" ? value.replaceAll("\0", "").trim() : value,
   )
   search?: string;
 }
