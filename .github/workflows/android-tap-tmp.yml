@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-tap-2
+  group: android-tap-3
   cancel-in-progress: true
 
 env:
@@ -93,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ['30']
+        api: ['35']
         app: [fix]
         include:
           - { app: fix, ref: 00899a6c16591e5b88300c8fe9168df080acdd74 }
