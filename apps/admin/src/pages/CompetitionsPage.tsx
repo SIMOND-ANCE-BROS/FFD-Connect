@@ -86,7 +86,11 @@ export function CompetitionsPage() {
     placeholderData: keepPreviousData,
   });
   const total = list.data?.total ?? 0;
-  const rows = list.data?.rows ?? [];
+  // A competition under way comes with the other periods too, for the installed
+  // app versions (#1471): here it is listed under « En cours » only.
+  const rows = (list.data?.rows ?? []).filter(
+    (c) => state.period === 'ALL' || state.period === 'LIVE' || c.status !== 'LIVE',
+  );
   const results = useQuery({
     ...competitionsResultsStatusQuery(rows.map((c) => c.id)),
     placeholderData: keepPreviousData,

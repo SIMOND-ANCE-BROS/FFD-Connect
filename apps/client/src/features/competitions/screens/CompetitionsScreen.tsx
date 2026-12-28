@@ -60,7 +60,7 @@ import {
 import {
   deadlineLabel,
   formatParisDate,
-  formatParisTime,
+  formatLiveDates,
   getDeadlineDays,
   getEffectiveCompetitionStatus,
   shouldShowParisLabel,
@@ -310,10 +310,13 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         : null;
     // « Inéligible » speaks to a dancer: staff and admins never register.
     const showRegistrationBadge =
-      effectiveStatus === "UPCOMING" &&
+      effectiveStatus !== "PAST" &&
       !state.isGuest &&
       role !== "CLUB" &&
-      (!!item.isRegistered || (role === "LICENSEE" && !item.isEligible));
+      (!!item.isRegistered ||
+        (effectiveStatus === "UPCOMING" &&
+          role === "LICENSEE" &&
+          !item.isEligible));
     // One sentence for the whole card (the touchable merges its children):
     // title first so the reader — and Maestro text queries — find it.
     const cardA11yLabel = joinA11yLabel([
@@ -328,7 +331,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           : "inéligible"
         : null,
       effectiveStatus === "LIVE"
-        ? `${item.address ?? item.location}, ${formatParisTime(item.date)}`
+        ? `${item.address ?? item.location}, ${formatLiveDates(item.date, item.endDate)}`
         : formatParisDate(item.date),
       deadlineDays !== null ? deadlineLabel(deadlineDays) : null,
       effectiveStatus === "LIVE" ? null : item.location,
@@ -406,7 +409,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         {/* ── Two-state card body: UPCOMING vs LIVE vs PAST ── */}
         {effectiveStatus === "LIVE" ? (
           <>
-            {/* Day-of: venue address + time prominently */}
+            {/* Under way: venue address + dates prominently */}
             <View style={styles.cardLocationContainer}>
               <MapPin size={16} color={theme.primary} />
               <AppText
@@ -419,14 +422,14 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
               </AppText>
             </View>
             <View style={[styles.cardDateContainer, styles.liveTimeRow]}>
-              <Clock size={14} color={theme.primary} />
+              <Calendar size={14} color={theme.primary} />
               <AppText
                 variant="body"
                 weight="600"
                 color={theme.primary}
                 style={styles.cardDate}
               >
-                {formatParisTime(item.date)}
+                {formatLiveDates(item.date, item.endDate)}
                 {showParisLabel ? " (heure de Paris)" : ""}
               </AppText>
             </View>

@@ -114,7 +114,8 @@ export function formatParisRange(startIso: string, endIso?: string | null) {
  *
  *  - stored `LIVE` → kept;
  *  - last day over in Paris → `PAST`;
- *  - from the first to the last day in Paris → `LIVE` (#1471), unless cancelled;
+ *  - from the first to the last day in Paris → `LIVE` (#1471); a cancelled one
+ *    is `UPCOMING` until its first day is over, then `PAST`;
  *  - otherwise → `UPCOMING`;
  *  - missing or invalid date → the stored status.
  *
@@ -129,8 +130,43 @@ export function getEffectiveCompetitionStatus(
   const first = dayIndex(date);
   if (first === null) return status;
   const today = parisDayIndex(now);
-  if (Math.max(first, dayIndex(endDate) ?? first) < today) return "PAST";
-  return first <= today && status !== "CANCELLED" ? "LIVE" : "UPCOMING";
+  if (first > today) return "UPCOMING";
+  if (status === "CANCELLED") return first < today ? "PAST" : "UPCOMING";
+  return Math.max(first, dayIndex(endDate) ?? first) < today ? "PAST" : "LIVE";
+}
+
+/**
+ * Registrations are still offered: until the end of the first day in Paris
+ * (the deadline itself is checked by the server), unless stored as `LIVE`.
+ */
+export function offersRegistration(
+  competition: CompetitionDates,
+  now: Date = new Date(),
+): boolean {
+  const first = dayIndex(competition.date);
+  return (
+    !["LIVE", "PAST"].includes(getShownCompetitionStatus(competition)) ||
+    (competition.status !== "LIVE" &&
+      first !== null &&
+      first >= parisDayIndex(now))
+  );
+}
+
+/**
+ * Dates of a competition under way, with the opening time on its first day.
+ * A date stored at midnight (Paris or UTC) carries no time.
+ */
+export function formatLiveDates(
+  date: string,
+  endDate?: string | null,
+  now: Date = new Date(),
+): string {
+  const range = formatParisRange(date, endDate);
+  const hasTime =
+    formatParisTime(date) !== "00:00" && !/T00:00(:00(\.0+)?)?Z$/.test(date);
+  return hasTime && dayIndex(date) === parisDayIndex(now)
+    ? `${range}, ${formatParisTime(date)}`
+    : range;
 }
 
 interface CompetitionDates {

@@ -113,8 +113,9 @@ const ACTIVE_REGISTRATION_STATUSES = [
  * first to its last day in Paris (#1471), a cancelled one never is; a stored
  * LIVE is kept.
  *
- * On its first day it is returned as UPCOMING too: the app versions that
- * expect it there drop it from LIVE, and it would vanish from their lists.
+ * While it is under way it also stays where it was before: UPCOMING on its
+ * first day, PAST on the next ones. Installed app versions look for it there
+ * and drop it from LIVE; the current app and the back-office leave it out.
  */
 function periodWhere(
   period: CompetitionListPeriod | undefined,
@@ -138,7 +139,6 @@ function periodWhere(
       return {
         status: { not: CompetitionStatus.LIVE },
         date: { lt: today },
-        OR: [{ endDate: null }, { endDate: { lt: today } }],
       };
     case CompetitionListPeriod.UPCOMING:
       return {

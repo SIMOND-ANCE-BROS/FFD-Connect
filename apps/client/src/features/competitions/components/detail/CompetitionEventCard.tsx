@@ -16,8 +16,10 @@ interface CompetitionEventCardProps {
   eligibility: { eligible: boolean; reason?: string };
   isOrganizer: boolean;
   canSelfRegister: boolean | undefined;
-  /** Affiche le bouton « Résultats » à la place de l'UI d'inscription (PAST + LIVE). */
+  /** Shows the « Résultats » button (PAST + LIVE). */
   showResults: boolean;
+  /** Registration buttons; they stay beside the results on the first day. */
+  showRegistration?: boolean;
   /** Past event known to have no published result: said, not a dead end. */
   noResults?: boolean;
   onNavigateResults: () => void;
@@ -46,6 +48,7 @@ export function CompetitionEventCard({
   isOrganizer,
   canSelfRegister,
   showResults,
+  showRegistration = !showResults,
   noResults = false,
   onNavigateResults,
   onRegister,
@@ -74,8 +77,8 @@ export function CompetitionEventCard({
     !eligibility.eligible &&
     showLicenceActions &&
     !guestSignIn &&
-    // Nothing left to enter once the results take over.
-    !showResults;
+    // Nothing left to enter once registrations are over.
+    showRegistration;
 
   return (
     <View
@@ -176,7 +179,8 @@ export function CompetitionEventCard({
               accessibilityLabel={`Résultats : ${eventName}`}
               accessibilityHint="Ouvre les résultats de cette épreuve"
             />
-          ) : (
+          ) : null}
+          {showRegistration && (
             <>
               <AppButton
                 title="Inscrits"

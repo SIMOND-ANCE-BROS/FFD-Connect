@@ -88,6 +88,29 @@ describe('CompetitionsPage', () => {
     expect(await screen.findByText('Aucune compétition en cours')).toBeInTheDocument();
   });
 
+  it('lists a competition under way under « En cours » only (#1471)', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    vi.spyOn(sdk, 'competitionsControllerFindAll').mockResolvedValue(
+      page([
+        competition({
+          id: 'c9',
+          title: 'Terminée hier',
+          date: new Date(Date.now() - day).toISOString(),
+          endDate: null,
+        }),
+        competition({
+          id: 'c8',
+          title: 'Encore en cours',
+          date: new Date(Date.now() - day).toISOString(),
+          endDate: new Date().toISOString(),
+        }),
+      ]) as never,
+    );
+    renderPage('/competitions?period=PAST');
+    expect(await screen.findByText('Terminée hier')).toBeInTheDocument();
+    expect(screen.queryByText('Encore en cours')).not.toBeInTheDocument();
+  });
+
   it('says when the list cannot be loaded', async () => {
     vi.spyOn(sdk, 'competitionsControllerFindAll').mockResolvedValue({
       data: undefined,

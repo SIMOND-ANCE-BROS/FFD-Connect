@@ -332,7 +332,6 @@ describe("CompetitionQueryService", () => {
           {
             status: { not: "LIVE" },
             date: { lt: PARIS_TODAY },
-            OR: [{ endDate: null }, { endDate: { lt: PARIS_TODAY } }],
           },
           "desc",
         ],

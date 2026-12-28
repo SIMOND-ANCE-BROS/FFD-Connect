@@ -3,8 +3,10 @@ import {
   formatParisDate,
   formatParisTime,
   getDeadlineDays,
+  formatLiveDates,
   getEffectiveCompetitionStatus,
   isRegistrationOpen,
+  offersRegistration,
   shouldShowParisLabel,
 } from "../competitionCard";
 
@@ -142,7 +144,41 @@ describe("getEffectiveCompetitionStatus", () => {
           { status: "CANCELLED", ...dates },
           new Date("2026-07-19T12:00:00Z"),
         ),
-      ).not.toBe("LIVE");
+      ).toBe("PAST");
+      expect(
+        getEffectiveCompetitionStatus(
+          { status: "CANCELLED", ...dates },
+          new Date("2026-07-18T12:00:00Z"),
+        ),
+      ).toBe("UPCOMING");
+    });
+
+    it.each([
+      ["the first day", "2026-07-18T12:00:00Z", true],
+      ["the second day", "2026-07-19T12:00:00Z", false],
+    ])("offers registrations on %s: %s", (_label, at, expected) => {
+      jest.useFakeTimers({ now: new Date(at) });
+      try {
+        expect(offersRegistration({ status: "UPCOMING", ...dates })).toBe(
+          expected,
+        );
+        expect(offersRegistration({ status: "LIVE", ...dates })).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it("shows the dates, and the opening time only when there is one", () => {
+      const firstDay = new Date("2026-07-18T12:00:00Z");
+      expect(formatLiveDates(dates.date, dates.endDate, firstDay)).toBe(
+        "Du 18 au 19 juillet 2026",
+      );
+      expect(formatLiveDates("2026-07-18T00:00:00.000Z", null, firstDay)).toBe(
+        "18 juillet 2026",
+      );
+      expect(formatLiveDates("2026-07-18T07:00:00Z", null, firstDay)).toBe(
+        "18 juillet 2026, 09:00",
+      );
     });
   });
 
