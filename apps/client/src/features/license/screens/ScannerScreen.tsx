@@ -1,7 +1,7 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { CameraView } from "expo-camera";
 import { X, Zap, ZapOff } from "lucide-react-native";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import {
   Linking,
   StatusBar,
@@ -14,6 +14,7 @@ import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
 import { ThemeContextType, useTheme } from "../../../context/ThemeContext";
 import { theme } from "../../../theme";
+import { statusBarOptions } from "../../../navigation/statusBarOptions";
 import { RootStackParamList } from "../../../navigation/types";
 import { useScannerLogic } from "../hooks/useScannerLogic";
 import { OfflineCheckinOverlay } from "../components/OfflineCheckinOverlay";
@@ -212,6 +213,12 @@ export const ScannerScreen = ({ navigation, route }: ScannerScreenProps) => {
     offlineResult,
     error,
   } = state;
+
+  // Over the camera's image, the time is light whatever the theme.
+  const dark = hasPermission || currentTheme.dark;
+  useLayoutEffect(() => {
+    navigation.setOptions(statusBarOptions({ dark }));
+  }, [navigation, dark]);
 
   if (!hasPermission) {
     // Après un refus, iOS ne réaffiche plus le prompt : requestPermission() se

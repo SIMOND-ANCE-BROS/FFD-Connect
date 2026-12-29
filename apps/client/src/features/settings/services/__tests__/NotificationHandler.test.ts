@@ -261,6 +261,47 @@ describe("NotificationHandler", () => {
     });
   });
 
+  // RNFB ignores a notification that Firebase did not send.
+  describe("tap on a reminder planned by the iPhone (#1459)", () => {
+    const responseTo = (type: string) =>
+      ({
+        notification: {
+          request: {
+            content: { data: { competitionId: "comp-9" } },
+            trigger: { type },
+          },
+        },
+      }) as unknown as Notifications.NotificationResponse;
+    const last = jest.mocked(Notifications.getLastNotificationResponse);
+    const listen = jest.mocked(
+      Notifications.addNotificationResponseReceivedListener,
+    );
+    const competition = {
+      screen: "CompetitionDetail",
+      params: { competitionId: "comp-9" },
+    };
+
+    it("opens the competition when the tap started the app", () => {
+      last.mockReturnValueOnce(responseTo("calendar"));
+      notificationHandler.setupNotificationListeners();
+      expect(mockSetPendingDeepLink).toHaveBeenCalledTimes(1);
+      expect(mockSetPendingDeepLink).toHaveBeenCalledWith(competition);
+    });
+
+    it("opens the competition when the app was in the background", () => {
+      notificationHandler.setupNotificationListeners();
+      listen.mock.lastCall?.[0](responseTo("timeInterval"));
+      expect(mockSetPendingDeepLink).toHaveBeenCalledWith(competition);
+    });
+
+    it("leaves the server pushes to RNFB, or they would open twice", () => {
+      last.mockReturnValueOnce(responseTo("push"));
+      notificationHandler.setupNotificationListeners();
+      listen.mock.lastCall?.[0](responseTo("push"));
+      expect(mockSetPendingDeepLink).not.toHaveBeenCalled();
+    });
+  });
+
   it("registers the shared background handler body", () => {
     const instance = mockMessaging();
     mockMessaging.mockReturnValue(instance);

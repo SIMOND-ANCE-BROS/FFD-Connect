@@ -244,7 +244,7 @@ module.exports = {
     scheme: "ffdconnect",
     // Version marketing (TestFlight / Play / App Store) : `pnpm version:bump`,
     // jamais à la main (docs/exploitation/numeros-de-version.md).
-    version: "0.11.0", // x-release-please-version
+    version: "0.11.1", // x-release-please-version
     // Portrait on iOS only: on Android, plugins/withAndroidFreeOrientation.js
     // strips the generated lock (Android 16 ignores it on large screens).
     orientation: "portrait",
@@ -374,6 +374,8 @@ module.exports = {
       "./plugins/withAndroidFreeOrientation.js",
       // Android only: a push tapped after the system killed the app (#1490).
       "./plugins/withAndroidEarlyPushTap.js",
+      // Android only: the navigation bar follows the app's own theme (#1509).
+      "./plugins/withAndroidThemedNavigationBar.js",
       // use_modular_headers! pour Firebase/GoogleUtilities (EAS + prebuild)
       // Keep enabled even when Firebase plugin is off — Sentry/Firebase
       // packages are still in package.json so autolinking pulls their pods,
