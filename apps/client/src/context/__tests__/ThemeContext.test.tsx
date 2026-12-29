@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { Appearance } from "react-native";
+import { Appearance, Keyboard } from "react-native";
 import { AuthProvider } from "../../features/auth/context/AuthContext";
 import { ThemeProvider, useTheme } from "../ThemeContext";
 
@@ -13,6 +13,7 @@ jest.mock("react-native", (): Record<string, unknown> => {
     Platform: { OS: "ios", select: (obj: Record<string, unknown>) => obj.ios },
     useColorScheme: jest.fn(() => "dark"),
     Appearance: { setColorScheme: jest.fn() },
+    Keyboard: { addListener: jest.fn(() => ({ remove: jest.fn() })) },
   };
 });
 
@@ -84,5 +85,23 @@ describe("ThemeContext", () => {
 
     await act(() => result.current.setPreference("system"));
     expect(setScheme).toHaveBeenLastCalledWith("auto");
+  });
+
+  it("gives it again to the iOS keyboard window, unless it follows the phone (#1509)", async () => {
+    const setScheme = jest.mocked(Appearance.setColorScheme);
+    const addListener = jest.mocked(Keyboard.addListener);
+    mockAuth.getAuthConfig.mockResolvedValue({ appTheme: "light" });
+    const { result } = await renderHook(() => useTheme(), { wrapper });
+    await waitFor(() => expect(addListener).toHaveBeenCalledTimes(2));
+
+    setScheme.mockClear();
+    addListener.mock.calls[0]?.[1]({} as never);
+    expect(setScheme).toHaveBeenCalledWith("light");
+
+    await act(() => result.current.setPreference("system"));
+    for (const { value } of addListener.mock.results) {
+      expect(value.remove).toHaveBeenCalled();
+    }
+    expect(addListener).toHaveBeenCalledTimes(2);
   });
 });
