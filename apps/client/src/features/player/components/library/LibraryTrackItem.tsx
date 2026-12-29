@@ -9,6 +9,7 @@ import {
   type ViewInstance,
 } from "react-native";
 import { AppText } from "../../../../components/AppText";
+import { WrappingText } from "../../../../components/WrappingText";
 import { AppTheme } from "../../../../context/ThemeContext";
 import { DEBUG_PLAYER } from "../../../../config";
 import { useIsOnline } from "../../../../hooks/useIsOnline";
@@ -226,15 +227,14 @@ export const LibraryTrackItem = React.memo(
         </View>
 
         <View style={styles.trackInfo}>
-          <AppText
+          <WrappingText
             variant="body"
             weight="600"
             color={isCurrent ? playingAccent : currentTheme.text}
-            numberOfLines={1}
             style={styles.trackTitle}
           >
             {item.title}
-          </AppText>
+          </WrappingText>
           <AppText
             variant="caption"
             color={currentTheme.textSecondary}

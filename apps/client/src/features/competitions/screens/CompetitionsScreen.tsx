@@ -26,6 +26,7 @@ import {
 } from "react-native-safe-area-context";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { WrappingText } from "../../../components/WrappingText";
 import { BetaNotice } from "../../../components/BetaNotice";
 import { TRIAL_LINK } from "../../../config";
 import {
@@ -360,9 +361,9 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         activeOpacity={0.7}
       >
         <View style={styles.cardHeader}>
-          <AppText variant="h3" style={styles.cardTitle} numberOfLines={1}>
+          <WrappingText variant="h3" style={styles.cardTitle}>
             {item.title}
-          </AppText>
+          </WrappingText>
           <View style={styles.cardRightColumn}>
             {role === "CLUB" && item.isOrganizedByMyClub && (
               <View

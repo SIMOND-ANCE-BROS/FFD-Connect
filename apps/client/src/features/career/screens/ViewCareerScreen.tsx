@@ -14,6 +14,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
+import { WrappingText } from "../../../components/WrappingText";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { ScreenLoader } from "../../../components/ScreenLoader";
@@ -240,13 +241,12 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                     activeOpacity={0.7}
                   >
                     <View style={styles.cardTitleRow}>
-                      <AppText
+                      <WrappingText
                         variant="h3"
                         style={[styles.flex1, { color: currentTheme.text }]}
-                        numberOfLines={1}
                       >
                         {r.competition.title}
-                      </AppText>
+                      </WrappingText>
                       <View
                         style={[
                           styles.badge,
