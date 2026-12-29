@@ -51,7 +51,7 @@ const openFromPush = (data: unknown): void => {
     );
 };
 
-/** Taps on iOS: RNFB reports both the running and the closed app. */
+/** Taps on a server push, on iOS: RNFB reports the running and the closed app. */
 const listenToTapsWithFirebase = (): void => {
   // Tap sur la push alors que l'application tourne en arrière-plan.
   messaging().onNotificationOpenedApp((remoteMessage) => {
@@ -68,16 +68,29 @@ const listenToTapsWithFirebase = (): void => {
     .catch(() => {});
 };
 
+const isServerPush = ({
+  notification,
+}: Notifications.NotificationResponse): boolean => {
+  const { trigger } = notification.request;
+  return trigger !== null && "type" in trigger && trigger.type === "push";
+};
+
 /**
- * Taps on Android, read through Expo. When Android has killed the app but kept
- * its task, the tapped push reaches the restored activity as a new intent,
+ * Taps read through Expo. When Android has killed the app but
+ * kept its task, the tapped push reaches the restored activity as a new intent,
  * usually before the JavaScript runs: React Native drops it, so RNFB has
  * nothing to report and the app opened on the home tab (#1490). Expo keeps the
  * tap until it is read, and plugins/withAndroidEarlyPushTap.js hands it the one
- * it would miss. Local reminders come through here too, with the same `data`.
+ * it would miss.
+ *
+ * On both systems the reminders planned by the phone come through here, with
+ * the same `data`: RNFB ignores what Firebase did not send, so on iPhone their
+ * tap opened the home tab (#1459). Expo reports the server pushes there as
+ * well, which are left to RNFB: opened twice otherwise.
  */
 const listenToTapsWithExpo = (): void => {
   const open = (response: Notifications.NotificationResponse): void => {
+    if (Platform.OS === "ios" && isServerPush(response)) return;
     Notifications.clearLastNotificationResponse();
     openFromPush(response.notification.request.content.data);
   };
@@ -185,8 +198,8 @@ class NotificationHandler {
       }
     });
 
-    if (Platform.OS === "android") listenToTapsWithExpo();
-    else listenToTapsWithFirebase();
+    if (Platform.OS !== "android") listenToTapsWithFirebase();
+    if (Platform.OS !== "web") listenToTapsWithExpo();
 
     return unsubscribe;
   }
