@@ -207,6 +207,8 @@ export const RegisterScreen = ({ navigation }: RegisterScreenProps) => {
                 returnKeyType="next"
                 onSubmitEditing={() => firstNameRef.current?.focus()}
                 blurOnSubmit={false}
+                textContentType="familyName"
+                autoComplete="name-family"
               />
             </Pressable>
           </View>
@@ -244,6 +246,8 @@ export const RegisterScreen = ({ navigation }: RegisterScreenProps) => {
                 returnKeyType="next"
                 onSubmitEditing={() => emailRef.current?.focus()}
                 blurOnSubmit={false}
+                textContentType="givenName"
+                autoComplete="name-given"
               />
             </Pressable>
           </View>
