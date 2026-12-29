@@ -149,12 +149,14 @@ export function getEffectiveCompetitionStatus(
 
 /**
  * Registrations are still offered: until the end of the first day in Paris
- * (the deadline itself is checked by the server), unless stored as `LIVE`.
+ * (the deadline itself is checked by the server), unless stored as `LIVE` or
+ * cancelled (#1500).
  */
 export function offersRegistration(
   competition: CompetitionDates,
   now: Date = new Date(),
 ): boolean {
+  if (competition.status === "CANCELLED") return false;
   const first = dayIndex(competition.date);
   return (
     !["LIVE", "PAST"].includes(getShownCompetitionStatus(competition)) ||

@@ -4,6 +4,7 @@ import messaging, {
 import * as Notifications from "expo-notifications";
 import { Alert, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
+import { planWaitingEveReminders } from "../../../utils/competitionEveReminder";
 import { createLogger } from "../../../utils/logger";
 import { refreshOpenConversation } from "../../partner-search/utils/openConversation";
 import { notificationTargetOf } from "./notificationTarget";
@@ -71,9 +72,9 @@ const listenToTapsWithFirebase = (): void => {
  * Taps on Android, read through Expo. When Android has killed the app but kept
  * its task, the tapped push reaches the restored activity as a new intent,
  * usually before the JavaScript runs: React Native drops it, so RNFB has
- * nothing to report and the app opened on the home tab (#1490). Expo listens to
- * the activity itself and keeps the tap until it is read. Local reminders come
- * through here too, with the same `data`.
+ * nothing to report and the app opened on the home tab (#1490). Expo keeps the
+ * tap until it is read, and plugins/withAndroidEarlyPushTap.js hands it the one
+ * it would miss. Local reminders come through here too, with the same `data`.
  */
 const listenToTapsWithExpo = (): void => {
   const open = (response: Notifications.NotificationResponse): void => {
@@ -126,6 +127,7 @@ class NotificationHandler {
       authStatus === messaging.AuthorizationStatus.PROVISIONAL;
 
     if (enabled) {
+      void planWaitingEveReminders();
       return await this.getToken();
     }
     return undefined;

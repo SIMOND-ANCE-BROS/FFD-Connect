@@ -1,5 +1,5 @@
 // expo-calendar 57 moved the classic *Async API (requestCalendarPermissionsAsync,
-// getCalendarsAsync, createEventAsync, EntityTypes) to the /legacy entry point;
+// createEventInCalendarAsync) to the /legacy entry point;
 // the root export is now a new class-based API. PermissionStatus is no longer
 // re-exported by expo-calendar and must come from `expo`.
 import * as Calendar from "expo-calendar/legacy";
@@ -32,7 +32,8 @@ interface CalendarEntry {
   allDay?: boolean;
   location?: string;
   notes?: string;
-  timeZone: string;
+  /** Absent for whole days, which have no time zone. */
+  timeZone?: string;
 }
 
 /**
@@ -43,19 +44,14 @@ export async function addCompetitionToCalendar(
   details: CalendarCompetitionDetails,
 ): Promise<void> {
   const startDate = new Date(details.date);
-  await addToCalendar(
-    {
-      title: details.title,
-      startDate,
-      endDate: new Date(startDate.getTime() + DEFAULT_DURATION_MS),
-      location: details.address
-        ? formatVenueAddress(details)
-        : details.location,
-      notes: details.description ?? undefined,
-      timeZone: PARIS_TIME_ZONE,
-    },
-    "Cette compétition est déjà dans votre calendrier.",
-  );
+  await addToCalendar({
+    title: details.title,
+    startDate,
+    endDate: new Date(startDate.getTime() + DEFAULT_DURATION_MS),
+    location: details.address ? formatVenueAddress(details) : details.location,
+    notes: details.description ?? undefined,
+    timeZone: PARIS_TIME_ZONE,
+  });
 }
 
 /**
@@ -73,106 +69,62 @@ export async function addFederalEventToCalendar(
     first,
     event.endsAt ? parisDayIndex(new Date(event.endsAt)) : first,
   );
-  await addToCalendar(
-    {
-      title: event.title,
-      ...wholeDays(first, last),
-      allDay: true,
-      location: event.city ?? undefined,
-      notes:
-        [event.organizer, event.url].filter(Boolean).join("\n") || undefined,
-    },
-    "Cet événement est déjà dans votre calendrier.",
-  );
+  await addToCalendar({
+    title: event.title,
+    ...wholeDays(first, last),
+    allDay: true,
+    location: event.city ?? undefined,
+    notes: [event.organizer, event.url].filter(Boolean).join("\n") || undefined,
+  });
 }
 
 /**
- * Bounds of an all-day entry, from day indexes. Android wants UTC midnights
- * and the day after the last one; iOS wants the phone's own days, last one
- * included.
+ * Bounds of an all-day entry, from day indexes: noon on the first and last
+ * days, on the phone's own clock. Calendar apps keep the day of each bound, so
+ * midnight in UTC fell on the day before overseas.
  */
 function wholeDays(
   first: number,
   last: number,
-): Pick<CalendarEntry, "startDate" | "endDate" | "timeZone"> {
-  if (Platform.OS === "android") {
-    return {
-      startDate: new Date(first * MS_PER_DAY),
-      endDate: new Date((last + 1) * MS_PER_DAY),
-      timeZone: "UTC",
-    };
-  }
-  const localMidnight = (day: number) => {
+): Pick<CalendarEntry, "startDate" | "endDate"> {
+  const localNoon = (day: number) => {
     const utc = new Date(day * MS_PER_DAY);
-    return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());
+    return new Date(
+      utc.getUTCFullYear(),
+      utc.getUTCMonth(),
+      utc.getUTCDate(),
+      12,
+    );
   };
-  return {
-    startDate: localMidnight(first),
-    endDate: localMidnight(last),
-    timeZone: PARIS_TIME_ZONE,
-  };
+  return { startDate: localNoon(first), endDate: localNoon(last) };
 }
 
+/** iOS 17 opened the phone's own screen to apps without calendar access. */
+const needsCalendarAccess = () =>
+  Platform.OS === "ios" && parseInt(String(Platform.Version), 10) < 17;
+
 /**
- * Gère permission, choix du calendrier par défaut (modifiable), création de
- * l'événement et le feedback utilisateur via Alert.
+ * Opens the phone's own "new event" screen, filled in (#1504): the person
+ * checks and saves, and the app never reads their calendar. Only iOS says how
+ * the screen was closed, so only iOS gets a confirmation.
  */
-async function addToCalendar(
-  entry: CalendarEntry,
-  alreadyAddedMessage: string,
-): Promise<void> {
+async function addToCalendar(entry: CalendarEntry): Promise<void> {
   try {
-    const { status } = await Calendar.requestCalendarPermissionsAsync();
-    if (status !== PermissionStatus.GRANTED) {
-      Alert.alert(
-        "Permission requise",
-        "L'accès au calendrier est nécessaire pour ajouter cet événement.",
-      );
-      return;
+    if (needsCalendarAccess()) {
+      const { status } = await Calendar.requestCalendarPermissionsAsync();
+      if (status !== PermissionStatus.GRANTED) {
+        Alert.alert(
+          "Permission requise",
+          "L'accès au calendrier est nécessaire pour ajouter cet événement.",
+        );
+        return;
+      }
     }
-
-    const calendars = await Calendar.getCalendarsAsync(
-      Calendar.EntityTypes.EVENT,
-    );
-    const defaultCalendar =
-      calendars.find(
-        (cal) =>
-          cal.allowsModifications &&
-          (Platform.OS === "ios"
-            ? cal.source.name === "Default"
-            : cal.isPrimary),
-      ) ?? calendars.find((cal) => cal.allowsModifications);
-
-    if (!defaultCalendar) {
-      Alert.alert("Erreur", "Aucun calendrier disponible.");
-      return;
+    const { action } = await Calendar.createEventInCalendarAsync(entry);
+    if (action === Calendar.CalendarDialogResultActions.saved) {
+      Alert.alert("Succès", "Ajouté au calendrier");
     }
-
-    // Anti-doublon : si un événement de même titre existe déjà autour de la même
-    // heure dans ce calendrier, on ne recrée pas (sinon chaque tap empile un
-    // doublon). On fenêtre la recherche autour de l'heure de début.
-    const existingEvents = await Calendar.getEventsAsync(
-      [defaultCalendar.id],
-      new Date(entry.startDate.getTime() - 60 * 1000),
-      new Date(entry.startDate.getTime() + DEFAULT_DURATION_MS),
-    );
-    const alreadyAdded = existingEvents.some(
-      (event) =>
-        event.title === entry.title &&
-        Math.abs(
-          new Date(event.startDate).getTime() - entry.startDate.getTime(),
-        ) <
-          60 * 1000,
-    );
-    if (alreadyAdded) {
-      Alert.alert("Déjà ajouté", alreadyAddedMessage);
-      return;
-    }
-
-    await Calendar.createEventAsync(defaultCalendar.id, entry);
-
-    Alert.alert("Succès", "Ajouté au calendrier");
   } catch {
-    Alert.alert("Erreur", "Impossible d'ajouter au calendrier.");
+    Alert.alert("Erreur", "Impossible d'ouvrir le calendrier.");
   }
 }

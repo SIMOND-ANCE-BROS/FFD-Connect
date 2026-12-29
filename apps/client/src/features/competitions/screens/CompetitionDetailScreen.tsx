@@ -295,6 +295,26 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
           }}
           testID="competition-detail-scroll-view"
         >
+          {status === "CANCELLED" && (
+            <View style={styles.cancelledBadge}>
+              <View
+                accessible
+                accessibilityRole="alert"
+                style={[
+                  styles.delayBadge,
+                  styles.alignSelfStart,
+                  { backgroundColor: currentTheme.colors.error },
+                ]}
+                testID="competition-detail-cancelled"
+              >
+                <AlertTriangle color="white" size={14} />
+                <AppText variant="caption" weight="600" color="white">
+                  Cette compétition est annulée
+                </AppText>
+              </View>
+            </View>
+          )}
+
           <CompetitionInfoCard
             currentTheme={currentTheme}
             details={state.details}

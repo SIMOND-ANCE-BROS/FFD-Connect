@@ -44,6 +44,8 @@ import { getPodiumStyle, rankLabel } from "../../../utils/podium";
 import {
   registrationStatusColor,
   registrationStatusLabel,
+  shownRegistrationStatus,
+  spokenRegistrationStatus,
 } from "../utils/registrationStatus";
 import { useCareerLogic } from "../hooks/useCareerLogic";
 import { usePartnerRequests } from "../hooks/usePartnerRequests";
@@ -164,6 +166,8 @@ export const CareerScreen = ({ navigation }: Props) => {
 
       <ScrollView
         testID="career-scroll"
+        // Also rules the club form opened from here: one tap on its buttons.
+        keyboardShouldPersistTaps="handled"
         style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingTop: headerH }]}
         scrollEventThrottle={16}
@@ -307,7 +311,7 @@ export const CareerScreen = ({ navigation }: Props) => {
                       accessibilityRole="button"
                       accessibilityLabel={joinA11yLabel([
                         r.competition.title,
-                        `inscription ${registrationStatusLabel(r.status).toLowerCase()}`,
+                        spokenRegistrationStatus(r),
                         r.competition.location,
                         formatParisShortDate(r.competition.date),
                         formatDiscipline(r.event.category),
@@ -347,13 +351,15 @@ export const CareerScreen = ({ navigation }: Props) => {
                             styles.badge,
                             {
                               backgroundColor: registrationStatusColor(
-                                r.status,
+                                shownRegistrationStatus(r),
                               ),
                             },
                           ]}
                         >
                           <AppText variant="caption" style={styles.badgeText}>
-                            {registrationStatusLabel(r.status)}
+                            {registrationStatusLabel(
+                              shownRegistrationStatus(r),
+                            )}
                           </AppText>
                         </View>
                       </View>
