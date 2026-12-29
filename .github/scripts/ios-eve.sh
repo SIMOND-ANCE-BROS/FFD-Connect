@@ -29,6 +29,14 @@ cat > "$T/eve-tap.yaml" <<'Y'
 appId: fr.ffdanse.connect.beta
 ---
 - swipe: { start: "20%,0%", end: "20%,90%" }
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- takeScreenshot: "eve-center-0"
+- tapOn: { text: ".*1 notification.*", optional: true }
+- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }
+- runFlow:
+    when: { notVisible: ".*Compétition demain.*" }
+    commands:
+      - swipe: { start: "50%,80%", end: "50%,35%" }
 - extendedWaitUntil: { visible: ".*Compétition demain.*", timeout: 30000 }
 - takeScreenshot: "eve-center"
 - tapOn: ".*Compétition demain.*"
