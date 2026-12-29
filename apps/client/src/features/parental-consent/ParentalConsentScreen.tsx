@@ -18,6 +18,7 @@ import { AppText } from "../../components/AppText";
 import { BackButton } from "../../components/BackButton";
 import { PinnedHeader } from "../../components/PinnedHeader";
 import { useTheme } from "../../context/ThemeContext";
+import { useAnnounce } from "../../hooks/useAnnounce";
 import { RootStackParamList } from "../../navigation/types";
 import {
   consentCopy,
@@ -47,6 +48,7 @@ export const ParentalConsentScreen = ({
     kind: "error" | "success";
     text: string;
   } | null>(null);
+  useAnnounce(feedback?.text);
   const { consent, isLoading, error, refetch, request } = useParentalConsent();
 
   const submit = () => {

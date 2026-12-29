@@ -153,7 +153,7 @@ export const GlassHeader = ({
           accessibilityRole="header"
           // The bar is 56 pt high (GLASS_HEADER_HEIGHT pads the content):
           // cap the scaling so the title does not clip at the largest sizes.
-          maxFontSizeMultiplier={1.6}
+          maxFontSizeMultiplier={2}
           style={styles.title}
         >
           {title}

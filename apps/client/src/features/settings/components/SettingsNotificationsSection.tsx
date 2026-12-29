@@ -2,6 +2,7 @@ import { BellRing } from "lucide-react-native";
 import React from "react";
 import { ActivityIndicator, Switch, Text, View } from "react-native";
 import { AppTheme } from "../../../context/ThemeContext";
+import { useAnnounce } from "../../../hooks/useAnnounce";
 import type { NotificationPreference } from "../../../services/api/notification-api";
 import { styles } from "./settings.styles";
 import { TestNotificationRow } from "./TestNotificationRow";
@@ -29,79 +30,91 @@ interface SettingsNotificationsSectionProps {
  */
 export const SettingsNotificationsSection: React.FC<
   SettingsNotificationsSectionProps
-> = ({ theme, preferences, loading, pending, error, onToggle }) => (
-  <View style={[styles.card, { backgroundColor: theme.surface }]}>
-    <View style={styles.row}>
-      <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>
-        Désactiver un type coupe seulement l&apos;alerte sur votre téléphone.
-        L&apos;événement reste consultable dans la cloche.
-      </Text>
-    </View>
-
-    {loading && preferences.length === 0 ? (
-      <View style={styles.row} testID="notification-preferences-loading">
-        {/* eslint-disable-next-line react-native-a11y/has-accessibility-hint -- static content, no action to hint */}
-        <ActivityIndicator
-          color={theme.primary}
-          accessibilityLabel="Chargement des préférences de notification"
-        />
-      </View>
-    ) : null}
-
-    {error ? (
+> = ({ theme, preferences, loading, pending, error, onToggle }) => {
+  useAnnounce(error);
+  return (
+    <View style={[styles.card, { backgroundColor: theme.surface }]}>
       <View style={styles.row}>
-        <Text
-          style={[styles.rowLabel, { color: theme.danger }]}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-        >
-          {error}
+        <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>
+          Désactiver un type coupe seulement l&apos;alerte sur votre téléphone.
+          L&apos;événement reste consultable dans la cloche.
         </Text>
       </View>
-    ) : null}
 
-    {preferences.map((preference) => (
-      <View
-        key={preference.type}
-        style={[styles.row, styles.borderTop, { borderTopColor: theme.border }]}
-      >
-        <View style={[styles.rowLeft, styles.rowLeftFlexible]}>
-          <View
-            style={[styles.iconBox, { backgroundColor: `${theme.primary}1A` }]}
-          >
-            <BellRing size={18} color={theme.primary} />
-          </View>
-          <View style={styles.rowTextContent}>
-            <Text style={[styles.rowLabel, { color: theme.text }]}>
-              {/* Repli sur le type brut : un libellé manquant ne doit pas
-                    produire une ligne vide et intoggleable. */}
-              {preference.label || preference.type}
-            </Text>
-            {preference.description ? (
-              <Text style={[styles.rowSubtext, { color: theme.textSecondary }]}>
-                {preference.description}
-              </Text>
-            ) : null}
-          </View>
+      {loading && preferences.length === 0 ? (
+        <View style={styles.row} testID="notification-preferences-loading">
+          {/* eslint-disable-next-line react-native-a11y/has-accessibility-hint -- static content, no action to hint */}
+          <ActivityIndicator
+            color={theme.primary}
+            accessibilityLabel="Chargement des préférences de notification"
+          />
         </View>
-        <Switch
-          trackColor={{ false: "#767577", true: theme.primary }}
-          thumbColor={preference.enabled ? "#fff" : "#f4f3f4"}
-          ios_backgroundColor="#3e3e3e"
-          value={preference.enabled}
-          disabled={pending.includes(preference.type)}
-          onValueChange={(value) => onToggle(preference.type, value)}
-          testID={`notification-preference-${preference.type}`}
-          accessibilityLabel={preference.label || preference.type}
-          accessibilityHint={
-            preference.enabled
-              ? "Désactive les notifications push de ce type"
-              : "Active les notifications push de ce type"
-          }
-        />
-      </View>
-    ))}
+      ) : null}
 
-    <TestNotificationRow theme={theme} />
-  </View>
-);
+      {error ? (
+        <View style={styles.row}>
+          <Text
+            style={[styles.rowLabel, { color: theme.dangerText }]}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
+            {error}
+          </Text>
+        </View>
+      ) : null}
+
+      {preferences.map((preference) => (
+        <View
+          key={preference.type}
+          style={[
+            styles.row,
+            styles.borderTop,
+            { borderTopColor: theme.border },
+          ]}
+        >
+          <View style={[styles.rowLeft, styles.rowLeftFlexible]}>
+            <View
+              style={[
+                styles.iconBox,
+                { backgroundColor: `${theme.primary}1A` },
+              ]}
+            >
+              <BellRing size={18} color={theme.primary} />
+            </View>
+            <View style={styles.rowTextContent}>
+              <Text style={[styles.rowLabel, { color: theme.text }]}>
+                {/* Repli sur le type brut : un libellé manquant ne doit pas
+                    produire une ligne vide et intoggleable. */}
+                {preference.label || preference.type}
+              </Text>
+              {preference.description ? (
+                <Text
+                  style={[styles.rowSubtext, { color: theme.textSecondary }]}
+                >
+                  {preference.description}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+          <Switch
+            trackColor={{ false: "#767577", true: theme.primary }}
+            thumbColor={preference.enabled ? "#fff" : "#f4f3f4"}
+            ios_backgroundColor="#3e3e3e"
+            value={preference.enabled}
+            disabled={pending.includes(preference.type)}
+            onValueChange={(value) => onToggle(preference.type, value)}
+            testID={`notification-preference-${preference.type}`}
+            accessibilityLabel={preference.label || preference.type}
+            accessibilityHint={
+              preference.enabled
+                ? "Désactive les notifications push de ce type"
+                : "Active les notifications push de ce type"
+            }
+          />
+        </View>
+      ))}
+
+      <TestNotificationRow theme={theme} />
+    </View>
+  );
+};
