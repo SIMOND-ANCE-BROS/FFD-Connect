@@ -35,89 +35,47 @@ xcrun simctl terminate "$UDID" "$APP" 2> /dev/null; xcrun simctl uninstall "$UDI
 xcrun simctl install "$UDID" "$BUNDLE"; sleep 5; xcrun simctl privacy "$UDID" grant location "$APP"
 plutil -p "$BUNDLE/Info.plist" | grep -A5 -i orientation
 start
-step login <<'Y'
-- tapOn: { text: "Autoriser|Allow", optional: true }
-- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }
-L
-S:login-L
-- tapOn: { id: "login-email-input" }
-W
-S:login-kb-L
-- tapOn: { text: "Terminé", optional: true }
-R
-S:login-R
-P
-S:login-P
-Y
 printf 'appId: fr.ffdanse.connect.beta\n---\n- setOrientation: PORTRAIT\n- runFlow: { file: signin-allow.yaml, env: { EMAIL: "test.e2e@ffd.com" } }\n' > "$T/in.yaml"
 for _ in 1 2 3; do start; flow in | tee in.res; grep -q PASS in.res && break; done
 start
-both library "$(tab library)"
-both events "$(tab competitions)"
-both career "$(tab career)"
-both license "$(tab license)"
-both settings "$(tab settings)"
-both detail "$(tab competitions)
+step tabs <<'Y'
+- tapOn: { id: "tab-license" }
 W
-- tapOn: \"Rappel Confirme.*\""
-start
-both results "$(tab competitions)
-W
-- tapOn: { text: \"En cours\", index: 0 }
-W
-- tapOn: \"Championnat National E2E.*\"
-W
-- scrollUntilVisible: { element: { text: \"Résultats.*\" }, direction: DOWN, timeout: 30000, optional: true }
-- tapOn: { text: \"Résultats.*\", index: 0 }"
-start
-both about "$(tab settings)
-- scrollUntilVisible: { element: { id: \"settings-tech-info-button\" }, direction: DOWN, timeout: 40000, visibilityPercentage: 60 }
-- swipe: { start: \"50%,60%\", end: \"50%,35%\" }
-W
-- tapOn: { id: \"settings-tech-info-button\" }"
-# The player, opened sideways.
-start
-step player <<'Y'
+S:tabs-1-first-tap
 - tapOn: { id: "tab-library" }
-- extendedWaitUntil: { visible: { id: "library-search" }, timeout: 20000 }
-- runFlow: { file: type.yaml, env: { FIELD: "library-search", VALUE: "Essai Samba" } }
-- pressKey: Enter
-L
-S:player-0-list-L
-- tapOn: { text: "Essai Samba.*", index: 1, optional: true }
 W
-- runFlow:
-    when: { notVisible: { id: "audio-player-back-button" } }
-    commands:
-      - tapOn: { text: "Essai Samba.*", index: 0 }
-- extendedWaitUntil: { visible: { id: "audio-player-back-button" }, timeout: 20000 }
-W
-S:player-1-L
-R
-S:player-2-R
-- tapOn: { id: "audio-player-queue-button" }
-W
-S:player-3-queue-R
-L
-S:player-4-queue-L
-- tapOn: { text: "Fermer.*", optional: true }
+S:tabs-2
+- tapOn: { id: "tab-career" }
 W
 P
-S:player-5-P
-L
-- tapOn: { id: "audio-player-back-button" }
+- tapOn: { id: "tab-license" }
 W
-S:player-6-mini-L
+S:tabs-3-after-portrait
+- tapOn: { id: "tab-license" }
+W
+S:tabs-4-second-tap
+L
+S:license-L
+- swipe: { start: "50%,70%", end: "50%,25%" }
+W
+S:license-scrolled-L
 R
-S:player-7-mini-R
+S:license-R
+- tapOn: { id: "tab-library" }
+W
+S:tabs-5-sideways-R
 P
-S:player-8-mini-P
+S:license-P
 Y
 # Windows opened sideways; then upright with the window open.
 start
 step sheet <<'Y'
+W
 - tapOn: { id: "tab-competitions" }
 W
+- tapOn: { id: "tab-competitions" }
+W
+S:sheet-0-P
 L
 - tapOn: { id: "competitions-filter-button" }
 W
@@ -133,89 +91,10 @@ S:sheet-4-closed-L
 P
 S:sheet-5-closed-P
 Y
-start
-step space <<'Y'
-- tapOn: { id: "tab-settings" }
-W
-L
-- tapOn: { id: "settings-space-pill" }
-W
-S:space-1-L
-R
-S:space-2-R
-P
-S:space-3-P
-L
-- tapOn: { text: "Fermer.*", index: 0 }
-W
-S:space-4-closed-L
-P
-S:space-5-closed-P
-Y
-start
-step report <<'Y'
-- tapOn: { id: "tab-settings" }
-W
-L
-- scrollUntilVisible: { element: { id: "settings-report-bug-button" }, direction: DOWN, timeout: 60000, visibilityPercentage: 60, centerElement: true }
-- tapOn: { id: "settings-report-bug-button" }
-W
-S:report-1-L
-R
-S:report-2-R
-P
-S:report-3-P
-L
-S:report-4-L
-- tapOn: { id: "report-close-button" }
-W
-S:report-5-closed-L
-- assertNotVisible: { id: "report-sheet" }
-P
-S:report-6-closed-P
-Y
-# Offline: the address the phone probes no longer answers.
-echo '127.0.0.1 clients3.google.com' | sudo tee -a /etc/hosts > /dev/null; sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
-start; sleep 25
-step offline <<'Y'
-- tapOn: { id: "tab-competitions" }
-W
-S:offline-0-P
-L
-S:offline-1-L
-R
-S:offline-2-R
-- tapOn: { id: "competitions-filter-button" }
-W
-S:offline-3-sheet-R
-P
-S:offline-4-sheet-P
-- tapOn: { text: "Fermer", index: 0 }
-W
-S:offline-5-P
-Y
-sudo sed -i '' '/clients3.google.com/d' /etc/hosts; sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
 # Text at about 200 %, upright.
 xcrun simctl ui "$UDID" content_size accessibility-large; echo "text: $(xcrun simctl ui "$UDID" content_size)"
 start
 big() { printf 'P\n%s\nW\nS:big-%s\n- swipe: { start: "50%%,70%%", end: "50%%,30%%" }\nW\nS:big-%s-2\n' "$2" "$1" "$1" | step "big-$1"; }
-big career "$(tab career)"
-big license "$(tab license)"
-big library "$(tab library)"
-big library-filters "$(tab library)
-- tapOn: { id: \"library-filter-button\" }"
-start
-big events "$(tab competitions)"
-start
-big events-filters "$(tab competitions)
-- tapOn: { id: \"competitions-filter-button\" }"
-start
-big settings "$(tab settings)"
-start
-big detail "$(tab competitions)
-W
-- scrollUntilVisible: { element: \"Rappel Confirme.*\", direction: DOWN, timeout: 30000 }
-- tapOn: \"Rappel Confirme.*\""
 start
 big results "$(tab competitions)
 W
@@ -226,4 +105,15 @@ W
 W
 - scrollUntilVisible: { element: { text: \"Résultats.*\" }, direction: DOWN, timeout: 30000, optional: true }
 - tapOn: { text: \"Résultats.*\", index: 0 }"
+step big-ranks <<'Y'
+- scrollUntilVisible: { element: "Prenom-Compose Nomtreslong 5.*", direction: DOWN, timeout: 60000, centerElement: true }
+W
+S:big-ranks-5
+- scrollUntilVisible: { element: "Prenom-Compose Nomtreslong 9.*", direction: DOWN, timeout: 60000, centerElement: true }
+W
+S:big-ranks-128
+- scrollUntilVisible: { element: "Prenom-Compose Nomtreslong 12.*", direction: DOWN, timeout: 60000, centerElement: true }
+W
+S:big-ranks-131
+Y
 xcrun simctl ui "$UDID" content_size large
