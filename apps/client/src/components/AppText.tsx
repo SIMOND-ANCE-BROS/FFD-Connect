@@ -79,20 +79,8 @@ const AppTextComponent: React.FC<AppTextProps> = ({
   );
 };
 
-// Memoize component to prevent unnecessary re-renders when props haven't changed
-export const AppText = React.memo(AppTextComponent, (prevProps, nextProps) => {
-  // Custom comparison: only re-render if relevant props changed
-  return (
-    prevProps.children === nextProps.children &&
-    prevProps.variant === nextProps.variant &&
-    prevProps.color === nextProps.color &&
-    prevProps.weight === nextProps.weight &&
-    prevProps.align === nextProps.align &&
-    prevProps.style === nextProps.style &&
-    prevProps.testID === nextProps.testID &&
-    prevProps.accessibilityLabel === nextProps.accessibilityLabel
-  );
-});
+// Every prop counts: the text also depends on `numberOfLines` and the others.
+export const AppText = React.memo(AppTextComponent);
 
 AppText.displayName = "AppText";
 

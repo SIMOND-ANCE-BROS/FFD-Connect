@@ -2,6 +2,7 @@ import { Heart, SlidersVertical } from "lucide-react-native";
 import React from "react";
 import { TouchableOpacity, View } from "react-native";
 import { AppText } from "../../../components/AppText";
+import { WrappingText } from "../../../components/WrappingText";
 import { AppTheme } from "../../../context/ThemeContext";
 import { TrackData } from "../types";
 import { audioPlayerStyles as styles } from "./audio-player.styles";
@@ -52,15 +53,14 @@ export const PlayerTrackInfo = ({
     {/* Center Info */}
     {/* Title + style/artist read as one item. */}
     <View style={styles.trackTextContainer} accessible>
-      <AppText
+      <WrappingText
         variant="h2"
         weight="bold"
         style={styles.textCenter}
-        numberOfLines={1}
         color={currentTheme.text}
       >
         {currentTrack.title}
-      </AppText>
+      </WrappingText>
       <AppText
         variant="body"
         color={currentTheme.textSecondary}

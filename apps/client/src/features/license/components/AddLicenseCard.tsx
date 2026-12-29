@@ -8,6 +8,7 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import { AppText } from "../../../components/AppText";
+import { STACKED_CARD_PEEK } from "../../../components/StackedCard";
 
 import { AppTheme } from "../../../context/ThemeContext";
 import { LICENSE_CARD_TEXT_MAX_SCALE } from "./license-card/license-card.config";
@@ -112,8 +113,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: "hidden",
   },
+  // Exactly what shows above the front card: nothing in it is cut.
   ghostHeader: {
-    height: 90,
+    height: STACKED_CARD_PEEK,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 20,

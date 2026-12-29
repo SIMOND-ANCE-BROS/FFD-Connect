@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, View } from "react-native";
+import { Alert, useWindowDimensions, View } from "react-native";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
 import type { AppTheme } from "../../../../context/ThemeContext";
@@ -60,6 +60,7 @@ export function CompetitionEventCard({
   pendingAction,
   variantLabel,
 }: CompetitionEventCardProps) {
+  const { fontScale } = useWindowDimensions();
   const showLicenceActions = canEnter;
   // A guest is not "not eligible": they just need an account first.
   const guestSignIn =
@@ -98,7 +99,12 @@ export function CompetitionEventCard({
         {/* Event description = one screen-reader stop (name, pending state,
             eligibility). Only Text inside, so grouping hides no control. */}
         <View
-          style={styles.eventInfo}
+          // Wider with a larger text: the buttons then go below it, instead
+          // of breaking the event name in the middle of a word (#22).
+          style={[
+            styles.eventInfo,
+            { flexBasis: 160 * Math.max(1, fontScale) },
+          ]}
           accessible
           accessibilityHint="Description de l'épreuve ; les boutons suivent"
           accessibilityLabel={joinA11yLabel([
@@ -151,7 +157,7 @@ export function CompetitionEventCard({
             <View style={styles.notEligibleBadge}>
               <AppText
                 variant="caption"
-                color={currentTheme.danger}
+                color={currentTheme.dangerText}
                 weight="600"
               >
                 Non éligible
