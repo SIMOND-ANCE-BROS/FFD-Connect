@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { marked } from 'marked';
 import type { Plugin } from 'vite';
+import { siteFooter, siteHeader } from './site-chrome-html';
 
 /**
  * Renders docs/legal/*.md into the legal pages at build time.
@@ -46,26 +47,18 @@ function renderPage(slug: Slug, base: string): string {
     })
     .join('\n          ');
 
-  return `<div class="legal">
-      <header class="legal__header">
-        <a class="legal__brand" href="${base}">
-          <img src="${base}app-logo.png" alt="" width="28" height="28" />
-          <span>FFD Connect</span>
-        </a>
+  return `${siteHeader(base)}
+    <div class="legal">
+      <main id="contenu" tabindex="-1" class="legal__body">
         <nav class="legal__nav" aria-label="Documents légaux">
           ${nav}
         </nav>
-      </header>
-      <main class="legal__body">
         <article>
 ${body}
         </article>
       </main>
-      <footer class="legal__footer">
-        <p>Projet indépendant — non affilié à la Fédération Française de Danse</p>
-        <a href="${base}">Retour à l'accueil</a>
-      </footer>
-    </div>`;
+    </div>
+    ${siteFooter(base, slug)}`;
 }
 
 export function legalPages(): Plugin {
@@ -79,8 +72,17 @@ export function legalPages(): Plugin {
       order: 'pre',
       handler(html, ctx) {
         const slug = ctx.path.split('/').filter(Boolean)[0] ?? '';
+        if (slug === 'beta')
+          return html
+            .replace('<!--site-header-->', () =>
+              siteHeader(base, {
+                page: 'beta',
+                skipLink: { href: '#installation', label: 'Aller à l’installation' },
+              }),
+            )
+            .replace('<!--site-footer-->', () => siteFooter(base));
         if (!isSlug(slug)) return html;
-        return html.replace('<!--legal-content-->', renderPage(slug, base));
+        return html.replace('<!--legal-content-->', () => renderPage(slug, base));
       },
     },
   };

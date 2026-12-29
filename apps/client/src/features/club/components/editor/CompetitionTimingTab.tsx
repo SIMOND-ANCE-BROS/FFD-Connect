@@ -448,7 +448,7 @@ export function CompetitionTimingTab({
                 <View style={styles.actionBtns}>
                   <AppButton
                     title="Annuler"
-                    variant="secondary"
+                    variant="ghost"
                     onPress={() => setShowTimingModal(false)}
                     style={styles.flex1}
                   />

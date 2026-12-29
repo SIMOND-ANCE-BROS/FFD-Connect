@@ -77,7 +77,10 @@ export const useSettingsLogic = ({
   >("all");
   const [defaultCompetitionStatus, setDefaultCompetitionStatus] =
     useState<CompetitionStatusFilter>("UPCOMING");
-  const [role, setRole] = useState<UserRole>("LICENSEE");
+  // Starts from the space already known: a guest is never taken for a dancer
+  // while the config is read, which would call the API without an account.
+  const knownRole = useAuthStore((s) => s.role);
+  const [role, setRole] = useState<UserRole>(knownRole ?? "LICENSEE");
   const [registrationPolicy, setRegistrationPolicy] = useState<
     "CLUB_ONLY" | "MEMBER_VALIDATION" | "MEMBER_AUTO"
   >("MEMBER_VALIDATION");
@@ -146,7 +149,8 @@ export const useSettingsLogic = ({
         setPaymentProviderStatus(null);
       }
 
-      if (!syncProfile) return;
+      // A guest has no profile: the API would only answer 401.
+      if (!syncProfile || config.role === "GUEST") return;
 
       // Check license expiry
       try {

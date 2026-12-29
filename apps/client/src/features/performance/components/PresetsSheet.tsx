@@ -17,6 +17,7 @@ import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { radii } from "../../../constants/radii";
 import { useTheme } from "../../../context/ThemeContext";
+import { useAnnounce } from "../../../hooks/useAnnounce";
 import {
   findPresetByName,
   MAX_PRESETS,
@@ -109,6 +110,7 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
   const [form, setForm] = useState<Form | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
 
   const closeForm = () => {
     setForm(null);
@@ -337,7 +339,7 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
               {error && (
                 <AppText
                   variant="caption"
-                  color={theme.danger}
+                  color={theme.dangerText}
                   testID="performance-presets-error"
                   accessibilityLiveRegion="polite"
                 >
@@ -347,7 +349,7 @@ export const PresetsSheet: React.FC<PresetsSheetProps> = ({
               <View style={styles.formActions}>
                 <AppButton
                   title="Annuler"
-                  variant="secondary"
+                  variant="ghost"
                   onPress={closeForm}
                   style={styles.formButton}
                   testID="performance-presets-form-cancel"
@@ -425,6 +427,7 @@ const styles = StyleSheet.create({
   input: {
     padding: 12,
     borderRadius: radii.md,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     borderWidth: 1,
   },

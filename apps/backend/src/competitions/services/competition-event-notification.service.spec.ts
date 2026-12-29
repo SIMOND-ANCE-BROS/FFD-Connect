@@ -78,11 +78,26 @@ describe("CompetitionEventNotificationService", () => {
       expect(userIds).toEqual(["u1"]);
       expect(type).toBe(NotificationType.NEW_COMPETITION);
       expect(title).toBe("Nouvelle compétition");
-      expect(body).toContain("«Open de Paris» est ouverte.");
+      expect(body).toContain("« Open de Paris » est ouverte.");
       expect(data).toEqual({
         competitionId: "comp-1",
         kind: NEW_COMPETITION_KIND,
       });
+    });
+
+    it("writes the date in words, on the Paris calendar (#1493)", async () => {
+      prisma.user.findMany.mockResolvedValue([
+        licensee("u1", null, null, null),
+      ] as any);
+
+      await service.notifyNewCompetition({
+        ...competition([{ category: "Latin", level: null, ageGroup: "Adult" }]),
+        date: new Date("2027-02-12T23:00:00.000Z"),
+      });
+
+      expect(notifications.sendToUsers.mock.calls[0][3]).toContain(
+        "13 février 2027",
+      );
     });
 
     it("treats empty profile fields as wildcards (matches any event)", async () => {
@@ -350,7 +365,7 @@ describe("CompetitionEventNotificationService", () => {
       expect(type).toBe(NotificationType.COMPETITION_RESULTS);
       expect(title).toBe("Résultats disponibles");
       expect(body).toContain(
-        "Les résultats de «Open de Paris» sont disponibles.",
+        "Les résultats de « Open de Paris » sont disponibles.",
       );
       expect(data).toEqual({ competitionId: "comp-1", kind: RESULTS_KIND });
     });

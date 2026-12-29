@@ -272,3 +272,19 @@ export const simulatedClubMembership: SimulatedResponseBuilder = (ctx) => {
     simulated: true,
   };
 };
+
+/**
+ * /partner-search/me (#8): the demo account never meets real dancers, so the
+ * partner search says it needs a valid licence.
+ */
+export const simulatedPartnerSearch: SimulatedResponseBuilder = () => ({
+  refusal: "NO_VALID_LICENCE",
+  profile: null,
+  simulated: true,
+});
+
+/** POST /partner-search/choices: never a mutual choice. */
+export const simulatedPartnerChoice: SimulatedResponseBuilder = () => ({
+  matchId: null,
+  simulated: true,
+});

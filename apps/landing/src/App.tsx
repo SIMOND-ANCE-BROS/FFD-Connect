@@ -32,6 +32,7 @@ import { AppDemo, type DemoView } from './components/ffd-demo';
 import { SiteHeader, SiteFooter } from './components/site-chrome';
 import { repository, betaUrl, sitePath } from './lib/ffd';
 import { PublicRoadmap } from './RoadmapSection';
+import { useHydrated } from './lib/use-hydrated';
 
 interface Step {
   icon: LucideIcon;
@@ -189,6 +190,10 @@ function useRibbonMotion() {
 
 export default function App() {
   useRibbonMotion();
+  // The pre-rendered page holds every panel and answer, so it reads without
+  // JavaScript (index.html shows them); React then mounts only the open ones.
+  const hydrated = useHydrated();
+  const forceMount = hydrated ? undefined : true;
   const [metronomeOpen, setMetronomeOpen] = useState(false);
   const [view, setView] = useState<DemoView>('competitions');
   const navigationFocus = useRef<DemoView | null>(null);
@@ -265,6 +270,9 @@ export default function App() {
             <div className="home-heading">
               <h2 id="modules-title">Essayez l’app ici.</h2>
               <p>Quatre modules de la bêta, avec des données fictives.</p>
+              <noscript>
+                <p>L’aperçu interactif demande JavaScript. Voici ce que fait chaque module.</p>
+              </noscript>
             </div>
             <Tabs value={view} onValueChange={(value) => setView(value as DemoView)}>
               <TabsList className="home-tabs" aria-label="Explorer les modules">
@@ -278,7 +286,12 @@ export default function App() {
                 ))}
               </TabsList>
               {modules.map((module) => (
-                <TabsContent value={module.id} key={module.id} className="home-module">
+                <TabsContent
+                  value={module.id}
+                  key={module.id}
+                  className="home-module"
+                  forceMount={forceMount}
+                >
                   <div className="home-story">
                     <h3>{module.title}</h3>
                     <p>{module.description}</p>
@@ -323,14 +336,17 @@ export default function App() {
                     )}
                   </div>
                   <div className="home-stage">
-                    <AppDemo
-                      view={module.id}
-                      focusNavigation={navigationFocus.current === module.id}
-                      onNavigate={(next) => {
-                        navigationFocus.current = next;
-                        setView(next);
-                      }}
-                    />
+                    {/* Interactive, with dates set from the visitor's day: never pre-rendered. */}
+                    {hydrated && (
+                      <AppDemo
+                        view={module.id}
+                        focusNavigation={navigationFocus.current === module.id}
+                        onNavigate={(next) => {
+                          navigationFocus.current = next;
+                          setView(next);
+                        }}
+                      />
+                    )}
                   </div>
                 </TabsContent>
               ))}
@@ -398,6 +414,9 @@ export default function App() {
                 Voir les jalons sur GitHub
               </a>
             </div>
+            <noscript>
+              <p>Le détail des étapes demande JavaScript. Les jalons ci-dessus le remplacent.</p>
+            </noscript>
           </div>
           <PublicRoadmap />
         </section>
@@ -408,7 +427,7 @@ export default function App() {
             <p>Choisissez votre téléphone, les étapes suivent.</p>
           </div>
           <div className="home-join">
-            <a href={betaUrl + '/#installer-ios'}>
+            <a href={betaUrl + '#installer-ios'}>
               <TabletSmartphone size={26} />
               <span>
                 <strong>iPhone et iPad</strong>
@@ -418,7 +437,7 @@ export default function App() {
                 <ArrowRight size={20} />
               </span>
             </a>
-            <a href={betaUrl + '/#installer-android'}>
+            <a href={betaUrl + '#installer-android'}>
               <Smartphone size={26} />
               <span>
                 <strong>Android</strong>
@@ -451,7 +470,7 @@ export default function App() {
             {questions.map((item) => (
               <AccordionItem value={item.q} key={item.q}>
                 <AccordionTrigger>{item.q}</AccordionTrigger>
-                <AccordionContent>
+                <AccordionContent forceMount={forceMount}>
                   <p>{item.a}</p>
                   {item.link && (
                     <a className="text-link" href={item.link.href}>

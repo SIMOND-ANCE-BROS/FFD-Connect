@@ -43,7 +43,7 @@ const LABELS: Record<string, string> = {
   bpm: 'MPM',
   clashTimecodes: 'Clashes paso',
   trackId: 'Musique',
-  blacklisted: 'Blacklistée',
+  blacklisted: "Retirée de l'app",
   status: 'Statut',
   sourceKey: 'Source',
   filename: 'Fichier',

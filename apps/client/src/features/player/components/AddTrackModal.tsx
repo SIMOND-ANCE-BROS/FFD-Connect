@@ -554,6 +554,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   input: {
+    fontFamily: "DMSans-Regular",
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,

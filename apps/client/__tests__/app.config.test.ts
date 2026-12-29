@@ -19,7 +19,7 @@ interface EvaluatedConfig {
       entitlements?: Record<string, string>;
       infoPlist: Record<string, unknown>;
     };
-    android: { googleServicesFile?: string };
+    android: { googleServicesFile?: string; blockedPermissions?: string[] };
   };
 }
 
@@ -315,5 +315,71 @@ describe("fingerprint.config.js — ignored paths", () => {
         ignorePaths,
       ),
     ).toBe(false);
+  });
+});
+
+describe("app.config.js — DM Sans (#1468)", () => {
+  interface FontPluginProps {
+    ios: { fonts: string[] };
+    android: {
+      fonts: {
+        fontFamily: string;
+        fontDefinitions: { path: string; weight: number }[];
+      }[];
+    };
+  }
+
+  beforeAll(() => {
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  afterAll(() => jest.restoreAllMocks());
+
+  const fontProps = () => {
+    const entry = loadConfig({}).plugins.find((p) => p[0] === "expo-font");
+    return (entry as [string, FontPluginProps])[1];
+  };
+
+  it("embeds every face the theme names, on both platforms", () => {
+    const { theme } = require("../src/theme") as {
+      theme: { typography: Record<string, string | { fontFamily: string }> };
+    };
+    const named = Object.values(theme.typography).map((style) =>
+      typeof style === "string" ? style : style.fontFamily,
+    );
+    const { ios, android } = fontProps();
+
+    expect(android.fonts.map((f) => f.fontFamily)).toEqual(
+      expect.arrayContaining(named),
+    );
+    expect(ios.fonts.map((f) => path.basename(f, ".ttf"))).toEqual(
+      expect.arrayContaining(named),
+    );
+    for (const file of ios.fonts) {
+      expect(fs.existsSync(path.join(__dirname, "..", file))).toBe(true);
+    }
+  });
+
+  it("gives each Android name every weight, so none falls back to the system font", () => {
+    for (const { fontDefinitions } of fontProps().android.fonts) {
+      expect(fontDefinitions.map((d) => d.weight)).toEqual([
+        400, 500, 600, 700,
+      ]);
+    }
+  });
+});
+
+describe("calendar access (#1504)", () => {
+  it("is not requested on Android, nor in full on iOS", () => {
+    const expo = loadConfig({ EXPO_PUBLIC_APP_ENV: "beta" });
+
+    expect(expo.android.blockedPermissions).toEqual([
+      "android.permission.READ_CALENDAR",
+      "android.permission.WRITE_CALENDAR",
+    ]);
+    expect(expo.plugins).toContainEqual([
+      "expo-calendar",
+      expect.objectContaining({ writeOnlyAccess: true }),
+    ]);
   });
 });

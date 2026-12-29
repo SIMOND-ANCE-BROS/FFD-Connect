@@ -1,8 +1,10 @@
 import { FlashList } from "@shopify/flash-list";
 import {
   Calendar,
+  CalendarPlus,
   ExternalLink,
   MapPin,
+  Share2,
   Tag,
   UserRound,
 } from "lucide-react-native";
@@ -26,7 +28,9 @@ import {
 import { useCompetitionRepository } from "../context/CompetitionContext";
 import { pollSyncCompletion } from "../hooks/useCompetitionsLogic";
 import { eventTypeOf, useFederalEvents } from "../hooks/useFederalEvents";
+import { addFederalEventToCalendar } from "../utils/addToCalendar";
 import { formatParisRange } from "../utils/competitionCard";
+import { shareEvent } from "../utils/shareEvent";
 import { matchesSearch } from "../../../utils/searchText";
 
 interface Props {
@@ -81,41 +85,73 @@ export const FederalEventsList = ({ search, type, topInset }: Props) => {
     const dates = formatParisRange(item.startsAt, item.endsAt);
     const url = normalizeExternalUrl(item.url);
     return (
-      <TouchableOpacity
-        testID={`federal-event-${item.id}`}
-        accessible
-        accessibilityRole={url ? "link" : "text"}
-        accessibilityLabel={joinA11yLabel([
-          item.title,
-          item.type,
-          dates,
-          item.city,
-          item.organizer,
-        ])}
-        accessibilityHint={url ? "Ouvre la page de l'organisateur" : undefined}
-        activeOpacity={0.7}
-        disabled={!url}
-        onPress={() => {
-          openExternalUrl(url).catch(() => {});
-        }}
+      <View
         style={[
           styles.card,
           { backgroundColor: theme.surface, borderColor: theme.border },
         ]}
       >
-        <AppText variant="h3" color={theme.text} numberOfLines={3}>
-          {item.title}
-        </AppText>
-        {item.type ? <InfoRow Icon={Tag} text={item.type} /> : null}
-        <InfoRow Icon={Calendar} text={dates} />
-        {item.city ? <InfoRow Icon={MapPin} text={item.city} /> : null}
-        {item.organizer ? (
-          <InfoRow Icon={UserRound} text={item.organizer} />
-        ) : null}
-        {url ? (
-          <InfoRow Icon={ExternalLink} text="Page de l'organisateur" />
-        ) : null}
-      </TouchableOpacity>
+        <TouchableOpacity
+          testID={`federal-event-${item.id}`}
+          accessible
+          accessibilityRole={url ? "link" : "text"}
+          accessibilityLabel={joinA11yLabel([
+            item.title,
+            item.type,
+            dates,
+            item.city,
+            item.organizer,
+          ])}
+          accessibilityHint={
+            url ? "Ouvre la page de l'organisateur" : undefined
+          }
+          activeOpacity={0.7}
+          disabled={!url}
+          onPress={() => {
+            openExternalUrl(url).catch(() => {});
+          }}
+          style={styles.info}
+        >
+          <AppText variant="h3" color={theme.text} numberOfLines={3}>
+            {item.title}
+          </AppText>
+          {item.type ? <InfoRow Icon={Tag} text={item.type} /> : null}
+          <InfoRow Icon={Calendar} text={dates} />
+          {item.city ? <InfoRow Icon={MapPin} text={item.city} /> : null}
+          {item.organizer ? (
+            <InfoRow Icon={UserRound} text={item.organizer} />
+          ) : null}
+          {url ? (
+            <InfoRow Icon={ExternalLink} text="Page de l'organisateur" />
+          ) : null}
+        </TouchableOpacity>
+        <View style={[styles.actions, { borderTopColor: theme.border }]}>
+          <CardAction
+            Icon={CalendarPlus}
+            label="Agenda"
+            a11yLabel={`Ajouter ${item.title} à mon agenda`}
+            a11yHint="Crée l'événement dans le calendrier du téléphone"
+            testID={`federal-event-calendar-${item.id}`}
+            onPress={() => void addFederalEventToCalendar(item)}
+          />
+          <CardAction
+            Icon={Share2}
+            label="Partager"
+            a11yLabel={`Partager ${item.title}`}
+            a11yHint="Ouvre le partage du téléphone"
+            testID={`federal-event-share-${item.id}`}
+            onPress={() =>
+              void shareEvent({
+                title: item.title,
+                startsAt: item.startsAt,
+                endsAt: item.endsAt,
+                place: item.city,
+                url,
+              })
+            }
+          />
+        </View>
+      </View>
     );
   };
 
@@ -186,14 +222,59 @@ const InfoRow = ({ Icon, text }: { Icon: typeof Calendar; text: string }) => {
   );
 };
 
+const CardAction = ({
+  Icon,
+  label,
+  a11yLabel,
+  a11yHint,
+  testID,
+  onPress,
+}: {
+  Icon: typeof Calendar;
+  label: string;
+  a11yLabel: string;
+  a11yHint: string;
+  testID: string;
+  onPress: () => void;
+}) => {
+  const { theme } = useTheme();
+  return (
+    <TouchableOpacity
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={a11yHint}
+      activeOpacity={0.7}
+      onPress={onPress}
+      style={styles.action}
+    >
+      <Icon size={18} color={theme.primary} />
+      <AppText variant="button" color={theme.primary}>
+        {label}
+      </AppText>
+    </TouchableOpacity>
+  );
+};
+
 const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     borderWidth: 1,
-    padding: 16,
-    gap: 8,
     marginHorizontal: 16,
     marginBottom: 16,
+  },
+  info: { padding: 16, gap: 8 },
+  actions: {
+    flexDirection: "row",
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  action: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 48,
   },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
   text: { flexShrink: 1 },

@@ -7,7 +7,7 @@ export type ClubCompetitionDisplayStatus =
   | "PAST"
   | "CANCELLED";
 
-type StatusFields = Pick<ApiCompetition, "status" | "date">;
+type StatusFields = Pick<ApiCompetition, "status" | "date" | "endDate">;
 
 /**
  * Status shown for a club competition: CANCELLED as stored, otherwise derived
@@ -18,11 +18,7 @@ export function displayStatus(
   now: Date = new Date(),
 ): ClubCompetitionDisplayStatus {
   if (competition.status === "CANCELLED") return "CANCELLED";
-  const effective = getEffectiveCompetitionStatus(
-    competition.status,
-    competition.date,
-    now,
-  );
+  const effective = getEffectiveCompetitionStatus(competition, now);
   return effective === "LIVE" || effective === "PAST" ? effective : "UPCOMING";
 }
 

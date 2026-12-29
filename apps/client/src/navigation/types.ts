@@ -2,6 +2,7 @@ import type { ID } from "@ffd-connect/shared";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { ClubMember } from "../features/club/services/ClubService";
 import { Competition } from "../features/competitions/context/CompetitionContext";
+import type { PartnerSearchCardDto } from "../services/api/partner-search-api";
 import type { SettingsPageId } from "../features/settings/utils/settingsPages";
 
 export type RootStackParamList = {
@@ -68,11 +69,19 @@ export type RootStackParamList = {
   ViewCareer: { userId: string; userName?: string };
   Regulations: undefined;
   // Param optionnel : deep link nu → CGU par défaut (voir LegalScreen)
-  Legal: { doc: "cgu" | "privacy" | "mentions" } | undefined;
+  Legal: { doc: "cgu" | "privacy" | "mentions" | "accessibility" } | undefined;
   // Propositions de correction des musiques : file admin (centrée sur une
   // proposition depuis une notification) et suivi par leur auteur.
   TrackCorrectionsReview: { correctionId?: string } | undefined;
   MyTrackCorrections: undefined;
+  // Partner search between adult licensees (#8).
+  PartnerSearch: undefined;
+  PartnerSearchMe: undefined;
+  /** `matchId`: opened from the conversation with this person. */
+  PartnerProfile: { card: PartnerSearchCardDto; matchId?: ID };
+  PartnerMatch: { card: PartnerSearchCardDto; matchId: ID };
+  PartnerMatches: undefined;
+  PartnerConversation: { matchId: ID };
 };
 export type TabParamList = {
   ScannerTab: undefined;

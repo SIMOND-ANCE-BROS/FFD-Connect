@@ -41,6 +41,15 @@ export interface EligibilityEvent {
   ageGroup: string | null;
 }
 
+/**
+ * « 13 février 2027 ». Paris day: the federation's dates are stored at midnight
+ * in Paris, the day before in UTC.
+ */
+const PARIS_DAY = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  dateStyle: "long",
+});
+
 /** Compétition + épreuves passée à notifyNewCompetition. */
 export interface CompetitionWithEvents {
   id: string;
@@ -136,10 +145,10 @@ export class CompetitionEventNotificationService {
       if (eligibleIds.length === 0) return;
 
       const title = "Nouvelle compétition";
-      const parts = [`«${competition.title}» est ouverte.`];
+      const parts = [`« ${competition.title} » est ouverte.`];
       if (competition.location) parts.push(competition.location);
       if (competition.date) {
-        parts.push(competition.date.toISOString().slice(0, 10));
+        parts.push(PARIS_DAY.format(competition.date));
       }
       const body = parts.join(" — ");
 
@@ -218,7 +227,7 @@ export class CompetitionEventNotificationService {
       if (claim.count === 0) return; // another import sent it
 
       const title = "Résultats disponibles";
-      const body = `Les résultats de «${competition.title}» sont disponibles.`;
+      const body = `Les résultats de « ${competition.title} » sont disponibles.`;
 
       try {
         // Push : ne touche que ceux qui ont dansé, et c'est ce qu'ils attendent.

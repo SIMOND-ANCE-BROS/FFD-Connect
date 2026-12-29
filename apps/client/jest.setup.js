@@ -63,6 +63,7 @@ jest.mock("react-native/Libraries/Utilities/PixelRatio", () => ({
 }));
 
 jest.mock("react-native/Libraries/Utilities/Appearance", () => ({
+  setColorScheme: jest.fn(),
   getColorScheme: jest.fn(),
   addChangeListener: jest.fn(),
   removeChangeListener: jest.fn(),
@@ -484,7 +485,14 @@ jest.mock("expo-notifications", () => ({
   requestPermissionsAsync: jest.fn().mockResolvedValue({ status: "denied" }),
   scheduleNotificationAsync: jest.fn().mockResolvedValue("notif-id"),
   cancelScheduledNotificationAsync: jest.fn().mockResolvedValue(undefined),
+  getAllScheduledNotificationsAsync: jest.fn().mockResolvedValue([]),
+  addNotificationResponseReceivedListener: jest.fn(() => ({
+    remove: jest.fn(),
+  })),
+  getLastNotificationResponse: jest.fn(() => null),
+  clearLastNotificationResponse: jest.fn(),
   SchedulableTriggerInputTypes: { DATE: 0 },
+  PermissionStatus: { GRANTED: "granted" },
 }));
 
 jest.mock("@react-native-community/slider", () => "Slider");

@@ -60,9 +60,10 @@ import {
 import {
   deadlineLabel,
   formatParisDate,
-  formatParisTime,
+  formatLiveDates,
   getDeadlineDays,
   getEffectiveCompetitionStatus,
+  getShownCompetitionStatus,
   shouldShowParisLabel,
 } from "../utils/competitionCard";
 import { styles } from "./CompetitionsScreen.styles";
@@ -292,12 +293,11 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   const renderItem = ({ item }: { item: Competition }) => {
     // Statut EFFECTIF dérivé de la date (même source de vérité que le filtre) :
     // le `status` stocké peut être périmé (passé laissé en UPCOMING).
-    const effectiveStatus = getEffectiveCompetitionStatus(
-      item.status,
-      item.date,
-    );
+    const effectiveStatus = getEffectiveCompetitionStatus(item);
+    // Listed by its date, but said to be cancelled (#1500).
+    const shownStatus = getShownCompetitionStatus(item);
     const deadlineDays =
-      effectiveStatus === "UPCOMING"
+      shownStatus === "UPCOMING"
         ? getDeadlineDays(item.registrationDeadline)
         : null;
     const distanceLabel =
@@ -311,16 +311,20 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             ),
           )
         : null;
+    // « Inéligible » speaks to a dancer: staff and admins never register.
     const showRegistrationBadge =
-      effectiveStatus === "UPCOMING" &&
+      effectiveStatus !== "PAST" &&
       !state.isGuest &&
       role !== "CLUB" &&
-      (!!item.isRegistered || !item.isEligible);
+      (!!item.isRegistered ||
+        (shownStatus === "UPCOMING" &&
+          role === "LICENSEE" &&
+          !item.isEligible));
     // One sentence for the whole card (the touchable merges its children):
     // title first so the reader — and Maestro text queries — find it.
     const cardA11yLabel = joinA11yLabel([
       item.title,
-      toSpokenCase(statusBadgeLabel(effectiveStatus)),
+      toSpokenCase(statusBadgeLabel(shownStatus)),
       role === "CLUB" && item.isOrganizedByMyClub
         ? "organisée par mon club"
         : null,
@@ -330,7 +334,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
           : "inéligible"
         : null,
       effectiveStatus === "LIVE"
-        ? `${item.address ?? item.location}, ${formatParisTime(item.date)}`
+        ? `${item.address ?? item.location}, ${formatLiveDates(item.date, item.endDate)}`
         : formatParisDate(item.date),
       deadlineDays !== null ? deadlineLabel(deadlineDays) : null,
       effectiveStatus === "LIVE" ? null : item.location,
@@ -378,40 +382,37 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
                 </AppText>
               </View>
             )}
-            <StatusBadge status={effectiveStatus} />
+            <StatusBadge status={shownStatus} />
             {/* No "not registered" badge: the beta doesn't see registrations
                 made with the federation, so it would mislead registered dancers. */}
-            {effectiveStatus === "UPCOMING" &&
-              !state.isGuest &&
-              role !== "CLUB" &&
-              (!!item.isRegistered || !item.isEligible) && (
-                <View style={styles.badgeMargin}>
-                  {item.isRegistered ? (
-                    <AppText
-                      variant="caption"
-                      weight="600"
-                      color={theme.successText}
-                    >
-                      Inscrit
-                    </AppText>
-                  ) : (
-                    <AppText
-                      variant="caption"
-                      weight="600"
-                      color={theme.textSecondary}
-                    >
-                      Inéligible
-                    </AppText>
-                  )}
-                </View>
-              )}
+            {showRegistrationBadge && (
+              <View style={styles.badgeMargin}>
+                {item.isRegistered ? (
+                  <AppText
+                    variant="caption"
+                    weight="600"
+                    color={theme.successText}
+                  >
+                    Inscrit
+                  </AppText>
+                ) : (
+                  <AppText
+                    variant="caption"
+                    weight="600"
+                    color={theme.textSecondary}
+                  >
+                    Inéligible
+                  </AppText>
+                )}
+              </View>
+            )}
           </View>
         </View>
 
         {/* ── Two-state card body: UPCOMING vs LIVE vs PAST ── */}
         {effectiveStatus === "LIVE" ? (
           <>
-            {/* Day-of: venue address + time prominently */}
+            {/* Under way: venue address + dates prominently */}
             <View style={styles.cardLocationContainer}>
               <MapPin size={16} color={theme.primary} />
               <AppText
@@ -424,14 +425,14 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
               </AppText>
             </View>
             <View style={[styles.cardDateContainer, styles.liveTimeRow]}>
-              <Clock size={14} color={theme.primary} />
+              <Calendar size={14} color={theme.primary} />
               <AppText
                 variant="body"
                 weight="600"
                 color={theme.primary}
                 style={styles.cardDate}
               >
-                {formatParisTime(item.date)}
+                {formatLiveDates(item.date, item.endDate)}
                 {showParisLabel ? " (heure de Paris)" : ""}
               </AppText>
             </View>
@@ -468,27 +469,26 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
               </AppText>
             </View>
 
-            {effectiveStatus === "UPCOMING" &&
-              (() => {
-                const days = getDeadlineDays(item.registrationDeadline);
-                if (days === null) return null;
-                return (
-                  <View style={styles.deadlineContainer}>
-                    <Clock
-                      size={14}
-                      color={days <= 3 ? theme.dangerText : theme.warningText}
-                    />
-                    <AppText
-                      variant="caption"
-                      weight="bold"
-                      color={days <= 3 ? theme.dangerText : theme.warningText}
-                      style={styles.deadlineText}
-                    >
-                      {deadlineLabel(days)}
-                    </AppText>
-                  </View>
-                );
-              })()}
+            {deadlineDays !== null && (
+              <View style={styles.deadlineContainer}>
+                <Clock
+                  size={14}
+                  color={
+                    deadlineDays <= 3 ? theme.dangerText : theme.warningText
+                  }
+                />
+                <AppText
+                  variant="caption"
+                  weight="bold"
+                  color={
+                    deadlineDays <= 3 ? theme.dangerText : theme.warningText
+                  }
+                  style={styles.deadlineText}
+                >
+                  {deadlineLabel(deadlineDays)}
+                </AppText>
+              </View>
+            )}
 
             <View style={styles.cardLocationContainer}>
               <MapPin size={16} color={theme.textSecondary} />
@@ -1163,9 +1163,10 @@ const ListFooter = ({
 
 /** Visible text of the status badge (also spoken in the card label). */
 function statusBadgeLabel(status: string): string {
-  if (status === "LIVE") return "EN DIRECT";
+  if (status === "LIVE") return "EN COURS";
   if (status === "UPCOMING") return "À VENIR";
   if (status === "PAST") return "TERMINÉ";
+  if (status === "CANCELLED") return "ANNULÉE";
   return status;
 }
 
@@ -1176,7 +1177,7 @@ const StatusBadge = ({ status }: { status: string }) => {
   let color = theme.mutedFill;
   const label = statusBadgeLabel(status);
 
-  if (status === "LIVE") {
+  if (status === "LIVE" || status === "CANCELLED") {
     color = themeTokens.colors.error;
   } else if (status === "UPCOMING") {
     color = theme.secondary;

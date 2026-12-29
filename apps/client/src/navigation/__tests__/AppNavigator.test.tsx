@@ -6,6 +6,7 @@ import { useAuthReturnStore } from "../../stores/authReturn.store";
 import { AppNavigator } from "../AppNavigator";
 
 // Mock dependencies
+const mockStackOptions = jest.fn();
 jest.mock("../../utils/logger", () => ({
   createLogger: () => ({
     info: jest.fn(),
@@ -330,6 +331,50 @@ jest.mock("../../features/club/screens/ClubSoloTeamsScreen", () => ({
     return <Text testID="screen-ClubSoloTeams">ClubSoloTeams</Text>;
   },
 }));
+jest.mock("../../features/partner-search/screens/PartnerSearchScreen", () => ({
+  PartnerSearchScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-PartnerSearch">PartnerSearch</Text>;
+  },
+}));
+jest.mock(
+  "../../features/partner-search/screens/MyPartnerProfileScreen",
+  () => ({
+    MyPartnerProfileScreen: () => {
+      const { Text } = require("react-native");
+      return <Text testID="screen-PartnerSearchMe">PartnerSearchMe</Text>;
+    },
+  }),
+);
+jest.mock("../../features/partner-search/screens/PartnerProfileScreen", () => ({
+  PartnerProfileScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-PartnerProfile">PartnerProfile</Text>;
+  },
+}));
+jest.mock("../../features/partner-search/screens/PartnerMatchScreen", () => ({
+  PartnerMatchScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-PartnerMatch">PartnerMatch</Text>;
+  },
+}));
+jest.mock("../../features/partner-search/screens/PartnerMatchesScreen", () => ({
+  PartnerMatchesScreen: () => {
+    const { Text } = require("react-native");
+    return <Text testID="screen-PartnerMatches">PartnerMatches</Text>;
+  },
+}));
+jest.mock(
+  "../../features/partner-search/screens/PartnerConversationScreen",
+  () => ({
+    PartnerConversationScreen: () => {
+      const { Text } = require("react-native");
+      return (
+        <Text testID="screen-PartnerConversation">PartnerConversation</Text>
+      );
+    },
+  }),
+);
 
 // Like the real container, which first resolves the launch URL: no state and
 // no onReady until then.
@@ -382,7 +427,16 @@ jest.mock("@react-navigation/native", () => {
 jest.mock("@react-navigation/native-stack", () => {
   return {
     createNativeStackNavigator: () => ({
-      Navigator: ({ children }: { children: React.ReactNode }) => children,
+      Navigator: ({
+        children,
+        screenOptions,
+      }: {
+        children: React.ReactNode;
+        screenOptions?: { statusBarStyle?: string };
+      }) => {
+        mockStackOptions(screenOptions);
+        return children;
+      },
       Screen: ({
         component: Component,
         children,
@@ -480,6 +534,27 @@ describe("AppNavigator", () => {
       isDark: false,
     }));
   });
+
+  it.each([
+    [true, "light"],
+    [false, "dark"],
+  ])(
+    "gives the iPhone's time the app's theme, dark: %s (#1509)",
+    async (dark, statusBarStyle) => {
+      (useTheme as jest.Mock).mockImplementation(() => ({
+        theme: { ...mockTheme.theme, dark },
+        isDark: dark,
+      }));
+      (useAuthRepository as jest.Mock).mockReturnValue({
+        user: { id: "1", role: "LICENSEE" },
+        isLoading: false,
+      });
+      await render(<AppNavigator />);
+      expect(mockStackOptions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ statusBarStyle }),
+      );
+    },
+  );
 
   it("renders correctly for LICENSEE role", async () => {
     (useAuthRepository as jest.Mock).mockReturnValue({

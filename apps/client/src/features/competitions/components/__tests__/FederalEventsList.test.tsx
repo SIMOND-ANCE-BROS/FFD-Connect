@@ -6,6 +6,8 @@ import { FederalEventsApi } from "../../../../services/api/federal-events-api";
 import { openExternalUrl } from "../../../../utils/externalUrl";
 import { pollSyncCompletion } from "../../hooks/useCompetitionsLogic";
 import { formatParisRange } from "../../utils/competitionCard";
+import { addFederalEventToCalendar } from "../../utils/addToCalendar";
+import { shareEvent } from "../../utils/shareEvent";
 import { FederalEventsList } from "../FederalEventsList";
 import { FederalEventTypeFilter } from "../FederalEventTypeFilter";
 
@@ -27,6 +29,13 @@ jest.mock("../../../../context/ThemeContext", () => ({
   useTheme: require("../../../../__tests__/mocks/mockTheme").mockUseTheme,
 }));
 jest.mock("../../../../components/AppText");
+
+jest.mock("../../utils/addToCalendar", () => ({
+  addFederalEventToCalendar: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock("../../utils/shareEvent", () => ({
+  shareEvent: jest.fn().mockResolvedValue(undefined),
+}));
 
 const getUpcoming = jest.mocked(FederalEventsApi.getUpcoming);
 
@@ -79,6 +88,28 @@ describe("FederalEventsList", () => {
     expect(screen.getByText("Club Exemple")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("federal-event-w1"));
     expect(openExternalUrl).toHaveBeenCalledWith("https://stage.example.org");
+  });
+
+  it("adds an event to the calendar and shares it (#1460)", async () => {
+    getUpcoming.mockResolvedValue([latin]);
+    const screen = await show();
+    await fireEvent.press(
+      await screen.findByLabelText(
+        "Ajouter Stage de danses latines à mon agenda",
+      ),
+    );
+    expect(addFederalEventToCalendar).toHaveBeenCalledWith(latin);
+    await fireEvent.press(
+      screen.getByLabelText("Partager Stage de danses latines"),
+    );
+    expect(shareEvent).toHaveBeenCalledWith({
+      title: latin.title,
+      startsAt: latin.startsAt,
+      endsAt: latin.endsAt,
+      place: "Lyon",
+      url: "https://stage.example.org",
+    });
+    expect(openExternalUrl).not.toHaveBeenCalled();
   });
 
   it("offers no link when the calendar gives none", async () => {
@@ -134,7 +165,9 @@ describe("FederalEventsList", () => {
       expect(
         screen
           .getAllByRole("button")
-          .map((chip) => chip.props.accessibilityLabel as string),
+          .map((button) => button.props.accessibilityLabel as string)
+          // The events' own buttons.
+          .filter((label) => !/^(Ajouter|Partager) /.test(label)),
       ).toEqual(["Tous", "Formation", "Stage", "Autre"]);
 
       await fireEvent.press(

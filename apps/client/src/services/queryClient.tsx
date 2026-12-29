@@ -133,6 +133,8 @@ const NON_PERSISTED_QUERY_ROOTS: readonly string[] = [
   // WDSF rankings (#1186): names of other people, minors included; a copy on
   // the phone would outlive an objection.
   "wdsf",
+  // Partner search (#8): photos, messages and profiles of other people.
+  "partner-search",
 ];
 
 /** Filtre de persistance : le défaut de React Query, moins les exclusions. */

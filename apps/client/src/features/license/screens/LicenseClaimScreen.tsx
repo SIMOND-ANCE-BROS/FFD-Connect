@@ -10,9 +10,6 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StatusBar,
   StyleSheet,
   TextInput,
@@ -22,11 +19,13 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { FormScrollView } from "../../../components/FormScrollView";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { useTheme } from "../../../context/ThemeContext";
+import { useAnnounce } from "../../../hooks/useAnnounce";
 import { useSensitiveScreen } from "../../../hooks/useSensitiveScreen";
 import { RootStackParamList } from "../../../navigation/types";
 import { compressPickedImage } from "../../../utils/compressImage";
@@ -51,6 +50,7 @@ export const LicenseClaimScreen: React.FC<Props> = ({ navigation }) => {
   const [typedNumber, setTypedNumber] = useState<string | null>(null);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const licenseNumber = typedNumber ?? claim?.licenseNumber ?? "";
 
   const pickPhoto = async () => {
@@ -266,17 +266,11 @@ export const LicenseClaimScreen: React.FC<Props> = ({ navigation }) => {
       edges={["left", "right"]}
     >
       <StatusBar barStyle={theme.statusBarStyle} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.container}
+      <FormScrollView
+        contentContainerStyle={[styles.content, { paddingTop: headerH + 20 }]}
       >
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingTop: headerH + 20 }]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {content()}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        {content()}
+      </FormScrollView>
       <PinnedHeader
         theme={theme}
         isDark={isDark}
@@ -303,7 +297,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  input: { flex: 1, fontSize: 16, paddingVertical: 14 },
+  input: {
+    fontFamily: "DMSans-Regular",
+    flex: 1,
+    fontSize: 16,
+    paddingVertical: 14,
+  },
   preview: { height: 260, borderRadius: 12, borderWidth: 1 },
   statusCard: {
     alignItems: "center",

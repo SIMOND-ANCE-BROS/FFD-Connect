@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
-import { Text } from "react-native";
+import { Platform, Text } from "react-native";
 import {
   PINNED_HEADER_BAR,
   PINNED_HEADER_FADE,
@@ -95,5 +95,17 @@ describe("PinnedHeader", () => {
 
   it("publie la hauteur de barre que les écrans utilisent comme estimation", () => {
     expect(PINNED_HEADER_BAR).toBe(56);
+  });
+
+  // expo-blur does not blur on Android: scrolling text showed through (#1490).
+  it.each([
+    ["android", "pinned-header-surface", "pinned-header-blur"],
+    ["ios", "pinned-header-blur", "pinned-header-surface"],
+  ] as const)("on %s, backs the title with %s", async (os, shown, absent) => {
+    const platform = jest.replaceProperty(Platform, "OS", os);
+    const { getByTestId, queryByTestId } = await renderHeader();
+    expect(getByTestId(shown)).toBeTruthy();
+    expect(queryByTestId(absent)).toBeNull();
+    platform.restore();
   });
 });

@@ -5,7 +5,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { useColorScheme } from "react-native";
+import { Appearance, Platform, useColorScheme } from "react-native";
 import { useAuthRepository } from "../features/auth/context/AuthContext";
 import { theme } from "../theme";
 
@@ -85,6 +85,15 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     };
     loadSettings().catch(() => {});
   }, [auth]);
+
+  // What the system draws around the app follows the app's own setting: status
+  // bar, iOS tab bar, Android navigation bar. A light app on a phone in dark
+  // mode otherwise shows the time in white on white (#1490).
+  useEffect(() => {
+    // react-native-web cannot override the browser's setting.
+    if (!loaded || Platform.OS === "web") return;
+    Appearance.setColorScheme(preference === "system" ? "auto" : preference);
+  }, [loaded, preference]);
 
   const setPreference = async (pref: ThemePreference) => {
     setPreferenceState(pref);

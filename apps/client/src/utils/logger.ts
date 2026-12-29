@@ -267,7 +267,12 @@ class Logger {
           // bucket for every AxiosError (same minified `settle` stack).
           ...(http
             ? {
-                fingerprint: httpFingerprint(http),
+                // An HttpError has no route: the logger's name tells two
+                // failing features apart.
+                fingerprint:
+                  http.route === "unknown"
+                    ? [...httpFingerprint(http), this.context]
+                    : httpFingerprint(http),
                 tags: {
                   http_status:
                     http.status === undefined ? "network" : String(http.status),

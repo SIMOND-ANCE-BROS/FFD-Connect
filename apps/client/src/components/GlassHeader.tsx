@@ -2,7 +2,7 @@ import MaskedView from "@react-native-masked-view/masked-view";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "./AppText";
 import { AppTheme } from "../context/ThemeContext";
@@ -111,22 +111,36 @@ export const GlassHeader = ({
             />
           }
         >
-          <BlurView
-            intensity={isDark ? 45 : 65}
-            tint={isDark ? "dark" : "light"}
-            style={StyleSheet.absoluteFill}
-          />
-          {/* Teinte « matière » légère par-dessus le flou (masquée aussi). */}
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: isDark
-                  ? "rgba(0,0,0,0.22)"
-                  : "rgba(255,255,255,0.35)",
-              },
-            ]}
-          />
+          {Platform.OS === "android" ? (
+            // expo-blur does not blur on Android: the text scrolling behind
+            // stayed readable through the title. Opaque surface instead.
+            <View
+              testID="glass-header-surface"
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: theme.background },
+              ]}
+            />
+          ) : (
+            <>
+              <BlurView
+                intensity={isDark ? 45 : 65}
+                tint={isDark ? "dark" : "light"}
+                style={StyleSheet.absoluteFill}
+              />
+              {/* Teinte « matière » légère par-dessus le flou (masquée aussi). */}
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  {
+                    backgroundColor: isDark
+                      ? "rgba(0,0,0,0.22)"
+                      : "rgba(255,255,255,0.35)",
+                  },
+                ]}
+              />
+            </>
+          )}
         </MaskedView>
       </Animated.View>
 
@@ -139,7 +153,7 @@ export const GlassHeader = ({
           accessibilityRole="header"
           // The bar is 56 pt high (GLASS_HEADER_HEIGHT pads the content):
           // cap the scaling so the title does not clip at the largest sizes.
-          maxFontSizeMultiplier={1.6}
+          maxFontSizeMultiplier={2}
           style={styles.title}
         >
           {title}
