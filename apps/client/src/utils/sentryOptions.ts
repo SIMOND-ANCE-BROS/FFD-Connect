@@ -45,15 +45,14 @@ export const sentryPrivacyOptions = {
  * `MXDiskWriteExceptionDiagnostic` (crash diagnostics stay off in the SDK;
  * the crash handler already covers them).
  *
- * Not typed by @sentry/react-native, but forwarded as is to the native SDK
- * (`RNSentry.initNativeSdk` → `SentryOptionsInternal initWithDict`, which
- * reads both keys since sentry-cocoa 8.x): no native build needed, ships by
- * OTA. Ignored on Android and below iOS 15.
+ * Forwarded as is to the native SDK, which reads both keys at start-up: no
+ * native build needed, ships by OTA. Ignored on Android and below iOS 15.
  *
  * These events are captured natively, so our JS `beforeSend` never sees them
  * and cannot tag them. They are told apart by their exception mechanism:
  * `error.mechanism:mx_cpu_exception` / `mx_hang_diagnostic` /
- * `mx_disk_write_exception` in Sentry search (level `warning`).
+ * `mx_disk_write_exception` in Sentry search (level `warning`, or `error` for a
+ * hang above 500 ms).
  *
  * The raw payload attachment stays off: it adds quota (attachment size) for
  * data the event already carries (stack tree, CPU time).

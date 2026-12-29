@@ -46,12 +46,7 @@ export const TrackCorrectionsSettingsSection = ({
                 style={[local.badge, { backgroundColor: theme.danger }]}
                 testID="settings-track-corrections-badge"
               >
-                {/* Fixed-height pill: cap Dynamic Type (count is in the label). */}
-                <AppText
-                  variant="caption"
-                  style={local.badgeText}
-                  maxFontSizeMultiplier={1.3}
-                >
+                <AppText variant="caption" style={local.badgeText}>
                   {pendingCount > 99 ? "99+" : pendingCount}
                 </AppText>
               </View>

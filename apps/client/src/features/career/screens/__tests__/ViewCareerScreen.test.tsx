@@ -168,6 +168,7 @@ describe("ViewCareerScreen", () => {
             title: "Open de Lyon",
             location: "Lyon",
             date: "2026-03-14",
+            status: "UPCOMING",
           },
           event: { category: "LATIN", ageGroup: "Adultes" },
         },

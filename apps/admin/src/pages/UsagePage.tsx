@@ -36,6 +36,9 @@ import {
   weekSpansMonthStart,
 } from '../lib/usage';
 
+/** People and actions are counted whole: no 0.75 on the axis. */
+const WHOLE_NUMBERS = { allowDecimals: false };
+
 const WEEK_OVERLAP_NOTE =
   'Identifiant renouvelé le 1er du mois : sur 7 jours à cheval sur deux mois, une installation peut compter deux fois.';
 const FOOTER =
@@ -68,6 +71,19 @@ function Figure({ label, value }: { label: string; value: ReactNode }) {
         {value}
       </Text>
     </Card>
+  );
+}
+
+/** Said in the table: a header over nothing reads as a page that failed. */
+function EmptyRow({ columns }: { columns: number }) {
+  return (
+    <Table.Tr>
+      <Table.Td colSpan={columns}>
+        <Text size="sm" c="dimmed">
+          Aucune donnée sur la période
+        </Text>
+      </Table.Td>
+    </Table.Tr>
   );
 }
 
@@ -194,6 +210,7 @@ function UsageContent({ u }: { u: AdminUsageDto }) {
                 h={200}
                 data={events}
                 dataKey="label"
+                yAxisProps={WHOLE_NUMBERS}
                 type="stacked"
                 series={EVENT_SERIES}
                 withLegend
@@ -218,6 +235,7 @@ function UsageContent({ u }: { u: AdminUsageDto }) {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
+              {u.screens.length === 0 && <EmptyRow columns={4} />}
               {u.screens.map((s) => (
                 <Table.Tr key={s.screen}>
                   <Table.Td>{s.screen}</Table.Td>
@@ -244,6 +262,7 @@ function UsageContent({ u }: { u: AdminUsageDto }) {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
+              {u.versions.length === 0 && <EmptyRow columns={2} />}
               {u.versions.map((v) => (
                 <Table.Tr key={v.appVersion}>
                   <Table.Td>{v.appVersion}</Table.Td>
@@ -270,6 +289,7 @@ function UsageContent({ u }: { u: AdminUsageDto }) {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
+              {u.competitions.length === 0 && <EmptyRow columns={2} />}
               {u.competitions.map((c) => (
                 <Table.Tr key={c.competitionId}>
                   <Table.Td>{c.title ?? 'Compétition supprimée'}</Table.Td>

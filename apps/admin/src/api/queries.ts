@@ -16,6 +16,9 @@ import {
   adminDisciplinesControllerGetCatalog,
   adminLicenseClaimsControllerDetail,
   adminLicenseClaimsControllerList,
+  adminPartnerSearchControllerPhotos,
+  adminPartnerSearchControllerReport,
+  adminPartnerSearchControllerReports,
   adminLicenseRenewalsControllerDetail,
   adminLicenseRenewalsControllerList,
   adminSearchControllerSearch,
@@ -41,6 +44,8 @@ import type {
   AdminControllerListClubsData,
   AdminControllerListUsersData,
   AdminLicenseClaimsControllerListData,
+  AdminPartnerSearchControllerPhotosData,
+  AdminPartnerSearchControllerReportsData,
   AdminLicenseRenewalsControllerListData,
   AdminRefundsDueControllerListData,
   AdminTracksControllerListData,
@@ -61,6 +66,8 @@ export type AuditFilter = NonNullable<AdminControllerAuditLogData['query']>;
 export type ModerationFilter = NonNullable<TrackCorrectionsControllerListData['query']>;
 export type TracksFilter = NonNullable<AdminTracksControllerListData['query']>;
 export type LicenseRenewalsFilter = NonNullable<AdminLicenseRenewalsControllerListData['query']>;
+export type PartnerPhotosFilter = NonNullable<AdminPartnerSearchControllerPhotosData['query']>;
+export type PartnerReportsFilter = NonNullable<AdminPartnerSearchControllerReportsData['query']>;
 export type LicenseClaimsFilter = NonNullable<AdminLicenseClaimsControllerListData['query']>;
 export type RefundsDueFilter = NonNullable<AdminRefundsDueControllerListData['query']>;
 export type HealthAccessFilter = NonNullable<HealthDataAccessLogControllerListData['query']>;
@@ -360,6 +367,49 @@ export const pendingClaimsCountQuery = queryOptions({
   retry: false,
 });
 
+/** Partner search (#8). Same rule: read on open, never polled. */
+const PARTNER_READ = {
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  retry: false,
+} as const;
+
+/** Photos waiting for a yes, oldest first. */
+export const partnerPhotosQuery = (q: PartnerPhotosFilter) =>
+  queryOptions({
+    queryKey: ['admin', 'partner-search', 'photos', q],
+    queryFn: () => unwrap(adminPartnerSearchControllerPhotos({ query: q })),
+    ...PARTNER_READ,
+  });
+
+export const partnerReportsQuery = (q: PartnerReportsFilter) =>
+  queryOptions({
+    queryKey: ['admin', 'partner-search', 'reports', q],
+    queryFn: () => unwrap(adminPartnerSearchControllerReports({ query: q })),
+    ...PARTNER_READ,
+  });
+
+/** Each read is audited server-side (PARTNER_REPORT_VIEW). */
+export const partnerReportQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['admin', 'partner-search', 'report', id],
+    queryFn: () => unwrap(adminPartnerSearchControllerReport({ path: { id } })),
+    ...PARTNER_READ,
+  });
+
+/** Photos and reports waiting, for the menu badge. */
+export const pendingPartnerCountQuery = queryOptions({
+  queryKey: ['admin', 'partner-search', 'pending-count'],
+  queryFn: async () => {
+    const [photos, reports] = await Promise.all([
+      unwrap(adminPartnerSearchControllerPhotos({ query: { take: 1 } })),
+      unwrap(adminPartnerSearchControllerReports({ query: { status: 'OPEN', take: 1 } })),
+    ]);
+    return { count: photos.meta.total + reports.meta.total };
+  },
+  ...PARTNER_READ,
+});
+
 /**
  * Refunds owed by every club (#627). Same rule as moderation: a refocus, a
  * reconnect or a retry would wake the scale-to-zero backend.
@@ -406,7 +456,10 @@ export const userNameQuery = (id: string) =>
  * retry (scale-to-zero backend).
  */
 export const competitionsQuery = (
-  q: Pick<NonNullable<CompetitionsControllerFindAllData['query']>, 'skip' | 'take' | 'period'>,
+  q: Pick<
+    NonNullable<CompetitionsControllerFindAllData['query']>,
+    'skip' | 'take' | 'period' | 'excludeLive' | 'search'
+  >,
 ) =>
   queryOptions({
     queryKey: ['admin', 'competitions', 'list', q],

@@ -80,7 +80,8 @@ export class PaymentController {
   })
   @ApiResponse({
     status: 503,
-    description: "HelloAsso injoignable lors de la reprise d'un paiement",
+    description:
+      "HelloAsso injoignable, au premier paiement comme à sa reprise",
   })
   async createCheckout(
     @Req() req: RequestWithUser,

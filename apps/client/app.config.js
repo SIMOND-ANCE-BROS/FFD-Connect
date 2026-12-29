@@ -213,6 +213,30 @@ if (!FIREBASE_ENABLED) {
   }
 }
 
+// The theme names a face ("DMSans-Medium"), sometimes with another fontWeight on
+// top. iOS finds the family from the face and picks the closest weight. Android
+// only knows the names declared here, so each one is declared with every weight:
+// a name with a missing weight would fall back to the system font.
+const DM_SANS_FACES = [
+  ["DMSans-Regular", 400],
+  ["DMSans-Medium", 500],
+  ["DMSans-SemiBold", 600],
+  ["DMSans-Bold", 700],
+];
+const dmSansFile = (face) => `./assets/fonts/${face}.ttf`;
+const DM_SANS = {
+  ios: { fonts: DM_SANS_FACES.map(([face]) => dmSansFile(face)) },
+  android: {
+    fonts: DM_SANS_FACES.map(([fontFamily]) => ({
+      fontFamily,
+      fontDefinitions: DM_SANS_FACES.map(([face, weight]) => ({
+        path: dmSansFile(face),
+        weight,
+      })),
+    })),
+  },
+};
+
 module.exports = {
   expo: {
     name: APP_NAME,
@@ -220,7 +244,7 @@ module.exports = {
     scheme: "ffdconnect",
     // Version marketing (TestFlight / Play / App Store) : `pnpm version:bump`,
     // jamais à la main (docs/exploitation/numeros-de-version.md).
-    version: "0.9.0", // x-release-please-version
+    version: "0.11.1", // x-release-please-version
     // Portrait on iOS only: on Android, plugins/withAndroidFreeOrientation.js
     // strips the generated lock (Android 16 ignores it on large screens).
     orientation: "portrait",
@@ -292,6 +316,10 @@ module.exports = {
       },
       package: BUNDLE_ID,
       versionCode: 1,
+      blockedPermissions: [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+      ],
       // Config Firebase Android de la variante courante (même résolution).
       ...(FIREBASE_ANDROID_FILE
         ? { googleServicesFile: FIREBASE_ANDROID_FILE }
@@ -302,6 +330,8 @@ module.exports = {
       bundler: "metro",
     },
     plugins: [
+      // DM Sans (#1468), embedded in the binary: no loading step at launch.
+      ["expo-font", DM_SANS],
       // Stockage sécurisé (Keychain iOS / Keystore Android) pour les tokens auth.
       "expo-secure-store",
       // Expo build properties (intégration native avancée: Firebase, frameworks, etc.)
@@ -342,6 +372,10 @@ module.exports = {
       // Android 16 ignores on large screens and that Play flags. iOS keeps
       // `orientation: "portrait"` above.
       "./plugins/withAndroidFreeOrientation.js",
+      // Android only: a push tapped after the system killed the app (#1490).
+      "./plugins/withAndroidEarlyPushTap.js",
+      // Android only: the navigation bar follows the app's own theme (#1509).
+      "./plugins/withAndroidThemedNavigationBar.js",
       // use_modular_headers! pour Firebase/GoogleUtilities (EAS + prebuild)
       // Keep enabled even when Firebase plugin is off — Sentry/Firebase
       // packages are still in package.json so autolinking pulls their pods,
@@ -446,11 +480,16 @@ module.exports = {
             "$(PRODUCT_NAME) utilise votre position pour afficher la distance aux compétitions.",
         },
       ],
-      // Calendar - add competition to calendar
+      // Calendar: the phone's own "new event" screen, which needs no access
+      // (#1504). iOS 16 still asks (calendarPermission). Android's two
+      // permissions, added by this plugin, are blocked in `android` above.
       [
         "expo-calendar",
         {
           calendarPermission:
+            "$(PRODUCT_NAME) peut ajouter des compétitions à votre calendrier.",
+          writeOnlyAccess: true,
+          writeOnlyCalendarPermission:
             "$(PRODUCT_NAME) peut ajouter des compétitions à votre calendrier.",
         },
       ],

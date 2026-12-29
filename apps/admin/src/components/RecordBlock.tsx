@@ -58,7 +58,7 @@ export function RecordBlock({ title, children, form, canEdit = true }: Props) {
     <Card withBorder component="section" aria-labelledby={titleId}>
       <Stack gap="md">
         <Group justify="space-between" wrap="nowrap" mih={36}>
-          <Title order={2} size="h4" id={titleId}>
+          <Title order={2} size="h4" id={titleId} miw={0}>
             {title}
           </Title>
           {form && !editing && (
@@ -66,6 +66,7 @@ export function RecordBlock({ title, children, form, canEdit = true }: Props) {
               ref={editRef}
               variant="light"
               size="sm"
+              flex="none"
               disabled={!canEdit}
               aria-label={`Modifier : ${title}`}
               onClick={() => show(true)}

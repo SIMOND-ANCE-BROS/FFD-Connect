@@ -4,7 +4,10 @@ import messaging, {
 import * as Notifications from "expo-notifications";
 import { Alert, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
+import { planWaitingEveReminders } from "../../../utils/competitionEveReminder";
+import { isDeviceOffline } from "../../../utils/connectivity";
 import { createLogger } from "../../../utils/logger";
+import { refreshOpenConversation } from "../../partner-search/utils/openConversation";
 import { notificationTargetOf } from "./notificationTarget";
 
 const logger = createLogger("NotificationHandler");
@@ -40,13 +43,61 @@ const isDeviceRegistrationLimit = (error: unknown): boolean =>
  * et non rien : l'utilisateur a tapé, il doit arriver quelque part — ne
  * serait-ce que là où la notification est lisible en entier.
  */
-const openFromPush = (remoteMessage: RemoteMessage): void => {
-  const target = notificationTargetOf(remoteMessage.data);
+const openFromPush = (data: unknown): void => {
+  const target = notificationTargetOf(data);
   useAuthStore
     .getState()
     .setPendingDeepLink(
       target ?? { screen: "Notifications", params: undefined },
     );
+};
+
+/** Taps on a server push, on iOS: RNFB reports the running and the closed app. */
+const listenToTapsWithFirebase = (): void => {
+  // Tap sur la push alors que l'application tourne en arrière-plan.
+  messaging().onNotificationOpenedApp((remoteMessage) => {
+    openFromPush(remoteMessage.data);
+  });
+
+  // Tap sur la push alors que l'application était fermée : le message n'est
+  // lisible qu'au lancement qu'il a provoqué, d'où cette lecture unique.
+  messaging()
+    .getInitialNotification()
+    .then((remoteMessage) => {
+      if (remoteMessage) openFromPush(remoteMessage.data);
+    })
+    .catch(() => {});
+};
+
+const isServerPush = ({
+  notification,
+}: Notifications.NotificationResponse): boolean => {
+  const { trigger } = notification.request;
+  return trigger !== null && "type" in trigger && trigger.type === "push";
+};
+
+/**
+ * Taps read through Expo. When Android has killed the app but
+ * kept its task, the tapped push reaches the restored activity as a new intent,
+ * usually before the JavaScript runs: React Native drops it, so RNFB has
+ * nothing to report and the app opened on the home tab (#1490). Expo keeps the
+ * tap until it is read, and plugins/withAndroidEarlyPushTap.js hands it the one
+ * it would miss.
+ *
+ * On both systems the reminders planned by the phone come through here, with
+ * the same `data`: RNFB ignores what Firebase did not send, so on iPhone their
+ * tap opened the home tab (#1459). Expo reports the server pushes there as
+ * well, which are left to RNFB: opened twice otherwise.
+ */
+const listenToTapsWithExpo = (): void => {
+  const open = (response: Notifications.NotificationResponse): void => {
+    if (Platform.OS === "ios" && isServerPush(response)) return;
+    Notifications.clearLastNotificationResponse();
+    openFromPush(response.notification.request.content.data);
+  };
+  Notifications.addNotificationResponseReceivedListener(open);
+  const launchedBy = Notifications.getLastNotificationResponse();
+  if (launchedBy) open(launchedBy);
 };
 
 /**
@@ -90,6 +141,7 @@ class NotificationHandler {
       authStatus === messaging.AuthorizationStatus.PROVISIONAL;
 
     if (enabled) {
+      void planWaitingEveReminders();
       return await this.getToken();
     }
     return undefined;
@@ -112,6 +164,8 @@ class NotificationHandler {
     } catch (error) {
       if (isDeviceRegistrationLimit(error)) {
         logger.warn("This device cannot register for notifications", error);
+      } else if (await isDeviceOffline()) {
+        logger.warn("No network to register for notifications", error);
       } else {
         logger.error("Failed to get FCM token:", error);
       }
@@ -138,6 +192,7 @@ class NotificationHandler {
   setupNotificationListeners() {
     // Foreground message handler
     const unsubscribe = messaging().onMessage((remoteMessage) => {
+      if (refreshOpenConversation(remoteMessage.data)) return;
       if (remoteMessage.notification) {
         Alert.alert(
           remoteMessage.notification.title ?? "Notification",
@@ -146,19 +201,8 @@ class NotificationHandler {
       }
     });
 
-    // Tap sur la push alors que l'application tourne en arrière-plan.
-    messaging().onNotificationOpenedApp((remoteMessage) => {
-      openFromPush(remoteMessage);
-    });
-
-    // Tap sur la push alors que l'application était fermée : le message n'est
-    // lisible qu'au lancement qu'il a provoqué, d'où cette lecture unique.
-    messaging()
-      .getInitialNotification()
-      .then((remoteMessage) => {
-        if (remoteMessage) openFromPush(remoteMessage);
-      })
-      .catch(() => {});
+    if (Platform.OS !== "android") listenToTapsWithFirebase();
+    if (Platform.OS !== "web") listenToTapsWithExpo();
 
     return unsubscribe;
   }

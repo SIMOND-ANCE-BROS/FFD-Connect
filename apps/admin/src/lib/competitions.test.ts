@@ -4,6 +4,7 @@ import {
   RESULTS_STATUS_BADGES,
   resultCountLabel,
   resultsStatusDetail,
+  shownCompetitionStatus,
   toCompetitionSummary,
   isHeld,
 } from './competitions';
@@ -14,7 +15,7 @@ describe('competition helpers', () => {
       toCompetitionSummary({
         id: 'c1',
         title: 'Open de Lyon',
-        date: '2026-11-07T00:00:00.000Z',
+        date: '2099-11-07T00:00:00.000Z',
         endDate: null,
         location: 'Gymnase Jean Jaurès',
         city: 'Lyon',
@@ -23,7 +24,7 @@ describe('competition helpers', () => {
     ).toEqual({
       id: 'c1',
       title: 'Open de Lyon',
-      date: '2026-11-07T00:00:00.000Z',
+      date: '2099-11-07T00:00:00.000Z',
       endDate: null,
       place: 'Gymnase Jean Jaurès, Lyon',
       status: 'UPCOMING',
@@ -49,6 +50,22 @@ describe('competition helpers', () => {
       place: null,
       status: 'PAST',
     });
+  });
+
+  it('shows the status the dates give, whatever the stored one (#1464)', () => {
+    const weekend = {
+      date: '2026-11-07T08:00:00.000Z',
+      endDate: '2026-11-08T18:00:00.000Z',
+      status: 'UPCOMING' as const,
+    };
+    const on = (day: string) => shownCompetitionStatus(weekend, new Date(`${day}T12:00:00.000Z`));
+    expect(on('2026-11-06')).toBe('UPCOMING');
+    expect(on('2026-11-07')).toBe('LIVE');
+    expect(on('2026-11-08')).toBe('LIVE');
+    expect(on('2026-11-09')).toBe('PAST');
+    const later = new Date('2027-01-01T12:00:00.000Z');
+    expect(shownCompetitionStatus({ ...weekend, status: 'CANCELLED' }, later)).toBe('CANCELLED');
+    expect(shownCompetitionStatus({ ...weekend, endDate: null }, later)).toBe('PAST');
   });
 
   it('formats one day or a range', () => {

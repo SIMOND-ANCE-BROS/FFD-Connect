@@ -61,6 +61,14 @@ export function notificationTargetOf(data: unknown): NotificationTarget | null {
   if (type?.startsWith("partner_request_")) {
     return { screen: "Main", params: { screen: "Career" } };
   }
+  // Partner search (#8): a match or a message opens its conversation, a
+  // decision on a photo my own profile.
+  if (type === "PARTNER_SEARCH") {
+    const matchId = stringField(data, "matchId");
+    return matchId
+      ? { screen: "PartnerConversation", params: { matchId } }
+      : { screen: "PartnerSearchMe", params: undefined };
+  }
   const competitionId = stringField(data, "competitionId");
   if (competitionId) {
     return { screen: "CompetitionDetail", params: { competitionId } };

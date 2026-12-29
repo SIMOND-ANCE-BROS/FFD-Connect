@@ -126,6 +126,7 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   title: {
+    fontFamily: "DMSans-Regular",
     fontSize: 32,
     fontWeight: "bold",
     marginTop: 20,
@@ -133,6 +134,7 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   message: {
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     color: "#666",
     marginBottom: 30,
@@ -164,6 +166,7 @@ const styles = StyleSheet.create({
   buttonText: {
     color: "white",
     fontWeight: "600",
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   secondaryButton: {

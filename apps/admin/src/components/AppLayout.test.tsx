@@ -7,7 +7,7 @@ import { renderWithProviders, setupUser, sleep } from '../test/render';
 import { pendingCountQuery } from '../api/queries';
 import { useSession } from '../session/sessionStore';
 import { router } from '../router';
-import { AppLayout, NAV_SECTIONS } from './AppLayout';
+import { AppLayout, documentTitle, NAV_SECTIONS } from './AppLayout';
 
 const countSpy = (count: number) =>
   vi
@@ -27,6 +27,17 @@ const claimsSpy = (total: number) =>
     data: { data: [], meta: { total, skip: 0, take: 1, hasMore: total > 1 } },
     error: undefined,
   } as never);
+
+/** Photos and reports of the partner search (#8), added up. */
+const partnersSpy = (photos: number, reports: number) => {
+  const page = (total: number) =>
+    ({
+      data: { data: [], meta: { total, skip: 0, take: 1, hasMore: total > 1 } },
+      error: undefined,
+    }) as never;
+  vi.spyOn(sdk, 'adminPartnerSearchControllerPhotos').mockResolvedValue(page(photos));
+  return vi.spyOn(sdk, 'adminPartnerSearchControllerReports').mockResolvedValue(page(reports));
+};
 
 /** #801: the optional chairperson page, enabled or not by the API. */
 const topTurnierSpy = (enabled: boolean) =>
@@ -57,6 +68,7 @@ describe('AppLayout', () => {
     user = setupUser();
     renewalsSpy(0);
     claimsSpy(0);
+    partnersSpy(0, 0);
     topTurnierSpy(false);
   });
 
@@ -74,6 +86,17 @@ describe('AppLayout', () => {
       'Réglages et journaux',
     ]);
     expect(screen.getByText('content')).toBeInTheDocument();
+  });
+
+  it('names the page in the browser tab, never the record shown (#1464)', () => {
+    countSpy(0);
+    const { unmount } = renderLayout('/audit-log');
+    expect(document.title).toBe("Journal d'audit — FFD Connect");
+    expect(documentTitle('/')).toBe('À traiter — FFD Connect');
+    expect(documentTitle('/users/4f0c')).toBe('Personnes — FFD Connect');
+    expect(documentTitle('/stats')).toBe('Statistiques — FFD Connect');
+    unmount();
+    expect(document.title).toBe('FFD Connect — Administration');
   });
 
   it('shows the related pages of the open section, on each of its pages', () => {

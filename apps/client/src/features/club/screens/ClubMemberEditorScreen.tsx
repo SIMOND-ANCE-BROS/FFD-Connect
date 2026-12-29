@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
+import { KEYBOARD_TOOLBAR_SPACE } from "../../../components/keyboardSpace";
 import { useTheme } from "../../../context/ThemeContext";
 
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -496,7 +497,7 @@ export const ClubMemberEditorScreen: React.FC<Props> = ({
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior="padding"
-        keyboardVerticalOffset={0}
+        keyboardVerticalOffset={KEYBOARD_TOOLBAR_SPACE}
       >
         <ScrollView
           style={styles.scrollView}
@@ -590,6 +591,7 @@ const styles = StyleSheet.create({
   inputIcon: { marginRight: 12 },
   input: {
     flex: 1,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     height: "100%",
   },

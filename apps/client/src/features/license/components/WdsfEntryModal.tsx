@@ -302,6 +302,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 15,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   errorText: {

@@ -27,20 +27,13 @@ import { useCareerUserLogic } from "../hooks/useCareerUserLogic";
 import {
   registrationStatusColor,
   registrationStatusLabel,
+  shownRegistrationStatus,
+  spokenRegistrationStatus,
 } from "../utils/registrationStatus";
 import { formatDiscipline } from "@ffd-connect/shared";
+import { formatParisShortDate } from "../../competitions/utils/competitionCard";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ViewCareer">;
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 function PartnershipCard({
   item,
@@ -90,8 +83,8 @@ function PartnershipCard({
         style={[styles.partnerDate, { color: theme.textSecondary }]}
       >
         {isCurrent ? "Depuis " : "Du "}
-        {formatDate(item.startDate)}
-        {item.endDate ? ` au ${formatDate(item.endDate)}` : ""}
+        {formatParisShortDate(item.startDate)}
+        {item.endDate ? ` au ${formatParisShortDate(item.endDate)}` : ""}
       </AppText>
     </View>
   );
@@ -223,9 +216,9 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                     accessibilityRole="button"
                     accessibilityLabel={joinA11yLabel([
                       r.competition.title,
-                      `inscription ${registrationStatusLabel(r.status).toLowerCase()}`,
+                      spokenRegistrationStatus(r),
                       r.competition.location,
-                      formatDate(r.competition.date),
+                      formatParisShortDate(r.competition.date),
                       formatDiscipline(r.event.category),
                       r.event.ageGroup,
                       r.bibNumber != null ? `dossard ${r.bibNumber}` : null,
@@ -258,12 +251,14 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                         style={[
                           styles.badge,
                           {
-                            backgroundColor: registrationStatusColor(r.status),
+                            backgroundColor: registrationStatusColor(
+                              shownRegistrationStatus(r),
+                            ),
                           },
                         ]}
                       >
                         <AppText variant="caption" style={styles.badgeText}>
-                          {registrationStatusLabel(r.status)}
+                          {registrationStatusLabel(shownRegistrationStatus(r))}
                         </AppText>
                       </View>
                     </View>
@@ -277,7 +272,7 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                         ]}
                       >
                         {r.competition.location} ·{" "}
-                        {formatDate(r.competition.date)}
+                        {formatParisShortDate(r.competition.date)}
                       </AppText>
                     </View>
                     <AppText
@@ -335,7 +330,7 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                         formatDiscipline(r.event.category),
                         r.event.ageGroup,
                         r.round,
-                        formatDate(r.competition.date),
+                        formatParisShortDate(r.competition.date),
                       ])}
                       accessibilityHint="Ouvre les résultats de la compétition"
                       style={[
@@ -394,7 +389,7 @@ export const ViewCareerScreen = ({ navigation, route }: Props) => {
                             {formatDiscipline(r.event.category)} ·{" "}
                             {r.event.ageGroup}
                             {r.round ? ` · ${r.round}` : ""} ·{" "}
-                            {formatDate(r.competition.date)}
+                            {formatParisShortDate(r.competition.date)}
                           </AppText>
                         </View>
                       </View>

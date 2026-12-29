@@ -60,6 +60,8 @@ function mockApi() {
     renewals: vi.spyOn(sdk, 'adminLicenseRenewalsControllerList').mockResolvedValue(page([])),
     claims: vi.spyOn(sdk, 'adminLicenseClaimsControllerList').mockResolvedValue(page([])),
     corrections: vi.spyOn(sdk, 'trackCorrectionsControllerList').mockResolvedValue(page([])),
+    photos: vi.spyOn(sdk, 'adminPartnerSearchControllerPhotos').mockResolvedValue(page([])),
+    reports: vi.spyOn(sdk, 'adminPartnerSearchControllerReports').mockResolvedValue(page([])),
     competitions: vi.spyOn(sdk, 'competitionsControllerFindAll').mockResolvedValue(page([])),
     results: vi
       .spyOn(sdk, 'adminCompetitionsControllerResultsStatusList')
@@ -258,5 +260,22 @@ describe('DashboardPage', () => {
       'href',
       '/audit-log',
     );
+  });
+
+  it('asks for real changes only, not for the consultations (#1464)', () => {
+    renderWithProviders(<DashboardPage />);
+    const query = api.audit.mock.calls[0]?.[0]?.query as { filters?: string };
+    expect(JSON.parse(query.filters ?? '[]')).toEqual([
+      {
+        field: 'action',
+        op: 'notIn',
+        value: [
+          'LICENSE_RENEWAL_VIEW',
+          'LICENSE_RENEWAL_DOCUMENT_VIEW',
+          'LICENSE_CLAIM_VIEW',
+          'LICENSE_CLAIM_DOCUMENT_VIEW',
+        ],
+      },
+    ]);
   });
 });

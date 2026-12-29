@@ -73,7 +73,7 @@ describe('TracksPage', () => {
     expect(link).toHaveAttribute('href', '/tracks/t1');
     const table = screen.getByRole('table');
     expect(within(table).queryByText('Titre masqué')).not.toBeInTheDocument();
-    expect(within(table).getByText('Blacklistée')).toBeInTheDocument();
+    expect(within(table).getByText('Retirée')).toBeInTheDocument();
     expect(within(table).getByText('En erreur')).toBeInTheDocument();
     expect(within(table).getByText('Paso Doble')).toBeInTheDocument();
     expect(within(table).getByText('09/10/2026')).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe('TracksPage', () => {
       query: { q: 'paso', status: 'ERROR', blacklisted: true, style: 'Rumba', skip: 50, take: 50 },
     });
     await openColumnFilter(user, 'Titre');
-    expect(screen.getByRole('checkbox', { name: 'Blacklistées' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: "Retirées de l'app" })).toBeChecked();
     await openColumnFilter(user, 'Danse');
     expect(screen.getByRole('checkbox', { name: 'Ambiance' })).not.toBeChecked();
     await openColumnFilter(user, 'Statut');
@@ -163,7 +163,7 @@ describe('TracksPage', () => {
     expect(screen.getByRole('textbox', { name: 'Rechercher' })).toBeVisible();
     // Status, one flag and the dance; the search is not a folded filter.
     await user.click(screen.getByRole('button', { name: 'Filtres (3)' }));
-    expect(screen.getByLabelText('Blacklistées')).toBeChecked();
+    expect(screen.getByLabelText("Retirées de l'app")).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Réinitialiser les filtres (3)' }));
     expect(await screen.findByRole('button', { name: 'Filtres' })).toBeInTheDocument();
     await waitFor(() =>
@@ -177,11 +177,11 @@ describe('TracksPage', () => {
     await screen.findByText('Aucune musique');
     expect(screen.queryByRole('button', { name: /^Filtres/ })).toBeNull();
     // Closed menus: the filter controls only appear once a header menu opens.
-    expect(screen.queryByText('Blacklistées')).toBeNull();
+    expect(screen.queryByText("Retirées de l'app")).toBeNull();
     expect(columnFilterButton('Danse')).toHaveAccessibleName('Filtrer : Danse (filtre actif)');
     expect(columnFilterButton('Titre')).toHaveAccessibleName('Filtrer : Titre');
     await openColumnFilter(user, 'Titre');
-    expect(screen.getByText('Blacklistées')).toBeVisible();
+    expect(screen.getByText("Retirées de l'app")).toBeVisible();
   });
 
   it('sorts the whole catalogue from a header: ascending, descending, then default', async () => {

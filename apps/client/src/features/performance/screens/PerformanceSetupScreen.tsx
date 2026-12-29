@@ -431,7 +431,7 @@ export const PerformanceSetupScreen = () => {
             <AppButton
               title="Annuler"
               onPress={stopPerformance}
-              variant="secondary"
+              variant="ghost"
               style={styles.cancelButton}
               testID="performance-setup-cancel-button"
               accessibilityLabel="Annuler le chargement"
@@ -511,6 +511,7 @@ const styles = StyleSheet.create({
   input: {
     padding: 12,
     borderRadius: 8,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     borderWidth: 1,
   },

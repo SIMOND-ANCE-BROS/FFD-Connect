@@ -629,7 +629,7 @@ describe("ClubCompetitionFormScreen", () => {
       await fireEvent.press(getByRole("button", { name: "Fermer l'éditeur" }));
       expect(navigation.goBack).toHaveBeenCalled();
       expect(
-        getByRole("header", { name: "Nouvelle Compétition" }),
+        getByRole("header", { name: "Nouvelle compétition" }),
       ).toBeTruthy();
     });
 

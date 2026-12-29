@@ -219,6 +219,7 @@ export const libraryStyles = StyleSheet.create({
     marginBottom: 10,
   },
   gridIcon: {
+    fontFamily: "DMSans-Regular",
     fontSize: 28,
     fontWeight: "bold",
     color: "#000",
@@ -303,6 +304,7 @@ export const libraryStyles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
 });

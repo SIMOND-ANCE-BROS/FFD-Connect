@@ -56,6 +56,14 @@ enum NotificationType {
   /// Une annonce de MON club à ses membres (#646).
   CLUB_ANNOUNCEMENT
 
+  /// Recherche de partenaire (#8) : choix réciproque, premier message non lu,
+  /// décision sur MA photo. Jamais de nom ni de texte du message.
+  PARTNER_SEARCH
+
+  /// Une photo ou un signalement de la recherche de partenaire attend une
+  /// vérification humaine. Destiné aux administrateurs.
+  PARTNER_SEARCH_TO_REVIEW
+
   /// Notification de diagnostic déclenchée par l'utilisateur lui-même
   /// (POST /notifications/test). NON RÉGLABLE : la couper rendrait le
   /// diagnostic menteur — il renverrait `sent: 0`, le symptôme exact qu'il sert
@@ -93,7 +101,7 @@ model NotificationPreference {
 }
 
 model Notification {
-  id        String   @id @default(uuid())
+  id        String            @id @default(uuid())
   userId    String?
   title     String
   body      String
@@ -110,14 +118,14 @@ model Notification {
   /// sert au routage du deep-link côté client.
   type      NotificationType?
   data      Json?
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
-  user      User?    @relation(fields: [userId], references: [id])
+  isRead    Boolean           @default(false)
+  createdAt DateTime          @default(now())
+  user      User?             @relation(fields: [userId], references: [id])
 
   @@index([userId])
   @@index([isRead])
   @@index([createdAt])
-  @@index([userId, isRead])    // notifications non lues d'un user
+  @@index([userId, isRead]) // notifications non lues d'un user
 }
 
 /// Plateforme de l'appareil enregistré pour les notifications push.

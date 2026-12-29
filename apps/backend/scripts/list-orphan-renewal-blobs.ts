@@ -86,8 +86,24 @@ async function loadReferencedFilePaths(
     for (const claim of claims) {
       if (claim.documentPath) filePaths.push(claim.documentPath);
     }
-    if (claims.length < DB_PAGE_SIZE) return filePaths;
+    if (claims.length < DB_PAGE_SIZE) break;
     claimCursor = claims[claims.length - 1].id;
+  }
+  // Photos of the partner search (#8): same container, same naming.
+  let photoCursor: string | undefined;
+  for (;;) {
+    const photos = await prisma.partnerSearchPhoto.findMany({
+      where: { filePath: { not: null } },
+      select: { id: true, filePath: true },
+      orderBy: { id: "asc" },
+      take: DB_PAGE_SIZE,
+      ...(photoCursor ? { skip: 1, cursor: { id: photoCursor } } : {}),
+    });
+    for (const photo of photos) {
+      if (photo.filePath) filePaths.push(photo.filePath);
+    }
+    if (photos.length < DB_PAGE_SIZE) return filePaths;
+    photoCursor = photos[photos.length - 1].id;
   }
 }
 

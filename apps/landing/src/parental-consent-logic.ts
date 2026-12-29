@@ -126,12 +126,9 @@ function errorView(lines: string[]): PageView {
 function messagesOf(body: unknown): string[] {
   const record = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   const message = record.message;
-  if (typeof message === 'string' && message) return [message];
-  if (Array.isArray(message)) {
-    const list = message.filter((m): m is string => typeof m === 'string' && m.length > 0);
-    if (list.length > 0) return list;
-  }
-  return [INVALID];
+  // A list comes from the request validation, in English and for developers:
+  // the token of a damaged link is refused there (#1494).
+  return [typeof message === 'string' && message ? message : INVALID];
 }
 
 /** Any answer of the API (lookup, confirm, revoke) turned into a page view. */

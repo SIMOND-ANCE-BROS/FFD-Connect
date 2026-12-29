@@ -8,7 +8,7 @@ import {
   notificationsControllerUpdateMyPreference,
   type UpdateNotificationPreferenceDto,
 } from "../../api/generated";
-import { runWithBody, type GeneratedResult } from "./generated-call";
+import { failureOf, runWithBody, type GeneratedResult } from "./generated-call";
 import { httpGet, httpPost, httpRequest } from "../../utils/httpInterceptor";
 
 /**
@@ -63,9 +63,10 @@ export const NotificationApi = {
   },
 
   async getPreferences(): Promise<NotificationPreference[]> {
-    const { data, error } = await notificationsControllerGetMyPreferences();
+    const { data, error, response } =
+      await notificationsControllerGetMyPreferences();
     if (error || !data) {
-      throw new Error(ERROR_MESSAGES.LOADING_FAILED);
+      throw failureOf({ error, response }, ERROR_MESSAGES.LOADING_FAILED);
     }
     return data;
   },
@@ -74,13 +75,17 @@ export const NotificationApi = {
     type: string,
     enabled: boolean,
   ): Promise<NotificationPreference> {
-    const { data, error } = await notificationsControllerUpdateMyPreference({
-      // Le serveur publie une union littérale ; le client la traite comme une
-      // clé opaque, d'où la conversion au seul point de contact.
-      body: { type: type as UpdateNotificationPreferenceDto["type"], enabled },
-    });
+    const { data, error, response } =
+      await notificationsControllerUpdateMyPreference({
+        // Le serveur publie une union littérale ; le client la traite comme une
+        // clé opaque, d'où la conversion au seul point de contact.
+        body: {
+          type: type as UpdateNotificationPreferenceDto["type"],
+          enabled,
+        },
+      });
     if (error || !data) {
-      throw new Error(ERROR_MESSAGES.OPERATION_FAILED);
+      throw failureOf({ error, response }, ERROR_MESSAGES.OPERATION_FAILED);
     }
     return data;
   },
@@ -93,20 +98,21 @@ export const NotificationApi = {
    * route renommée casse à la compilation plutôt qu'à l'exécution.
    */
   async deleteNotification(id: string): Promise<void> {
-    const { error } = await notificationsControllerDeleteMyNotification({
-      path: { id },
-    });
+    const { error, response } =
+      await notificationsControllerDeleteMyNotification({
+        path: { id },
+      });
     if (error) {
-      throw new Error(ERROR_MESSAGES.OPERATION_FAILED);
+      throw failureOf({ error, response }, ERROR_MESSAGES.OPERATION_FAILED);
     }
   },
 
   /** Vide le feed. Renvoie le nombre de notifications réellement supprimées. */
   async deleteAllNotifications(): Promise<number> {
-    const { data, error } =
+    const { data, error, response } =
       await notificationsControllerDeleteAllMyNotifications();
     if (error) {
-      throw new Error(ERROR_MESSAGES.OPERATION_FAILED);
+      throw failureOf({ error, response }, ERROR_MESSAGES.OPERATION_FAILED);
     }
     return data.count;
   },

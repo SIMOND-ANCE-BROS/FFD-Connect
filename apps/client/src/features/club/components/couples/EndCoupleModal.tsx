@@ -86,11 +86,7 @@ export const EndCoupleModal = React.memo(function EndCoupleModal({
               accessibilityHint="Saisissez la date au format AAAA-MM-JJ"
             />
             <View style={styles.modalActions}>
-              <AppButton
-                variant="secondary"
-                onPress={onClose}
-                title="Annuler"
-              />
+              <AppButton variant="ghost" onPress={onClose} title="Annuler" />
               <AppButton
                 onPress={onEnd}
                 title="Clôturer"

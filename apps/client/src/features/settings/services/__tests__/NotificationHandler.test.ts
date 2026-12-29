@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/react-native";
 import * as Notifications from "expo-notifications";
 import { Alert, PermissionsAndroid, Platform } from "react-native";
 import type { MockNotificationMessage } from "../../../../__tests__/mocks/types";
+import { registerOpenConversation } from "../../../partner-search/utils/openConversation";
 import {
   handleBackgroundMessage,
   notificationHandler,
@@ -21,6 +22,11 @@ jest.mock("../../../../stores/auth.store", () => ({
   useAuthStore: {
     getState: () => ({ setPendingDeepLink: mockSetPendingDeepLink }),
   },
+}));
+
+const mockIsDeviceOffline = jest.fn().mockResolvedValue(false);
+jest.mock("../../../../utils/connectivity", () => ({
+  isDeviceOffline: () => mockIsDeviceOffline(),
 }));
 
 jest.mock("@react-native-firebase/messaging", () => {
@@ -61,6 +67,26 @@ describe("NotificationHandler", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     onMessageHandler = null;
+  });
+
+  it("refreshes the open conversation instead of showing an alert (#8)", () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const refresh = jest.fn();
+    const close = registerOpenConversation("m1", refresh);
+    notificationHandler.setupNotificationListeners();
+    const push = (matchId: string) =>
+      onMessageHandler?.({
+        notification: { title: "Camille", body: "Nouveau message" },
+        data: { type: "PARTNER_SEARCH", matchId },
+      });
+
+    push("m1");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(alert).not.toHaveBeenCalled();
+    push("m2");
+    expect(alert).toHaveBeenCalledTimes(1);
+    close();
+    alert.mockRestore();
   });
 
   /**
@@ -195,6 +221,92 @@ describe("NotificationHandler", () => {
     expect(instance.setBackgroundMessageHandler).not.toHaveBeenCalled();
   });
 
+  // Android killed the app but kept its task: RNFB never hears of the tap.
+  describe("tap on Android, read through Expo (#1490)", () => {
+    const responseTo = (data: Record<string, unknown>) =>
+      ({
+        notification: { request: { content: { data } } },
+      }) as unknown as Notifications.NotificationResponse;
+    const conversation = {
+      screen: "PartnerConversation",
+      params: { matchId: "m1" },
+    };
+    const push = responseTo({ type: "PARTNER_SEARCH", matchId: "m1" });
+    const last = jest.mocked(Notifications.getLastNotificationResponse);
+    const listen = jest.mocked(
+      Notifications.addNotificationResponseReceivedListener,
+    );
+    let os: { restore: () => void };
+    beforeEach(() => {
+      os = jest.replaceProperty(Platform, "OS", "android");
+    });
+    afterEach(() => os.restore());
+
+    it("opens the screen of the push that started the app, once", () => {
+      last.mockReturnValueOnce(push);
+      notificationHandler.setupNotificationListeners();
+      expect(mockSetPendingDeepLink).toHaveBeenCalledTimes(1);
+      expect(mockSetPendingDeepLink).toHaveBeenCalledWith(conversation);
+      expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
+    });
+
+    it("opens the screen of a push tapped while the app runs", () => {
+      notificationHandler.setupNotificationListeners();
+      expect(mockSetPendingDeepLink).not.toHaveBeenCalled();
+      listen.mock.lastCall?.[0](push);
+      expect(mockSetPendingDeepLink).toHaveBeenCalledWith(conversation);
+    });
+
+    it("leaves RNFB out, which would open the screen twice", () => {
+      const instance = mockMessaging();
+      mockMessaging.mockReturnValue(instance);
+      notificationHandler.setupNotificationListeners();
+      expect(instance.getInitialNotification).not.toHaveBeenCalled();
+      expect(instance.onNotificationOpenedApp).not.toHaveBeenCalled();
+    });
+  });
+
+  // RNFB ignores a notification that Firebase did not send.
+  describe("tap on a reminder planned by the iPhone (#1459)", () => {
+    const responseTo = (type: string) =>
+      ({
+        notification: {
+          request: {
+            content: { data: { competitionId: "comp-9" } },
+            trigger: { type },
+          },
+        },
+      }) as unknown as Notifications.NotificationResponse;
+    const last = jest.mocked(Notifications.getLastNotificationResponse);
+    const listen = jest.mocked(
+      Notifications.addNotificationResponseReceivedListener,
+    );
+    const competition = {
+      screen: "CompetitionDetail",
+      params: { competitionId: "comp-9" },
+    };
+
+    it("opens the competition when the tap started the app", () => {
+      last.mockReturnValueOnce(responseTo("calendar"));
+      notificationHandler.setupNotificationListeners();
+      expect(mockSetPendingDeepLink).toHaveBeenCalledTimes(1);
+      expect(mockSetPendingDeepLink).toHaveBeenCalledWith(competition);
+    });
+
+    it("opens the competition when the app was in the background", () => {
+      notificationHandler.setupNotificationListeners();
+      listen.mock.lastCall?.[0](responseTo("timeInterval"));
+      expect(mockSetPendingDeepLink).toHaveBeenCalledWith(competition);
+    });
+
+    it("leaves the server pushes to RNFB, or they would open twice", () => {
+      last.mockReturnValueOnce(responseTo("push"));
+      notificationHandler.setupNotificationListeners();
+      listen.mock.lastCall?.[0](responseTo("push"));
+      expect(mockSetPendingDeepLink).not.toHaveBeenCalled();
+    });
+  });
+
   it("registers the shared background handler body", () => {
     const instance = mockMessaging();
     mockMessaging.mockReturnValue(instance);
@@ -270,6 +382,22 @@ describe("NotificationHandler", () => {
     expect(capture).toHaveBeenCalledTimes(events);
     // Never swallowed: the device limit leaves a breadcrumb.
     expect(breadcrumb).toHaveBeenCalledTimes(1 - events);
+  });
+
+  it("getToken without network leaves a trace, not an error (#1520)", async () => {
+    mockIsDeviceOffline.mockResolvedValueOnce(true);
+    const capture = jest.spyOn(Sentry, "captureException").mockClear();
+    const breadcrumb = jest.spyOn(Sentry, "addBreadcrumb").mockClear();
+    const instance = mockMessaging();
+    mockMessaging.mockReturnValue(instance);
+    instance.getToken.mockRejectedValue(
+      new Error("The Internet connection appears to be offline."),
+    );
+
+    await expect(notificationHandler.getToken()).resolves.toBeUndefined();
+
+    expect(capture).not.toHaveBeenCalled();
+    expect(breadcrumb).toHaveBeenCalledTimes(1);
   });
 
   it.each([

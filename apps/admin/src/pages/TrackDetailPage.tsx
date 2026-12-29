@@ -54,14 +54,14 @@ interface ToggleCopy {
 
 const BLACKLIST_COPY: { on: ToggleCopy; off: ToggleCopy } = {
   on: {
-    title: 'Blacklister la musique',
+    title: "Retirer la musique de l'app",
     text: "La musique sera retirée de la bibliothèque de l'app pour tous les utilisateurs.",
-    confirm: 'Blacklister',
+    confirm: 'Retirer',
   },
   off: {
-    title: 'Retirer de la blacklist',
+    title: "Remettre la musique dans l'app",
     text: "La musique reviendra dans la bibliothèque de l'app si elle est prête.",
-    confirm: 'Retirer de la blacklist',
+    confirm: 'Remettre',
   },
 };
 
@@ -187,7 +187,7 @@ function TrackEditor({ id }: { id: string }) {
           <PageHeader title={t.title} />
           {t.blacklisted && (
             <Badge color="red" variant="light">
-              Blacklistée
+              Retirée
             </Badge>
           )}
         </Group>
@@ -300,14 +300,14 @@ function TrackEditor({ id }: { id: string }) {
       <Card withBorder>
         <Stack gap="xs">
           <Switch
-            label="Blacklister"
+            label="Retirer de l'app"
             checked={t.blacklisted}
             disabled={busy}
             onChange={(e) => askBlacklist(e.currentTarget.checked)}
           />
           {/* Outside the Switch: a description inside its <label> would rename it. */}
           <Text size="xs" c="dimmed">
-            Retire la musique de la bibliothèque de l'app
+            Elle disparaît de la bibliothèque, sans être supprimée
           </Text>
           <Anchor component={Link} to={`/moderation?track=${t.id}`} size="sm">
             {pendingLabel}
@@ -322,7 +322,7 @@ function TrackEditor({ id }: { id: string }) {
           </Title>
           <Text size="sm">
             {blocked
-              ? 'Suppression impossible tant que des propositions de correction attendent une décision : traitez-les dans Modération, ou blacklistez la musique.'
+              ? "Suppression impossible tant que des propositions de correction attendent une décision : traitez-les dans Modération, ou retirez la musique de l'app."
               : 'La musique, son fichier audio et sa pochette seront supprimés définitivement.'}
           </Text>
           <Group>
@@ -345,7 +345,7 @@ function TrackEditor({ id }: { id: string }) {
                 disabled={busy}
                 onClick={() => askBlacklist(true)}
               >
-                Blacklister à la place
+                La retirer de l'app à la place
               </Button>
             )}
           </Group>
@@ -477,7 +477,7 @@ function TrackEditor({ id }: { id: string }) {
                   askBlacklist(true);
                 }}
               >
-                Blacklister à la place
+                La retirer de l'app à la place
               </Button>
             ) : (
               <Button

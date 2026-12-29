@@ -28,6 +28,7 @@ describe("AccountDeletionService", () => {
     prisma = mockDeep<PrismaClient>();
     prisma.$transaction.mockResolvedValue([] as never);
     prisma.licenseRenewalDocument.findMany.mockResolvedValue([]);
+    prisma.partnerSearchPhoto.findMany.mockResolvedValue([]);
     prisma.result.findMany.mockResolvedValue([]);
     prisma.registration.findMany.mockResolvedValue([]);
     prisma.partnership.findMany.mockResolvedValue([]);
@@ -212,6 +213,18 @@ describe("AccountDeletionService", () => {
     );
     expect(prisma.$transaction.mock.invocationCallOrder[0]).toBeLessThan(
       files.deleteFiles.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("erases the partner search photos still stored (#8)", async () => {
+    prisma.partnerSearchPhoto.findMany.mockResolvedValue([
+      { filePath: "photo.jpg" },
+      { filePath: null },
+    ] as never);
+    await service.deleteAccount("u1");
+    expect(files.deleteFiles).toHaveBeenCalledWith(
+      ["photo.jpg"],
+      "account-deletion",
     );
   });
 

@@ -301,7 +301,7 @@ export const ClubSoloTeamDetailScreen = ({ navigation, route }: Props) => {
               )}
             </ScrollView>
             <AppButton
-              variant="secondary"
+              variant="ghost"
               onPress={() => setAddModalVisible(false)}
               title="Fermer"
               accessibilityHint="Ferme la liste des membres"

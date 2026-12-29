@@ -185,6 +185,7 @@ describe('UsagePage', () => {
     );
     renderPage();
     expect(await screen.findByText("Aucune donnée d'usage sur la période.")).toBeInTheDocument();
+    expect(screen.getAllByText('Aucune donnée sur la période').length).toBeGreaterThan(0);
   });
 
   it('shows the shared error alert', async () => {

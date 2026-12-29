@@ -9,14 +9,17 @@ import {
   licenseClaimsQuery,
   licenseRenewalsQuery,
   moderationListQuery,
+  partnerPhotosQuery,
+  partnerReportsQuery,
   refundsDueQuery,
   statsQuery,
 } from '../api/queries';
 import { EmptyState, ListSkeleton } from '../components/ListStates';
 import { PageHeader } from '../components/PageHeader';
 import { UNAVAILABLE_MESSAGE } from '../lib/apiError';
-import { ACTION_LABELS } from '../lib/auditLabels';
+import { ACTION_LABELS, VIEW_ACTIONS } from '../lib/auditLabels';
 import { competitionDates, isHeld, resultsStatusDetail } from '../lib/competitions';
+import { filtersQuery } from '../lib/listFilters';
 import { formatParisDateTime } from '../lib/parisDate';
 import {
   claimRequest,
@@ -25,8 +28,10 @@ import {
   oldestFirst,
   oldestSentence,
   type PendingRequest,
+  photoRequest,
   queueTitle,
   renewalRequest,
+  reportRequest,
   REQUEST_KIND_LIST,
   REQUEST_KINDS,
   type RequestKind,
@@ -36,6 +41,8 @@ import {
 /** Oldest requests read per queue: past it, the queue's own page takes over. */
 const QUEUE_SIZE = 20;
 const RECENT_CHANGES = 5;
+/** Consultations stay in the journal: they would push the real changes out of the list. */
+const CHANGES_ONLY = filtersQuery([{ field: 'action', op: 'notIn', value: [...VIEW_ACTIONS] }]);
 /** Latest finished competitions checked for missing results. */
 const FINISHED_CHECKED = 10;
 /** Of those, how many are named one by one. */
@@ -73,12 +80,14 @@ interface Queue {
   refetch: () => unknown;
 }
 
-/** The three queues, read once on open and never polled (scale-to-zero backend). */
+/** The queues, read once on open and never polled (scale-to-zero backend). */
 function useQueues(): Record<RequestKind, Queue> {
   const query = { status: 'PENDING', skip: 0, take: QUEUE_SIZE } as const;
   const renewals = useQuery(licenseRenewalsQuery(query));
   const claims = useQuery(licenseClaimsQuery(query));
   const corrections = useQuery(moderationListQuery(query));
+  const photos = useQuery(partnerPhotosQuery({ skip: 0, take: QUEUE_SIZE }));
+  const reports = useQuery(partnerReportsQuery({ status: 'OPEN', skip: 0, take: QUEUE_SIZE }));
   const queue = (
     q: Pick<Queue, 'isPending' | 'isError' | 'isFetching' | 'refetch'> & {
       errorUpdateCount: number;
@@ -107,6 +116,8 @@ function useQueues(): Record<RequestKind, Queue> {
       corrections.data?.data.map(correctionRequest),
       corrections.data?.meta.total,
     ),
+    photos: queue(photos, photos.data?.data.map(photoRequest), photos.data?.meta.total),
+    reports: queue(reports, reports.data?.data.map(reportRequest), reports.data?.meta.total),
   };
 }
 
@@ -262,7 +273,7 @@ function Watchlist() {
       ? [
           {
             key: 'more-results',
-            to: '/competitions',
+            to: '/competitions?period=PAST',
             label: 'Voir les compétitions',
             detail: `Résultats à compléter aussi pour ${missing.length - MISSING_NAMED} autre${missing.length > MISSING_NAMED + 1 ? 's' : ''}`,
           },
@@ -321,7 +332,7 @@ function Watchlist() {
 }
 
 function RecentChanges() {
-  const log = useQuery(auditQuery({ skip: 0, take: RECENT_CHANGES }));
+  const log = useQuery(auditQuery({ ...CHANGES_ONLY, skip: 0, take: RECENT_CHANGES }));
   return (
     <Section
       title="Derniers changements"

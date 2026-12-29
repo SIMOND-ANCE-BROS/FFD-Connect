@@ -35,6 +35,8 @@ describe("catalogue des notifications", () => {
       [NotificationType.LICENSE_RENEWAL_DECISION]: true,
       [NotificationType.FEDERATION_ANNOUNCEMENT]: true,
       [NotificationType.CLUB_ANNOUNCEMENT]: true,
+      [NotificationType.PARTNER_SEARCH]: true,
+      [NotificationType.PARTNER_SEARCH_TO_REVIEW]: true,
       [NotificationType.DIAGNOSTIC_TEST]: true,
     };
 
@@ -125,6 +127,8 @@ describe("catalogue des notifications", () => {
         NotificationType.LICENSE_RENEWAL_DECISION,
         NotificationType.FEDERATION_ANNOUNCEMENT,
         NotificationType.CLUB_ANNOUNCEMENT,
+        NotificationType.PARTNER_SEARCH,
+        NotificationType.PARTNER_SEARCH_TO_REVIEW,
       ]);
     });
   });
@@ -184,6 +188,10 @@ describe("catalogue des notifications", () => {
       ],
       // ClubAnnouncementsService: withActiveRole(LICENSEE) of the club (#646).
       [NotificationType.CLUB_ANNOUNCEMENT]: [UserRole.LICENSEE],
+      // PartnerSearchController: @Roles(LICENSEE), recipients hold a profile (#8).
+      [NotificationType.PARTNER_SEARCH]: [UserRole.LICENSEE],
+      // adminRecipientsWhere (#8).
+      [NotificationType.PARTNER_SEARCH_TO_REVIEW]: [UserRole.ADMIN],
       // Chacun déclenche son propre diagnostic (type non réglable de toute façon).
       [NotificationType.DIAGNOSTIC_TEST]: [
         UserRole.LICENSEE,
@@ -230,6 +238,7 @@ describe("catalogue des notifications", () => {
         NotificationType.LICENSE_RENEWAL_DECISION,
         NotificationType.FEDERATION_ANNOUNCEMENT,
         NotificationType.CLUB_ANNOUNCEMENT,
+        NotificationType.PARTNER_SEARCH,
       ]);
       // Sous-suite de l'ordre global, jamais une réorganisation.
       expect(forLicensee).toEqual(

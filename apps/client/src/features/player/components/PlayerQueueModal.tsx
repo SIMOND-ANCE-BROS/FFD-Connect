@@ -151,11 +151,7 @@ export const PlayerQueueModal = ({
           </View>
           <View style={styles.queueActions}>
             {isCurrent && (
-              <AppText
-                variant="caption"
-                color={currentTheme.primary}
-                maxFontSizeMultiplier={1.5}
-              >
+              <AppText variant="caption" color={currentTheme.primary}>
                 En lecture
               </AppText>
             )}

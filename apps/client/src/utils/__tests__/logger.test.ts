@@ -110,6 +110,29 @@ describe("logger", () => {
       },
     );
 
+    it("keeps two features apart when the error has no route (#1520)", () => {
+      createLogger("Preferences").error(
+        "Load failed",
+        Object.assign(new Error("down"), {
+          name: "HttpError",
+          statusCode: 500,
+        }),
+      );
+
+      expect(Sentry.captureException).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          fingerprint: [
+            "http-error",
+            "500",
+            "UNKNOWN",
+            "unknown",
+            "Preferences",
+          ],
+        }),
+      );
+    });
+
     it("captures a network error while the phone is online", async () => {
       logger.error("API Error", axiosError(undefined));
       await flush();
