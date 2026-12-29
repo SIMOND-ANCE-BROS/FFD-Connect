@@ -24,6 +24,11 @@ jest.mock("../../../../stores/auth.store", () => ({
   },
 }));
 
+const mockIsDeviceOffline = jest.fn().mockResolvedValue(false);
+jest.mock("../../../../utils/connectivity", () => ({
+  isDeviceOffline: () => mockIsDeviceOffline(),
+}));
+
 jest.mock("@react-native-firebase/messaging", () => {
   mockMessaging = jest.fn(() => ({
     requestPermission: jest.fn(),
@@ -377,6 +382,22 @@ describe("NotificationHandler", () => {
     expect(capture).toHaveBeenCalledTimes(events);
     // Never swallowed: the device limit leaves a breadcrumb.
     expect(breadcrumb).toHaveBeenCalledTimes(1 - events);
+  });
+
+  it("getToken without network leaves a trace, not an error (#1520)", async () => {
+    mockIsDeviceOffline.mockResolvedValueOnce(true);
+    const capture = jest.spyOn(Sentry, "captureException").mockClear();
+    const breadcrumb = jest.spyOn(Sentry, "addBreadcrumb").mockClear();
+    const instance = mockMessaging();
+    mockMessaging.mockReturnValue(instance);
+    instance.getToken.mockRejectedValue(
+      new Error("The Internet connection appears to be offline."),
+    );
+
+    await expect(notificationHandler.getToken()).resolves.toBeUndefined();
+
+    expect(capture).not.toHaveBeenCalled();
+    expect(breadcrumb).toHaveBeenCalledTimes(1);
   });
 
   it.each([
