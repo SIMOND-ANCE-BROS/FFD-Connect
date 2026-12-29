@@ -23,8 +23,21 @@ printf 'appId: fr.ffdanse.connect.beta\n---\n- runFlow: { file: signin-allow.yam
 flow signin "$T/eve-in.yaml"
 sleep 10; pending "right after the first sign-in, only Career was shown"
 xcrun simctl terminate "$UDID" "$APP"; sleep 3; echo "process: $(xcrun simctl spawn "$UDID" launchctl list | grep -c "$APP") ($(paris +%H:%M:%S))"; shot before
-W=$((S + 900 - $(date +%s) - 6)); [ "$W" -gt 0 ] && sleep "$W" || echo "!! 18:00 already passed"
-for i in $(seq 12); do shot "at-$(paris +%H%M%S)"; sleep 2; done
+cat > "$T/eve-banner.yaml" <<'Y'
+appId: fr.ffdanse.connect.beta
+---
+- extendedWaitUntil: { visible: ".*Compétition demain.*", timeout: 200000 }
+- tapOn: { point: "45%,11%", retryTapIfNoChange: false, waitToSettleTimeoutMs: 50 }
+- extendedWaitUntil:
+    { visible: { id: "competition-detail-scroll-view" }, timeout: 90000 }
+- assertVisible: "Rappel Confirme.*"
+- takeScreenshot: "eve-opened"
+Y
+W=$((S + 900 - $(date +%s) - 75)); [ "$W" -gt 0 ] && sleep "$W" || echo "!! 18:00 already passed"
+flow banner "$T/eve-banner.yaml" | tee banner.res & BANNER=$!
+while [ "$(date +%s)" -lt $((S + 896)) ]; do sleep 1; done
+for i in $(seq 14); do shot "at-$(paris +%H%M%S)"; sleep 1; done
+wait "$BANNER"
 cat > "$T/eve-tap.yaml" <<'Y'
 appId: fr.ffdanse.connect.beta
 ---
@@ -40,11 +53,18 @@ appId: fr.ffdanse.connect.beta
 - extendedWaitUntil: { visible: ".*Compétition demain.*", timeout: 30000 }
 - takeScreenshot: "eve-center"
 - tapOn: ".*Compétition demain.*"
+- extendedWaitUntil: { visible: { id: "competition-detail-scroll-view" }, timeout: 40000, optional: true }
+- takeScreenshot: "eve-after-tap"
+- runFlow:
+    when: { notVisible: { id: "competition-detail-scroll-view" } }
+    commands:
+      - swipe: { start: "15%,83%", end: "95%,83%", duration: 700 }
+      - tapOn: { text: "Ouvrir|Open", optional: true }
 - extendedWaitUntil:
-    { visible: { id: "competition-detail-scroll-view" }, timeout: 90000 }
+    { visible: { id: "competition-detail-scroll-view" }, timeout: 60000 }
 - assertVisible: "Rappel Confirme.*"
 - takeScreenshot: "eve-opened"
 Y
-flow tap "$T/eve-tap.yaml"; pending "after"
+grep -q PASS banner.res || flow tap "$T/eve-tap.yaml"; pending "after"
 M1=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e 'print int clock_gettime(CLOCK_MONOTONIC)')
 sudo date -u "$(date -u -r $((REAL + M1 - M0)) +%m%d%H%M%Y.%S)" > /dev/null; sudo sntp -sS time.apple.com > /dev/null 2>&1; echo "clock back: $(date -u)"
