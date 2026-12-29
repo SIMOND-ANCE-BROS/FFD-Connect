@@ -5,7 +5,10 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
-/** iOS draws a page sheet clear of the system bars by itself. */
+/**
+ * iOS draws a page sheet clear of the system bars by itself, except the notch
+ * of an iPhone held sideways, where the sheet fills the screen (#22).
+ */
 const PaddedView = ({ style, ...props }: ViewProps) => {
   const { top, bottom, left, right } = useSafeAreaInsets();
   return (
@@ -14,11 +17,10 @@ const PaddedView = ({ style, ...props }: ViewProps) => {
       style={[
         styles.fill,
         style,
+        { paddingLeft: left, paddingRight: right },
         Platform.OS === "android" && {
           paddingTop: top,
           paddingBottom: bottom,
-          paddingLeft: left,
-          paddingRight: right,
         },
       ]}
     />

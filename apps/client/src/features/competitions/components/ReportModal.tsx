@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { AppButton } from "../../../components/AppButton";
+import { MODAL_ORIENTATIONS } from "../../../components/AppModal";
 import { AppText } from "../../../components/AppText";
 import { FilterChip } from "../../../components/FilterChip";
 import { FluidSegmentedTab } from "../../../components/FluidSegmentedTab";
@@ -79,6 +80,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
         visible={visible}
         animationType="fade"
         presentationStyle="pageSheet"
+        supportedOrientations={MODAL_ORIENTATIONS}
         onRequestClose={actions.handleClose}
       >
         <View
@@ -119,6 +121,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      supportedOrientations={MODAL_ORIENTATIONS}
       onRequestClose={actions.handleClose}
     >
       <SheetView

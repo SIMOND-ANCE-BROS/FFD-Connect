@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
+import { useWindowSides } from "../../../components/WindowSides";
 import { useTheme } from "../../../context/ThemeContext";
 import { useShortLandscape } from "../../../hooks/useShortLandscape";
 import type { RootStackParamList } from "../../../navigation/types";
@@ -52,6 +53,7 @@ export const MiniPlayer = ({
   const navigation = useNavigation<{ navigate: (screen: string) => void }>();
   const progress = useProgress();
   const insets = useSafeAreaInsets();
+  const sides = useWindowSides();
   const { width: windowWidth } = useWindowDimensions();
   const isCompact = useShortLandscape();
 
@@ -110,7 +112,9 @@ export const MiniPlayer = ({
   // On its side, a phone has no height to spare: the full-width player covered
   // the filters above the list (#1427). It shrinks to the right of the tab bar.
   const roomBesideTabBar =
-    (windowWidth - TAB_BAR_MAX_WIDTH) / 2 - insets.right - 10;
+    (windowWidth - sides.left - sides.right - TAB_BAR_MAX_WIDTH) / 2 -
+    insets.right -
+    10;
   const bottomOffset =
     isCompact && roomBesideTabBar >= COMPACT_WIDTH
       ? insets.bottom + TAB_BAR_BOTTOM_GAP

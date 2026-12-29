@@ -40,11 +40,11 @@ export const LEGAL_DOCUMENTS: Record<LegalDoc, LegalDocument> = {
       },
       {
         heading: "Ce qui est en place",
-        body: "• Lecteur d'écran (VoiceOver, TalkBack) : les boutons et les champs ont un nom, les titres sont signalés, une ligne de résultat est lue en une phrase et les messages d'erreur sont annoncés.\n• Taille du texte : l'application suit le réglage de votre téléphone.\n• Contraste : les couleurs des textes sont choisies pour rester lisibles en thème clair et en thème sombre.\n• Animations : elles sont réduites si votre téléphone le demande.\n• Mots de passe : votre gestionnaire de mots de passe peut les remplir.",
+        body: "• Lecteur d'écran (VoiceOver, TalkBack) : les boutons et les champs ont un nom, les titres sont signalés, une ligne de résultat est lue en une phrase et les messages d'erreur sont annoncés.\n• Taille du texte : l'application suit le réglage de votre téléphone.\n• Contraste : les couleurs des textes sont choisies pour rester lisibles en thème clair et en thème sombre.\n• Orientation : l'écran tourne avec le téléphone.\n• Animations : elles sont réduites si votre téléphone le demande.\n• Mots de passe : votre gestionnaire de mots de passe peut les remplir.",
       },
       {
         heading: "Ce qui manque",
-        body: "• Sur iPhone, l'application reste en position verticale.\n• Le texte ne s'agrandit pas complètement à quelques endroits : barre d'onglets, carte de licence, plan de salle, compteurs et chronomètre du lecteur.\n• Les parcours complets au lecteur d'écran et l'usage avec un clavier externe n'ont pas encore été vérifiés de bout en bout.",
+        body: "• Le texte ne s'agrandit pas complètement à quelques endroits : barre d'onglets, carte de licence, plan de salle, compteurs et chronomètre du lecteur.\n• Les parcours complets au lecteur d'écran et l'usage avec un clavier externe n'ont pas encore été vérifiés de bout en bout.",
       },
       {
         heading: "Signaler une difficulté",

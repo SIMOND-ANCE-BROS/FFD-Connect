@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { AppButton } from "../../../components/AppButton";
+import { MODAL_ORIENTATIONS } from "../../../components/AppModal";
 import { AppText } from "../../../components/AppText";
 import { SheetView } from "../../../components/SheetView";
 import { useTheme } from "../../../context/ThemeContext";
@@ -81,6 +82,7 @@ export const ClubEventRegistrationModal: React.FC<Props> = ({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      supportedOrientations={MODAL_ORIENTATIONS}
       onRequestClose={onClose}
     >
       <SheetView

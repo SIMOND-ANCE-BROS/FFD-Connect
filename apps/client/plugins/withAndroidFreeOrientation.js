@@ -2,7 +2,7 @@
  * Expo config plugin: withAndroidFreeOrientation
  * ==============================================
  *
- * Lifts the portrait lock on ANDROID ONLY, leaving iOS untouched.
+ * Lifts the orientation and resizability limits on Android.
  *
  * WHY
  *   Google Play flags apps that restrict orientation or resizability: from
@@ -12,10 +12,9 @@
  *   "large screen" warning in the Play Console and a layout that Android
  *   overrides without asking.
  *
- * WHY A PLUGIN AND NOT `orientation` IN app.config.js
- *   The top-level `orientation: "portrait"` drives both platforms. iOS keeps
- *   its portrait-only behaviour (UISupportedInterfaceOrientations), so the key
- *   stays; this plugin only strips what it generated on Android.
+ * WHY A PLUGIN AND NOT ONLY `orientation` IN app.config.js
+ *   `orientation: "default"` frees both platforms, but says nothing of the
+ *   resizability limits nor of the activities locked by libraries.
  *
  * WHAT IT DOES
  *   On every <activity> of AndroidManifest.xml (in practice: MainActivity),
