@@ -7,7 +7,7 @@ import {
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useRef, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
 import { useTheme } from "../context/ThemeContext";
 import { useAuthRepository } from "../features/auth/context/AuthContext";
 import { useAuthStore } from "../stores/auth.store";
@@ -86,6 +86,15 @@ import { MainTabs } from "./MainTabs";
 import { RootStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+/**
+ * Colour of the time on iPhone. There, the open screen of the native stack
+ * decides, not `<StatusBar>`: unset, it follows a theme read outside of any
+ * view, which becomes the phone's as soon as a keyboard opens. A light app on
+ * a dark phone then shows the time in white on white (#1509).
+ */
+const statusBarOptions = (statusBarStyle: "light" | "dark") =>
+  Platform.OS === "ios" ? { statusBarStyle } : {};
 
 export const AppNavigator = () => {
   const { theme: currentTheme, isDark } = useTheme();
@@ -239,6 +248,7 @@ export const AppNavigator = () => {
             animation: "slide_from_right",
             gestureEnabled: true,
             animationDuration: 350,
+            ...statusBarOptions(currentTheme.dark ? "light" : "dark"),
           }}
         >
           {isLoggedIn ? (
@@ -353,6 +363,7 @@ export const AppNavigator = () => {
                 options={{
                   presentation: "fullScreenModal",
                   gestureEnabled: false,
+                  ...statusBarOptions("light"),
                 }}
               />
               <Stack.Screen

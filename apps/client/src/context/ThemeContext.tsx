@@ -5,7 +5,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import { Appearance, Keyboard, Platform, useColorScheme } from "react-native";
+import { Appearance, Platform, useColorScheme } from "react-native";
 import { useAuthRepository } from "../features/auth/context/AuthContext";
 import { theme } from "../theme";
 
@@ -93,19 +93,6 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     // react-native-web cannot override the browser's setting.
     if (!loaded || Platform.OS === "web") return;
     Appearance.setColorScheme(preference === "system" ? "auto" : preference);
-  }, [loaded, preference]);
-
-  // iOS draws the keyboard, and the time while it is open, in a window created
-  // with the first keyboard: it did not exist when the setting was given, and
-  // kept the phone's theme (#1509).
-  useEffect(() => {
-    if (!loaded || Platform.OS !== "ios" || preference === "system") return;
-    const apply = () => Appearance.setColorScheme(preference);
-    const subscriptions = [
-      Keyboard.addListener("keyboardWillShow", apply),
-      Keyboard.addListener("keyboardDidShow", apply),
-    ];
-    return () => subscriptions.forEach((s) => s.remove());
   }, [loaded, preference]);
 
   const setPreference = async (pref: ThemePreference) => {
