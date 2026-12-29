@@ -53,6 +53,22 @@ En cas de changement de classe d'âge, le niveau maximum autorisé est plafonné
 
 Le règlement prévoit des conditions d'accession (2.1 Intermédiaire, 2.2 Avancé, 2.3 International : Critériums, épreuves classificatrices, points). Elles ne sont **pas automatisées** : le niveau de chaque discipline est saisi (back-office). Les conditions liées au Passeport Danse ne sont pas appliquées (décision produit, cf. 1.2).
 
+### 2.1 Conditions publiées pour les couples (règlement sportif 2023)
+
+Source : article 7 et annexe 3 du [règlement sportif applicable au 1er septembre 2023](http://jmhauchard.free.fr/perso/danse/FFD-RS-01-09-2023.pdf), copie hébergée hors du site de la fédération.
+
+| Passage                  | Conditions                                                                                                         | Passeport Danse |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------- |
+| Débutant → Intermédiaire | Demande du responsable technique, possible en cours de saison                                                      | orange          |
+| Intermédiaire → Avancé   | 10 compétitions au moins, dont 2 critériums nationaux                                                              | violet          |
+| Avancé → International   | Adultes et seniors seulement : participation aux critériums nationaux et 750 points sur les deux dernières saisons | rouge           |
+
+**Ne pas coder ces valeurs telles quelles.** Le règlement 2025 a changé : ses changements de niveau ont lieu au début de chaque saison, et son annexe 3 parle, pour les solos, de 10 épreuves classificatrices et d'un seul critérium. Le tableau des couples de cette annexe (page 23) est vide dans notre copie (`docs/references/ffd-reglement-2025/input.md`).
+
+### 2.2 Barème de points
+
+Dernier barème retrouvé : annexe 4 du [règlement 2019/2020](http://jmhauchard.free.fr/perso/danse/FFD-RTS-2019.pdf) (points selon la place et le nombre de tours, plus élevés aux critériums nationaux, plus faibles en compétition de proximité). Le règlement sportif 2023 ne le reprend pas : on ne sait pas s'il s'applique encore. L'app n'enregistre pas les points, seulement le rang.
+
 ---
 
 ## 3. Reclassement (3.6)
