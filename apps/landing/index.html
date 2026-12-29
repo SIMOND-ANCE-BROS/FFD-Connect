@@ -9,6 +9,30 @@
       content="Licence, compétitions et musique pour les danseurs sportifs et leurs clubs. Projet indépendant, non affilié à la Fédération Française de Danse."
     />
     <link rel="icon" href="/app-logo.png" />
+    <!-- The home page is pre-rendered (scripts/prerender.mjs). Without
+         JavaScript, show every panel and answer, and hide what needs a script. -->
+    <noscript>
+      <style>
+        .home-module[data-state] {
+          display: block !important;
+          margin-bottom: 56px;
+        }
+        .home-accordion [data-slot='accordion-content'][data-state='closed'] {
+          display: block !important;
+        }
+        .home-tabs,
+        .home-stage,
+        .home-try,
+        .home-roles button,
+        .home-accordion svg,
+        .metronome-details,
+        .feed-loading,
+        .menu-toggle,
+        .home-actions a[href='#modules'] {
+          display: none !important;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <div id="root"></div>
