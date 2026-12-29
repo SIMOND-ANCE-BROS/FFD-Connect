@@ -19,6 +19,13 @@
  *   tap it already had is not doubled. Once React Native runs, Expo hears of
  *   the taps by itself and this does nothing.
  *
+ *   Also forgets a tap already read. An activity restored by Android, or
+ *   reopened from the recent apps, comes back with the intent that first
+ *   created it: started once by a push, the app opened that push again. At
+ *   `onCreate`, a restored activity drops the Firebase message id, without
+ *   which Expo sees no push in the intent. A new tap reaches it through
+ *   `onNewIntent` and is not concerned.
+ *
  *   THROWS when it finds no place for it, or when the template already
  *   overrides `onNewIntent`: better a failed prebuild than taps lost in silence.
  */
@@ -40,7 +47,19 @@ const OVERRIDE = `
   }
 `;
 
-/** Returns the Kotlin MainActivity source that forwards an early push tap. */
+const ON_CREATE_LINE =
+  /^[ \t]*override fun onCreate\(savedInstanceState: Bundle\?\)\s*\{[ \t]*$/m;
+
+const FORGET_READ_TAP = `
+    val fromRecents = android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY
+    if (savedInstanceState != null || (intent.flags and fromRecents) != 0) {
+      intent.removeExtra("google.message_id")
+    }`;
+
+/**
+ * Returns the Kotlin MainActivity source that forwards an early push tap and
+ * forgets the one it was restored with.
+ */
 function forwardEarlyPushTap(source) {
   if (source.includes(MARKER)) return source;
   if (source.includes("fun onNewIntent(")) {
@@ -53,7 +72,14 @@ function forwardEarlyPushTap(source) {
       "withAndroidEarlyPushTap: class MainActivity not found in MainActivity.kt, adapt this plugin to the new template.",
     );
   }
-  return source.replace(CLASS_LINE, (line) => `${line}${OVERRIDE}`);
+  if (!ON_CREATE_LINE.test(source)) {
+    throw new Error(
+      "withAndroidEarlyPushTap: onCreate not found in MainActivity.kt, adapt this plugin to the new template.",
+    );
+  }
+  return source
+    .replace(ON_CREATE_LINE, (line) => `${line}${FORGET_READ_TAP}`)
+    .replace(CLASS_LINE, (line) => `${line}${OVERRIDE}`);
 }
 
 function withAndroidEarlyPushTap(config) {

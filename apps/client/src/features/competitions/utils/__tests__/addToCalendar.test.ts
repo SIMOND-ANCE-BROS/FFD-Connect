@@ -1,6 +1,6 @@
 /**
- * Ajout au calendrier (#298) — permission, choix du calendrier, création
- * d'événement, feedback utilisateur.
+ * Ajout au calendrier (#298, #1504) : la fiche du téléphone, préremplie, sans
+ * lire le calendrier de la personne.
  */
 import { Alert, Platform } from "react-native";
 import * as Calendar from "expo-calendar/legacy";
@@ -11,24 +11,14 @@ import {
 
 jest.mock("expo-calendar/legacy", () => ({
   requestCalendarPermissionsAsync: jest.fn(),
-  getCalendarsAsync: jest.fn(),
-  getEventsAsync: jest.fn(),
-  createEventAsync: jest.fn(),
-  EntityTypes: { EVENT: "event" },
+  createEventInCalendarAsync: jest.fn(),
+  CalendarDialogResultActions: { saved: "saved" },
 }));
 
-jest.mock("expo", () => ({
-  PermissionStatus: {
-    GRANTED: "granted",
-    DENIED: "denied",
-    UNDETERMINED: "undetermined",
-  },
-}));
+jest.mock("expo", () => ({ PermissionStatus: { GRANTED: "granted" } }));
 
 const requestPermission = Calendar.requestCalendarPermissionsAsync as jest.Mock;
-const getCalendars = Calendar.getCalendarsAsync as jest.Mock;
-const getEvents = Calendar.getEventsAsync as jest.Mock;
-const createEvent = Calendar.createEventAsync as jest.Mock;
+const openForm = Calendar.createEventInCalendarAsync as jest.Mock;
 
 const DETAILS = {
   title: "Open de Lyon",
@@ -40,86 +30,61 @@ const DETAILS = {
   description: "Compétition régionale",
 };
 
-// iOS par défaut en jest (Platform.OS === "ios") : le calendrier "Default".
-const IOS_DEFAULT_CALENDAR = {
-  id: "cal-1",
-  allowsModifications: true,
-  source: { name: "Default" },
-  isPrimary: false,
-};
-
 let alertSpy: jest.SpyInstance;
+let version: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
   alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  requestPermission.mockResolvedValue({ status: "granted" });
-  getCalendars.mockResolvedValue([IOS_DEFAULT_CALENDAR]);
-  getEvents.mockResolvedValue([]); // par défaut : pas de doublon existant
-  createEvent.mockResolvedValue("event-1");
+  version = jest.spyOn(Platform, "Version", "get").mockReturnValue("18.7");
+  openForm.mockResolvedValue({ action: "saved", id: null });
 });
 
 afterEach(() => {
   alertSpy.mockRestore();
+  version.mockRestore();
 });
 
 describe("addCompetitionToCalendar", () => {
-  it("crée l'événement dans le calendrier par défaut (+8h, lieu complet)", async () => {
+  it("opens the phone's screen filled in (+8h, full address), without asking for access", async () => {
     await addCompetitionToCalendar(DETAILS);
 
-    expect(createEvent).toHaveBeenCalledWith(
-      "cal-1",
-      expect.objectContaining({
-        title: "Open de Lyon",
-        location: "12 rue de la Danse, 69003 Lyon",
-        notes: "Compétition régionale",
-        timeZone: "Europe/Paris",
-      }),
-    );
-    const { startDate, endDate } = createEvent.mock.calls[0][1];
-    expect(endDate.getTime() - startDate.getTime()).toBe(8 * 60 * 60 * 1000);
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(openForm).toHaveBeenCalledWith({
+      title: "Open de Lyon",
+      startDate: new Date("2026-09-12T09:00:00.000Z"),
+      endDate: new Date("2026-09-12T17:00:00.000Z"),
+      location: "12 rue de la Danse, 69003 Lyon",
+      notes: "Compétition régionale",
+      timeZone: "Europe/Paris",
+    });
     expect(alertSpy).toHaveBeenCalledWith("Succès", "Ajouté au calendrier");
   });
 
-  it("permission refusée : alerte, aucun événement créé", async () => {
+  it.each(["canceled", "deleted", "done"])(
+    "says nothing when the screen is closed without a known save (%s)",
+    async (action) => {
+      openForm.mockResolvedValue({ action, id: null });
+
+      await addCompetitionToCalendar(DETAILS);
+
+      expect(alertSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("iOS 16 only: asks for access first, and stops when refused", async () => {
+    version.mockReturnValue("16.7.1");
     requestPermission.mockResolvedValue({ status: "denied" });
-
     await addCompetitionToCalendar(DETAILS);
-
-    expect(createEvent).not.toHaveBeenCalled();
+    expect(openForm).not.toHaveBeenCalled();
     expect(alertSpy).toHaveBeenCalledWith(
       "Permission requise",
       expect.stringContaining("calendrier"),
     );
-  });
 
-  it("aucun calendrier modifiable : alerte d'erreur", async () => {
-    getCalendars.mockResolvedValue([
-      { id: "cal-ro", allowsModifications: false, source: { name: "Default" } },
-    ]);
-
+    requestPermission.mockResolvedValue({ status: "granted" });
     await addCompetitionToCalendar(DETAILS);
-
-    expect(createEvent).not.toHaveBeenCalled();
-    expect(alertSpy).toHaveBeenCalledWith(
-      "Erreur",
-      "Aucun calendrier disponible.",
-    );
-  });
-
-  it("retombe sur n'importe quel calendrier modifiable si pas de Default", async () => {
-    getCalendars.mockResolvedValue([
-      {
-        id: "cal-2",
-        allowsModifications: true,
-        source: { name: "iCloud" },
-        isPrimary: false,
-      },
-    ]);
-
-    await addCompetitionToCalendar(DETAILS);
-
-    expect(createEvent).toHaveBeenCalledWith("cal-2", expect.anything());
+    expect(openForm).toHaveBeenCalledTimes(1);
   });
 
   it("sans adresse : utilise location tel quel", async () => {
@@ -130,34 +95,19 @@ describe("addCompetitionToCalendar", () => {
       city: undefined,
     });
 
-    expect(createEvent).toHaveBeenCalledWith(
-      "cal-1",
+    expect(openForm).toHaveBeenCalledWith(
       expect.objectContaining({ location: "Lyon" }),
     );
   });
 
-  it("doublon : événement déjà présent → n'en recrée pas un second", async () => {
-    getEvents.mockResolvedValue([
-      { title: "Open de Lyon", startDate: "2026-09-12T09:00:00.000Z" },
-    ]);
-
-    await addCompetitionToCalendar(DETAILS);
-
-    expect(createEvent).not.toHaveBeenCalled();
-    expect(alertSpy).toHaveBeenCalledWith(
-      "Déjà ajouté",
-      expect.stringContaining("déjà"),
-    );
-  });
-
-  it("erreur API : alerte d'erreur, pas de crash", async () => {
-    createEvent.mockRejectedValue(new Error("boom"));
+  it("no calendar app: an error, no crash", async () => {
+    openForm.mockRejectedValue(new Error("boom"));
 
     await addCompetitionToCalendar(DETAILS);
 
     expect(alertSpy).toHaveBeenCalledWith(
       "Erreur",
-      "Impossible d'ajouter au calendrier.",
+      "Impossible d'ouvrir le calendrier.",
     );
   });
 });
@@ -173,27 +123,22 @@ describe("addFederalEventToCalendar (#1460)", () => {
     url: "https://stage.example.org",
   };
 
-  it("iOS: whole days, on the phone's own calendar, last day included", async () => {
+  it("whole days, at noon on the phone's own clock, last day included", async () => {
     await addFederalEventToCalendar(EVENT);
 
-    expect(createEvent).toHaveBeenCalledWith(
-      "cal-1",
-      expect.objectContaining({
-        title: "Stage de danses latines",
-        allDay: true,
-        startDate: new Date(2027, 2, 5),
-        endDate: new Date(2027, 2, 7),
-        location: "Lyon",
-        notes: "Club Exemple\nhttps://stage.example.org",
-      }),
-    );
+    expect(openForm).toHaveBeenCalledWith({
+      title: "Stage de danses latines",
+      allDay: true,
+      startDate: new Date(2027, 2, 5, 12),
+      endDate: new Date(2027, 2, 7, 12),
+      location: "Lyon",
+      notes: "Club Exemple\nhttps://stage.example.org",
+    });
   });
 
-  it("Android: UTC days, up to the day after the last one", async () => {
+  it("Android: one day, no access asked", async () => {
     const os = jest.replaceProperty(Platform, "OS", "android");
-    getCalendars.mockResolvedValue([
-      { id: "cal-a", allowsModifications: true, isPrimary: true, source: {} },
-    ]);
+    version.mockReturnValue(11);
 
     await addFederalEventToCalendar({
       ...EVENT,
@@ -204,42 +149,14 @@ describe("addFederalEventToCalendar (#1460)", () => {
     });
     os.restore();
 
-    expect(createEvent).toHaveBeenCalledWith("cal-a", {
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(openForm).toHaveBeenCalledWith({
       title: "Stage de danses latines",
       allDay: true,
-      startDate: new Date("2027-03-05T00:00:00.000Z"),
-      endDate: new Date("2027-03-06T00:00:00.000Z"),
-      timeZone: "UTC",
+      startDate: new Date(2027, 2, 5, 12),
+      endDate: new Date(2027, 2, 5, 12),
       location: undefined,
       notes: undefined,
     });
   });
-
-  it.each(["ios", "android"] as const)(
-    "%s: adding it twice keeps one entry, however long it lasts",
-    async (platform) => {
-      const os = jest.replaceProperty(Platform, "OS", platform);
-      const saved: { title: string; startDate: Date; endDate: Date }[] = [];
-      createEvent.mockImplementation((_id, entry) => {
-        saved.push(entry);
-        return Promise.resolve("event-1");
-      });
-      // As on Android: only the entries that end inside the window.
-      getEvents.mockImplementation((_ids, from: Date, to: Date) =>
-        Promise.resolve(
-          saved.filter((e) => e.startDate >= from && e.endDate <= to),
-        ),
-      );
-
-      await addFederalEventToCalendar(EVENT);
-      await addFederalEventToCalendar(EVENT);
-      os.restore();
-
-      expect(saved).toHaveLength(1);
-      expect(alertSpy).toHaveBeenLastCalledWith(
-        "Déjà ajouté",
-        "Cet événement est déjà dans votre calendrier.",
-      );
-    },
-  );
 });
