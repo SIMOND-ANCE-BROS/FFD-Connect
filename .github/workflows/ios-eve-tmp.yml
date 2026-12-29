@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
-          ref: d786f1cf1953138fe212ab335f75278ff4356384
+          ref: eb044e0d6a560b72d67fd00f2f5d6d43c59212ed
       - id: key
         run: |
           H=$(git ls-tree -r HEAD apps/client packages patches pnpm-lock.yaml | grep -v '\.maestro/' | shasum -a 256 | cut -c1-16)
@@ -92,7 +92,7 @@ jobs:
     needs: build
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       DATABASE_URL: postgresql://postgres@localhost:5432/ffd
       REDIS_HOST: localhost

@@ -17,6 +17,7 @@ D=$(paris +%Y%m%d); [ "$(paris +%H%M)" -gt 1745 ] && D=$(paris -v+1d +%Y%m%d)
 S=$(TZ=Europe/Paris date -j -f '%Y%m%d %H:%M:%S' "$D 17:45:00" +%s)
 sudo date -u "$(date -u -r "$S" +%m%d%H%M%Y.%S)" > /dev/null; echo "clock: $(paris)"
 "$PG" -qAt "$DATABASE_URL" -c "update \"Competition\" set date=to_timestamp($S)+interval '18 hours' where title='Rappel Confirme' returning title||' '||date"
+"$PG" -qAt "$DATABASE_URL" -c "update \"Competition\" set date=to_timestamp($S)+interval '42 hours' where title='Rappel Ete' returning title||' '||date"
 redis-cli flushall > /dev/null
 for _ in 1 2 3 4 5; do xcrun simctl launch "$UDID" "$APP" > /dev/null && break; sleep 10; done; sleep 10
 printf 'appId: fr.ffdanse.connect.beta\n---\n- runFlow: { file: signin-allow.yaml, env: { EMAIL: "test.e2e@ffd.com" } }\n' > "$T/eve-in.yaml"
@@ -66,5 +67,42 @@ appId: fr.ffdanse.connect.beta
 - takeScreenshot: "eve-opened"
 Y
 grep -q PASS banner.res || flow tap "$T/eve-tap.yaml"; pending "after"
+# Opened once: going back must leave the competition for good.
+cat > "$T/eve-once.yaml" <<'Y'
+appId: fr.ffdanse.connect.beta
+---
+- takeScreenshot: "once-0"
+- tapOn: { id: "back-button", optional: true }
+- runFlow:
+    when: { visible: { id: "competition-detail-scroll-view" } }
+    commands:
+      - swipe: { start: "1%,50%", end: "90%,50%" }
+- extendedWaitUntil: { visible: "zzz", timeout: 8000, optional: true }
+- takeScreenshot: "once-1-after-back"
+- assertNotVisible: { id: "competition-detail-scroll-view" }
+Y
+flow once "$T/eve-once.yaml"
+# A normal start afterwards must not open it again.
+xcrun simctl terminate "$UDID" "$APP"; sleep 4; xcrun simctl launch "$UDID" "$APP" > /dev/null; sleep 45; shot once-2-restart
+# The next evening: the app is running, in the background.
+S2=$((S + 86400 + 300)); sudo date -u "$(date -u -r "$S2" +%m%d%H%M%Y.%S)" > /dev/null; echo "clock: $(paris)"; redis-cli flushall > /dev/null
+xcrun simctl terminate "$UDID" "$APP"; sleep 4; xcrun simctl launch "$UDID" "$APP" > /dev/null; sleep 60; shot bg-0-running; pending "second evening"
+cat > "$T/eve-bg.yaml" <<'Y'
+appId: fr.ffdanse.connect.beta
+---
+- pressKey: Home
+- takeScreenshot: "bg-1-home"
+- extendedWaitUntil: { visible: ".*Compétition demain.*", timeout: 700000 }
+- tapOn: { point: "45%,11%", retryTapIfNoChange: false, waitToSettleTimeoutMs: 50 }
+- extendedWaitUntil:
+    { visible: { id: "competition-detail-scroll-view" }, timeout: 90000 }
+- assertVisible: "Rappel Ete.*"
+- takeScreenshot: "bg-2-opened"
+Y
+echo "process before: $(xcrun simctl spawn "$UDID" launchctl list | grep "$APP" | cut -f1)"
+( while [ "$(date +%s)" -lt $((S2 + 598)) ]; do sleep 1; done; for i in 1 2 3 4 5 6; do shot "bg-at-$(paris +%H%M%S)"; done ) &
+perl -e 'alarm shift; exec @ARGV' 1000 maestro test --no-reinstall-driver --debug-output "$OUT/debug/bg" "$T/eve-bg.yaml" > bg.log 2>&1 && echo "PASS bg" || { echo "FAIL bg"; grep -E 'FAILED' bg.log | head -3; }; shot end-bg
+echo "process after: $(xcrun simctl spawn "$UDID" launchctl list | grep "$APP" | cut -f1)"
+sed 's/once-/bg-once-/' "$T/eve-once.yaml" > "$T/eve-once2.yaml"; flow bg-once "$T/eve-once2.yaml"
 M1=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e 'print int clock_gettime(CLOCK_MONOTONIC)')
 sudo date -u "$(date -u -r $((REAL + M1 - M0)) +%m%d%H%M%Y.%S)" > /dev/null; sudo sntp -sS time.apple.com > /dev/null 2>&1; echo "clock back: $(date -u)"
