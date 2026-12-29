@@ -186,6 +186,9 @@ export const LibraryTrackItem = React.memo(
                   variant="h2"
                   weight="bold"
                   color={currentTheme.textSecondary}
+                  // Fixed 48pt tile; the style is written in full below.
+                  maxFontSizeMultiplier={1.2}
+                  style={styles.artworkLetter}
                 >
                   {item.style.charAt(0)}
                 </AppText>
