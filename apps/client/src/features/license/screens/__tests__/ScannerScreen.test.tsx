@@ -106,6 +106,27 @@ describe("ScannerScreen", () => {
     },
   );
 
+  it.each([
+    [true, "light"],
+    [false, "dark"],
+  ])(
+    "keeps the iPhone's time readable in a light theme, camera allowed: %s (#1509)",
+    async (hasPermission, statusBarStyle) => {
+      (useTheme as jest.Mock).mockReturnValue({
+        theme: { ...mockTheme, dark: false },
+      });
+      (useScannerLogic as jest.Mock).mockReturnValue({
+        state: { hasPermission, canAskAgain: true, torch: "off" },
+        actions: {},
+      });
+      const props = createMockScreenProps("Scanner", undefined);
+      await render(<ScannerScreen {...props} />);
+      expect(props.navigation.setOptions).toHaveBeenLastCalledWith({
+        statusBarStyle,
+      });
+    },
+  );
+
   it("renders the camera view when permission granted", async () => {
     (useScannerLogic as jest.Mock).mockReturnValue({
       state: {

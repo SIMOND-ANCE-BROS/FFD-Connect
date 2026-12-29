@@ -83,6 +83,7 @@ import { MiniPlayer } from "../features/player/components/MiniPlayer";
 import { nextAuthReturnStep } from "./authReturn";
 import { linking } from "./linking";
 import { MainTabs } from "./MainTabs";
+import { statusBarOptions } from "./statusBarOptions";
 import { RootStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -239,6 +240,7 @@ export const AppNavigator = () => {
             animation: "slide_from_right",
             gestureEnabled: true,
             animationDuration: 350,
+            ...statusBarOptions(currentTheme),
           }}
         >
           {isLoggedIn ? (

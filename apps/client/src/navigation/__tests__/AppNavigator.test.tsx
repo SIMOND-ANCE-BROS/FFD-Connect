@@ -6,6 +6,7 @@ import { useAuthReturnStore } from "../../stores/authReturn.store";
 import { AppNavigator } from "../AppNavigator";
 
 // Mock dependencies
+const mockStackOptions = jest.fn();
 jest.mock("../../utils/logger", () => ({
   createLogger: () => ({
     info: jest.fn(),
@@ -426,7 +427,16 @@ jest.mock("@react-navigation/native", () => {
 jest.mock("@react-navigation/native-stack", () => {
   return {
     createNativeStackNavigator: () => ({
-      Navigator: ({ children }: { children: React.ReactNode }) => children,
+      Navigator: ({
+        children,
+        screenOptions,
+      }: {
+        children: React.ReactNode;
+        screenOptions?: { statusBarStyle?: string };
+      }) => {
+        mockStackOptions(screenOptions);
+        return children;
+      },
       Screen: ({
         component: Component,
         children,
@@ -524,6 +534,27 @@ describe("AppNavigator", () => {
       isDark: false,
     }));
   });
+
+  it.each([
+    [true, "light"],
+    [false, "dark"],
+  ])(
+    "gives the iPhone's time the app's theme, dark: %s (#1509)",
+    async (dark, statusBarStyle) => {
+      (useTheme as jest.Mock).mockImplementation(() => ({
+        theme: { ...mockTheme.theme, dark },
+        isDark: dark,
+      }));
+      (useAuthRepository as jest.Mock).mockReturnValue({
+        user: { id: "1", role: "LICENSEE" },
+        isLoading: false,
+      });
+      await render(<AppNavigator />);
+      expect(mockStackOptions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ statusBarStyle }),
+      );
+    },
+  );
 
   it("renders correctly for LICENSEE role", async () => {
     (useAuthRepository as jest.Mock).mockReturnValue({
