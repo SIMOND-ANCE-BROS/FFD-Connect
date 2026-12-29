@@ -23,11 +23,16 @@ printf '%s\n---\n- runFlow: { file: signin-allow.yaml, env: { EMAIL: "test.e2e@f
 for _ in 1 2 3; do start; flow in | tee in.res; grep -q PASS in.res && break; done
 xcrun simctl ui "$UDID" appearance dark; sleep 5; echo "phone: $(xcrun simctl ui "$UDID" appearance)"
 # A. A keyboard has already served, then « Clair » is chosen.
+SHEET='- tapOn: { id: "competitions-filter-button" }'
+UNSHEET='- tapOn: { id: "filter-sheet-backdrop", optional: true }
+- tapOn: { text: "Fermer", optional: true }'
+BACK='- tapOn: { id: "back-button", optional: true }'
 start; step a0-auto-keyboard "$COMP
-$OPEN" w
-step a1-auto-closed '- pressKey: Enter'
+$OPEN"
+step a1-auto-closed '- pressKey: Enter' w
 step a2-settings-clair "$(set_theme Clair)" w
-step a3-clair-second-keyboard "$COMP
+step a3-clair-second-keyboard "$BACK
+$COMP
 $OPEN" w
 step a4-clair-closed '- pressKey: Enter'
 # B. Cold start with « Clair » saved.
@@ -36,11 +41,17 @@ step b1-first-keyboard "$OPEN" w
 step b2-closed '- pressKey: Enter' w
 step b3-second-keyboard "$OPEN"
 step b4-closed '- pressKey: Enter'
+step b5-sheet-open "$SHEET" w
+step b6-sheet-closed "$UNSHEET" w
 # C. The inverse.
-xcrun simctl ui "$UDID" appearance light; sleep 5; start; step c0-settings-sombre "$(set_theme Sombre)"
+xcrun simctl ui "$UDID" appearance light; sleep 5; start; step c0-settings-sombre "$(set_theme Sombre)" w
 start; step c1-first-keyboard "$COMP
-$OPEN"
-step c2-closed '- pressKey: Enter'
+$OPEN" w
+step c2-closed '- pressKey: Enter' w
+step c3-second-keyboard "$OPEN"
+step c4-closed '- pressKey: Enter'
+step c5-sheet-open "$SHEET"
+step c6-sheet-closed "$UNSHEET" w
 # D. Sign-in screen, phone dark, app « Clair ».
 xcrun simctl ui "$UDID" appearance dark; sleep 5; start; step d0-settings-clair "$(set_theme Clair)"
 start; step d1-out '- tapOn: { id: "tab-settings" }
@@ -50,7 +61,8 @@ start; step d1-out '- tapOn: { id: "tab-settings" }
 '"$W"'
 - tapOn: { id: "settings-logout-button" }
 '"$W"'
-- tapOn: { text: "Se déconnecter|Déconnexion", optional: true }
+- tapOn: { point: "50%,56%" }
 - extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }'
 start; step d2-login-cold '- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }'
 step d3-login-first-keyboard '- tapOn: { id: "login-email-input" }' w
+step d4-login-closed '- tapOn: { text: "Terminé", optional: true }' w

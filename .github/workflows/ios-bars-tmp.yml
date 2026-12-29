@@ -31,8 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: fix, ref: 967110b334dbc82c43a6157cd008ff41f0f5cc03 }
-          - { app: staging, ref: d786f1cf1953138fe212ab335f75278ff4356384 }
+          - { app: fix, ref: 65279f192d492f2fd1b99903975e4efec814085d }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -94,8 +93,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: fix, ref: 967110b334dbc82c43a6157cd008ff41f0f5cc03 }
-          - { app: staging, ref: d786f1cf1953138fe212ab335f75278ff4356384 }
+          - { app: fix, ref: 65279f192d492f2fd1b99903975e4efec814085d }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
     timeout-minutes: 100
