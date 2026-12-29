@@ -1,4 +1,9 @@
+import {
+  isSessionChanged,
+  isTokenStoreUnavailable,
+} from "../../api/tokenStoreErrors";
 import { ERROR_MESSAGES } from "../../constants/errorMessages";
+import { HttpError } from "../../utils/httpInterceptor";
 
 /** What a function of the generated client resolves to. */
 export type GeneratedResult<T> = {
@@ -40,4 +45,18 @@ export async function runWithBody<T>(
   const data = await run(call);
   if (data === undefined) throw new Error(ERROR_MESSAGES.OPERATION_FAILED);
   return data;
+}
+
+/**
+ * The error to throw for a failed result, with a message for the user. It keeps
+ * the HTTP status (0 without an answer), which the logger needs to tell an
+ * expected refusal or a phone without network from a bug. A request aborted
+ * before it was sent keeps its own error, which the logger knows too.
+ */
+export function failureOf(
+  { error, response }: GeneratedResult<unknown>,
+  message: string,
+): unknown {
+  if (isTokenStoreUnavailable(error) || isSessionChanged(error)) return error;
+  return new HttpError(response?.status ?? 0, "", null, message);
 }
