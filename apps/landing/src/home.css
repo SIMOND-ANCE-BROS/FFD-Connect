@@ -247,6 +247,10 @@
   align-items: center;
   gap: 72px;
 }
+/* Pre-rendered panels stay closed until React takes over. */
+.home-module[data-state='inactive'] {
+  display: none;
+}
 .home-story {
   min-width: 0;
 }
@@ -412,6 +416,10 @@
 .home-accordion [data-slot='accordion-content'] {
   max-width: 600px;
   padding-bottom: 24px;
+}
+/* Pre-rendered answers stay closed until React takes over. */
+.home-accordion [data-slot='accordion-content'][data-state='closed'] {
+  display: none;
 }
 .home-accordion .text-link {
   margin-top: 8px;
