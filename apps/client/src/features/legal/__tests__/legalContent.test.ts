@@ -257,3 +257,19 @@ describe("CGU in the app", () => {
     }
   });
 });
+
+describe("accessibility page (#22)", () => {
+  const body = LEGAL_DOCUMENTS.accessibility.sections
+    .map((section) => section.body)
+    .join("\n");
+
+  it("does not claim a conformity nobody has audited", () => {
+    expect(body).toContain("Aucun audit d'accessibilité");
+    expect(body).toContain("« non conforme »");
+  });
+
+  it("says how to report a difficulty", () => {
+    expect(body).toContain("Signaler un problème");
+    expect(body).toContain("contact@gabin-simond.fr");
+  });
+});

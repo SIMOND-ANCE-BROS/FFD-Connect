@@ -5,6 +5,7 @@ import * as Notifications from "expo-notifications";
 import { Alert, Platform } from "react-native";
 import { useAuthStore } from "../../../stores/auth.store";
 import { planWaitingEveReminders } from "../../../utils/competitionEveReminder";
+import { isDeviceOffline } from "../../../utils/connectivity";
 import { createLogger } from "../../../utils/logger";
 import { refreshOpenConversation } from "../../partner-search/utils/openConversation";
 import { notificationTargetOf } from "./notificationTarget";
@@ -163,6 +164,8 @@ class NotificationHandler {
     } catch (error) {
       if (isDeviceRegistrationLimit(error)) {
         logger.warn("This device cannot register for notifications", error);
+      } else if (await isDeviceOffline()) {
+        logger.warn("No network to register for notifications", error);
       } else {
         logger.error("Failed to get FCM token:", error);
       }

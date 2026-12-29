@@ -23,8 +23,8 @@ import { spokenRank } from "./LiveResultsScreen";
 
 type Props = NativeStackScreenProps<RootStackParamList, "WdsfResults">;
 
-/** The rank badge is a fixed circle: cap the system text scaling. */
-const BADGE_TEXT_MAX_SCALE = 1.3;
+/** The rank badge grows with the text up to 200 % (#22), next to the name. */
+const BADGE_TEXT_MAX_SCALE = 2;
 
 /** Ranking of a WDSF competition, as WDSF publishes it (#1186). */
 export const WdsfResultsScreen = ({ route, navigation }: Props) => {
@@ -180,7 +180,8 @@ const styles = StyleSheet.create({
   },
   badge: {
     minWidth: 44,
-    height: 44,
+    minHeight: 44,
+    paddingHorizontal: 4,
     borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",

@@ -54,15 +54,15 @@ describe("ChangePasswordModal", () => {
     confirm: string,
   ) {
     await fireEvent.changeText(
-      utils.getByPlaceholderText("Mot de passe actuel"),
+      utils.getByLabelText("Mot de passe actuel"),
       current,
     );
     await fireEvent.changeText(
-      utils.getByPlaceholderText("Nouveau mot de passe"),
+      utils.getByLabelText("Nouveau mot de passe"),
       newPwd,
     );
     await fireEvent.changeText(
-      utils.getByPlaceholderText("Confirmer le nouveau mot de passe"),
+      utils.getByLabelText("Confirmer le nouveau mot de passe"),
       confirm,
     );
   }
@@ -172,5 +172,20 @@ describe("ChangePasswordModal", () => {
     expect(getAllByLabelText("Fermer", { exact: true })).toHaveLength(2);
     await fireEvent.press(getByTestId("change-password-backdrop"));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a label above each field and lets password managers fill it (#22)", async () => {
+    const utils = await renderModal();
+    const fields = [
+      ["Mot de passe actuel", "current-password"],
+      ["Nouveau mot de passe", "new-password"],
+      ["Confirmer le nouveau mot de passe", "new-password"],
+    ] as const;
+    for (const [label, autoComplete] of fields) {
+      expect(
+        utils.getByText(label, { includeHiddenElements: true }),
+      ).toBeTruthy();
+      expect(utils.getByLabelText(label).props.autoComplete).toBe(autoComplete);
+    }
   });
 });

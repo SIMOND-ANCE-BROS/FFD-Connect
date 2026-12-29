@@ -25,6 +25,7 @@ import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { useTheme } from "../../../context/ThemeContext";
+import { useAnnounce } from "../../../hooks/useAnnounce";
 import { useSensitiveScreen } from "../../../hooks/useSensitiveScreen";
 import { RootStackParamList } from "../../../navigation/types";
 import { compressPickedImage } from "../../../utils/compressImage";
@@ -49,6 +50,7 @@ export const LicenseClaimScreen: React.FC<Props> = ({ navigation }) => {
   const [typedNumber, setTypedNumber] = useState<string | null>(null);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnounce(error);
   const licenseNumber = typedNumber ?? claim?.licenseNumber ?? "";
 
   const pickPhoto = async () => {
