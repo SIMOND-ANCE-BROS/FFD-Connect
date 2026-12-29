@@ -66,6 +66,7 @@ import { PerformanceSetupScreen } from "../features/performance/screens/Performa
 import { ViewCareerScreen } from "../features/career/screens/ViewCareerScreen";
 import { RegulationsScreen } from "../features/regulations/screens/RegulationsScreen";
 import { TopBannersLayout } from "../components/TopBannersLayout";
+import { ModalScreenSides } from "../components/WindowSides";
 import { CguAcceptanceModal } from "../features/legal/CguAcceptanceModal";
 import { PrivacyPolicyNotice } from "../features/legal/PrivacyPolicyNotice";
 import { SettingsPageScreen } from "../features/settings/screens/SettingsPageScreen";
@@ -87,6 +88,10 @@ import { statusBarOptions } from "./statusBarOptions";
 import { RootStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+const modalLayout = ({ children }: { children: React.ReactElement }) => (
+  <ModalScreenSides>{children}</ModalScreenSides>
+);
 
 export const AppNavigator = () => {
   const { theme: currentTheme, isDark } = useTheme();
@@ -279,6 +284,7 @@ export const AppNavigator = () => {
               />
               <Stack.Screen
                 name="ClubCompetitionEditor"
+                layout={modalLayout}
                 component={ClubCompetitionFormScreen}
                 options={{ presentation: "modal" }}
               />
@@ -294,6 +300,7 @@ export const AppNavigator = () => {
               />
               <Stack.Screen
                 name="ClubMemberEditor"
+                layout={modalLayout}
                 component={ClubMemberEditorScreen}
                 options={{ presentation: "modal" }}
               />
@@ -332,6 +339,7 @@ export const AppNavigator = () => {
               />
               <Stack.Screen
                 name="AudioPlayer"
+                layout={modalLayout}
                 component={AudioPlayerScreen}
                 options={{
                   presentation: "modal",
@@ -351,6 +359,7 @@ export const AppNavigator = () => {
               />
               <Stack.Screen
                 name="Scanner"
+                layout={modalLayout}
                 component={ScannerScreen}
                 options={{
                   presentation: "fullScreenModal",

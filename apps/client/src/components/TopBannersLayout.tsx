@@ -2,12 +2,15 @@ import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   SafeAreaInsetsContext,
+  SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { useTheme } from "../context/ThemeContext";
 import { useIsOnline } from "../hooks/useIsOnline";
 import { useAuthStore } from "../stores/auth.store";
 import { ImpersonationBanner } from "./ImpersonationBanner";
 import { OfflineBanner } from "./OfflineBanner";
+import { WindowSidesContext } from "./WindowSides";
 
 interface TopBannersLayoutProps {
   children: React.ReactNode;
@@ -24,7 +27,12 @@ interface TopBannersLayoutProps {
  * (the ones below it get 0), and the app below is given a top safe-area inset
  * of 0: every header that pads itself with `useSafeAreaInsets().top` lands
  * right under the banners, and native `SafeAreaView`s compute 0 on their own
- * (they are no longer under the status bar). Bottom/side insets are untouched.
+ * (they are no longer under the status bar). The bottom inset is untouched.
+ *
+ * Sides (#22): held sideways, an iPhone has its notch on one side. The app is
+ * given margins here, once, and side insets of 0. The nested provider is what
+ * the native `SafeAreaView`s measure against: without it they would add the
+ * same margins again.
  *
  * The element tree is identical whatever banners are shown, so toggling one
  * never remounts the navigator (navigation state kept).
@@ -38,9 +46,17 @@ export const TopBannersLayout = ({ children }: TopBannersLayoutProps) => {
   const impersonating = useAuthStore((s) => s.impersonating);
   const offline = !useIsOnline();
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const { left, right } = insets;
+  const sides = useMemo(() => ({ left, right }), [left, right]);
   const anyBanner = impersonating || offline;
   const appInsets = useMemo(
-    () => (anyBanner ? { ...insets, top: 0 } : insets),
+    () => ({
+      ...insets,
+      top: anyBanner ? 0 : insets.top,
+      left: 0,
+      right: 0,
+    }),
     [anyBanner, insets],
   );
 
@@ -52,10 +68,24 @@ export const TopBannersLayout = ({ children }: TopBannersLayoutProps) => {
         visible={offline}
         topInset={impersonating ? 0 : insets.top}
       />
-      <View style={styles.layout}>
-        <SafeAreaInsetsContext.Provider value={appInsets}>
-          {children}
-        </SafeAreaInsetsContext.Provider>
+      <View
+        style={[
+          styles.layout,
+          {
+            paddingLeft: left,
+            paddingRight: right,
+            backgroundColor: theme.background,
+          },
+        ]}
+        testID="app-sides"
+      >
+        <SafeAreaProvider>
+          <WindowSidesContext.Provider value={sides}>
+            <SafeAreaInsetsContext.Provider value={appInsets}>
+              {children}
+            </SafeAreaInsetsContext.Provider>
+          </WindowSidesContext.Provider>
+        </SafeAreaProvider>
       </View>
     </View>
   );

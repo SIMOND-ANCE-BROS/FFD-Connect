@@ -4,20 +4,27 @@ import { Text } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { OfflineBanner } from "../OfflineBanner";
 import { TopBannersLayout } from "../TopBannersLayout";
+import { ModalScreenSides, useWindowSides } from "../WindowSides";
 import { useAuthStore } from "../../stores/auth.store";
 
 jest.mock("react-native-safe-area-context", () => {
   const { createContext } = jest.requireActual<typeof import("react")>("react");
-  const insets = { top: 47, bottom: 34, left: 0, right: 0 };
+  const insets = { top: 47, bottom: 34, left: 59, right: 21 };
   return {
     SafeAreaInsetsContext: createContext(insets),
+    SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
     useSafeAreaInsets: () => insets,
   };
 });
 
 jest.mock("../../context/ThemeContext", () => ({
   useTheme: () => ({
-    theme: { text: "#000", textSecondary: "#666", warning: "#f5a623" },
+    theme: {
+      background: "#fff",
+      text: "#000",
+      textSecondary: "#666",
+      warning: "#f5a623",
+    },
     isDark: false,
   }),
 }));
@@ -65,7 +72,35 @@ beforeEach(() => {
   setImpersonating(false);
 });
 
+/** Prints the side insets of the screens, then those of the window. */
+const SidesProbe = () => {
+  const insets = useContext(SafeAreaInsetsContext);
+  const { left, right } = useWindowSides();
+  return (
+    <Text testID="sides">{`${insets?.left}/${insets?.right} ${left}/${right}`}</Text>
+  );
+};
+
 describe("TopBannersLayout", () => {
+  it("keeps the app clear of the notch of a phone held sideways, once (#22)", async () => {
+    const { getByTestId } = await render(
+      <TopBannersLayout>
+        <SidesProbe />
+        <ModalScreenSides testID="modal-screen" />
+      </TopBannersLayout>,
+    );
+    expect(getByTestId("app-sides")).toHaveStyle({
+      paddingLeft: 59,
+      paddingRight: 21,
+    });
+    expect(getByTestId("sides")).toHaveTextContent("0/0 59/21");
+    // A screen that iOS presents over the app is outside those margins.
+    expect(getByTestId("modal-screen")).toHaveStyle({
+      paddingLeft: 59,
+      paddingRight: 21,
+    });
+  });
+
   it("leaves the app insets untouched when no banner is shown", async () => {
     const { getByTestId, queryByTestId } = await renderLayout();
     expect(queryByTestId("impersonation-banner")).toBeNull();

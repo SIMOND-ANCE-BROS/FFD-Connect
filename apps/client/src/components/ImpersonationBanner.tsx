@@ -50,7 +50,13 @@ export const ImpersonationBanner = ({
     <View
       style={[
         styles.banner,
-        { paddingTop: topInset ?? insets.top, backgroundColor: "#8e44ad" },
+        {
+          paddingTop: topInset ?? insets.top,
+          // Clear of the notch when the phone is held sideways (#22).
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          backgroundColor: "#8e44ad",
+        },
       ]}
       testID="impersonation-banner"
       accessibilityRole="alert"
