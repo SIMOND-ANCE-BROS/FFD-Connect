@@ -49,15 +49,15 @@ export const TopBannersLayout = ({ children }: TopBannersLayoutProps) => {
   const { theme } = useTheme();
   const { left, right } = insets;
   const sides = useMemo(() => ({ left, right }), [left, right]);
-  const anyBanner = impersonating || offline;
+  const bannerShown = impersonating || offline;
   const appInsets = useMemo(
     () => ({
       ...insets,
-      top: anyBanner ? 0 : insets.top,
+      top: bannerShown ? 0 : insets.top,
       left: 0,
       right: 0,
     }),
-    [anyBanner, insets],
+    [bannerShown, insets],
   );
 
   return (
