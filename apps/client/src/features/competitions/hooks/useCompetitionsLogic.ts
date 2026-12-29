@@ -558,6 +558,10 @@ export const useCompetitionsLogic = () => {
     !isFetchingNextPage &&
     !isFetchNextPageError &&
     !autoFetchExhausted;
+  // One run per loaded page: a page that adds no match changes neither
+  // `filteredCount` nor, when the answer comes back before the "fetching"
+  // state is rendered, `canAutoFetch`.
+  const loadedPages = queryData?.pages.length ?? 0;
   useEffect(() => {
     if (canAutoFetch && filteredCount < MIN_FILTERED_RESULTS) {
       setAutoFetch((prev) => ({
@@ -566,7 +570,7 @@ export const useCompetitionsLogic = () => {
       }));
       fetchNextPage().catch(() => {});
     }
-  }, [canAutoFetch, filteredCount, fetchNextPage, filterKey]);
+  }, [canAutoFetch, filteredCount, loadedPages, fetchNextPage, filterKey]);
 
   // One loader at a time: the full-screen one while nothing matching is shown
   // yet (initial load, or pages still being scanned for matches within the
