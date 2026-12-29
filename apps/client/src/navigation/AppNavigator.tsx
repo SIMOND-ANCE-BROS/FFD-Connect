@@ -46,6 +46,12 @@ import { WdsfResultsScreen } from "../features/competitions/screens/WdsfResultsS
 import { VolunteerCheckinScreen } from "../features/competitions/screens/VolunteerCheckinScreen";
 
 // --- License screens ---
+import { PartnerSearchScreen } from "../features/partner-search/screens/PartnerSearchScreen";
+import { MyPartnerProfileScreen } from "../features/partner-search/screens/MyPartnerProfileScreen";
+import { PartnerProfileScreen } from "../features/partner-search/screens/PartnerProfileScreen";
+import { PartnerMatchScreen } from "../features/partner-search/screens/PartnerMatchScreen";
+import { PartnerMatchesScreen } from "../features/partner-search/screens/PartnerMatchesScreen";
+import { PartnerConversationScreen } from "../features/partner-search/screens/PartnerConversationScreen";
 import { LicenseClaimScreen } from "../features/license/screens/LicenseClaimScreen";
 import { LicenseRenewalScreen } from "../features/license/screens/LicenseRenewalScreen";
 import { ParentalConsentScreen } from "../features/parental-consent/ParentalConsentScreen";
@@ -77,6 +83,7 @@ import { MiniPlayer } from "../features/player/components/MiniPlayer";
 import { nextAuthReturnStep } from "./authReturn";
 import { linking } from "./linking";
 import { MainTabs } from "./MainTabs";
+import { statusBarOptions } from "./statusBarOptions";
 import { RootStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -233,6 +240,7 @@ export const AppNavigator = () => {
             animation: "slide_from_right",
             gestureEnabled: true,
             animationDuration: 350,
+            ...statusBarOptions(currentTheme),
           }}
         >
           {isLoggedIn ? (
@@ -360,6 +368,30 @@ export const AppNavigator = () => {
               <Stack.Screen
                 name="ParentalConsent"
                 component={ParentalConsentScreen}
+              />
+              <Stack.Screen
+                name="PartnerSearch"
+                component={PartnerSearchScreen}
+              />
+              <Stack.Screen
+                name="PartnerSearchMe"
+                component={MyPartnerProfileScreen}
+              />
+              <Stack.Screen
+                name="PartnerProfile"
+                component={PartnerProfileScreen}
+              />
+              <Stack.Screen
+                name="PartnerMatch"
+                component={PartnerMatchScreen}
+              />
+              <Stack.Screen
+                name="PartnerMatches"
+                component={PartnerMatchesScreen}
+              />
+              <Stack.Screen
+                name="PartnerConversation"
+                component={PartnerConversationScreen}
               />
               <Stack.Screen name="ViewCareer" component={ViewCareerScreen} />
               <Stack.Screen name="Regulations" component={RegulationsScreen} />

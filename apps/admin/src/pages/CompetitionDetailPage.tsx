@@ -372,6 +372,9 @@ function CompetitionRecord({ id }: { id: string }) {
   const c = competition.data;
   const status = c.status ? (COMPETITION_STATUS_BADGES[c.status] ?? null) : null;
 
+  // Nothing to import before the first day: the events come first.
+  const upcoming = c.status === 'UPCOMING';
+
   return (
     <Stack>
       <BackToList listPath="/competitions" />
@@ -392,9 +395,10 @@ function CompetitionRecord({ id }: { id: string }) {
           </Group>
         }
       />
-      <ResultsImport competitionId={c.id} />
+      {!upcoming && <ResultsImport competitionId={c.id} />}
       <EventsResults competitionId={c.id} past={c.status === 'PAST'} />
       <CompetitionCommitteeCard competitionId={c.id} />
+      {upcoming && <ResultsImport competitionId={c.id} />}
     </Stack>
   );
 }

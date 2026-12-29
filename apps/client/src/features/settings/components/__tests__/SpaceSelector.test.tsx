@@ -56,8 +56,8 @@ describe("SpaceSelector pill", () => {
     expect(pill.props.accessibilityHint).toBeTruthy();
     const label = screen.getByText("Danseur");
     expect(label.props.numberOfLines).toBe(1);
-    expect(label.props.maxFontSizeMultiplier).toBe(1.3);
-    expect(StyleSheet.flatten(pill.props.style).maxWidth).toBe(140);
+    expect(label.props.maxFontSizeMultiplier).toBe(2);
+    expect(StyleSheet.flatten(pill.props.style).maxWidth).toBe(150);
     expect(screen.queryByText(SHEET_TITLE)).toBeNull();
   });
 });

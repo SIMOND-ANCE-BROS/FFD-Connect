@@ -359,7 +359,7 @@ export const PasoClashEditorModal = ({
               <View style={styles.actions}>
                 <AppButton
                   title="Annuler"
-                  variant="secondary"
+                  variant="ghost"
                   onPress={onClose}
                   disabled={saving}
                 />
@@ -460,6 +460,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   comment: {
+    fontFamily: "DMSans-Regular",
     borderWidth: 1,
     borderRadius: 10,
     padding: 10,

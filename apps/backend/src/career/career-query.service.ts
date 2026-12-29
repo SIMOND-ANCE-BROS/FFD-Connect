@@ -81,7 +81,8 @@ export class CareerQueryService {
           },
         },
       },
-      orderBy: { createdAt: "desc" },
+      // By competition, not by registration order; `id` breaks ties.
+      orderBy: [{ event: { competition: { date: "desc" } } }, { id: "asc" }],
       take: 500,
     });
 

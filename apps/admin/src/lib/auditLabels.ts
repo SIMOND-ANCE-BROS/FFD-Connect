@@ -1,5 +1,13 @@
 import type { AuditLogEntryDto } from '../api/generated/types.gen';
 
+/** Reads logged because they open personal data (#63): they change nothing. */
+export const VIEW_ACTIONS = [
+  'LICENSE_RENEWAL_VIEW',
+  'LICENSE_RENEWAL_DOCUMENT_VIEW',
+  'LICENSE_CLAIM_VIEW',
+  'LICENSE_CLAIM_DOCUMENT_VIEW',
+] as const satisfies readonly AuditLogEntryDto['action'][];
+
 export const ACTION_LABELS: Record<AuditLogEntryDto['action'], string> = {
   USER_UPDATE: 'Modification de fiche',
   CLUB_ACCOUNT_CREATE: 'Création de compte Club',
@@ -27,6 +35,13 @@ export const ACTION_LABELS: Record<AuditLogEntryDto['action'], string> = {
   LICENSE_CLAIM_DOCUMENT_VIEW: 'Consultation d’attestation de licence',
   LICENSE_CLAIM_APPROVE: 'Preuve de licence acceptée',
   LICENSE_CLAIM_REJECT: 'Preuve de licence refusée',
+  PARTNER_PHOTO_VIEW: 'Consultation de photo (recherche de partenaire)',
+  PARTNER_PHOTO_APPROVE: 'Photo acceptée (recherche de partenaire)',
+  PARTNER_PHOTO_REJECT: 'Photo refusée (recherche de partenaire)',
+  PARTNER_REPORT_VIEW: 'Consultation de signalement (recherche de partenaire)',
+  PARTNER_REPORT_DISMISS: 'Signalement classé (recherche de partenaire)',
+  PARTNER_REPORT_SUSPEND: 'Accès suspendu (recherche de partenaire)',
+  PARTNER_SUSPENSION_LIFT: 'Accès rendu (recherche de partenaire)',
   COMPETITION_RESULTS_IMPORT: 'Import des résultats',
   COMPETITION_RESULTS_DELETE: "Suppression des résultats d'une épreuve",
   DANCE_DOMAIN_CREATE: 'Ajout de domaine de danse',

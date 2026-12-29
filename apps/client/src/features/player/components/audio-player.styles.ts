@@ -127,6 +127,7 @@ export const audioPlayerStyles = StyleSheet.create({
     alignItems: "baseline",
   },
   bpmValueSmall: {
+    fontFamily: "DMSans-Regular",
     fontSize: 24,
     fontWeight: "bold",
   },
@@ -148,6 +149,7 @@ export const audioPlayerStyles = StyleSheet.create({
     paddingVertical: 5,
   },
   markerText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
   },
   trackInfoContainer: {

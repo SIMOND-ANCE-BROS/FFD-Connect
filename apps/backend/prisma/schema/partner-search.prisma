@@ -1,0 +1,171 @@
+/// Partner search (#8): adults only, voluntary, mutual choice before any
+/// message. Everything here disappears with the account.
+
+enum PartnerSearchStyle {
+  LATIN
+  STANDARD
+}
+
+enum PartnerSearchRole {
+  LEADER
+  FOLLOWER
+  BOTH
+}
+
+enum PartnerSearchGoal {
+  COMPETITION
+  LEISURE
+}
+
+enum PartnerSearchPhotoStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PartnerSearchReportReason {
+  INAPPROPRIATE_PHOTO
+  INAPPROPRIATE_MESSAGE
+  HARASSMENT
+  FALSE_PROFILE
+  MINOR
+  OTHER
+}
+
+enum PartnerSearchReportStatus {
+  OPEN
+  DISMISSED
+  SUSPENDED
+}
+
+/// `id` is the only identifier other dancers see: the account id would open
+/// the full name through the career screens.
+model PartnerSearchProfile {
+  id          String               @id @default(uuid())
+  userId      String               @unique
+  visible     Boolean              @default(true)
+  styles      PartnerSearchStyle[]
+  /// Role the dancer holds.
+  danceRole   PartnerSearchRole
+  /// Role of the partner looked for (BOTH: any).
+  seekingRole PartnerSearchRole
+  goal        PartnerSearchGoal
+  heightCm    Int
+  minHeightCm Int?
+  maxHeightCm Int?
+  /// One of PARTNER_SEARCH_REGIONS. Never a finer place.
+  region      String
+  about       String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos      PartnerSearchPhoto[]
+
+  @@index([visible, updatedAt])
+}
+
+model PartnerSearchPhoto {
+  id         String                   @id @default(uuid())
+  profileId  String
+  /// Blob name in the private uploads container; null once deleted.
+  filePath   String?
+  status     PartnerSearchPhotoStatus @default(PENDING)
+  createdAt  DateTime                 @default(now())
+  reviewedAt DateTime?
+  profile    PartnerSearchProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@index([status, createdAt])
+}
+
+/// « Danser ensemble » (liked) or « Passer ».
+model PartnerSearchChoice {
+  id         String   @id @default(uuid())
+  fromUserId String
+  toUserId   String
+  liked      Boolean
+  createdAt  DateTime @default(now())
+  fromUser   User     @relation("PartnerSearchChoiceFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser     User     @relation("PartnerSearchChoiceTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+  @@index([toUserId])
+}
+
+/// Mutual choice: opens the conversation. userAId < userBId, one row a pair.
+model PartnerSearchMatch {
+  id             String                 @id @default(uuid())
+  userAId        String
+  userBId        String
+  createdAt      DateTime               @default(now())
+  /// Last message, or the creation: drives the order and the retention.
+  lastActivityAt DateTime               @default(now())
+  /// Left by one of the two: gone for them, read-only for the other one until
+  /// the purge, so that leaving never erases the proof of a report.
+  closedById     String?
+  closedAt       DateTime?
+  userA          User                   @relation("PartnerSearchMatchA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB          User                   @relation("PartnerSearchMatchB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages       PartnerSearchMessage[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@index([lastActivityAt])
+  @@index([closedAt])
+}
+
+model PartnerSearchMessage {
+  id        String             @id @default(uuid())
+  matchId   String
+  senderId  String
+  body      String
+  createdAt DateTime           @default(now())
+  readAt    DateTime?
+  match     PartnerSearchMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender    User               @relation("PartnerSearchMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@index([senderId])
+}
+
+/// Survives the deletion of a profile: creating it again lifts nothing.
+model PartnerSearchBlock {
+  id        String   @id @default(uuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("PartnerSearchBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("PartnerSearchBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model PartnerSearchReport {
+  id         String                    @id @default(uuid())
+  /// Null once the reporter's account is deleted.
+  reporterId String?
+  reportedId String
+  reason     PartnerSearchReportReason
+  comment    String?
+  /// Last messages of their conversation, copied at the time of the report:
+  /// a moderator reads these, never the conversations themselves.
+  messages   Json?
+  status     PartnerSearchReportStatus @default(OPEN)
+  createdAt  DateTime                  @default(now())
+  reviewedAt DateTime?
+  reporter   User?                     @relation("PartnerSearchReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  reported   User                      @relation("PartnerSearchReported", fields: [reportedId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@index([reportedId])
+}
+
+/// Excluded from the partner search by a moderator. Apart from the profile,
+/// so that deleting it does not lift the decision.
+model PartnerSearchSuspension {
+  userId    String   @id
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

@@ -62,7 +62,7 @@ export const SpaceSelector = ({
           color={theme.text}
           weight="600"
           numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
+          maxFontSizeMultiplier={2}
           style={styles.label}
         >
           {label}
@@ -82,8 +82,8 @@ export const SpaceSelector = ({
 
 const styles = StyleSheet.create({
   pill: {
-    height: 44,
-    maxWidth: 140,
+    minHeight: 44,
+    maxWidth: 150,
     flexDirection: "row",
     alignItems: "center",
     gap: 4,

@@ -16,6 +16,21 @@ export const REGISTRATION_MODE_LABELS: Record<ClubRegistrationMode, string> = {
   MEMBERS_AUTO_CONFIRM: 'Licenciés, validation automatique',
 };
 
+const PASSPORT_LABELS: Record<string, string> = {
+  BLANC: 'Blanc',
+  BEIGE: 'Beige',
+  JAUNE: 'Jaune',
+  ORANGE: 'Orange',
+  VERT: 'Vert',
+  VIOLET: 'Violet',
+  BLEU: 'Bleu',
+  ROUGE: 'Rouge',
+  NOIR: 'Noir',
+};
+
+/** Label of a dance passport level, or its raw value when this build does not know it. */
+export const passportLabel = (level: string): string => PASSPORT_LABELS[level] ?? level;
+
 /** Online payment connectors of a club (#388, #665). */
 export const PAYMENT_PROVIDER_LABELS: Record<PaymentProvider, string> = {
   HELLOASSO: 'HelloAsso',

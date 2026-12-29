@@ -1,6 +1,6 @@
 import { BlurView } from "expo-blur";
 import React from "react";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import {
   KeyboardToolbar,
   type KeyboardToolbarProps,
@@ -43,13 +43,23 @@ export const GlassKeyboardToolbar = () => {
       doneText="Terminé"
       button={KeyboardToolbarButton}
       blur={
-        <BlurView
-          tint={
-            isDark ? "systemChromeMaterialDark" : "systemChromeMaterialLight"
-          }
-          intensity={60}
-          style={StyleSheet.absoluteFill}
-        />
+        // No real blur on Android: an opaque surface, or what is behind shows.
+        Platform.OS === "android" ? (
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: theme.surface },
+            ]}
+          />
+        ) : (
+          <BlurView
+            tint={
+              isDark ? "systemChromeMaterialDark" : "systemChromeMaterialLight"
+            }
+            intensity={60}
+            style={StyleSheet.absoluteFill}
+          />
+        )
       }
     />
   );

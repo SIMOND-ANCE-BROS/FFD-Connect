@@ -113,6 +113,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     paddingVertical: 0,
   },

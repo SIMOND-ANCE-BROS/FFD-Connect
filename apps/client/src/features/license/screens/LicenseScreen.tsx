@@ -120,13 +120,16 @@ export const LicenseScreen: React.FC = () => {
   const modalEntryQrBatch =
     entryQrBatch && activeQrId === entryQrBatch.number ? entryQrBatch : null;
   const ffdValidUntilRaw = ffdUser?.validUntilRaw ?? null;
+  const offlineExpired =
+    !!ffdValidUntilRaw &&
+    computeLicenseExpiry(ffdValidUntilRaw).status === "expired";
   // Offline validity dot: neutral without an expiry date (#211) — an unknown
   // validity is neither "valid" (green) nor "expired" (red).
   const offlineDotColor = !ffdValidUntilRaw
     ? currentTheme.textSecondary
-    : computeLicenseExpiry(ffdValidUntilRaw).status !== "expired"
-      ? "#2ecc71"
-      : "#e74c3c";
+    : offlineExpired
+      ? currentTheme.dangerText
+      : currentTheme.successText;
 
   // Measured height of each wallet card (by list index): sizes the stack,
   // whose cards are absolutely positioned.
@@ -308,6 +311,11 @@ export const LicenseScreen: React.FC = () => {
                 ? "Hors ligne — licence enregistrée le "
                 : "Hors ligne — carte enregistrée le "}
               {new Date(state.offlineSince).toLocaleDateString("fr-FR")}
+              {ffdValidUntilRaw
+                ? offlineExpired
+                  ? " — licence expirée"
+                  : " — licence valide"
+                : ""}
             </AppText>
           </View>
         ) : null}

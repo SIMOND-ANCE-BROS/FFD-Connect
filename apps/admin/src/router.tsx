@@ -24,6 +24,8 @@ import { CompetitionsPage } from './pages/CompetitionsPage';
 import { TrackDetailPage } from './pages/TrackDetailPage';
 import { TrackImportPage } from './pages/TrackImportPage';
 import { TracksPage } from './pages/TracksPage';
+import { PartnerReportPage } from './pages/PartnerReportPage';
+import { PartnerSearchPage } from './pages/PartnerSearchPage';
 import { NewClubPage } from './pages/NewClubPage';
 import { UsersPage } from './pages/UsersPage';
 import { RequireAdmin } from './session/RequireAdmin';
@@ -53,6 +55,8 @@ export const router = createBrowserRouter([
       { path: 'moderation/:id', element: <ModerationDetailPage /> },
       { path: 'license-claims', element: <LicenseClaimsPage /> },
       { path: 'license-claims/:id', element: <LicenseClaimDetailPage /> },
+      { path: 'partner-search', element: <PartnerSearchPage /> },
+      { path: 'partner-search/reports/:id', element: <PartnerReportPage /> },
       { path: 'license-renewals', element: <LicenseRenewalsPage /> },
       { path: 'license-renewals/:id', element: <LicenseRenewalDetailPage /> },
       { path: 'refunds-due', element: <RefundsDuePage /> },

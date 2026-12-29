@@ -249,7 +249,7 @@ export const HelloAssoModal = ({
                 <AppButton
                   title="Annuler"
                   onPress={handleClose}
-                  variant="secondary"
+                  variant="ghost"
                   style={styles.button}
                 />
                 <AppButton
@@ -296,6 +296,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   closeButtonText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 20,
   },
   scroll: {
@@ -305,11 +306,13 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   hint: {
+    fontFamily: "DMSans-Regular",
     fontSize: 14,
     marginBottom: 16,
     lineHeight: 20,
   },
   label: {
+    fontFamily: "DMSans-Regular",
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 6,
@@ -322,9 +325,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   slugHint: {
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
     marginTop: 4,
   },

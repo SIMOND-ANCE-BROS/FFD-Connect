@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { ConfigService } from "@nestjs/config";
+import { foldSearchText } from "../../common/list-filters/search-fold";
 import { getErrorMessage } from "../../utils/error.utils";
 import { normalizeExternalWebUrl } from "../../utils/url.utils";
 import type { FFDCompetitionItem } from "../interfaces/ffd-competition.interface";
@@ -64,8 +65,12 @@ export class WorkshopSyncService {
       throw new Error("competitions not all listed, cannot tell other events");
     }
     const competitionIds = new Set(competitions.items.map((i) => i["@id"]));
+    const competitionKeys = new Set(competitions.items.map(sameEventKey));
     const calendar = await this.ffdApi.list(null, MAX_PAGES);
-    const items = calendar.items.filter((i) => !competitionIds.has(i["@id"]));
+    const items = calendar.items.filter(
+      (i) =>
+        !competitionIds.has(i["@id"]) && !competitionKeys.has(sameEventKey(i)),
+    );
     const upcoming = items.filter((i) => !isOver(i.startAt, i.endAt));
 
     let failed = 0;
@@ -111,6 +116,18 @@ export class WorkshopSyncService {
       create: { ...data, ffdId },
     });
   }
+}
+
+/**
+ * An organiser may announce one competition twice, in two categories (#1443):
+ * the "FFD" tab already shows it.
+ */
+function sameEventKey({ title, startAt, city }: FFDCompetitionItem): string {
+  return JSON.stringify([
+    foldSearchText(title.trim()),
+    new Date(startAt).getTime(),
+    foldSearchText(city?.trim() ?? ""),
+  ]);
 }
 
 function toWorkshop(details: FFDCompetitionItem) {

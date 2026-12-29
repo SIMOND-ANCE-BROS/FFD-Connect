@@ -260,6 +260,7 @@ const partnerModalStyles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
     marginBottom: 16,
   },

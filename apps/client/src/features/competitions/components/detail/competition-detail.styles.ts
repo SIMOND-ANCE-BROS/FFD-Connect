@@ -45,6 +45,7 @@ export const styles = StyleSheet.create({
   headerButton: {
     padding: 12,
   },
+  headerActions: { flexDirection: "row", gap: 8 },
   circleButton: {
     width: 44,
     height: 44,
@@ -76,6 +77,11 @@ export const styles = StyleSheet.create({
   betaNotice: {
     marginHorizontal: 16,
     marginBottom: 16,
+  },
+  // First in the page: same top margin as the card below.
+  cancelledBadge: {
+    marginTop: 16,
+    marginHorizontal: 16,
   },
   infoCard: {
     margin: 16,

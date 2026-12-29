@@ -23,14 +23,6 @@
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-.home .site-header {
-  background: #fffffff2;
-  border-bottom-color: transparent;
-}
-.home .header-cta {
-  border-radius: 22px 3px 22px 22px;
-  padding-inline: 20px;
-}
 
 /* A pointed button, led by a disc that steps forward on hover. */
 .step-head {
@@ -255,6 +247,10 @@
   align-items: center;
   gap: 72px;
 }
+/* Pre-rendered panels stay closed until React takes over. */
+.home-module[data-state='inactive'] {
+  display: none;
+}
 .home-story {
   min-width: 0;
 }
@@ -421,6 +417,10 @@
   max-width: 600px;
   padding-bottom: 24px;
 }
+/* Pre-rendered answers stay closed until React takes over. */
+.home-accordion [data-slot='accordion-content'][data-state='closed'] {
+  display: none;
+}
 .home-accordion .text-link {
   margin-top: 8px;
 }
@@ -521,29 +521,6 @@
   justify-content: center;
   gap: 4px 12px;
   margin-top: 32px;
-}
-
-.home .site-footer {
-  background: #f1f7fc;
-  color: var(--foreground);
-}
-.home .site-footer .brand b > span {
-  color: var(--electric);
-}
-.home .footer-top nav,
-.home .footer-bottom p,
-.home .footer-bottom nav {
-  color: var(--text-muted);
-}
-.home .site-footer nav a:hover {
-  color: var(--blue);
-}
-.home .footer-bottom {
-  margin-top: 32px;
-  border-color: var(--border);
-}
-.home .site-footer a:focus-visible {
-  outline-color: var(--electric);
 }
 
 @media (max-width: 1100px) {

@@ -201,6 +201,41 @@ describe("ClubDashboardScreen", () => {
     expect(clubCompetitionsMock).toHaveBeenCalledTimes(1);
   });
 
+  it("counts the active couples and the solo teams of the club (#1465)", async () => {
+    (ClubService.getPartnerships as jest.Mock).mockResolvedValue({
+      partnerships: [
+        { id: "p1", status: "ACTIVE" },
+        { id: "p2", status: "ACTIVE" },
+        { id: "p3", status: "REJECTED" },
+        { id: "p4", status: "PENDING_SECOND_CLUB" },
+      ],
+      myClubId: "club-1",
+    });
+    (ClubService.getSoloTeams as jest.Mock).mockResolvedValue([{ id: "t1" }]);
+
+    const { findByTestId } = await renderDashboard();
+
+    const couples = await findByTestId("club-dashboard-couples-card");
+    expect(await within(couples).findByText("2")).toBeTruthy();
+    const teams = await findByTestId("club-dashboard-solo-teams-card");
+    expect(await within(teams).findByText("1")).toBeTruthy();
+    expect(ClubService.getPartnerships).toHaveBeenCalledWith(true);
+  });
+
+  it("shows no figure for the couples when they cannot be loaded", async () => {
+    (ClubService.getPartnerships as jest.Mock).mockRejectedValue(
+      new Error("boom"),
+    );
+    (ClubService.getSoloTeams as jest.Mock).mockResolvedValue([]);
+
+    const { findByTestId } = await renderDashboard();
+
+    const teams = await findByTestId("club-dashboard-solo-teams-card");
+    expect(await within(teams).findByText("0")).toBeTruthy();
+    const couples = await findByTestId("club-dashboard-couples-card");
+    expect(within(couples).getByText("-")).toBeTruthy();
+  });
+
   it("shows no competition figure while the count is unknown", async () => {
     clubCompetitionsMock.mockResolvedValue({ error: { message: "boom" } });
 

@@ -277,7 +277,7 @@ Précisions :
 - **Majeurs seulement.** Contrairement au pass Apple, ce pass est enregistré sur les serveurs de Google. Pour un mineur ou une date de naissance inconnue, `googleWalletAvailable` vaut `false`, la route répond 403 et rien n'est envoyé à Google.
 - Le compte de service n'a aucun rôle dans Google Cloud : il est invité comme « Developer » dans la console Google Wallet. Aucun des deux identifiants ne figure dans le dépôt ni dans les issues.
 - À chaque ajout, le backend crée ou remplace le pass chez Google (identifiant stable par licence), puis signe le lien. L'échange entier est borné à 10 s, derrière le disjoncteur `google-wallet` ; un échec répond 503 et remonte dans Sentry sans donnée personnelle.
-- Tant que Google n'a pas accordé l'accès en publication, seuls les comptes de test de l'émetteur peuvent ajouter le pass, marqué « [TEST ONLY] ».
+- Google a accordé l'accès en publication à l'émetteur le 29/12/2026 : tout compte Google peut ajouter le pass, sans rien changer au code ni aux variables. D'après la documentation de Google, la mention « [TEST ONLY] » (« [TESTS UNIQUEMENT] ») est aussi retirée des pass déjà créés. Un autre compte émetteur repartirait en mode démo : pass marqués, ajout réservé aux comptes de test.
 - Mise en place sur Azure : [deploiement-azure.md](../exploitation/deploiement-azure.md), « Activer Google Wallet ».
 
 ## Azure AI Vision (OCR licences)

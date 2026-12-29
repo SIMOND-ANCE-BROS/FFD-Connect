@@ -233,6 +233,16 @@ export const ChangePasswordModal = ({
 
               {/* Current Password */}
               <View style={styles.inputContainer}>
+                <AppText
+                  variant="caption"
+                  color={currentTheme.textSecondary}
+                  style={styles.label}
+                  // Duplicates the input's accessibilityLabel: hidden from AT.
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  Mot de passe actuel
+                </AppText>
                 <View
                   style={[
                     styles.inputWrapper,
@@ -248,13 +258,13 @@ export const ChangePasswordModal = ({
                     accessibilityLabel="Mot de passe actuel"
                     accessibilityHint="Saisissez votre mot de passe actuel"
                     style={[styles.input, { color: currentTheme.text }]}
-                    placeholder="Mot de passe actuel"
-                    placeholderTextColor={currentTheme.textSecondary}
                     value={currentPassword}
                     onChangeText={setCurrentPassword}
                     secureTextEntry={!showCurrentPassword}
                     autoCapitalize="none"
                     autoCorrect={false}
+                    textContentType="password"
+                    autoComplete="current-password"
                   />
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -279,6 +289,16 @@ export const ChangePasswordModal = ({
 
               {/* New Password */}
               <View style={styles.inputContainer}>
+                <AppText
+                  variant="caption"
+                  color={currentTheme.textSecondary}
+                  style={styles.label}
+                  // Duplicates the input's accessibilityLabel: hidden from AT.
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  Nouveau mot de passe
+                </AppText>
                 <View
                   style={[
                     styles.inputWrapper,
@@ -294,13 +314,13 @@ export const ChangePasswordModal = ({
                     accessibilityLabel="Nouveau mot de passe"
                     accessibilityHint="Saisissez votre nouveau mot de passe"
                     style={[styles.input, { color: currentTheme.text }]}
-                    placeholder="Nouveau mot de passe"
-                    placeholderTextColor={currentTheme.textSecondary}
                     value={newPassword}
                     onChangeText={setNewPassword}
                     secureTextEntry={!showNewPassword}
                     autoCapitalize="none"
                     autoCorrect={false}
+                    textContentType="newPassword"
+                    autoComplete="new-password"
                   />
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -325,6 +345,16 @@ export const ChangePasswordModal = ({
 
               {/* Confirm Password */}
               <View style={styles.inputContainer}>
+                <AppText
+                  variant="caption"
+                  color={currentTheme.textSecondary}
+                  style={styles.label}
+                  // Duplicates the input's accessibilityLabel: hidden from AT.
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                >
+                  Confirmer le nouveau mot de passe
+                </AppText>
                 <View
                   style={[
                     styles.inputWrapper,
@@ -340,13 +370,13 @@ export const ChangePasswordModal = ({
                     accessibilityLabel="Confirmer le nouveau mot de passe"
                     accessibilityHint="Confirmez votre nouveau mot de passe"
                     style={[styles.input, { color: currentTheme.text }]}
-                    placeholder="Confirmer le nouveau mot de passe"
-                    placeholderTextColor={currentTheme.textSecondary}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry={!showConfirmPassword}
                     autoCapitalize="none"
                     autoCorrect={false}
+                    textContentType="newPassword"
+                    autoComplete="new-password"
                   />
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -416,6 +446,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   closeButtonText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 24,
     fontWeight: "300",
   },
@@ -424,6 +455,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   policyText: {
+    fontFamily: "DMSans-Regular",
     fontSize: 14,
     fontWeight: "600",
     marginBottom: 8,
@@ -432,12 +464,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   policyItem: {
+    fontFamily: "DMSans-Regular",
     fontSize: 12,
     marginBottom: 4,
   },
   inputContainer: {
     marginBottom: 4,
   },
+  label: { marginBottom: 6 },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
@@ -452,6 +486,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    fontFamily: "DMSans-Regular",
     fontSize: 16,
   },
   eyeButton: {
