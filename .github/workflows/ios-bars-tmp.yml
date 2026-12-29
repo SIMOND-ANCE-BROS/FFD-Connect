@@ -98,7 +98,7 @@ jobs:
           - { app: staging, ref: d786f1cf1953138fe212ab335f75278ff4356384 }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       DATABASE_URL: postgresql://postgres@localhost:5432/ffd
       REDIS_HOST: localhost

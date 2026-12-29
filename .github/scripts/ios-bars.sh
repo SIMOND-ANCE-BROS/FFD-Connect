@@ -2,21 +2,55 @@
 # TEMPORARY, never merged: the time above an open keyboard (#1509), phone and app in different themes.
 set -uo pipefail
 cd "$OUT"; T=$RUNNER_TEMP/flows/trial; H='appId: fr.ffdanse.connect.beta'
-W='- extendedWaitUntil: { visible: "zzz", timeout: 5000, optional: true }'
-flow() { perl -e 'alarm shift; exec @ARGV' 900 maestro test --no-reinstall-driver --debug-output "$OUT/debug/$1" "$T/$1.yaml" > "$1.log" 2>&1 && echo "PASS $1" || { echo "FAIL $1"; grep -E 'FAILED|not found' "$1.log" | head -4; }; xcrun simctl io "$UDID" screenshot "end-$1.png" > /dev/null 2>&1; }
+W='- extendedWaitUntil: { visible: "zzz", timeout: 4000, optional: true }'
+flow() { perl -e 'alarm shift; exec @ARGV' 900 maestro test --no-reinstall-driver --debug-output "$OUT/debug/$1" "$T/$1.yaml" > "$1.log" 2>&1 && echo "PASS $1" || { echo "FAIL $1"; grep -E 'FAILED' "$1.log" | head -3; }; xcrun simctl io "$UDID" screenshot "z-$1.png" > /dev/null 2>&1; }
 start() { xcrun simctl terminate "$UDID" "$APP" 2> /dev/null; sleep 4; for _ in 1 2 3 4 5; do xcrun simctl launch "$UDID" "$APP" > /dev/null && break; sleep 10; done; sleep 15; }
+cat > windows.expr <<'X'
+expression -l objc -O -- @import UIKit; NSMutableString *s = [NSMutableString string]; for (UIWindowScene *c in [[UIApplication sharedApplication] connectedScenes]) { [s appendFormat:@"WIN scene %@ statusBarStyle=%ld\n", NSStringFromClass([c class]), (long)[[c statusBarManager] statusBarStyle]]; for (UIWindow *w in [c windows]) [s appendFormat:@"WIN  listed %@ override=%ld actual=%ld hidden=%d level=%.0f\n", NSStringFromClass([w class]), (long)[w overrideUserInterfaceStyle], (long)[[w traitCollection] userInterfaceStyle], (int)[w isHidden], (double)[w windowLevel]]; } for (UIWindow *w in (NSArray *)[UIWindow performSelector:@selector(allWindowsIncludingInternalWindows:onlyVisibleWindows:) withObject:@YES withObject:nil]) [s appendFormat:@"WIN  all    %@ override=%ld actual=%ld hidden=%d level=%.0f\n", NSStringFromClass([w class]), (long)[w overrideUserInterfaceStyle], (long)[[w traitCollection] userInterfaceStyle], (int)[w isHidden], (double)[w windowLevel]]; s
+X
+windows() { local p; p=$(pgrep -f "$(basename "$BUNDLE")/" | head -1); echo "-- windows: $1 (pid $p)"
+  perl -e 'alarm shift; exec @ARGV' 150 sudo xcrun lldb --batch -p "$p" -s windows.expr -o detach > "lldb-$1.log" 2>&1; grep -E '^ *WIN' "lldb-$1.log" || { grep -iE 'error' "lldb-$1.log" | head -4; }; }
+step() { # name, commands
+  printf '%s\n---\n%s\n%s\n' "$H" "$2" "$W" > "$T/$1.yaml"; flow "$1"; [ "${3:-}" = w ] && windows "$1"; }
+OPEN='- tapOn: { id: "competitions-search" }'
+COMP='- extendedWaitUntil: { visible: { id: "tab-competitions" }, timeout: 90000 }
+- tapOn: { id: "tab-competitions" }
+'$W
+set_theme() { printf -- '- tapOn: { id: "tab-settings" }\n%s\n- tapOn: { id: "settings-open-display" }\n%s\n- tapOn: "%s"' "$W" "$W" "$1"; }
 xcrun simctl terminate "$UDID" "$APP" 2> /dev/null; xcrun simctl uninstall "$UDID" "$APP"; xcrun simctl keychain "$UDID" reset
 xcrun simctl install "$UDID" "$BUNDLE"; sleep 5; xcrun simctl privacy "$UDID" grant location "$APP"
-theme() { # file label
-  printf '%s\n---\n- tapOn: { id: "tab-settings" }\n%s\n- tapOn: { id: "settings-open-display" }\n%s\n- tapOn: "%s"\n%s\n- takeScreenshot: "%s-set"\n' "$H" "$W" "$W" "$2" "$W" "$1" > "$T/$1.yaml"; start; flow "$1"; }
-inapp() { # name: first keyboard after a cold start, in the app
-  printf '%s\n---\n- extendedWaitUntil: { visible: { id: "tab-competitions" }, timeout: 90000 }\n%s\n- takeScreenshot: "%s-0-closed"\n- tapOn: { id: "tab-competitions" }\n%s\n- tapOn: { id: "competitions-search" }\n%s\n- takeScreenshot: "%s-1-first-keyboard"\n- pressKey: Enter\n%s\n- takeScreenshot: "%s-2-closed-again"\n- tapOn: { id: "competitions-search" }\n%s\n- takeScreenshot: "%s-3-second-keyboard"\n' "$H" "$W" "$1" "$W" "$W" "$1" "$W" "$1" "$W" "$1" > "$T/$1.yaml"; start; flow "$1"; }
-login() { # name: first keyboard after a cold start, signed out
-  printf '%s\n---\n- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 90000 }\n%s\n- takeScreenshot: "%s-0-closed"\n- tapOn: { id: "login-email-input" }\n%s\n- takeScreenshot: "%s-1-first-keyboard"\n' "$H" "$W" "$1" "$W" "$1" > "$T/$1.yaml"; start; flow "$1"; }
 printf '%s\n---\n- runFlow: { file: signin-allow.yaml, env: { EMAIL: "test.e2e@ffd.com" } }\n' "$H" > "$T/in.yaml"
-printf '%s\n---\n- tapOn: { id: "tab-settings" }\n%s\n- scrollUntilVisible: { element: { id: "settings-logout-button" }, direction: DOWN, timeout: 40000, visibilityPercentage: 60 }\n- swipe: { start: "50%%,60%%", end: "50%%,30%%" }\n%s\n- tapOn: { id: "settings-logout-button" }\n%s\n- tapOn: { text: "Se déconnecter|Déconnexion", index: 0, optional: true }\n%s\n- tapOn: { text: "Se déconnecter|Déconnexion", optional: true }\n- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }\n' "$H" "$W" "$W" "$W" "$W" > "$T/out.yaml"
 for _ in 1 2 3; do start; flow in | tee in.res; grep -q PASS in.res && break; done
 xcrun simctl ui "$UDID" appearance dark; sleep 5; echo "phone: $(xcrun simctl ui "$UDID" appearance)"
-theme a-light "Clair"; inapp b-phone-dark-app-light
-xcrun simctl ui "$UDID" appearance light; sleep 5; theme c-dark "Sombre"; inapp d-phone-light-app-dark
-xcrun simctl ui "$UDID" appearance dark; sleep 5; theme e-light "Clair"; start; flow out; login f-login-phone-dark-app-light
+# A. A keyboard has already served, then « Clair » is chosen.
+start; step a0-auto-keyboard "$COMP
+$OPEN" w
+step a1-auto-closed '- pressKey: Enter'
+step a2-settings-clair "$(set_theme Clair)" w
+step a3-clair-second-keyboard "$COMP
+$OPEN" w
+step a4-clair-closed '- pressKey: Enter'
+# B. Cold start with « Clair » saved.
+start; step b0-cold "$COMP" w
+step b1-first-keyboard "$OPEN" w
+step b2-closed '- pressKey: Enter' w
+step b3-second-keyboard "$OPEN"
+step b4-closed '- pressKey: Enter'
+# C. The inverse.
+xcrun simctl ui "$UDID" appearance light; sleep 5; start; step c0-settings-sombre "$(set_theme Sombre)"
+start; step c1-first-keyboard "$COMP
+$OPEN"
+step c2-closed '- pressKey: Enter'
+# D. Sign-in screen, phone dark, app « Clair ».
+xcrun simctl ui "$UDID" appearance dark; sleep 5; start; step d0-settings-clair "$(set_theme Clair)"
+start; step d1-out '- tapOn: { id: "tab-settings" }
+'"$W"'
+- scrollUntilVisible: { element: { id: "settings-logout-button" }, direction: DOWN, timeout: 40000, visibilityPercentage: 60 }
+- swipe: { start: "50%,60%", end: "50%,30%" }
+'"$W"'
+- tapOn: { id: "settings-logout-button" }
+'"$W"'
+- tapOn: { text: "Se déconnecter|Déconnexion", optional: true }
+- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }'
+start; step d2-login-cold '- extendedWaitUntil: { visible: { id: "login-email-input" }, timeout: 60000 }'
+step d3-login-first-keyboard '- tapOn: { id: "login-email-input" }' w
