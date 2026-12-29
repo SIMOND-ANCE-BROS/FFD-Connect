@@ -26,10 +26,13 @@ interface FluidSegmentedTabProps {
   testID?: string;
 }
 
-/** Largest text scale of a segment label (fixed-height capsule, #22). */
-export const SEGMENT_TEXT_MAX_SCALE = 1.3;
+/** Largest text scale of a segment label (#22): the capsule grows with it. */
+export const SEGMENT_TEXT_MAX_SCALE = 2;
 
 const LABEL_FONT_SIZE = appTheme.typography.body.fontSize;
+const LABEL_LINE_HEIGHT = appTheme.typography.body.lineHeight;
+const CAPSULE_PADDING = 4;
+const MIN_SEGMENT_HEIGHT = 40;
 /** Smallest size a label is drawn at; past it, the label is cut with « … ». */
 const MIN_LABEL_FONT_SIZE = 11;
 /** Rounded-up average advance of a DM Sans glyph, in em. */
@@ -54,6 +57,12 @@ export function getSegmentFontSize(
     MIN_LABEL_FONT_SIZE,
   );
   return Math.min(LABEL_FONT_SIZE, fitting / scale);
+}
+
+/** Height of the capsule: 48pt, more when the scaled label needs it. */
+export function getCapsuleHeight(fontScale: number): number {
+  const line = LABEL_LINE_HEIGHT * Math.min(fontScale, SEGMENT_TEXT_MAX_SCALE);
+  return Math.max(MIN_SEGMENT_HEIGHT, Math.ceil(line)) + 2 * CAPSULE_PADDING;
 }
 
 const GradientBackground = ({ borderRadius }: { borderRadius: number }) => (
@@ -188,7 +197,10 @@ export const FluidSegmentedTab: React.FC<FluidSegmentedTabProps> = ({
   return (
     <View
       testID={testID}
-      style={[styles.container, { backgroundColor: theme.surface }]}
+      style={[
+        styles.container,
+        { backgroundColor: theme.surface, height: getCapsuleHeight(fontScale) },
+      ]}
       onLayout={(e: LayoutChangeEvent) => {
         const w = e.nativeEvent.layout.width - 8;
         setContainerWidth(w);
@@ -230,7 +242,7 @@ export const FluidSegmentedTab: React.FC<FluidSegmentedTabProps> = ({
                     isActive ? "Filtre actif" : `Affiche : ${spokenLabel}`
                   }
                   key={opt.value}
-                  // The segment is 40pt tall inside a 48pt capsule: extend the
+                  // The segment is at least 40pt tall inside a 48pt capsule: extend the
                   // touch area to the capsule edges (>= 44pt).
                   hitSlop={{ top: 4, bottom: 4 }}
                   style={[styles.tabButton, { width: tabWidth }]}
@@ -242,8 +254,8 @@ export const FluidSegmentedTab: React.FC<FluidSegmentedTabProps> = ({
                       variant="body"
                       weight={isActive ? "600" : "normal"}
                       numberOfLines={1}
-                      // Fixed 40pt segment: grows with the system text size,
-                      // capped so the label still fits (#22, large text).
+                      // Grows with the system text size, and the capsule with it
+                      // (#22, large text).
                       maxFontSizeMultiplier={SEGMENT_TEXT_MAX_SCALE}
                       style={[
                         styles.labelText,
@@ -267,10 +279,9 @@ export const FluidSegmentedTab: React.FC<FluidSegmentedTabProps> = ({
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
-    padding: 4,
+    padding: CAPSULE_PADDING,
     // Same radius as the floating tab-bar pill (RN clamps to height/2 => capsule).
     borderRadius: 29,
-    height: 48,
   },
   indicator: {
     position: "absolute",

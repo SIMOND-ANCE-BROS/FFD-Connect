@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import type { AppTheme } from "../../../context/ThemeContext";
+import { useAnnounce } from "../../../hooks/useAnnounce";
 import { useTestNotification } from "../hooks/useTestNotification";
 import { styles } from "./settings.styles";
 
@@ -10,6 +11,7 @@ export const TestNotificationRow: React.FC<{ theme: AppTheme }> = ({
   theme,
 }) => {
   const { available, sending, outcome, send } = useTestNotification();
+  useAnnounce(outcome?.message);
   if (!available) return null;
 
   return (
@@ -40,7 +42,7 @@ export const TestNotificationRow: React.FC<{ theme: AppTheme }> = ({
           accessibilityLiveRegion="polite"
           style={[
             styles.rowSubtext,
-            { color: outcome.ok ? theme.textSecondary : theme.danger },
+            { color: outcome.ok ? theme.textSecondary : theme.dangerText },
           ]}
         >
           {outcome.message}

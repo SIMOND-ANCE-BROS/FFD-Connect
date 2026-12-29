@@ -10,7 +10,7 @@
  * réellement implémentés, ce qui est le minimum, pas une validation juridique.
  */
 
-export type LegalDoc = "cgu" | "privacy" | "mentions";
+export type LegalDoc = "cgu" | "privacy" | "mentions" | "accessibility";
 
 export interface LegalSection {
   heading?: string;
@@ -24,6 +24,34 @@ export interface LegalDocument {
 }
 
 export const LEGAL_DOCUMENTS: Record<LegalDoc, LegalDocument> = {
+  // Not the official accessibility statement (it needs an audit, #22): what
+  // the app does, its known gaps (docs/exploitation/accessibilite.md) and how
+  // to report a difficulty. App only, no counterpart in docs/legal/.
+  accessibility: {
+    title: "Accessibilité",
+    updatedAt: "29 décembre 2026",
+    sections: [
+      {
+        body: "FFD Connect doit pouvoir être utilisée par tout le monde, y compris avec un lecteur d'écran, un texte agrandi ou des animations réduites. Cette page dit ce qui est en place, ce qui manque et comment signaler une difficulté.",
+      },
+      {
+        heading: "Où en est l'application",
+        body: "Aucun audit d'accessibilité n'a encore été mené. Sans audit, l'application est à considérer comme « non conforme » au référentiel français (RGAA) : cette mention ne préjuge pas du résultat. Le code a été relu et contrôlé en interne, ce qui ne remplace pas un audit.",
+      },
+      {
+        heading: "Ce qui est en place",
+        body: "• Lecteur d'écran (VoiceOver, TalkBack) : les boutons et les champs ont un nom, les titres sont signalés, une ligne de résultat est lue en une phrase et les messages d'erreur sont annoncés.\n• Taille du texte : l'application suit le réglage de votre téléphone.\n• Contraste : les couleurs des textes sont choisies pour rester lisibles en thème clair et en thème sombre.\n• Animations : elles sont réduites si votre téléphone le demande.\n• Mots de passe : votre gestionnaire de mots de passe peut les remplir.",
+      },
+      {
+        heading: "Ce qui manque",
+        body: "• Sur iPhone, l'application reste en position verticale.\n• Le texte ne s'agrandit pas complètement à quelques endroits : barre d'onglets, carte de licence, plan de salle, compteurs et chronomètre du lecteur.\n• Les parcours complets au lecteur d'écran et l'usage avec un clavier externe n'ont pas encore été vérifiés de bout en bout.",
+      },
+      {
+        heading: "Signaler une difficulté",
+        body: "Quelque chose est illisible, muet ou impossible à atteindre ? Dites-le depuis Réglages → Signaler un problème, ou écrivez à contact@gabin-simond.fr. Indiquez l'écran concerné, votre téléphone et l'aide que vous utilisez (lecteur d'écran, texte agrandi…).",
+      },
+    ],
+  },
   mentions: {
     title: "Mentions légales",
     updatedAt: "6 juillet 2026",

@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
 import {
   FluidSegmentedTab,
+  getCapsuleHeight,
   getSegmentFontSize,
   SEGMENT_TEXT_MAX_SCALE,
 } from "../FluidSegmentedTab";
@@ -91,7 +92,7 @@ describe("FluidSegmentedTab accessibility", () => {
     expect(onChange).toHaveBeenCalledWith("UPCOMING");
   });
 
-  it("lets labels grow with the system text size, capped in the fixed segment", async () => {
+  it("lets labels grow with the system text size, up to 200 %", async () => {
     const { getByText } = await render(
       <FluidSegmentedTab
         options={options}
@@ -102,8 +103,18 @@ describe("FluidSegmentedTab accessibility", () => {
     const label = getByText("À venir");
     expect(label.props.allowFontScaling).not.toBe(false);
     expect(label.props.maxFontSizeMultiplier).toBe(SEGMENT_TEXT_MAX_SCALE);
+    expect(SEGMENT_TEXT_MAX_SCALE).toBeGreaterThanOrEqual(2);
     // Android can shrink a fitting label down to 4pt with it (#1416).
     expect(label.props.adjustsFontSizeToFit).toBeUndefined();
+  });
+});
+
+describe("getCapsuleHeight (#22)", () => {
+  it("grows only when the enlarged label needs more room", () => {
+    expect(getCapsuleHeight(1)).toBe(48);
+    expect(getCapsuleHeight(1.3)).toBe(48);
+    expect(getCapsuleHeight(2)).toBe(56);
+    expect(getCapsuleHeight(3)).toBe(56);
   });
 });
 

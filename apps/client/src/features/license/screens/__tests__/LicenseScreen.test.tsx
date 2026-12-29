@@ -163,7 +163,9 @@ describe("LicenseScreen Integration", () => {
       secondary: "#E0E0E0",
       border: "#e5e7eb",
       danger: "#ef4444",
+      dangerText: "#b91c1c",
       success: "#22c55e",
+      successText: "#15803d",
       warning: "#f59e0b",
       info: "#3b82f6",
       colors: {
@@ -1154,7 +1156,15 @@ describe("LicenseScreen Integration", () => {
         },
         actions: mockActions,
       });
-      const { getByTestId } = await render(<LicenseScreen />);
+      const { getByTestId, queryByText } = await render(<LicenseScreen />);
+      // The colour never carries the validity alone (#22).
+      const spoken = validUntilRaw
+        ? validUntilRaw < "2026"
+          ? /licence expirée/
+          : /licence valide/
+        : null;
+      if (spoken) expect(queryByText(spoken)).toBeTruthy();
+      else expect(queryByText(/licence (valide|expirée)/)).toBeNull();
       return (
         StyleSheet.flatten(getByTestId("license-offline-dot").props.style) as {
           backgroundColor?: string;
@@ -1186,11 +1196,15 @@ describe("LicenseScreen Integration", () => {
     });
 
     it("uses a red offline dot for an expired licence", async () => {
-      expect(await renderOffline("2020-08-31")).toBe("#e74c3c");
+      expect(await renderOffline("2020-08-31")).toBe(
+        mockTheme.theme.dangerText,
+      );
     });
 
     it("uses a green offline dot for a valid licence", async () => {
-      expect(await renderOffline("2999-08-31")).toBe("#2ecc71");
+      expect(await renderOffline("2999-08-31")).toBe(
+        mockTheme.theme.successText,
+      );
     });
   });
 });

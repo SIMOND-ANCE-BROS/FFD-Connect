@@ -16,6 +16,7 @@ import { FilterChip } from "../../../components/FilterChip";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { SearchBar } from "../../../components/SearchBar";
 import { useTheme } from "../../../context/ThemeContext";
+import { useAnnounce } from "../../../hooks/useAnnounce";
 import {
   REGULATION,
   REGULATION_TOPICS,
@@ -26,6 +27,9 @@ import {
   type RegulationMatch,
   searchRegulations,
 } from "../utils/searchRegulations";
+
+const NO_MATCH =
+  "Aucun article ne contient tous ces mots. Essayez un seul mot, ou un autre thème.";
 
 /** Search in the federation's rulebook, by topic and keyword (#7). Offline. */
 export const RegulationsScreen = () => {
@@ -41,6 +45,7 @@ export const RegulationsScreen = () => {
     () => searchRegulations(REGULATION.articles, query, topic),
     [query, topic],
   );
+  useAnnounce(matches.length === 0 ? NO_MATCH : null);
 
   const highlighted = (text: string) =>
     highlightParts(text, query).map((part, index) =>
@@ -128,8 +133,7 @@ export const RegulationsScreen = () => {
             testID="regulations-empty"
             accessibilityLiveRegion="polite"
           >
-            Aucun article ne contient tous ces mots. Essayez un seul mot, ou un
-            autre thème.
+            {NO_MATCH}
           </AppText>
         }
       />
