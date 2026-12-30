@@ -244,7 +244,7 @@ module.exports = {
     scheme: "ffdconnect",
     // Version marketing (TestFlight / Play / App Store) : `pnpm version:bump`,
     // jamais à la main (docs/exploitation/numeros-de-version.md).
-    version: "0.11.1", // x-release-please-version
+    version: "0.12.0", // x-release-please-version
     // Free on both platforms (#22). Android: withAndroidFreeOrientation.js also
     // strips the locks added by libraries.
     orientation: "default",
