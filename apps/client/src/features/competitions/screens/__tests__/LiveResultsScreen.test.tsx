@@ -549,6 +549,28 @@ describe("LiveResultsScreen", () => {
         actions: { loadResults: jest.fn() },
       });
 
+    it.each([
+      [1, 2],
+      [2, 1],
+    ])(
+      "at text scale %s, shows a rank off the podium %s time(s)",
+      async (fontScale, times) => {
+        const spy = jest
+          .spyOn(
+            // The mock above, whose copy the screen reads.
+            jest.requireMock<typeof import("react-native")>("react-native"),
+            "useWindowDimensions",
+          )
+          .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+        mockSections([result("a", 128, { participant: "Couple Martin" })]);
+        const { getAllByText } = await render(
+          <LiveResultsScreen {...createTestProps()} />,
+        );
+        expect(getAllByText("#128")).toHaveLength(times);
+        spy.mockRestore();
+      },
+    );
+
     it("reads each result as one sentence and the round as a heading", async () => {
       mockSections([
         result("a", 1, { participant: "Couple Martin" }),

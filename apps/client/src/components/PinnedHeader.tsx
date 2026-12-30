@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppText } from "./AppText";
+import { WrappingText } from "./WrappingText";
 import { AppTheme } from "../context/ThemeContext";
 
 /** Hauteur de la barre de titre (hors safe-area et hors contenu épinglé). */
@@ -143,16 +143,16 @@ export const PinnedHeader = ({
       >
         <View style={styles.bar}>
           {left ? <View style={styles.left}>{left}</View> : null}
-          <AppText
+          <WrappingText
             variant="h3"
             color={theme.text}
-            numberOfLines={1}
+            maxLines={2}
             // Screen title: VoiceOver/TalkBack "headings" rotor lands here.
             accessibilityRole="header"
             style={styles.title}
           >
             {title}
-          </AppText>
+          </WrappingText>
           {right ? <View style={styles.right}>{right}</View> : null}
         </View>
         {children}
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   bar: {
-    height: PINNED_HEADER_BAR,
+    minHeight: PINNED_HEADER_BAR,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 12,
