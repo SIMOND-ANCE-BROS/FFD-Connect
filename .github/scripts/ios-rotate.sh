@@ -27,7 +27,10 @@ insert into "Result"(id,"eventId","userId",round,ranking,details)
   json_build_object('participant','Couple Prenom-Compose Nomtreslong '||n||' / Partenaire Invente '||n,'bib',(100+n)::text,'club','Club de danse invente de la grande ville')
  from "Event" e join "Competition" c on c.id=e."competitionId", generate_series(1,12) n
  where c.title='Championnat National E2E' and e.category='Latin';
-select count(*) from "Result";
+insert into "Event"(id,"competitionId",category,"ageGroup","eventType","eventKind",level)
+ select v.id, c.id, v.cat, v.age, 'COUPLE'::"EventType", 'CLASSIFICATRICE'::"EventKind", v.lvl from "Competition" c,
+  (values ('essai-e1','Latin','Adultes','Intermédiaire'),('essai-e2','Standard','Adultes',null),('essai-e3','Latin','Juvéniles',null)) v(id,cat,age,lvl)
+ where c.title='Rappel Confirme' returning id;
 Q
 redis-cli flushall > /dev/null
 xcrun simctl list devices booted | grep iPhone
@@ -41,45 +44,16 @@ for _ in 1 2 3; do start; flow in | tee in.res; grep -q PASS in.res && break; do
 shot() { # name; opening commands: a picture at the top, then one lower
   printf 'P\n%s\nW\nS:%s\n- swipe: { start: "50%%,70%%", end: "50%%,30%%" }\nW\nS:%s-2\n' "$2" "$1" "$1" | step "$1"; }
 tour() { # prefix
-  start; shot "$1-library" "$(tab library)"
-  shot "$1-license" "$(tab license)"
-  start; shot "$1-events" "$(tab competitions)"
-  start; shot "$1-detail" "$(tab competitions)
+  start; step "$1-card" <<Y
+- tapOn: { id: "tab-competitions" }
 W
-- scrollUntilVisible: { element: \"Rappel Confirme.*\", direction: DOWN, timeout: 30000 }
-- tapOn: \"Rappel Confirme.*\""
-  step "$1-epreuves" <<Y
-- tapOn: { text: "Épreuves.*", index: 0, optional: true }
+- scrollUntilVisible: { element: "Rappel Confirme.*", direction: DOWN, timeout: 30000 }
+- tapOn: "Rappel Confirme.*"
 W
-- scrollUntilVisible: { element: { id: "event-body-.*" }, direction: DOWN, timeout: 60000, centerElement: true }
+- scrollUntilVisible: { element: { id: "event-body-.*" }, direction: DOWN, timeout: 60000 }
 W
-S:$1-epreuves
-- swipe: { start: "50%,70%", end: "50%,45%" }
-W
-S:$1-epreuves-2
-- swipe: { start: "50%,70%", end: "50%,45%" }
-W
-S:$1-epreuves-3
-Y
-  start; shot "$1-results" "$(tab competitions)
-W
-- tapOn: { text: \"En cours\", index: 0 }
-W
-- scrollUntilVisible: { element: \"Championnat National E2E.*\", direction: DOWN, timeout: 30000 }
-- tapOn: \"Championnat National E2E.*\"
-W
-S:$1-champ
-- scrollUntilVisible: { element: { text: \"Résultats.*\" }, direction: DOWN, timeout: 30000, optional: true }
-W
-S:$1-champ-2
-- tapOn: { text: \"Résultats.*\", index: 0 }"
-  step "$1-ranks" <<Y
-- scrollUntilVisible: { element: "Prenom-Compose Nomtreslong 5.*", direction: DOWN, timeout: 60000, centerElement: true }
-W
-S:$1-ranks-5
-- scrollUntilVisible: { element: "Prenom-Compose Nomtreslong 9.*", direction: DOWN, timeout: 60000, centerElement: true }
-W
-S:$1-ranks-128
+S:$1-card-1
+$(for n in 2 3 4 5 6; do printf -- '- swipe: { start: "50%%,75%%", end: "50%%,45%%", duration: 1200 }\nW\nS:%s-card-%s\n' "$1" "$n"; done)
 Y
 }
 echo "text: $(xcrun simctl ui "$UDID" content_size)"
