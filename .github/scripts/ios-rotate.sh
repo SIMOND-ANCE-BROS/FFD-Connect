@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TEMPORARY, never merged: the iPhone app held sideways, then the text at 200 % (#22).
+# TEMPORARY, never merged: the same screens at the usual text size and at about 200 % (#22).
 set -uo pipefail
 cd "$OUT"; T=$RUNNER_TEMP/flows/trial; PG="$(brew --prefix postgresql@15)/bin/psql"
 W='- extendedWaitUntil: { visible: "zzz", timeout: 3500, optional: true }'
@@ -37,83 +37,55 @@ plutil -p "$BUNDLE/Info.plist" | grep -A5 -i orientation
 start
 printf 'appId: fr.ffdanse.connect.beta\n---\n- setOrientation: PORTRAIT\n- runFlow: { file: signin-allow.yaml, env: { EMAIL: "test.e2e@ffd.com" } }\n' > "$T/in.yaml"
 for _ in 1 2 3; do start; flow in | tee in.res; grep -q PASS in.res && break; done
-start
-step tabs <<'Y'
-- tapOn: { id: "tab-license" }
+
+shot() { # name; opening commands: a picture at the top, then one lower
+  printf 'P\n%s\nW\nS:%s\n- swipe: { start: "50%%,70%%", end: "50%%,30%%" }\nW\nS:%s-2\n' "$2" "$1" "$1" | step "$1"; }
+tour() { # prefix
+  start; shot "$1-library" "$(tab library)"
+  shot "$1-license" "$(tab license)"
+  start; shot "$1-events" "$(tab competitions)"
+  start; shot "$1-detail" "$(tab competitions)
 W
-S:tabs-1-first-tap
-- tapOn: { id: "tab-library" }
+- scrollUntilVisible: { element: \"Rappel Confirme.*\", direction: DOWN, timeout: 30000 }
+- tapOn: \"Rappel Confirme.*\""
+  step "$1-epreuves" <<Y
+- tapOn: { text: "Épreuves.*", index: 0, optional: true }
 W
-S:tabs-2
-- tapOn: { id: "tab-career" }
+- scrollUntilVisible: { element: { id: "event-body-.*" }, direction: DOWN, timeout: 60000, centerElement: true }
 W
-P
-- tapOn: { id: "tab-license" }
+S:$1-epreuves
+- swipe: { start: "50%,70%", end: "50%,45%" }
 W
-S:tabs-3-after-portrait
-- tapOn: { id: "tab-license" }
+S:$1-epreuves-2
+- swipe: { start: "50%,70%", end: "50%,45%" }
 W
-S:tabs-4-second-tap
-L
-S:license-L
-- swipe: { start: "50%,70%", end: "50%,25%" }
-W
-S:license-scrolled-L
-R
-S:license-R
-- tapOn: { id: "tab-library" }
-W
-S:tabs-5-sideways-R
-P
-S:license-P
+S:$1-epreuves-3
 Y
-# Windows opened sideways; then upright with the window open.
-start
-step sheet <<'Y'
-W
-- tapOn: { id: "tab-competitions" }
-W
-- tapOn: { id: "tab-competitions" }
-W
-S:sheet-0-P
-L
-- tapOn: { id: "competitions-filter-button" }
-W
-S:sheet-1-L
-R
-S:sheet-2-R
-P
-S:sheet-3-P
-L
-- tapOn: { text: "Fermer", index: 0 }
-W
-S:sheet-4-closed-L
-P
-S:sheet-5-closed-P
-Y
-# Text at about 200 %, upright.
-xcrun simctl ui "$UDID" content_size accessibility-large; echo "text: $(xcrun simctl ui "$UDID" content_size)"
-start
-big() { printf 'P\n%s\nW\nS:big-%s\n- swipe: { start: "50%%,70%%", end: "50%%,30%%" }\nW\nS:big-%s-2\n' "$2" "$1" "$1" | step "big-$1"; }
-start
-big results "$(tab competitions)
+  start; shot "$1-results" "$(tab competitions)
 W
 - tapOn: { text: \"En cours\", index: 0 }
 W
 - scrollUntilVisible: { element: \"Championnat National E2E.*\", direction: DOWN, timeout: 30000 }
 - tapOn: \"Championnat National E2E.*\"
 W
+S:$1-champ
 - scrollUntilVisible: { element: { text: \"Résultats.*\" }, direction: DOWN, timeout: 30000, optional: true }
+W
+S:$1-champ-2
 - tapOn: { text: \"Résultats.*\", index: 0 }"
-step big-ranks <<'Y'
+  step "$1-ranks" <<Y
 - scrollUntilVisible: { element: "Prenom-Compose Nomtreslong 5.*", direction: DOWN, timeout: 60000, centerElement: true }
 W
-S:big-ranks-5
+S:$1-ranks-5
 - scrollUntilVisible: { element: "Prenom-Compose Nomtreslong 9.*", direction: DOWN, timeout: 60000, centerElement: true }
 W
-S:big-ranks-128
-- scrollUntilVisible: { element: "Prenom-Compose Nomtreslong 12.*", direction: DOWN, timeout: 60000, centerElement: true }
-W
-S:big-ranks-131
+S:$1-ranks-128
 Y
-xcrun simctl ui "$UDID" content_size large
+}
+echo "text: $(xcrun simctl ui "$UDID" content_size)"
+tour usual
+if [ "$TRIAL" = after ]; then
+  xcrun simctl ui "$UDID" content_size accessibility-large; echo "text: $(xcrun simctl ui "$UDID" content_size)"
+  tour big
+  xcrun simctl ui "$UDID" content_size large
+fi

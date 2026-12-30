@@ -31,7 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: rotate, ref: bc83ea50dd379464a48205bf5b6bc74bf789f80d }
+          - { app: before, ref: bc83ea50dd379464a48205bf5b6bc74bf789f80d }
+          - { app: after, ref: 3dd6b8db2262565194094fef08fc72bd5e3f95b0 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -93,7 +94,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: rotate, ref: bc83ea50dd379464a48205bf5b6bc74bf789f80d }
+          - { app: before, ref: bc83ea50dd379464a48205bf5b6bc74bf789f80d }
+          - { app: after, ref: 3dd6b8db2262565194094fef08fc72bd5e3f95b0 }
     # iOS 27 simulators overload the 3-core runner (load > 200): older system.
     runs-on: macos-15
     timeout-minutes: 130
@@ -102,6 +104,7 @@ jobs:
       REDIS_HOST: localhost
       REDIS_PORT: '6379'
       PORT: '3000'
+      TRIAL: ${{ matrix.app }}
       NODE_ENV: development
       JWT_SECRET: simulator-journeys-only-not-a-real-secret
       WDSF_API_KEY: simulated
