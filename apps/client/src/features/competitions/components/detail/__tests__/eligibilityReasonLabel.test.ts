@@ -13,4 +13,10 @@ describe("getEligibilityReasonLabel", () => {
       "Classe d'âge non compatible",
     );
   });
+
+  it("keeps the whole message of the server (#1531)", () => {
+    const message =
+      "Niveau du couple/solo non renseigné pour une épreuve classificatrice.";
+    expect(getEligibilityReasonLabel(message)).toBe(message);
+  });
 });

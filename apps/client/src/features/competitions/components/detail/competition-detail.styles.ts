@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
 
-/** Libellé court pour la raison de non-éligibilité (codes serveur ou message). */
+/** Label of a server code; a full message from the server is kept whole (#1531). */
 export function getEligibilityReasonLabel(reason: string): string {
   const s = reason.trim();
   if (s === "GUEST") return "Connexion requise";
@@ -10,7 +10,6 @@ export function getEligibilityReasonLabel(reason: string): string {
   if (s === "AGE_GROUP_REQUIRED") return "Classe d'âge non renseignée";
   if (s === "ESPOIR_AGE") return "Réservé aux 16-20 ans (Espoir)";
   if (s === "NOT_ALLOWED") return "Non autorisé pour cette épreuve";
-  if (s.length > 60) return s.slice(0, 57) + "…";
   return s;
 }
 
