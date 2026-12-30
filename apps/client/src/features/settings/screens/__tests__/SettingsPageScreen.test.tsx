@@ -147,6 +147,12 @@ describe("SettingsPageScreen", () => {
       expect(navigation.navigate).toHaveBeenCalledWith("Legal", {
         doc: "privacy",
       });
+      await fireEvent.press(
+        screen.getByTestId("settings-legal-accessibility-button"),
+      );
+      expect(navigation.navigate).toHaveBeenCalledWith("Legal", {
+        doc: "accessibility",
+      });
     });
 
     it("checks the server again on demand", async () => {

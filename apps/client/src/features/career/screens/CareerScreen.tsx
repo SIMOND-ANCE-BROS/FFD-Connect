@@ -28,6 +28,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { AppText } from "../../../components/AppText";
+import { WrappingText } from "../../../components/WrappingText";
 import { NotificationBell } from "../../../components/NotificationBell";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { ScreenLoader } from "../../../components/ScreenLoader";
@@ -51,6 +52,7 @@ import { useCareerLogic } from "../hooks/useCareerLogic";
 import { usePartnerRequests } from "../hooks/usePartnerRequests";
 import { PartnerSearchEntry } from "../../partner-search/components/PartnerSearchEntry";
 import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
+import { CappedList } from "../components/CappedList";
 import { CareerLoadError, NOT_LOADED } from "../components/CareerLoadError";
 import { SelectionPathSection } from "../components/SelectionPathSection";
 import { ClubMembershipSection } from "../components/ClubMembershipSection";
@@ -305,91 +307,99 @@ export const CareerScreen = ({ navigation }: Props) => {
                       : "Aucune inscription à une compétition."}
                   </AppText>
                 ) : (
-                  registrations.slice(0, 30).map((r) => (
-                    <TouchableOpacity
-                      key={r.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={joinA11yLabel([
-                        r.competition.title,
-                        spokenRegistrationStatus(r),
-                        r.competition.location,
-                        formatParisShortDate(r.competition.date),
-                        formatDiscipline(r.event.category),
-                        r.event.ageGroup,
-                        r.bibNumber != null ? `dossard ${r.bibNumber}` : null,
-                        r.partnerName ? `avec ${r.partnerName}` : null,
-                      ])}
-                      accessibilityHint="Ouvre le détail de la compétition"
-                      style={[
-                        styles.card,
-                        {
-                          backgroundColor: currentTheme.surface,
-                          borderColor: currentTheme.border,
-                        },
-                      ]}
-                      onPress={() =>
-                        navigation
-                          .getParent<
-                            NativeStackNavigationProp<RootStackParamList>
-                          >()
-                          .navigate("CompetitionDetail", {
-                            competitionId: r.competition.id,
-                          })
-                      }
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.cardTitleRow}>
-                        <AppText
-                          variant="h3"
-                          style={[styles.flex1, { color: currentTheme.text }]}
-                          numberOfLines={1}
-                        >
-                          {r.competition.title}
-                        </AppText>
-                        <View
-                          style={[
-                            styles.badge,
-                            {
-                              backgroundColor: registrationStatusColor(
+                  <CappedList
+                    items={registrations}
+                    noun="inscriptions"
+                    renderItem={(r) => (
+                      <TouchableOpacity
+                        key={r.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={joinA11yLabel([
+                          r.competition.title,
+                          spokenRegistrationStatus(r),
+                          r.competition.location,
+                          formatParisShortDate(r.competition.date),
+                          formatDiscipline(r.event.category),
+                          r.event.ageGroup,
+                          r.bibNumber != null ? `dossard ${r.bibNumber}` : null,
+                          r.partnerName ? `avec ${r.partnerName}` : null,
+                        ])}
+                        accessibilityHint="Ouvre le détail de la compétition"
+                        style={[
+                          styles.card,
+                          {
+                            backgroundColor: currentTheme.surface,
+                            borderColor: currentTheme.border,
+                          },
+                        ]}
+                        onPress={() =>
+                          navigation
+                            .getParent<
+                              NativeStackNavigationProp<RootStackParamList>
+                            >()
+                            .navigate("CompetitionDetail", {
+                              competitionId: r.competition.id,
+                            })
+                        }
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.cardTitleRow}>
+                          <WrappingText
+                            variant="h3"
+                            style={[styles.flex1, { color: currentTheme.text }]}
+                          >
+                            {r.competition.title}
+                          </WrappingText>
+                          <View
+                            style={[
+                              styles.badge,
+                              {
+                                backgroundColor: registrationStatusColor(
+                                  shownRegistrationStatus(r),
+                                ),
+                              },
+                            ]}
+                          >
+                            <AppText variant="caption" style={styles.badgeText}>
+                              {registrationStatusLabel(
                                 shownRegistrationStatus(r),
-                              ),
-                            },
-                          ]}
-                        >
-                          <AppText variant="caption" style={styles.badgeText}>
-                            {registrationStatusLabel(
-                              shownRegistrationStatus(r),
-                            )}
+                              )}
+                            </AppText>
+                          </View>
+                        </View>
+                        <View style={styles.row}>
+                          <MapPin
+                            size={14}
+                            color={currentTheme.textSecondary}
+                          />
+                          <AppText
+                            variant="caption"
+                            style={[
+                              styles.iconLabel,
+                              { color: currentTheme.textSecondary },
+                            ]}
+                          >
+                            {r.competition.location} ·{" "}
+                            {formatParisShortDate(r.competition.date)}
                           </AppText>
                         </View>
-                      </View>
-                      <View style={styles.row}>
-                        <MapPin size={14} color={currentTheme.textSecondary} />
                         <AppText
                           variant="caption"
                           style={[
-                            styles.iconLabel,
+                            styles.subCaption,
                             { color: currentTheme.textSecondary },
                           ]}
                         >
-                          {r.competition.location} ·{" "}
-                          {formatParisShortDate(r.competition.date)}
+                          {formatDiscipline(r.event.category)} ·{" "}
+                          {r.event.ageGroup}
+                          {r.bibNumber != null
+                            ? ` · Dossard ${r.bibNumber}`
+                            : ""}
+                          {r.partnerName ? ` · ${r.partnerName}` : ""}
                         </AppText>
-                      </View>
-                      <AppText
-                        variant="caption"
-                        style={[
-                          styles.subCaption,
-                          { color: currentTheme.textSecondary },
-                        ]}
-                      >
-                        {formatDiscipline(r.event.category)} ·{" "}
-                        {r.event.ageGroup}
-                        {r.bibNumber != null ? ` · Dossard ${r.bibNumber}` : ""}
-                        {r.partnerName ? ` · ${r.partnerName}` : ""}
-                      </AppText>
-                    </TouchableOpacity>
-                  ))
+                      </TouchableOpacity>
+                    )}
+                  />
                 )}
               </View>
 
@@ -415,103 +425,107 @@ export const CareerScreen = ({ navigation }: Props) => {
                       : "Aucun résultat enregistré pour le moment."}
                   </AppText>
                 ) : (
-                  results.slice(0, 30).map((r) => {
-                    const podium = getPodiumStyle(
-                      r.ranking,
-                      currentTheme.primaryFill,
-                    );
-                    return (
-                      <TouchableOpacity
-                        key={r.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={joinA11yLabel([
-                          r.competition.title,
-                          r.totalParticipants
-                            ? `classé ${rankLabel(r.ranking)} sur ${r.totalParticipants}`
-                            : `classé ${rankLabel(r.ranking)}`,
-                          podium.isPodium ? "podium" : null,
-                          formatDiscipline(r.event.category),
-                          r.event.ageGroup,
-                          r.round,
-                          formatParisShortDate(r.competition.date),
-                        ])}
-                        accessibilityHint="Ouvre les résultats de la compétition"
-                        style={[
-                          styles.card,
-                          styles.resultCard,
-                          {
-                            backgroundColor: currentTheme.surface,
-                            borderColor: currentTheme.border,
-                          },
-                        ]}
-                        onPress={() =>
-                          navigation
-                            .getParent<
-                              NativeStackNavigationProp<RootStackParamList>
-                            >()
-                            .navigate("LiveResults", {
-                              competitionId: r.competition.id,
-                            })
-                        }
-                        activeOpacity={0.7}
-                      >
-                        <View style={styles.resultRow}>
-                          <View
-                            style={[
-                              styles.rankBadge,
-                              { backgroundColor: podium.backgroundColor },
-                            ]}
-                          >
-                            {podium.isPodium ? (
-                              // Podium badge identical to the LiveResults screen
-                              // (same Trophy size/color/fill). Founder decision
-                              // from beta QA: mirror the results screen exactly.
-                              <Trophy
-                                size={20}
-                                color={podium.textColor}
-                                fill={podium.textColor}
-                              />
-                            ) : (
-                              // Off-podium keeps the historical white-on-primary
-                              // rank number (unchanged look for ranks 4+).
+                  <CappedList
+                    items={results}
+                    noun="résultats"
+                    renderItem={(r) => {
+                      const podium = getPodiumStyle(
+                        r.ranking,
+                        currentTheme.primaryFill,
+                      );
+                      return (
+                        <TouchableOpacity
+                          key={r.id}
+                          accessibilityRole="button"
+                          accessibilityLabel={joinA11yLabel([
+                            r.competition.title,
+                            r.totalParticipants
+                              ? `classé ${rankLabel(r.ranking)} sur ${r.totalParticipants}`
+                              : `classé ${rankLabel(r.ranking)}`,
+                            podium.isPodium ? "podium" : null,
+                            formatDiscipline(r.event.category),
+                            r.event.ageGroup,
+                            r.round,
+                            formatParisShortDate(r.competition.date),
+                          ])}
+                          accessibilityHint="Ouvre les résultats de la compétition"
+                          style={[
+                            styles.card,
+                            styles.resultCard,
+                            {
+                              backgroundColor: currentTheme.surface,
+                              borderColor: currentTheme.border,
+                            },
+                          ]}
+                          onPress={() =>
+                            navigation
+                              .getParent<
+                                NativeStackNavigationProp<RootStackParamList>
+                              >()
+                              .navigate("LiveResults", {
+                                competitionId: r.competition.id,
+                              })
+                          }
+                          activeOpacity={0.7}
+                        >
+                          <View style={styles.resultRow}>
+                            <View
+                              style={[
+                                styles.rankBadge,
+                                { backgroundColor: podium.backgroundColor },
+                              ]}
+                            >
+                              {podium.isPodium ? (
+                                // Podium badge identical to the LiveResults screen
+                                // (same Trophy size/color/fill). Founder decision
+                                // from beta QA: mirror the results screen exactly.
+                                <Trophy
+                                  size={20}
+                                  color={podium.textColor}
+                                  fill={podium.textColor}
+                                />
+                              ) : (
+                                // Off-podium keeps the historical white-on-primary
+                                // rank number (unchanged look for ranks 4+).
+                                <AppText
+                                  variant="h3"
+                                  style={{ color: podium.textColor }}
+                                >
+                                  {r.ranking}
+                                </AppText>
+                              )}
+                            </View>
+                            <View style={styles.resultBody}>
                               <AppText
                                 variant="h3"
-                                style={{ color: podium.textColor }}
+                                style={{ color: currentTheme.text }}
                               >
-                                {r.ranking}
+                                {r.competition.title}
                               </AppText>
-                            )}
+                              <AppText
+                                variant="caption"
+                                style={{ color: currentTheme.textSecondary }}
+                              >
+                                {formatDiscipline(r.event.category)} ·{" "}
+                                {r.event.ageGroup}
+                                {r.round ? ` · ${r.round}` : ""} ·{" "}
+                                {formatParisShortDate(r.competition.date)}
+                              </AppText>
+                              <AppText
+                                variant="caption"
+                                weight="bold"
+                                style={{ color: currentTheme.primary }}
+                              >
+                                {r.totalParticipants
+                                  ? `${rankLabel(r.ranking)} sur ${r.totalParticipants}`
+                                  : rankLabel(r.ranking)}
+                              </AppText>
+                            </View>
                           </View>
-                          <View style={styles.resultBody}>
-                            <AppText
-                              variant="h3"
-                              style={{ color: currentTheme.text }}
-                            >
-                              {r.competition.title}
-                            </AppText>
-                            <AppText
-                              variant="caption"
-                              style={{ color: currentTheme.textSecondary }}
-                            >
-                              {formatDiscipline(r.event.category)} ·{" "}
-                              {r.event.ageGroup}
-                              {r.round ? ` · ${r.round}` : ""} ·{" "}
-                              {formatParisShortDate(r.competition.date)}
-                            </AppText>
-                            <AppText
-                              variant="caption"
-                              weight="bold"
-                              style={{ color: currentTheme.primary }}
-                            >
-                              {r.totalParticipants
-                                ? `${rankLabel(r.ranking)} sur ${r.totalParticipants}`
-                                : rankLabel(r.ranking)}
-                            </AppText>
-                          </View>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })
+                        </TouchableOpacity>
+                      );
+                    }}
+                  />
                 )}
               </View>
 

@@ -2,7 +2,13 @@ import { useIsFocused } from "@react-navigation/native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Activity, Trophy } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { RefreshControl, SectionList, StyleSheet, View } from "react-native";
+import {
+  RefreshControl,
+  SectionList,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -12,6 +18,7 @@ import { AppText } from "../../../components/AppText";
 import { BackButton } from "../../../components/BackButton";
 import { PinnedHeader } from "../../../components/PinnedHeader";
 import { SearchBar } from "../../../components/SearchBar";
+import { WRAP_FROM_SCALE } from "../../../components/WrappingText";
 import { useTheme } from "../../../context/ThemeContext";
 import { RootStackParamList } from "../../../navigation/types";
 import { joinA11yLabel } from "../../../utils/a11y";
@@ -26,8 +33,8 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, "LiveResults">;
 
-/** The rank badge is a fixed 44pt circle: cap the system text scaling. */
-const BADGE_TEXT_MAX_SCALE = 1.3;
+/** The rank badge grows with the text up to 200 % (#22), next to the name. */
+const BADGE_TEXT_MAX_SCALE = 2;
 
 /**
  * Trophy ink on the metallic podium fills: the dark ink getPodiumStyle gives
@@ -96,6 +103,9 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
   const isFocused = useIsFocused();
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  // The badge already gives the rank: with a large text, repeating it on the
+  // right breaks the names in the middle of a word (#22).
+  const largeText = useWindowDimensions().fontScale >= WRAP_FROM_SCALE;
   const [headerH, setHeaderH] = useState(insets.top + 110);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -323,7 +333,12 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
               )}
             </View>
             {/* Right Side Status Text */}
-            <View style={styles.statusContainer}>
+            <View
+              style={[
+                styles.statusContainer,
+                !largeText && styles.statusColumn,
+              ]}
+            >
               {isQualified && (
                 <View
                   style={[
@@ -376,7 +391,7 @@ export const LiveResultsScreen = ({ route, navigation }: Props) => {
                   {item.ranking}
                 </AppText>
               )}
-              {!status && !isPodium && (
+              {!status && !isPodium && !largeText && (
                 <AppText
                   variant="body"
                   weight="bold"
@@ -491,8 +506,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   rankBadge: {
-    width: 44,
-    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: 4,
     borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
@@ -525,6 +541,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     marginTop: 2,
+    paddingHorizontal: 16,
   },
   liveDot: { width: 6, height: 6, borderRadius: 3 },
   liveText: { fontSize: 12 },
@@ -542,7 +559,8 @@ const styles = StyleSheet.create({
   },
   participantNameContainer: { flex: 1, marginRight: 8 },
   participantName: { fontSize: 17 },
-  statusContainer: { alignItems: "flex-end", minWidth: 80 },
+  statusContainer: { alignItems: "flex-end" },
+  statusColumn: { minWidth: 80 },
   qualifiedBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,

@@ -176,15 +176,24 @@ jest.mock("../../components/ImpersonationModal", () => ({
 
 // Mock the Zustand auth store for logout flow
 const mockRefreshAuth = jest.fn().mockResolvedValue(undefined);
+const mockStoreRole: { current: string | null } = { current: null };
 const mockStoreRoles: { current: string[] } = { current: [] };
 const mockIsAdmin: { current: boolean } = { current: false };
 jest.mock("../../../../stores/auth.store", () => ({
   useAuthStore: (selector: (s: Record<string, unknown>) => unknown) =>
     selector({
       refreshAuth: mockRefreshAuth,
+      role: mockStoreRole.current,
       roles: mockStoreRoles.current,
       hasRole: (r: string) => r === "ADMIN" && mockIsAdmin.current,
     }),
+}));
+
+const mockLoadPreferences = jest.fn();
+jest.mock("../../../../stores/notificationPreferences.store", () => ({
+  useNotificationPreferencesStore: (
+    selector: (s: Record<string, unknown>) => unknown,
+  ) => selector({ preferences: [], load: mockLoadPreferences }),
 }));
 
 const mockLoggerError = jest.fn();
@@ -285,6 +294,7 @@ describe("SettingsScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRefreshAuth.mockClear();
+    mockStoreRole.current = null;
     jest.spyOn(Alert, "alert").mockImplementation(jest.fn());
     (BackendService.checkHealth as jest.Mock).mockResolvedValue(true);
     // Reset defaults for mockAuth and mockThemeContext
@@ -467,6 +477,27 @@ describe("SettingsScreen", () => {
     expect(queryByTestId("settings-logout-button")).toBeNull();
     expect(queryByTestId("settings-change-password-button")).toBeNull();
     expect(queryByTestId("settings-open-notifications")).toBeNull();
+  });
+
+  it("asks the API nothing about an account for a guest (#1520)", async () => {
+    mockStoreRole.current = "GUEST";
+    mockAuthStore.current.getAuthConfig.mockResolvedValue({ role: "GUEST" });
+    const getProfile = jest.fn().mockResolvedValue({});
+    mockAuthStore.current.getProfile = getProfile;
+    const { findByTestId } = await render(
+      <SettingsScreen {...createTestProps()} />,
+    );
+    await findByTestId("settings-login-button");
+    expect(mockLoadPreferences).not.toHaveBeenCalled();
+    expect(getProfile).not.toHaveBeenCalled();
+  });
+
+  it("loads the notification preferences of an account", async () => {
+    const { findByTestId } = await render(
+      <SettingsScreen {...createTestProps()} />,
+    );
+    await findByTestId("settings-logout-button");
+    expect(mockLoadPreferences).toHaveBeenCalled();
   });
 
   it.each([

@@ -3,6 +3,7 @@ import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
+import { useAnnounce } from "../../../hooks/useAnnounce";
 
 /** « Passer » and « Danser ensemble », under a profile. */
 export function ChoiceButtons({
@@ -67,6 +68,7 @@ export function ChoiceButtons({
 /** Why the last choice could not be sent. */
 export function ChoiceError({ text }: { text: string | null }) {
   const { theme } = useTheme();
+  useAnnounce(text);
   if (!text) return null;
   return (
     <AppText

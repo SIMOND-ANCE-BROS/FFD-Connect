@@ -136,6 +136,7 @@ export const libraryStyles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  artworkLetter: { marginBottom: 0 },
   trackInfo: {
     flex: 1,
     marginRight: 8,

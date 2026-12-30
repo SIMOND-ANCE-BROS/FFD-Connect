@@ -473,6 +473,36 @@ describe("CareerScreen (MSW)", () => {
     expect(queryByText("1")).toBeNull();
   });
 
+  it("shows the 30 latest results, then all of them on demand (#1532)", async () => {
+    const results = Array.from({ length: 31 }, (_, i) => ({
+      ...makePodiumResult(5),
+      id: `r${i}`,
+      round: `Manche ${i + 1}`,
+    }));
+    useCareerLogic.mockReturnValue(
+      makeCareerState({ partnerships: [], registrations: [], results }),
+    );
+    const screen = await render(<CareerScreen {...props} />);
+    expect(screen.getByText(/Manche 30 /)).toBeTruthy();
+    expect(screen.queryByText(/Manche 31 /)).toBeNull();
+
+    await fireEvent.press(screen.getByText("Afficher les 31 résultats"));
+    expect(screen.getByText(/Manche 31 /)).toBeTruthy();
+    expect(screen.queryByText("Afficher les 31 résultats")).toBeNull();
+  });
+
+  it("offers no button up to 30 results", async () => {
+    const results = Array.from({ length: 30 }, (_, i) => ({
+      ...makePodiumResult(5),
+      id: `r${i}`,
+    }));
+    useCareerLogic.mockReturnValue(
+      makeCareerState({ partnerships: [], registrations: [], results }),
+    );
+    const screen = await render(<CareerScreen {...props} />);
+    expect(screen.queryByText(/^Afficher les/)).toBeNull();
+  });
+
   it.each([
     [1, "1er sur 12"],
     [2, "2e sur 12"],

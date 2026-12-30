@@ -122,7 +122,7 @@ export const AudioPlayerScreen = ({ navigation }: AudioPlayerScreenProps) => {
       >
         <AppText
           variant="h3"
-          color="#F44336"
+          color={currentTheme.dangerText}
           style={styles.errorTitle}
           align="center"
         >

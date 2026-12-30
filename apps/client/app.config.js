@@ -244,10 +244,10 @@ module.exports = {
     scheme: "ffdconnect",
     // Version marketing (TestFlight / Play / App Store) : `pnpm version:bump`,
     // jamais à la main (docs/exploitation/numeros-de-version.md).
-    version: "0.11.1", // x-release-please-version
-    // Portrait on iOS only: on Android, plugins/withAndroidFreeOrientation.js
-    // strips the generated lock (Android 16 ignores it on large screens).
-    orientation: "portrait",
+    version: "0.12.0", // x-release-please-version
+    // Free on both platforms (#22). Android: withAndroidFreeOrientation.js also
+    // strips the locks added by libraries.
+    orientation: "default",
     icon: APP_ICON,
     userInterfaceStyle: "automatic",
     splash: {
@@ -369,8 +369,7 @@ module.exports = {
         },
       ],
       // Android only: drop the portrait lock / resize restrictions that
-      // Android 16 ignores on large screens and that Play flags. iOS keeps
-      // `orientation: "portrait"` above.
+      // Android 16 ignores on large screens and that Play flags.
       "./plugins/withAndroidFreeOrientation.js",
       // Android only: a push tapped after the system killed the app (#1490).
       "./plugins/withAndroidEarlyPushTap.js",

@@ -1,7 +1,8 @@
 import React from "react";
-import { Alert, View } from "react-native";
+import { Alert, useWindowDimensions, View } from "react-native";
 import { AppButton } from "../../../../components/AppButton";
 import { AppText } from "../../../../components/AppText";
+import { WRAP_FROM_SCALE } from "../../../../components/WrappingText";
 import type { AppTheme } from "../../../../context/ThemeContext";
 import type { Event } from "../../context/CompetitionContext";
 import { getEligibilityReasonLabel, styles } from "./competition-detail.styles";
@@ -60,6 +61,9 @@ export function CompetitionEventCard({
   pendingAction,
   variantLabel,
 }: CompetitionEventCardProps) {
+  // Buttons below the description: beside it, the event name was broken in the
+  // middle of a word (#22).
+  const largeText = useWindowDimensions().fontScale >= WRAP_FROM_SCALE;
   const showLicenceActions = canEnter;
   // A guest is not "not eligible": they just need an account first.
   const guestSignIn =
@@ -94,11 +98,14 @@ export function CompetitionEventCard({
         showNotEligible && styles.disabledEvent,
       ]}
     >
-      <View testID={`event-body-${event.id}`} style={styles.eventCardBody}>
+      <View
+        testID={`event-body-${event.id}`}
+        style={[styles.eventCardBody, largeText && styles.eventCardBodyStacked]}
+      >
         {/* Event description = one screen-reader stop (name, pending state,
             eligibility). Only Text inside, so grouping hides no control. */}
         <View
-          style={styles.eventInfo}
+          style={[styles.eventInfo, largeText && styles.eventInfoStacked]}
           accessible
           accessibilityHint="Description de l'épreuve ; les boutons suivent"
           accessibilityLabel={joinA11yLabel([
@@ -151,7 +158,7 @@ export function CompetitionEventCard({
             <View style={styles.notEligibleBadge}>
               <AppText
                 variant="caption"
-                color={currentTheme.danger}
+                color={currentTheme.dangerText}
                 weight="600"
               >
                 Non éligible

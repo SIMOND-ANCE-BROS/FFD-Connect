@@ -1,5 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
+import type { useWindowDimensions } from "react-native";
 import type { AppTheme } from "../../../../../context/ThemeContext";
 import type { Event } from "../../../context/CompetitionContext";
 import { CompetitionEventCard } from "../CompetitionEventCard";
@@ -39,6 +40,26 @@ const renderCard = (showResults: boolean) =>
   );
 
 describe("CompetitionEventCard", () => {
+  it.each([
+    [1, "row"],
+    [2, "column"],
+  ])(
+    "at text scale %s, lays the name and the buttons out in a %s (#22)",
+    async (fontScale, flexDirection) => {
+      const spy = jest
+        .spyOn(
+          jest.requireActual<{ default: typeof useWindowDimensions }>(
+            "react-native/Libraries/Utilities/useWindowDimensions",
+          ),
+          "default",
+        )
+        .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+      const { getByTestId } = await renderCard(false);
+      expect(getByTestId("event-body-evt-1")).toHaveStyle({ flexDirection });
+      spy.mockRestore();
+    },
+  );
+
   it("shows the Résultats button when results are available (PAST/LIVE)", async () => {
     const { getByText, queryByText } = await renderCard(true);
     expect(getByText("Résultats")).toBeTruthy();

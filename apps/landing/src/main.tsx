@@ -4,8 +4,14 @@ import App from './App';
 import './index.css';
 import './home.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!;
+const app = (
   <React.StrictMode>
     <App />
-  </React.StrictMode>,
+  </React.StrictMode>
 );
+
+// The built page already holds its HTML (scripts/prerender.mjs); `vite dev`
+// serves an empty root.
+if (root.firstElementChild) ReactDOM.hydrateRoot(root, app);
+else ReactDOM.createRoot(root).render(app);

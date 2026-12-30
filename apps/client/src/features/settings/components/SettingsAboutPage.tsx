@@ -1,5 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import {
+  Accessibility,
   Check,
   Copy,
   FileText,
@@ -34,6 +35,7 @@ const LEGAL_ROWS: { doc: LegalDoc; label: string; icon: LucideIcon }[] = [
   { doc: "cgu", label: "Conditions générales d'utilisation", icon: FileText },
   { doc: "privacy", label: "Politique de confidentialité", icon: Shield },
   { doc: "mentions", label: "Mentions légales", icon: FileText },
+  { doc: "accessibility", label: "Accessibilité", icon: Accessibility },
 ];
 
 const InfoLine = ({

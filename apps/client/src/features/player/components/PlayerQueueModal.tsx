@@ -15,6 +15,7 @@ import DraggableFlatList, {
 } from "react-native-draggable-flatlist";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppText } from "../../../components/AppText";
+import { WrappingText } from "../../../components/WrappingText";
 import { AppTheme } from "../../../context/ThemeContext";
 import { joinA11yLabel } from "../../../utils/a11y";
 import { announce } from "../../../utils/announce";
@@ -128,17 +129,16 @@ export const PlayerQueueModal = ({
             <GripVertical size={18} color={currentTheme.textSecondary} />
           </TouchableOpacity>
           <View style={styles.queueItemInfo}>
-            <AppText
+            <WrappingText
               style={[
                 styles.queueItemTitle,
                 {
                   color: isCurrent ? currentTheme.primary : currentTheme.text,
                 },
               ]}
-              numberOfLines={1}
             >
               {item.title}
-            </AppText>
+            </WrappingText>
             <AppText
               style={[
                 styles.queueItemArtist,
@@ -151,11 +151,7 @@ export const PlayerQueueModal = ({
           </View>
           <View style={styles.queueActions}>
             {isCurrent && (
-              <AppText
-                variant="caption"
-                color={currentTheme.primary}
-                maxFontSizeMultiplier={1.5}
-              >
+              <AppText variant="caption" color={currentTheme.primary}>
                 En lecture
               </AppText>
             )}

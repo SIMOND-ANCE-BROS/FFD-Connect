@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
+import { useAnnounce } from "../../../hooks/useAnnounce";
 
 /** Instead of "Aucun…" after a failed load: the list is unknown, not empty. */
 export const NOT_LOADED = "Non disponible pour le moment.";
@@ -15,6 +16,7 @@ interface CareerLoadErrorProps {
 /** Shown above the career sections when the last load failed. */
 export const CareerLoadError = ({ message, onRetry }: CareerLoadErrorProps) => {
   const { theme } = useTheme();
+  useAnnounce(message);
   return (
     <View style={styles.container} testID="career-load-error">
       <AppText

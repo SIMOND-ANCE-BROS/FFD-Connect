@@ -31,8 +31,9 @@ import { AppTheme, useTheme } from "../../../context/ThemeContext";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "../../../navigation/types";
-const { width } = Dimensions.get("window");
-const CARD_WIDTH = (width - 60) / 2; // 2 columns with padding (20+20) + gap (16) -> safe 60 deduction
+// The short side: two columns upright, more when the phone is held sideways.
+const { width, height } = Dimensions.get("window");
+const CARD_WIDTH = (Math.min(width, height) - 60) / 2; // 2 columns with padding (20+20) + gap (16) -> safe 60 deduction
 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { joinA11yLabel } from "../../../utils/a11y";
