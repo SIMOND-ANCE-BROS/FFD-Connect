@@ -158,6 +158,17 @@ export const styles = StyleSheet.create({
     flexShrink: 1,
     flexBasis: 160,
   },
+  // Large system text: one above the other, each with the full width.
+  eventCardBodyStacked: {
+    flexDirection: "column",
+    flexWrap: "nowrap",
+    alignItems: "stretch",
+  },
+  eventInfoStacked: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: "auto",
+  },
   eventDetails: {
     marginTop: 2,
   },
