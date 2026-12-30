@@ -51,7 +51,7 @@ overrides:
   'shell-quote@<1.11.0': '^1.11.0'
   devalue: '^5.9.2'
   form-data: '>=4.0.6'
-  '@grpc/grpc-js': '^1.14.5'
+  '@grpc/grpc-js': '^1.14.6'
   # ws GHSA-37g9-w4hg-h9qr (high, 2026-12, unbounded automatic pong -> memory
   # exhaustion) fixed in 8.23.0 (#1069). Was `>=8.21.0`: every copy (including
   # dependents asking for ws 6/7) already resolved to 8.x; `^8.23.1` keeps that
@@ -334,6 +334,10 @@ overrides:
   # @expo/code-signing-certificates (^1.4.0), passkit-generator (^1.4.0) —
   # tous acceptent la 1.4.2. Remplace l'ancien `>=1.4.0` nu.
   'node-forge@<1.5.0': '^1.5.0'
+  # ua-parser-js (medium, 2026-12-29): one floor per line, the 2.x changes its
+  # licence and API. Consumers: expo-device (^0.7) and fbjs (^1.0).
+  'ua-parser-js@<0.7.42': '^0.7.42'
+  'ua-parser-js@>=1.0.0 <1.0.42': '^1.0.42'
   #
   # image-size (GHSA-5p2g-fcmc-qvqq, GHSA-w3rx-r6r6-pgpr) : PAS d'override.
   # Il n'etait tire que par metro 0.83.x <- react-native 0.81.5 (+ RNTL 13),
