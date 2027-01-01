@@ -9,6 +9,8 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useTheme } from "../context/ThemeContext";
+import { ensureRestoreKey } from "../features/auth/services/restoreKey";
+import { restoreSessionAtLaunch } from "../features/auth/services/sessionRestoration";
 import { useAuthRepository } from "../features/auth/context/AuthContext";
 import { useAuthStore } from "../stores/auth.store";
 import { useAuthReturnStore } from "../stores/authReturn.store";
@@ -118,8 +120,15 @@ export const AppNavigator = () => {
 
   // Initialize auth state from AsyncStorage on mount
   React.useEffect(() => {
-    void refreshAuth();
+    // A new Android phone may sign itself in first (#1557). Never rejects.
+    void restoreSessionAtLaunch().then(refreshAuth);
   }, [refreshAuth]);
+
+  // Whatever opened the session: login, launch, biometric unlock, end of a
+  // support access. Never for a support access itself nor a guest.
+  React.useEffect(() => {
+    if (isLoggedIn && !isGuest && !impersonating) void ensureRestoreKey();
+  }, [isLoggedIn, isGuest, impersonating]);
 
   // Navigate to pending deep link once authenticated. A notification tapped
   // while the app was closed is known before the container is ready: the

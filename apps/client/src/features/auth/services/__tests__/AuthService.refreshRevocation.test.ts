@@ -18,9 +18,11 @@ const mockSetTokens = jest.fn();
 const mockUnregisterPush = jest.fn();
 const mockBackupRefresh = jest.fn();
 const order: string[] = [];
+const mockForgetKey = jest.fn((_options: unknown) => Promise.resolve({}));
 
 jest.mock("../../../../api/generated", () => ({
   authControllerLogout: (options: unknown) => mockLogoutRequest(options),
+  restoreKeyControllerForget: (options: unknown) => mockForgetKey(options),
 }));
 
 jest.mock("../../../../utils/backendWake", () => ({
@@ -39,7 +41,13 @@ jest.mock("../../../settings/services/pushRegistration", () => ({
 }));
 
 jest.mock("../../../../services/sessionCleanup", () => ({
+  onSessionEnd: jest.fn(),
   runSessionEndCleanups: jest.fn(async () => {}),
+}));
+
+const mockSupports = jest.fn(() => false);
+jest.mock("../restoreKey", () => ({
+  supportsRestoreKey: () => mockSupports(),
 }));
 
 jest.mock("../../../license/utils/licenseSnapshot", () => ({
@@ -377,5 +385,26 @@ describe("login replacing the previous session's token (#942)", () => {
     await AuthService.register("b@club.fr", "pw", "123", "B", "Bob");
 
     expect(revokedTokens()).toEqual(["refresh-a"]);
+  });
+});
+
+describe("restore key at a logout (#1557)", () => {
+  const A = { isLoggedIn: true, username: userA.email, userId: userA.id };
+  const tokens = { authToken: A_ACCESS, refreshToken: "refresh-a" };
+
+  it("is forgotten when biometrics keep the session on the phone", async () => {
+    mockSupports.mockReturnValueOnce(true);
+    device({ ...A, biometricsEnabled: true }, tokens);
+    await AuthService.logout();
+    expect(mockForgetKey).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { refresh_token: "refresh-a" } }),
+    );
+    expect(revokedTokens()).toEqual([]);
+  });
+
+  it("asks nothing for a phone without a key", async () => {
+    device({ ...A, biometricsEnabled: true }, tokens);
+    await AuthService.logout();
+    expect(mockForgetKey).not.toHaveBeenCalled();
   });
 });

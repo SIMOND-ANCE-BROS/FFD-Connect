@@ -29,7 +29,11 @@ import { isFormRefusal, ReportedError } from "./formRefusal";
 import { clearLicenseSnapshot } from "../../license/utils/licenseSnapshot";
 import { runSessionEndCleanups } from "../../../services/sessionCleanup";
 import { subjectOf } from "../../../utils/jwtSubject";
-import { revokeRefreshTokenInBackground } from "./refreshTokenRevocation";
+import {
+  forgetRestoreKeyInBackground,
+  revokeRefreshTokenInBackground,
+} from "./refreshTokenRevocation";
+import { supportsRestoreKey } from "./restoreKey";
 import {
   deleteLocalPushToken,
   registerDeviceTokenForPush,
@@ -216,7 +220,7 @@ interface LoginResponseUser {
   email: string;
 }
 
-interface LoginResponse {
+export interface LoginResponse {
   access_token: string;
   refresh_token: string;
   user: LoginResponseUser;
@@ -428,6 +432,76 @@ export const AuthService = {
   },
 
   /**
+   * Opens the session the server has just issued: a login, or a new Android
+   * phone recognised by its restore key (#1557).
+   */
+  openSession: async (response: LoginResponse): Promise<void> => {
+    const { access_token, refresh_token, user } = response;
+
+    const currentConfig = await AuthService.getAuthConfig();
+    const roles = rolesFrom(user);
+
+    // Another account than the previous one (#940): none of its local
+    // profile nor device-side data crosses over. Before the new tokens.
+    const base = await sessionBaseFor(currentConfig, user.id);
+    // Tokens first, explicitly (saveAuthConfig writes preferences only):
+    // isLoggedIn must never be persisted without the session behind it.
+    // Defence in depth (#892): the new account starts from an empty server
+    // cache (memory + persisted copy) and per-account state, whatever a
+    // previous session left behind. Only once the credentials are accepted
+    // — a failed attempt changes nothing — and before the new tokens, so
+    // nothing refetched in between can be this account's. Inside the
+    // identity change (#902): a request of the previous session settling
+    // after the purge no longer passes for current. Never throws.
+    await setTokens(
+      { authToken: access_token, refreshToken: refresh_token },
+      runSessionEndCleanups,
+    );
+    // The refresh token a biometric lock kept for this same account is now
+    // unreachable (#942); another account's went in sessionBaseFor.
+    if (isSameAccount(currentConfig, user.id)) {
+      revokeReplacedRefreshToken(currentConfig, refresh_token);
+    }
+    // A fresh session is never an impersonation (#598 review).
+    await revokeImpersonationBackup();
+    await dropImpersonationBackup();
+    const newConfig: AuthConfig = {
+      ...base,
+      isLoggedIn: true,
+      impersonating: undefined,
+      impersonatedName: undefined,
+      role: resolveSpace({
+        ...previousSession(currentConfig),
+        user: user.email,
+        mainRole: user.role,
+        roles,
+      }),
+      roles,
+      mainRole: user.role,
+      clubName: user.clubName, // Save clubName
+      category: user.category ?? undefined,
+      ageGroup: user.ageGroup ?? undefined,
+      passportLevelLatin: user.passportLevelLatin ?? undefined,
+      passportLevelStandard: user.passportLevelStandard ?? undefined,
+      isGuest: false,
+      // The store-review flag belongs to the previous account.
+      isStoreReview:
+        currentConfig.username === user.email
+          ? currentConfig.isStoreReview
+          : false,
+      username: user.email,
+      userId: user.id,
+      lastLoginDate: new Date().toISOString(),
+    };
+    await AuthService.saveAuthConfig(newConfig);
+    logger.info(`User logged in (Role: ${user.role})`);
+    // Fire-and-forget: a push registration must never delay or fail a
+    // login. The module swallows its own errors and is a no-op on builds
+    // without Firebase (plugins are gated per variant in app.config.js).
+    void registerDeviceTokenForPush();
+  },
+
+  /**
    * Log in the user via Backend API.
    */
   login: async (username: string, password?: string): Promise<void> => {
@@ -437,69 +511,7 @@ export const AuthService = {
         password,
       });
 
-      const { access_token, refresh_token, user } = response.data;
-
-      const currentConfig = await AuthService.getAuthConfig();
-      const roles = rolesFrom(user);
-
-      // Another account than the previous one (#940): none of its local
-      // profile nor device-side data crosses over. Before the new tokens.
-      const base = await sessionBaseFor(currentConfig, user.id);
-      // Tokens first, explicitly (saveAuthConfig writes preferences only):
-      // isLoggedIn must never be persisted without the session behind it.
-      // Defence in depth (#892): the new account starts from an empty server
-      // cache (memory + persisted copy) and per-account state, whatever a
-      // previous session left behind. Only once the credentials are accepted
-      // — a failed attempt changes nothing — and before the new tokens, so
-      // nothing refetched in between can be this account's. Inside the
-      // identity change (#902): a request of the previous session settling
-      // after the purge no longer passes for current. Never throws.
-      await setTokens(
-        { authToken: access_token, refreshToken: refresh_token },
-        runSessionEndCleanups,
-      );
-      // The refresh token a biometric lock kept for this same account is now
-      // unreachable (#942); another account's went in sessionBaseFor.
-      if (isSameAccount(currentConfig, user.id)) {
-        revokeReplacedRefreshToken(currentConfig, refresh_token);
-      }
-      // A fresh session is never an impersonation (#598 review).
-      await revokeImpersonationBackup();
-      await dropImpersonationBackup();
-      const newConfig: AuthConfig = {
-        ...base,
-        isLoggedIn: true,
-        impersonating: undefined,
-        impersonatedName: undefined,
-        role: resolveSpace({
-          ...previousSession(currentConfig),
-          user: user.email,
-          mainRole: user.role,
-          roles,
-        }),
-        roles,
-        mainRole: user.role,
-        clubName: user.clubName, // Save clubName
-        category: user.category ?? undefined,
-        ageGroup: user.ageGroup ?? undefined,
-        passportLevelLatin: user.passportLevelLatin ?? undefined,
-        passportLevelStandard: user.passportLevelStandard ?? undefined,
-        isGuest: false,
-        // The store-review flag belongs to the previous account.
-        isStoreReview:
-          currentConfig.username === user.email
-            ? currentConfig.isStoreReview
-            : false,
-        username: user.email,
-        userId: user.id,
-        lastLoginDate: new Date().toISOString(),
-      };
-      await AuthService.saveAuthConfig(newConfig);
-      logger.info(`User logged in (Role: ${user.role})`);
-      // Fire-and-forget: a push registration must never delay or fail a
-      // login. The module swallows its own errors and is a no-op on builds
-      // without Firebase (plugins are gated per variant in app.config.js).
-      void registerDeviceTokenForPush();
+      await AuthService.openSession(response.data);
     } catch (error: unknown) {
       let message = "Unknown error";
       let status: number | undefined;
@@ -866,6 +878,13 @@ export const AuthService = {
         // faire de plus ici — et le chemin biométrique, qui n'appelle pas
         // `clearTokens`, conserve donc la file : même utilisateur au
         // déverrouillage.
+      } else if (supportsRestoreKey()) {
+        // The session survives the lock, its restore key must not: signed
+        // out, a new phone opens on the login screen (#1557). The device's
+        // half goes with the cleanups below.
+        forgetRestoreKeyInBackground(
+          await liveRefreshToken(currentConfig.refreshToken),
+        );
       }
       // The admin's tokens set aside by an impersonation never outlive the
       // session (#591). Never blocks the logout itself.
