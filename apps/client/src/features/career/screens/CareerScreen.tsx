@@ -58,6 +58,7 @@ import {
   NOT_LOADED,
   savedCareerMessage,
 } from "../components/CareerLoadError";
+import { LevelProgressSection } from "../components/LevelProgressSection";
 import { SelectionPathSection } from "../components/SelectionPathSection";
 import { ClubMembershipSection } from "../components/ClubMembershipSection";
 import { useMyClubMemberships } from "../hooks/useMyClubMemberships";
@@ -85,6 +86,7 @@ export const CareerScreen = ({ navigation }: Props) => {
     registrations,
     results,
     selection,
+    levelProgress,
     isFirstLoad,
     refreshing,
     loadError,
@@ -288,6 +290,11 @@ export const CareerScreen = ({ navigation }: Props) => {
                   />
                 </View>
               )}
+
+              <LevelProgressSection
+                theme={currentTheme}
+                progress={levelProgress}
+              />
 
               <SelectionPathSection
                 theme={currentTheme}

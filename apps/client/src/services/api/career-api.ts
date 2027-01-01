@@ -75,9 +75,38 @@ export interface CareerSelection {
   tracks: CareerSelectionTrack[];
 }
 
+/** One accession condition, met once `current` reaches `target`. */
+export interface CareerLevelCondition {
+  kind: "EVENTS" | "CRITERIUM" | "POINTS" | "PASSPORT";
+  current: number;
+  target: number;
+  /** Passport colour asked for (`PASSPORT`): the dancer's own only. */
+  required?: string;
+}
+
+export interface CareerLevelTrack {
+  discipline: "Latin" | "Standard";
+  ageGroup: string;
+  level: string;
+  nextLevel: string;
+  conditions: CareerLevelCondition[];
+  /** Results whose field size is unknown: their points are not counted. */
+  resultsWithoutPoints: number;
+  /** Start of the couple in the app: points are counted from there. */
+  pointsSince: string | null;
+}
+
+/** What is left before the next level (#6): own career only. */
+export interface CareerLevelProgress {
+  rulesYear: number;
+  tracks: CareerLevelTrack[];
+}
+
 export interface CareerResponse {
   /** Absent for another member, and from an older backend. */
   selection?: CareerSelection;
+  /** Absent for another member, and from an older backend. */
+  levelProgress?: CareerLevelProgress;
   partnerships: CareerPartnership[];
   registrations: CareerRegistration[];
   results: CareerResult[];

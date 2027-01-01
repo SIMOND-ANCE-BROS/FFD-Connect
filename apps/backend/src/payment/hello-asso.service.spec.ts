@@ -230,12 +230,65 @@ describe("HelloAssoService", () => {
         2,
         expect.any(String),
         expect.objectContaining({
-          backUrl: "https://myapp.com/payment/back",
-          errorUrl: "https://myapp.com/payment/error",
-          returnUrl: "https://myapp.com/payment/success",
+          backUrl: "https://myapp.com/api/v1/payment/return/back",
+          errorUrl: "https://myapp.com/api/v1/payment/return/error",
+          returnUrl: "https://myapp.com/api/v1/payment/return/success",
         }),
         expect.any(Object),
       );
+    });
+
+    it("retries without the payer when HelloAsso refuses it (400)", async () => {
+      mockedAxios.isAxiosError.mockReturnValueOnce(true);
+      mockedAxios.post
+        .mockResolvedValueOnce({
+          data: { access_token: "tok", expires_in: 3600 },
+        })
+        .mockRejectedValueOnce(
+          Object.assign(new Error("Bad Request"), {
+            isAxiosError: true,
+            response: { status: 400 },
+          }),
+        )
+        .mockResolvedValueOnce({ data: { id: 7, redirectUrl: "u" } });
+
+      await expect(
+        service.createCheckoutIntent(
+          credentials,
+          "https://myapp.com",
+          checkoutParams,
+        ),
+      ).resolves.toEqual({ id: 7, redirectUrl: "u" });
+
+      const retryBody = mockedAxios.post.mock.calls[2][1];
+      expect(retryBody).not.toHaveProperty("payer");
+      expect(retryBody).toMatchObject({
+        totalAmount: checkoutParams.amount,
+        metadata: checkoutParams.metadata,
+      });
+    });
+
+    it("does not retry another failure", async () => {
+      mockedAxios.isAxiosError.mockReturnValueOnce(true);
+      mockedAxios.post
+        .mockResolvedValueOnce({
+          data: { access_token: "tok", expires_in: 3600 },
+        })
+        .mockRejectedValueOnce(
+          Object.assign(new Error("Server error"), {
+            isAxiosError: true,
+            response: { status: 500 },
+          }),
+        );
+
+      await expect(
+        service.createCheckoutIntent(
+          credentials,
+          "https://myapp.com",
+          checkoutParams,
+        ),
+      ).rejects.toThrow("Server error");
+      expect(mockedAxios.post).toHaveBeenCalledTimes(2);
     });
 
     it("throws when token request returns 401 Unauthorized", async () => {

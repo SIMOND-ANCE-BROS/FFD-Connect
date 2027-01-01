@@ -88,14 +88,15 @@ export class CareerService {
   }
 
   /**
-   * Sa propre carrière, avec le parcours vers le championnat de France (#6).
-   * Ce parcours n'est jamais ajouté à la carrière d'un autre licencié.
+   * Sa propre carrière, avec le parcours vers le championnat de France et
+   * vers le niveau supérieur (#6). Ils ne sont jamais ajoutés à la carrière d'un autre licencié.
    */
   async getOwnCareer(userId: string): Promise<OwnCareerResponse> {
-    const [career, selection] = await Promise.all([
+    const [career, selection, levelProgress] = await Promise.all([
       this.getMyCareer(userId),
       this.careerQueryService.getSelectionPath(userId),
+      this.careerQueryService.getLevelProgress(userId),
     ]);
-    return { ...career, selection };
+    return { ...career, selection, levelProgress };
   }
 }

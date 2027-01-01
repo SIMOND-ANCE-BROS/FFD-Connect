@@ -54,9 +54,6 @@ yarn-error.log
 **/fastlane/test_output
 
 # Credentials — NEVER commit. Provide via EAS secrets / env instead.
-# (GCP service-account key ffd-connect-sdb-*.json was leaked here — removed,
-#  see secret-scanning remediation.)
-ffd-connect-sdb-*.json
 *-serviceaccount.json
 *service-account*.json
 *.serviceaccount.json

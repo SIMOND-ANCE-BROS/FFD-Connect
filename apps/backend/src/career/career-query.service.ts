@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import {
   CompetitionStatus,
+  EventType,
   PartnershipStatus,
   RegistrationStatus,
 } from "@prisma/client";
@@ -8,18 +9,33 @@ import {
   currentSeason,
   seasonLabel,
 } from "../club-memberships/membership-season";
+import { resolveDisciplineProfile } from "../common/competition-level";
 import { PrismaService } from "../prisma/prisma.service";
 import type {
+  CareerLevelProgress,
   CareerPartnership,
   CareerRegistration,
   CareerResult,
   CareerSelection,
 } from "./career.types";
+import { careerLevelProfileSelect } from "../utils/prisma-selects";
+import { buildLevelProgress, type LevelEntry } from "./level-progress.util";
 import {
   buildSelectionPath,
   SELECTION_CUPS_COUNT,
   type SelectionEntry,
 } from "./selection-path.util";
+
+/** Nombre de couples classés, écrit par l'import des résultats (#652). */
+function totalParticipantsOf(details: unknown): number | null {
+  const total = (details as { totalParticipants?: unknown } | null)
+    ?.totalParticipants;
+  return typeof total === "number" ? total : null;
+}
+
+/** 1er septembre, 00:00 à Paris (heure d'été : UTC+2). */
+const seasonStartDate = (season: number): Date =>
+  new Date(Date.UTC(season, 7, 31, 22));
 
 @Injectable()
 export class CareerQueryService {
@@ -137,8 +153,7 @@ export class CareerQueryService {
     now: Date = new Date(),
   ): Promise<CareerSelection> {
     const season = currentSeason(now);
-    // 1er septembre, 00:00 à Paris (heure d'été : UTC+2).
-    const seasonStart = new Date(Date.UTC(season, 7, 31, 22));
+    const seasonStart = seasonStartDate(season);
 
     const cups = await this.prisma.competition.findMany({
       where: {
@@ -205,6 +220,114 @@ export class CareerQueryService {
     });
   }
 
+  /** Ce qu'il reste à faire pour monter de niveau (#6). */
+  async getLevelProgress(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<CareerLevelProgress> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: careerLevelProfileSelect,
+    });
+    const profile = user && resolveDisciplineProfile(user);
+    const levels = {
+      Latin: profile?.competitionLevelLatin ?? null,
+      Standard: profile?.competitionLevelStandard ?? null,
+    };
+    const seasonStart = seasonStartDate(currentSeason(now));
+    const passports = {
+      Latin: profile?.passportLevelLatin ?? null,
+      Standard: profile?.passportLevelStandard ?? null,
+    };
+    const heldLevels = Object.values(levels).filter((l) => l !== null);
+    if (heldLevels.length === 0) {
+      return buildLevelProgress({
+        profile: { levels, passports },
+        entries: [],
+        seasonStart,
+        coupleSince: null,
+      });
+    }
+
+    const event = {
+      level: { in: heldLevels },
+      eventType: EventType.COUPLE,
+      competition: {
+        status: { not: CompetitionStatus.CANCELLED },
+        date: { lte: now },
+      },
+    };
+    const eventSelect = {
+      id: true,
+      category: true,
+      ageGroup: true,
+      level: true,
+      eventType: true,
+      eventKind: true,
+      competition: {
+        select: {
+          id: true,
+          title: true,
+          date: true,
+          majorSubType: true,
+          competitionType: true,
+        },
+      },
+    } as const;
+    const mine = { OR: [{ userId }, { partnerUserId: userId }] };
+    const [results, checkIns, couple] = await Promise.all([
+      this.prisma.result.findMany({
+        where: { ...mine, event },
+        select: {
+          ranking: true,
+          details: true,
+          event: { select: eventSelect },
+        },
+        orderBy: { event: { competition: { date: "desc" } } },
+        take: 500,
+      }),
+      this.prisma.registration.findMany({
+        where: {
+          ...mine,
+          status: RegistrationStatus.CONFIRMED,
+          checkedIn: true,
+          event,
+        },
+        select: { event: { select: eventSelect } },
+        orderBy: { event: { competition: { date: "desc" } } },
+        take: 500,
+      }),
+      this.prisma.partnership.findFirst({
+        where: {
+          OR: [{ user1Id: userId }, { user2Id: userId }],
+          status: PartnershipStatus.ACTIVE,
+          endDate: null,
+        },
+        select: { startDate: true },
+        orderBy: { startDate: "desc" },
+      }),
+    ]);
+
+    const toEntry = (
+      { id, ...rest }: (typeof checkIns)[number]["event"],
+      result: LevelEntry["result"],
+    ): LevelEntry => ({ eventId: id, ...rest, result });
+    return buildLevelProgress({
+      profile: { levels, passports },
+      entries: [
+        ...results.map((r) =>
+          toEntry(r.event, {
+            ranking: r.ranking,
+            totalParticipants: totalParticipantsOf(r.details),
+          }),
+        ),
+        ...checkIns.map((r) => toEntry(r.event, null)),
+      ],
+      seasonStart,
+      coupleSince: couple?.startDate ?? null,
+    });
+  }
+
   async getResultsForUser(userId: string): Promise<CareerResult[]> {
     // Résultats du licencié : rattachés par userId (source de vérité). On ne
     // filtre PLUS par details.participant (matching par nom, fragile : homonymes,
@@ -240,21 +363,16 @@ export class CareerQueryService {
     const out: CareerResult[] = results.map((r) => {
       const details = r.details as {
         participant?: string;
-        totalParticipants?: number;
       } | null;
       const trimmed = details?.participant?.trim();
       const participant = trimmed ? trimmed : null;
-      const totalParticipants =
-        typeof details?.totalParticipants === "number"
-          ? details.totalParticipants
-          : null;
       const comp = compMap.get(r.event.competitionId);
       return {
         id: r.id,
         eventId: r.eventId,
         round: r.round,
         ranking: r.ranking,
-        totalParticipants,
+        totalParticipants: totalParticipantsOf(r.details),
         participantLabel: participant,
         event: {
           category: r.event.category,

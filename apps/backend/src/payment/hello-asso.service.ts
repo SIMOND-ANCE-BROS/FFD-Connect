@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import axios from "axios";
 import { createHash } from "crypto";
+import { API_GLOBAL_PREFIX } from "../common/api-prefix";
 import { CircuitBreakerService } from "../common/circuit-breaker/circuit-breaker.service";
 import { withTimeout } from "../utils/timeout.utils";
 import { DEFAULT_HELLOASSO_API_URL } from "./helloasso-api-urls";
@@ -213,38 +214,49 @@ export class HelloAssoService {
     },
   ) {
     const token = await this.getAccessToken(credentials);
+    const returnBaseUrl = `${appBaseUrl}/${API_GLOBAL_PREFIX}/payment/return`;
+    const body = {
+      totalAmount: params.amount,
+      initialAmount: params.amount,
+      itemName: params.label,
+      backUrl: `${returnBaseUrl}/back`,
+      errorUrl: `${returnBaseUrl}/error`,
+      returnUrl: `${returnBaseUrl}/success`,
+      containsDonation: false,
+      metadata: params.metadata,
+    };
+    const payer = {
+      firstName: params.consumerFirstName,
+      lastName: params.consumerLastName,
+      email: params.consumerEmail,
+    };
+    const post = (data: object) =>
+      withTimeout(
+        axios.post<HelloAssoCheckoutIntent>(
+          `${this.organizationUrl(credentials)}/checkout-intents`,
+          data,
+          { headers: { Authorization: `Bearer ${token}` } },
+        ),
+        REQUEST_TIMEOUT_MS,
+        "HelloAsso.createCheckoutIntent",
+      );
 
     try {
       const response = await this.circuitBreakerService.fire(
         "helloasso",
         () =>
-          withTimeout(
-            axios.post<HelloAssoCheckoutIntent>(
-              `${this.organizationUrl(credentials)}/checkout-intents`,
-              {
-                totalAmount: params.amount,
-                initialAmount: params.amount,
-                itemName: params.label,
-                backUrl: appBaseUrl + "/payment/back",
-                errorUrl: appBaseUrl + "/payment/error",
-                returnUrl: appBaseUrl + "/payment/success",
-                containsDonation: false,
-                payer: {
-                  firstName: params.consumerFirstName,
-                  lastName: params.consumerLastName,
-                  email: params.consumerEmail,
-                },
-                metadata: params.metadata,
-              },
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              },
-            ),
-            REQUEST_TIMEOUT_MS,
-            "HelloAsso.createCheckoutIntent",
-          ),
+          post({ ...body, payer }).catch((error: unknown) => {
+            // HelloAsso refuses some payer names (digits, a single letter,
+            // three identical letters…). The payer only prefills the payment
+            // page: without it, the buyer types their name there.
+            if (!axios.isAxiosError(error) || error.response?.status !== 400) {
+              throw error;
+            }
+            this.logger.warn(
+              "HelloAsso refused the checkout intent (400), retrying without the prefilled payer",
+            );
+            return post(body);
+          }),
         this.breakerScope(credentials),
       );
 

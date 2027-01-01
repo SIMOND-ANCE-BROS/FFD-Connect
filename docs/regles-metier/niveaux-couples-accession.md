@@ -51,23 +51,61 @@ En cas de changement de classe d'âge, le niveau maximum autorisé est plafonné
 
 ## 2. Accession aux niveaux supérieurs (à compléter)
 
-Le règlement prévoit des conditions d'accession (2.1 Intermédiaire, 2.2 Avancé, 2.3 International : Critériums, épreuves classificatrices, points). Elles ne sont **pas automatisées** : le niveau de chaque discipline est saisi (back-office). Les conditions liées au Passeport Danse ne sont pas appliquées (décision produit, cf. 1.2).
+Le règlement prévoit des conditions d'accession (2.1 Intermédiaire, 2.2 Avancé, 2.3 International : Critériums, épreuves classificatrices, points). Elles ne changent **jamais un niveau automatiquement** : le niveau de chaque discipline est saisi (back-office), et l'app montre seulement la progression (#6). Les conditions liées au Passeport Danse ne sont pas appliquées (décision produit, cf. 1.2).
 
-### 2.1 Conditions publiées pour les couples (règlement sportif 2023)
+### 2.1 Conditions pour les couples (règlement technique 2025)
 
-Source : article 7 et annexe 3 du [règlement sportif applicable au 1er septembre 2023](http://jmhauchard.free.fr/perso/danse/FFD-RS-01-09-2023.pdf), copie hébergée hors du site de la fédération.
+Source : article 3 du « Règlement Technique Danses Latines et Standards applicable à compter du 1er septembre 2025 » de la FFDanse (pages 4 et 5), dans chaque spécialité. Les changements prennent effet au 1er septembre.
 
-| Passage                  | Conditions                                                                                                         | Passeport Danse |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ | --------------- |
-| Débutant → Intermédiaire | Demande du responsable technique, possible en cours de saison                                                      | orange          |
-| Intermédiaire → Avancé   | 10 compétitions au moins, dont 2 critériums nationaux                                                              | violet          |
-| Avancé → International   | Adultes et seniors seulement : participation aux critériums nationaux et 750 points sur les deux dernières saisons | rouge           |
+| Passage                  | Conditions                                                                                                                     | Passeport Danse des deux partenaires |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| Débutant → Intermédiaire | au moins une épreuve dans la saison                                                                                            | vert                                 |
+| Intermédiaire → Avancé   | 10 épreuves classificatrices, dont 1 critérium national dans le niveau (sauf si aucun critérium n'est organisé dans la saison) | violet                               |
+| Avancé → International   | adultes et seniors : 1 critérium national dans le niveau et 750 points depuis l'accession au niveau avancé                     | rouge                                |
 
-**Ne pas coder ces valeurs telles quelles.** Le règlement 2025 a changé : ses changements de niveau ont lieu au début de chaque saison, et son annexe 3 parle, pour les solos, de 10 épreuves classificatrices et d'un seul critérium. Le tableau des couples de cette annexe (page 23) est vide dans notre copie (`docs/references/ffd-reglement-2025/input.md`).
+Précisions du même article :
 
-### 2.2 Barème de points
+- Un couple classé dans les trois premiers du championnat de France passe directement au niveau maximum de sa classe d'âge ; même règle pour les trois premiers du classement Top Danse au 31 août (Junior II, Youth, Adulte, Seniors).
+- Après un changement de partenaire au niveau intermédiaire, il suffit qu'un seul des deux remplisse les conditions du passage en avancé.
+- Un changement de niveau en Junior I ou II vaut aussi dans l'autre classe d'âge.
+- La fédération peut adopter chaque saison des règles temporaires : **un calcul de l'app reste indicatif**.
+- Un passeport validé doit parvenir à la fédération avant le 15 août pour compter au 1er septembre (article 8).
 
-Dernier barème retrouvé : annexe 4 du [règlement 2019/2020](http://jmhauchard.free.fr/perso/danse/FFD-RTS-2019.pdf) (points selon la place et le nombre de tours, plus élevés aux critériums nationaux, plus faibles en compétition de proximité). Le règlement sportif 2023 ne le reprend pas : on ne sait pas s'il s'applique encore. L'app n'enregistre pas les points, seulement le rang.
+Ces règles remplacent celles du règlement sportif 2023 (passeport orange, 2 critériums, points sur deux saisons). Le schéma des couples de l'annexe 3 du règlement sportif 2025 (page 23) est vide dans notre copie (`docs/references/ffd-reglement-2025/input.md`) : aucune contradiction n'y est visible, mais il n'a pas pu être comparé.
+
+### 2.2 Barème de points (annexe 3 du règlement technique 2025)
+
+Seuls les couples **adultes et seniors de niveau avancé** marquent des points, dans les **épreuves classificatrices** des compétitions nationales inscrites au calendrier fédéral.
+
+Points = base de la place × coefficient du nombre de couples, arrondi comme dans le tableau officiel.
+
+| Couples dans l'épreuve | 1 à 3 | 4 à 7 | 8 à 14 | 15 à 28 | 29 à 56 | 57 à 112 | 113 et plus |
+| ---------------------- | ----- | ----- | ------ | ------- | ------- | -------- | ----------- |
+| Coefficient            | 0,7   | 0,8   | 1      | 1,2     | 1,3     | 1,4      | 1,5         |
+
+| Place | Base | Place | Base | Place | Base | Place       | Base |
+| ----- | ---- | ----- | ---- | ----- | ---- | ----------- | ---- |
+| 1     | 100  | 8     | 65   | 15    | 23   | 22          | 16   |
+| 2     | 95   | 9     | 60   | 16    | 22   | 23          | 15   |
+| 3     | 90   | 10    | 55   | 17    | 21   | 24          | 14   |
+| 4     | 85   | 11    | 45   | 18    | 20   | 25 à 28     | 13   |
+| 5     | 80   | 12    | 35   | 19    | 19   | 29 à 36     | 12   |
+| 6     | 75   | 13    | 30   | 20    | 18   | 37 à 58     | 11   |
+| 7     | 70   | 14    | 25   | 21    | 17   | 57 à 112    | 10   |
+|       |      |       |      |       |      | 113 et plus | 8    |
+
+- Un couple seul dans son épreuve, ou dans un regroupement, marque les points de la **2e place** au coefficient 0,7.
+- Des couples ex æquo marquent les points de la place obtenue (article 17).
+- Le cumul repart de zéro à chaque changement de partenaire.
+- Le tableau officiel se contredit pour les places 57 et 58, citées sur deux lignes (11 et 10) : à faire préciser si le cas se présente.
+
+**Dans l'app (#6)** : l'écran Carrière montre au danseur, et à lui seul, ce qu'il lui reste avant le niveau supérieur (`apps/backend/src/career/level-progress.util.ts`). Le calcul part des résultats et check-ins enregistrés au niveau actuel. Limites :
+
+- le niveau n'est jamais changé automatiquement ;
+- les points comptent depuis la création du couple dans l'app, faute de date d'accession au niveau avancé ;
+- un résultat sans nombre de couples (`details.totalParticipants`) ne donne pas de points, et l'écran le dit ;
+- seul le passeport du danseur est lu, jamais celui du partenaire ;
+- le calendrier fédéral ne signale pas les critériums : on lit le sous-type saisi par l'organisateur, sinon le titre.
 
 ---
 
