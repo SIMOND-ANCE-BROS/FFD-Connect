@@ -1,4 +1,4 @@
-import { renderEmail } from "./email-layout";
+import { plainName, renderEmail } from "./email-layout";
 
 describe("renderEmail", () => {
   const CONTENT = {
@@ -59,5 +59,16 @@ describe("renderEmail", () => {
     expect(renderEmail(content, "https://site.test/").html).toContain(
       'src="https://site.test/app-logo.png"',
     );
+  });
+});
+
+describe("plainName", () => {
+  it("keeps a typed name on one line: it cannot add a paragraph to the text", () => {
+    const { text } = renderEmail({
+      title: "T",
+      firstName: plainName("Léa\n\nVotre accès expire\u2028<b>"),
+      intro: ["Texte"],
+    });
+    expect(text).toContain("Bonjour Léa Votre accès expire b,\n");
   });
 });

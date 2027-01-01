@@ -135,7 +135,10 @@ ${[
   return { html, text };
 }
 
-/** Strips from a name the characters that could pass for markup. */
+/** A name on one line, without the characters that could pass for markup. */
 export function plainName(name: string): string {
-  return name.replace(/[<>&"']/g, "");
+  return name
+    .replace(/[<>&"']/g, "")
+    .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
+    .trim();
 }
