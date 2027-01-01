@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React from "react";
-import { Platform, Text } from "react-native";
+import { Platform, Text, type useWindowDimensions } from "react-native";
 import {
   PINNED_HEADER_BAR,
   PINNED_HEADER_FADE,
@@ -39,6 +39,40 @@ const renderHeader = (onHeightChange?: (h: number) => void) =>
   );
 
 describe("PinnedHeader", () => {
+  it.each([
+    [1, 390, 1],
+    [2, 390, 4],
+    [2, 844, 2],
+  ])(
+    "at text scale %s, %s px wide, the title between buttons has %s line(s) (#1541)",
+    async (fontScale, width, lines) => {
+      const spy = jest
+        .spyOn(
+          jest.requireActual<{ default: typeof useWindowDimensions }>(
+            "react-native/Libraries/Utilities/useWindowDimensions",
+          ),
+          "default",
+        )
+        .mockReturnValue({ width, height: 844, scale: 3, fontScale });
+      const { getByText, getAllByText } = await render(
+        <PinnedHeader
+          theme={theme}
+          isDark={false}
+          title="Trophée"
+          left={<Text>Retour</Text>}
+          right={<Text>Partager</Text>}
+        />,
+      );
+      expect(getByText("Trophée").props.numberOfLines).toBe(lines);
+      // With a line of its own, the title comes after the buttons.
+      const order = getAllByText(/Retour|Trophée|Partager/).map(
+        (text) => text.props.children as string,
+      );
+      expect(order.at(-1)).toBe(lines === 4 ? "Trophée" : "Partager");
+      spy.mockRestore();
+    },
+  );
+
   it("affiche le titre et le contenu épinglé", async () => {
     const { getByText } = await renderHeader();
 

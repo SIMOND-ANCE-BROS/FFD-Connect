@@ -1,5 +1,6 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import React from "react";
+import type { useWindowDimensions } from "react-native";
 import { BETA_NOTICES } from "../../../../constants/betaNotices";
 import { useWakeStore } from "../../../../stores/wake.store";
 import { createMockScreenProps } from "../../../../utils/testUtils";
@@ -228,6 +229,40 @@ describe("CompetitionsScreen", () => {
     expect(screen.queryByTestId("wdsf-list")).toBeNull();
     expect(screen.getByTestId("competitions-filter-button")).toBeTruthy();
   });
+
+  it.each([
+    [844, true],
+    [375, false],
+  ])(
+    "%s px high, the filters are pinned: %s (#1540)",
+    async (height, pinned) => {
+      const spy = jest
+        .spyOn(
+          jest.requireActual<{ default: typeof useWindowDimensions }>(
+            "react-native/Libraries/Utilities/useWindowDimensions",
+          ),
+          "default",
+        )
+        .mockReturnValue({ width: 812, height, scale: 3, fontScale: 1 });
+      (useCompetitionsLogic as jest.Mock).mockReturnValue({
+        state: mockState,
+        actions: mockActions,
+      });
+      const screen = await render(
+        <CompetitionsScreen
+          {...(createTestProps() as unknown as React.ComponentProps<
+            typeof CompetitionsScreen
+          >)}
+        />,
+      );
+      const header = within(screen.getByTestId("pinned-header-content"));
+      expect(header.queryByTestId("competitions-search") !== null).toBe(pinned);
+      // Never lost, never twice.
+      expect(screen.getAllByTestId("competitions-search")).toHaveLength(1);
+      expect(screen.getByTestId("tab-WDSF")).toBeTruthy();
+      spy.mockRestore();
+    },
+  );
 
   it("switches to the other federal events, apart from the competitions (#1443)", async () => {
     (useCompetitionsLogic as jest.Mock).mockReturnValue({
