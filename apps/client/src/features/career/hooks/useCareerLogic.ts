@@ -12,6 +12,7 @@ import type {
   CareerResponse,
   CareerSelection,
 } from "../../../services/api/career-api";
+import { useSavedCareer } from "./useSavedCareer";
 import { HttpError } from "../../../utils/httpInterceptor";
 import { syncCompetitionEveReminders } from "../../../utils/competitionEveReminder";
 import {
@@ -44,10 +45,24 @@ async function readWithFreshSession(
 const readMyCareer: ReadCareer = (authToken) =>
   BackendService.getMyCareer(authToken);
 
-/** The dancer's own career (Career tab). */
+/**
+ * The dancer's own career (Career tab). Without network after a restart, the
+ * copy kept on the phone stands for it, without the partners (#1542).
+ */
 export function useCareerLogic() {
-  const career = useCareerLoader(readMyCareer);
-  const { registrations, loading, loadError } = career;
+  const { saved, save } = useSavedCareer();
+  const readAndSave = useCallback<ReadCareer>(
+    async (authToken) => {
+      const startedIn = currentSessionGeneration();
+      const career = await readMyCareer(authToken);
+      // Never into the cache of the next account.
+      if (isSameSession(startedIn)) save(career);
+      return career;
+    },
+    [save],
+  );
+  const career = useCareerLoader(readAndSave);
+  const { registrations, loading, loadError, hasData } = career;
 
   // Reminder the day before each competition (#1459): follows what the server
   // just said, never an unknown list.
@@ -56,7 +71,14 @@ export function useCareerLogic() {
     void syncCompetitionEveReminders(registrations);
   }, [registrations, loading, loadError]);
 
-  return career;
+  const shown = loadError && !hasData ? saved : null;
+  return {
+    ...career,
+    registrations: shown?.registrations ?? registrations,
+    results: shown?.results ?? career.results,
+    /** When the copy on screen was read, null when the server just answered. */
+    savedAt: shown?.savedAt ?? null,
+  };
 }
 
 /**
@@ -81,6 +103,8 @@ export function useCareerLoader(read: ReadCareer) {
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   // The last load failed: the lists are unknown, not empty.
   const [loadError, setLoadError] = useState(false);
+  // A career was read since the screen opened: a later failure keeps it.
+  const [hasData, setHasData] = useState(false);
 
   // Only the most recent load may write the state: an older one, still waiting
   // for the backend to wake, must not flag an error over fresh data.
@@ -96,6 +120,7 @@ export function useCareerLoader(read: ReadCareer) {
       setRegistrations([]);
       setResults([]);
       setSelection(null);
+      setHasData(false);
       // Logged in without a readable token: unknown, not empty.
       setLoadError(config.isLoggedIn);
       setLoading(false);
@@ -112,6 +137,7 @@ export function useCareerLoader(read: ReadCareer) {
         setRegistrations(data.registrations);
         setResults(data.results);
         setSelection(data.selection ?? null);
+        setHasData(true);
         loaded = true;
       },
       {
@@ -150,6 +176,7 @@ export function useCareerLoader(read: ReadCareer) {
     isFirstLoad: loading && !hasLoadedOnce,
     refreshing,
     loadError,
+    hasData,
     refresh,
   };
 }

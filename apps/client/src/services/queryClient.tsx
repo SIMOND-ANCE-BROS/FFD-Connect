@@ -31,6 +31,7 @@ import {
   markQueryCachePurged,
   purgeAwareWrites,
 } from "./identityBoundPersister";
+import { queryKeys, SAVED_CAREER_MAX_AGE_MS } from "./queryKeys";
 import { onSessionEnd } from "./sessionCleanup";
 
 /**
@@ -141,6 +142,13 @@ const NON_PERSISTED_QUERY_ROOTS: readonly string[] = [
 export function shouldPersistQuery(query: Query): boolean {
   const root = query.queryKey[0];
   if (typeof root === "string" && NON_PERSISTED_QUERY_ROOTS.includes(root)) {
+    return false;
+  }
+  // The career copy (#1542) leaves the phone after a day, offline included.
+  if (
+    root === queryKeys.savedCareer.root &&
+    Date.now() - query.state.dataUpdatedAt >= SAVED_CAREER_MAX_AGE_MS
+  ) {
     return false;
   }
   return defaultShouldDehydrateQuery(query);
