@@ -208,7 +208,13 @@ const AppButtonComponent = React.forwardRef<ViewInstance, AppButtonProps>(
           ) : (
             <>
               {icon}
-              <AppText variant="button" style={textStyleWithColor}>
+              <AppText
+                variant="button"
+                // 200 %, the WCAG size: larger, two stacked buttons leave no
+                // height to the text they answer (#1541).
+                maxFontSizeMultiplier={2}
+                style={textStyleWithColor}
+              >
                 {title}
               </AppText>
             </>

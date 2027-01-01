@@ -379,7 +379,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         >
           <WrappingText
             variant="h3"
-            maxLines={4}
+            maxLines={6}
             style={[styles.cardTitle, largeText && styles.cardTitleStacked]}
           >
             {item.title}
