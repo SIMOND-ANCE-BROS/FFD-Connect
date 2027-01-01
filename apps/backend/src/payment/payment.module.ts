@@ -12,6 +12,7 @@ import { HelloAssoService } from "./hello-asso.service";
 import { HelloAssoNotificationService } from "./helloasso-notification.service";
 import { PaymentNotificationService } from "./payment-notification.service";
 import { PaymentController } from "./payment.controller";
+import { PaymentReturnController } from "./payment-return.controller";
 import { PaymentService } from "./payment.service";
 import { RefundOwedAlertService } from "./refund-owed-alert.service";
 import { SeatHoldService } from "./seat-hold.service";
@@ -24,6 +25,7 @@ import { SeatReleaseService } from "./seat-release.service";
   imports: [PrismaModule, ConfigModule, ClubsModule],
   controllers: [
     PaymentController,
+    PaymentReturnController,
     AdminRefundsDueController,
     ClubRefundsDueController,
     SeatOccupancyController,

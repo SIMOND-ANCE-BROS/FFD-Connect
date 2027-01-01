@@ -34,7 +34,7 @@ environnement, jamais commitée.
 | -------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NODE_ENV`     | `development` | `development` \| `production` \| `test`.                                                                                                                                         |
 | `PORT`         | `3000`        | Port d'écoute HTTP.                                                                                                                                                              |
-| `APP_URL`      | —             | URL publique de l'app (liens dans les emails + callbacks HelloAsso).                                                                                                             |
+| `APP_URL`      | —             | URL publique de l'API (pages de retour HelloAsso `/api/v1/payment/return/…`).                                                                                                    |
 | `FRONTEND_URL` | —             | URL du site web servant `/reset-password` (liens des emails de réinitialisation de mot de passe et d'invitation). Voir `docs/exploitation/reinitialisation-mot-de-passe-web.md`. |
 
 ## CORS
