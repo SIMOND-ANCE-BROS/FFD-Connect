@@ -1,6 +1,7 @@
 import axios from "axios";
-import { useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
+import type { BarcodeScanningResult } from "expo-camera";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useCameraAccess } from "../../../hooks/useCameraAccess";
 import { analytics } from "../../../services/analytics";
 import { createLogger } from "../../../utils/logger";
 import { isSessionChanged } from "../../../api/tokenStoreErrors";
@@ -29,11 +30,13 @@ const ACTIVE_COMPETITION_UNREACHABLE =
   "Impossible de retrouver la compétition du jour sans réseau. Ouvrez le scanner une première fois avec du réseau le jour de la compétition.";
 
 export const useScannerLogic = (initialCompetitionId?: string) => {
-  const [permission, requestPermission] = useCameraPermissions();
-  const hasPermission = permission?.granted === true;
-  // Tant que la permission n'est pas chargée (null), on suppose qu'on peut
-  // demander ; une fois refusée définitivement, canAskAgain passe à false.
-  const canAskAgain = permission?.canAskAgain ?? true;
+  const {
+    isKnown: isPermissionKnown,
+    hasPermission,
+    canAskAgain,
+    requestPermission,
+    allowCamera,
+  } = useCameraAccess();
 
   // Local State
   const [competitionId, setCompetitionId] = useState<string | null>(
@@ -77,11 +80,11 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
   const askedOnce = useRef(false);
   useEffect(() => {
     if (askedOnce.current) return;
-    if (permission && !hasPermission && canAskAgain) {
+    if (isPermissionKnown && !hasPermission && canAskAgain) {
       askedOnce.current = true;
       requestPermission().catch(() => {});
     }
-  }, [permission, hasPermission, canAskAgain, requestPermission]);
+  }, [isPermissionKnown, hasPermission, canAskAgain, requestPermission]);
 
   // Today's competition, when the scanner was not opened from one. Without an
   // answer from the server, the one fetched earlier today applies (#668).
@@ -239,7 +242,7 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
       error,
     },
     actions: {
-      requestPermission,
+      allowCamera,
       toggleTorch,
       resetScan,
       simulateScan,

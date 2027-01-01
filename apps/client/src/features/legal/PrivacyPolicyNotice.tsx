@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppButton } from "../../components/AppButton";
 import { AppText } from "../../components/AppText";
@@ -64,7 +64,10 @@ export const PrivacyPolicyNotice = ({
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.overlay, { bottom: insets.bottom + 72 }]}
+      style={[
+        styles.overlay,
+        { top: insets.top + 8, bottom: insets.bottom + 72 },
+      ]}
     >
       <View
         style={[
@@ -74,18 +77,21 @@ export const PrivacyPolicyNotice = ({
         accessibilityLiveRegion="polite"
         testID="privacy-policy-notice"
       >
-        <AppText
-          variant="h3"
-          color={theme.text}
-          accessibilityRole="header"
-          style={styles.title}
-        >
-          {PRIVACY_NOTICE_TITLE}
-        </AppText>
-        <AppText variant="body" color={theme.textSecondary}>
-          Découvrez ce qui change dans la façon dont vos données sont traitées.
-          Rien à accepter : ce message est une simple information.
-        </AppText>
+        {/* Large text is taller than the screen: it scrolls, the buttons stay. */}
+        <ScrollView style={styles.message} testID="privacy-policy-notice-text">
+          <AppText
+            variant="h3"
+            color={theme.text}
+            accessibilityRole="header"
+            style={styles.title}
+          >
+            {PRIVACY_NOTICE_TITLE}
+          </AppText>
+          <AppText variant="body" color={theme.textSecondary}>
+            Découvrez ce qui change dans la façon dont vos données sont
+            traitées. Rien à accepter : ce message est une simple information.
+          </AppText>
+        </ScrollView>
         <View style={styles.actions}>
           <AppButton
             title="Lire la politique"
@@ -113,8 +119,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 16,
     right: 16,
+    justifyContent: "flex-end",
   },
+  message: { flexGrow: 0, flexShrink: 1 },
   card: {
+    flexShrink: 1,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     padding: 16,
@@ -125,6 +134,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 6,
   },
-  title: { marginBottom: 2 },
+  title: { marginBottom: 8 },
   actions: { gap: 8, marginTop: 4 },
 });

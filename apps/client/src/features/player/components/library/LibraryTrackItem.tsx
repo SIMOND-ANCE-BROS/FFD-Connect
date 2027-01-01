@@ -232,7 +232,7 @@ export const LibraryTrackItem = React.memo(
         <View style={styles.trackInfo}>
           <WrappingText
             variant="body"
-            maxLines={4}
+            maxLines={6}
             weight="600"
             color={isCurrent ? playingAccent : currentTheme.text}
             style={styles.trackTitle}
