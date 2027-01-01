@@ -53,6 +53,13 @@ describe("queryClient — persistance et déconnexion", () => {
     expect(shouldPersistQuery(await seed(["notifications"]))).toBe(true);
   });
 
+  it.each([
+    ["career", "me", "partnerships", "self"],
+    ["partner-requests", "me", "self"],
+  ])("never writes partners' names to disk: %s (#1551)", async (...key) => {
+    expect(shouldPersistQuery(await seed(key))).toBe(false);
+  });
+
   it("keeps the career copy for a day only (#1542)", async () => {
     const query = await seed(["career-saved", "self"]);
     expect(shouldPersistQuery(query)).toBe(true);
