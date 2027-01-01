@@ -56,14 +56,18 @@ overrides:
   # exhaustion) fixed in 8.23.0 (#1069). Was `>=8.21.0`: every copy (including
   # dependents asking for ws 6/7) already resolved to 8.x; `^8.23.1` keeps that
   # and bounds the line, so no jump to a future 9.x.
-  ws: '^8.23.1'
+  # 8.23.4 (2026-12-31): GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w,
+  # GHSA-rx28-c24h-x234 (high, denial of service from a peer's frames).
+  ws: '^8.23.4'
   # minimatch GHSA-g3hv-75wg-m249 (>=7.0.0 <11.0.1), GHSA-c859-jr93-m5j4
   # (>=7.4.0 <11.0.8), GHSA-3924-r96c-gp9w (>=11.0.6 <11.0.10). Every 7.x-11.0.9
   # copy goes to the 11 line; 3.x (eslint 9, glob 7...) is outside the ranges and
   # stays. Direct users kept on 10.x by their range (@expo/fingerprint,
   # @stryker-mutator/core) only use minimatch(), Minimatch#match/hasMagic,
   # .pattern/.negate, all still in 11.
-  'minimatch@>=7.0.0 <11.0.10': '^11.0.10'
+  'minimatch@>=7.0.0 <11.0.23': '^11.0.23'
+  # Same advisory as minimatch 11.0.23 (GHSA-69rp-mmxg-f33g, medium).
+  '@isaacs/nonrecursive-glob-match': '^1.1.11'
   # glob 10/13 read Minimatch#set entries as RegExp, which minimatch 11 no longer
   # produces -> globs with wildcards would match nothing. glob 14 is the first
   # line built on minimatch 11 with the same named API (glob, globSync, Glob,
@@ -102,8 +106,8 @@ overrides:
   # depuis : 3.15.1 pour la ligne v3, 4.3.1 pour la v4. On plancherise donc
   # CHAQUE ligne separement, ce qui repond exactement a l'objection d'alors —
   # aucun consommateur v3 n'est pousse vers v4.
-  'js-yaml@>=3.0.0 <3.15.2': '3.15.2'
-  'js-yaml@>=4.0.0 <4.3.2': '4.3.2'
+  'js-yaml@>=3.0.0 <3.15.3': '3.15.3'
+  'js-yaml@>=4.0.0 <4.3.3': '4.3.3'
   'js-yaml@>=5.0.0 <5.4.1': '5.4.1'
 
   # brace-expansion : trois lignes majeures coexistent dans l'arbre, chacune

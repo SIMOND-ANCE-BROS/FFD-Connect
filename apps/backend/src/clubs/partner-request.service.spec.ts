@@ -598,6 +598,9 @@ describe("PartnerRequestService", () => {
       const withAges = (requester: number, partner: number) => {
         prisma.partnerRequest.findFirst.mockResolvedValue({
           ...pending,
+          // Ages are as of today, so the request is too: sent last year, the
+          // one from 19 to 18 went from an adult to a minor.
+          createdAt: new Date(),
           requester: { ...pending.requester, birthDate: birth(requester) },
           partner: { ...pending.partner, birthDate: birth(partner) },
         } as never);
