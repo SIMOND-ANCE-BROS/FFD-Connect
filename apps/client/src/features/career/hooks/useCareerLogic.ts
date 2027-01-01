@@ -10,6 +10,7 @@ import {
 } from "../../../services/BackendService";
 import type {
   CareerResponse,
+  CareerLevelProgress,
   CareerSelection,
 } from "../../../services/api/career-api";
 import { useSavedCareer } from "./useSavedCareer";
@@ -92,6 +93,8 @@ export function useCareerLoader(read: ReadCareer) {
   const [registrations, setRegistrations] = useState<CareerRegistration[]>([]);
   const [results, setResults] = useState<CareerResult[]>([]);
   const [selection, setSelection] = useState<CareerSelection | null>(null);
+  const [levelProgress, setLevelProgress] =
+    useState<CareerLevelProgress | null>(null);
   const [loading, setLoading] = useState(true);
   // Pull-to-refresh only. Kept apart from `loading` so the RefreshControl
   // spinner never shows on top of the screen's own first-load loader (two
@@ -120,6 +123,7 @@ export function useCareerLoader(read: ReadCareer) {
       setRegistrations([]);
       setResults([]);
       setSelection(null);
+      setLevelProgress(null);
       setHasData(false);
       // Logged in without a readable token: unknown, not empty.
       setLoadError(config.isLoggedIn);
@@ -137,6 +141,7 @@ export function useCareerLoader(read: ReadCareer) {
         setRegistrations(data.registrations);
         setResults(data.results);
         setSelection(data.selection ?? null);
+        setLevelProgress(data.levelProgress ?? null);
         setHasData(true);
         loaded = true;
       },
@@ -171,6 +176,8 @@ export function useCareerLoader(read: ReadCareer) {
     results,
     /** Path to the French championship, own career only. */
     selection,
+    /** What is left before the next level, own career only. */
+    levelProgress,
     loading,
     /** Full-screen loader: only until the first load settles. */
     isFirstLoad: loading && !hasLoadedOnce,

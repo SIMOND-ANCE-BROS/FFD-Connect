@@ -85,9 +85,38 @@ export interface CareerSelection {
   tracks: CareerSelectionTrack[];
 }
 
-/** Sa propre carrière : le parcours de sélection n'est montré qu'à soi. */
+/** Une condition d'accession : remplie quand `current` atteint `target`. */
+export interface CareerLevelCondition {
+  kind: "EVENTS" | "CRITERIUM" | "POINTS" | "PASSPORT";
+  current: number;
+  target: number;
+  /** Couleur demandée, pour `PASSPORT` (celui du danseur seulement). */
+  required?: string;
+}
+
+/** Vers le niveau supérieur, dans une spécialité. */
+export interface CareerLevelTrack {
+  discipline: "Latin" | "Standard";
+  ageGroup: string;
+  level: string;
+  nextLevel: string;
+  conditions: CareerLevelCondition[];
+  /** Résultats dont l'effectif manque : leurs points ne sont pas comptés. */
+  resultsWithoutPoints: number;
+  /** Début du couple dans l'app : points comptés depuis. Null hors Avancé. */
+  pointsSince: string | null;
+}
+
+export interface CareerLevelProgress {
+  /** Année du règlement technique dont viennent les règles. */
+  rulesYear: number;
+  tracks: CareerLevelTrack[];
+}
+
+/** Sa propre carrière : sélection et progression ne sont montrées qu'à soi. */
 export interface OwnCareerResponse extends CareerResponse {
   selection: CareerSelection;
+  levelProgress: CareerLevelProgress;
 }
 
 export interface CareerSearchMember {

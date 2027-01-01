@@ -57,7 +57,8 @@ export interface SelectionEntry {
   competition: SelectionCompetition;
 }
 
-const fold = (text: string): string =>
+/** Titre sans casse ni accents, pour y reconnaître une compétition. */
+export const foldTitle = (text: string): string =>
   text
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -74,7 +75,7 @@ export function isRegionalChampionship(
     return competition.majorSubType === "CHAMPIONNAT_REGIONAL";
   }
   return /\bchampionnats? (inter-?)?regiona(l|ux)\b/.test(
-    fold(competition.title),
+    foldTitle(competition.title),
   );
 }
 
