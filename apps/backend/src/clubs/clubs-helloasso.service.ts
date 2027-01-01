@@ -1,6 +1,16 @@
 // apps/backend/src/clubs/clubs-helloasso.service.ts
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { ClubRegistrationMode } from "@prisma/client";
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  BookingStatus,
+  ClubRegistrationMode,
+  PaymentProvider,
+  Prisma,
+} from "@prisma/client";
 import { SecretDecryptionError } from "../common/crypto/secret-cipher";
 import { SecretCipherService } from "../common/crypto/secret-cipher.service";
 import { clubHelloAssoSecretContext } from "../common/crypto/secret-contexts";
@@ -13,9 +23,15 @@ import {
   competitionOrganizerSelect,
   userClubIdSelect,
 } from "../utils/prisma-selects";
+import { SEAT_HOLD_DURATION_MS } from "../payment/seat-hold.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { ClubsService } from "./clubs.service";
 import type { ConnectHelloAssoDto } from "./dto/connect-helloasso.dto";
+
+export const DISCONNECT_REFUNDS_OWED_MESSAGE =
+  "Des remboursements sont encore dus à des acheteurs de places. Effectuez-les dans HelloAsso avant de délier le compte.";
+export const DISCONNECT_PAYMENTS_IN_PROGRESS_MESSAGE =
+  "Des places sont en cours de paiement sur ce compte. Réessayez dans une heure.";
 
 @Injectable()
 export class ClubsHelloAssoService {
@@ -131,6 +147,79 @@ export class ClubsHelloAssoService {
       clubName: club.name,
       helloAssoConnected: true,
     };
+  }
+
+  /**
+   * Erases the HelloAsso credentials of the organiser's club (#1563). Refused
+   * while they are still needed to read a payment back: a refund owed (settled
+   * by HelloAsso's notification), or a checkout HelloAsso may still accept.
+   * Seats already paid are kept.
+   */
+  async disconnectHelloAsso(
+    organizerUserId: string,
+  ): Promise<{ clubName: string; helloAssoConnected: false }> {
+    const clubId = await this.clubsService.getClubIdForOrganizer(
+      organizerUserId,
+      "Only organizers can disconnect HelloAsso",
+    );
+    const now = Date.now();
+    const onThisAccount: Prisma.SeatBookingWhereInput = {
+      competition: { organizerClubId: clubId },
+      // NULL is read as HelloAsso (#388).
+      OR: [
+        { paymentProvider: null },
+        { paymentProvider: PaymentProvider.HELLOASSO },
+      ],
+    };
+    const [refundsOwed, paymentsInProgress] = await Promise.all([
+      this.prisma.seatBooking.count({
+        where: { ...onThisAccount, refundOwedAt: { not: null } },
+      }),
+      this.prisma.seatBooking.count({
+        where: {
+          AND: [
+            onThisAccount,
+            {
+              OR: [
+                {
+                  status: BookingStatus.PENDING,
+                  expiresAt: { gt: new Date(now) },
+                },
+                // Hold given up, checkout page maybe still open.
+                {
+                  status: {
+                    in: [
+                      BookingStatus.PENDING,
+                      BookingStatus.EXPIRED,
+                      BookingStatus.CANCELLED,
+                    ],
+                  },
+                  checkoutCreatedAt: {
+                    gt: new Date(now - SEAT_HOLD_DURATION_MS),
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    ]);
+    if (refundsOwed > 0) {
+      throw new ConflictException(DISCONNECT_REFUNDS_OWED_MESSAGE);
+    }
+    if (paymentsInProgress > 0) {
+      throw new ConflictException(DISCONNECT_PAYMENTS_IN_PROGRESS_MESSAGE);
+    }
+    const club = await this.prisma.club.update({
+      where: { id: clubId },
+      data: {
+        helloAssoClientId: null,
+        helloAssoClientSecret: null,
+        helloAssoOrgSlug: null,
+      },
+      select: clubIdNameSelect,
+    });
+    return { clubName: club.name, helloAssoConnected: false };
   }
 
   /**

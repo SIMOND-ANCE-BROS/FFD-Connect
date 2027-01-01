@@ -108,6 +108,7 @@ describe("Settings sections accessibility", () => {
         paymentProviderStatus={null}
         onSelectPaymentProvider={jest.fn().mockResolvedValue(undefined)}
         onOpenHelloAsso={jest.fn()}
+        onDisconnectHelloAsso={jest.fn()}
       />,
     );
     expect(getAllByRole("radio")).toHaveLength(3);

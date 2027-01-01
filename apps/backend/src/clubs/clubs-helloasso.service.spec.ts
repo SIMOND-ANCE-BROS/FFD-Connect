@@ -1,5 +1,10 @@
 // apps/backend/src/clubs/clubs-helloasso.service.spec.ts
-import { BadRequestException, Logger, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 import { randomBytes } from "crypto";
@@ -21,7 +26,11 @@ import {
   CLUB_ACCOUNT_WITHOUT_CLUB_MESSAGE,
   ClubsService,
 } from "./clubs.service";
-import { ClubsHelloAssoService } from "./clubs-helloasso.service";
+import {
+  ClubsHelloAssoService,
+  DISCONNECT_PAYMENTS_IN_PROGRESS_MESSAGE,
+  DISCONNECT_REFUNDS_OWED_MESSAGE,
+} from "./clubs-helloasso.service";
 
 type MockPrisma = DeepMockProxy<PrismaClient>;
 
@@ -184,6 +193,7 @@ describe("ClubsHelloAssoService", () => {
       mode: () =>
         service.setRegistrationMode("user-1", ClubRegistrationMode.CLUB_ONLY),
       connect: () => service.connectHelloAsso("user-1", DTO),
+      disconnect: () => service.disconnectHelloAsso("user-1"),
     };
     const expectNoClubTouched = () => {
       expect(prisma.club.create).not.toHaveBeenCalled();
@@ -303,6 +313,44 @@ describe("ClubsHelloAssoService", () => {
         organizationSlug: "slug",
       });
       expect(result.helloAssoConnected).toBe(true);
+    });
+  });
+
+  describe("disconnectHelloAsso (#1563)", () => {
+    const counts = (refundsOwed: number, paymentsInProgress: number) => {
+      prisma.user.findUnique.mockResolvedValue(makeUser() as never);
+      prisma.seatBooking.count
+        .mockResolvedValueOnce(refundsOwed)
+        .mockResolvedValueOnce(paymentsInProgress);
+    };
+
+    it("erases the three credentials of the club", async () => {
+      counts(0, 0);
+      prisma.club.update.mockResolvedValue(makeClub() as never);
+      await expect(service.disconnectHelloAsso("user-1")).resolves.toEqual({
+        clubName: "Test Club",
+        helloAssoConnected: false,
+      });
+      expect(prisma.club.update).toHaveBeenCalledWith({
+        where: { id: "club-1" },
+        data: {
+          helloAssoClientId: null,
+          helloAssoClientSecret: null,
+          helloAssoOrgSlug: null,
+        },
+        select: clubIdNameSelect,
+      });
+    });
+
+    it.each([
+      ["a refund is owed", 1, 0, DISCONNECT_REFUNDS_OWED_MESSAGE],
+      ["a seat is being paid", 0, 1, DISCONNECT_PAYMENTS_IN_PROGRESS_MESSAGE],
+    ])("refuses while %s", async (_case, refunds, payments, message) => {
+      counts(refunds, payments);
+      await expect(service.disconnectHelloAsso("user-1")).rejects.toThrow(
+        new ConflictException(message),
+      );
+      expect(prisma.club.update).not.toHaveBeenCalled();
     });
   });
 

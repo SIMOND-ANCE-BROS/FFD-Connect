@@ -45,6 +45,7 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
   const clubDisciplines = { setMyClubDisciplines: jest.fn() };
   const helloAsso = {
     connectHelloAsso: jest.fn(),
+    disconnectHelloAsso: jest.fn(),
     setRegistrationMode: jest.fn(),
   };
   const registrations = { unregister: jest.fn(), unregisterMember: jest.fn() };
@@ -149,6 +150,9 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     helloAsso.connectHelloAsso.mockResolvedValue({ connected: true });
+    helloAsso.disconnectHelloAsso.mockResolvedValue({
+      helloAssoConnected: false,
+    });
     clubDisciplines.setMyClubDisciplines.mockResolvedValue({
       disciplines: [],
       capabilities: [],
@@ -218,6 +222,15 @@ describe("Writes blocked under impersonation (e2e, #733)", () => {
             organizationSlug: "mon-club",
           }),
       service: () => helloAsso.connectHelloAsso,
+      ok: 200,
+    },
+    {
+      name: "DELETE /clubs/me/helloasso",
+      send: (token: string) =>
+        request(app.getHttpServer() as Parameters<typeof request>[0])
+          .delete("/api/v1/clubs/me/helloasso")
+          .set("Authorization", `Bearer ${token}`),
+      service: () => helloAsso.disconnectHelloAsso,
       ok: 200,
     },
     {

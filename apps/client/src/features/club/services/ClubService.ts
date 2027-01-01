@@ -202,6 +202,10 @@ export const ClubService = {
       .then((r) => r.data);
   },
 
+  disconnectHelloAsso(): Promise<void> {
+    return api.delete("/clubs/me/helloasso").then(() => undefined);
+  },
+
   setRegistrationMode(
     mode: ClubRegistrationMode,
   ): Promise<{ clubName: string; registrationMode: ClubRegistrationMode }> {
