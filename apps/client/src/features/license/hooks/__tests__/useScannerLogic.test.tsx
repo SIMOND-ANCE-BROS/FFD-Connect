@@ -61,6 +61,26 @@ describe("useScannerLogic", () => {
     }
   });
 
+  it("never prompts by itself after a refusal given through the button (#1539)", async () => {
+    const usePermissions = useCameraPermissions as jest.Mock;
+    const granted = usePermissions.getMockImplementation();
+    const request = jest.fn().mockResolvedValue({ granted: false });
+    // Android: blocked when the screen opens, asking allowed again once refused.
+    let canAskAgain = false;
+    usePermissions.mockImplementation(() => [
+      { granted: false, canAskAgain, status: "denied" },
+      request,
+    ]);
+    try {
+      const { rerender } = await renderHook(() => useScannerLogic("comp-1"));
+      canAskAgain = true;
+      await rerender(undefined);
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      usePermissions.mockImplementation(granted);
+    }
+  });
+
   it("caches the competition's check-in policy when it opens (#668)", async () => {
     await renderHook(() => useScannerLogic("comp-1"));
     await waitFor(() =>
