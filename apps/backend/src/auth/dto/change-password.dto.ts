@@ -1,5 +1,5 @@
-import { ApiProperty } from "@nestjs/swagger";
-import { IsNotEmpty, IsString, MinLength } from "class-validator";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { IsNotEmpty, IsOptional, IsString, MinLength } from "class-validator";
 
 /**
  * DTO pour le changement de mot de passe (utilisateur authentifié)
@@ -22,4 +22,13 @@ export class ChangePasswordDto {
   @IsNotEmpty()
   @MinLength(8)
   newPassword!: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Refresh token de la session qui fait le changement : elle seule reste ouverte. Absent (ancienne app) : toutes les sessions se ferment.",
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  refresh_token?: string;
 }

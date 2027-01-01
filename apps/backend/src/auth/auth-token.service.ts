@@ -487,12 +487,17 @@ export class AuthTokenService {
    * @param options.beforeRevoke extra writes run in that same transaction,
    *   right after the lock: a password reset changes the password and spends
    *   its reset token there, so a failure leaves nothing half done.
+   * @param options.exceptSessionOf a refresh token of the one session to keep
+   *   (password change, #1573). Any token of its family will do: a refresh may
+   *   have rotated it while the request was under way. Unknown, or another
+   *   account's: nothing is kept.
    */
   async revokeAllUserTokens(
     userId: string,
     options: {
       stampTokensValidAfter?: boolean;
       beforeRevoke?: (tx: Prisma.TransactionClient) => Promise<void>;
+      exceptSessionOf?: string;
     } = {},
   ): Promise<number> {
     // Under the user lock: a rotation in flight has either committed (its new
@@ -509,10 +514,24 @@ export class AuthTokenService {
           select: idOnlySelect,
         });
       }
+      const kept = options.exceptSessionOf
+        ? await tx.refreshToken.findFirst({
+            where: { token: hashToken(options.exceptSessionOf), userId },
+            select: refreshTokenFamilySelect,
+          })
+        : null;
+      const keptFamily = kept && (kept.familyId ?? kept.id);
       return tx.refreshToken.updateMany({
         where: {
           userId,
           revoked: false,
+          // `familyId` is null before #687: a plain `not` would skip those.
+          ...(keptFamily
+            ? {
+                id: { not: keptFamily },
+                OR: [{ familyId: null }, { familyId: { not: keptFamily } }],
+              }
+            : {}),
         },
         data: {
           revoked: true,

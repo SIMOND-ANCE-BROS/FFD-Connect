@@ -400,7 +400,7 @@ export class AuthController {
   @ApiOperation({
     summary: "Change le mot de passe (utilisateur authentifié)",
     description:
-      "Permet à un utilisateur authentifié de changer son mot de passe. Nécessite le mot de passe actuel.",
+      "Permet à un utilisateur authentifié de changer son mot de passe. Nécessite le mot de passe actuel. Ferme les autres sessions du compte ; celle de `refresh_token` reste ouverte.",
   })
   @ApiBody({ type: ChangePasswordDto })
   @ApiResponse({
@@ -443,6 +443,7 @@ export class AuthController {
       req.user.userId,
       body.currentPassword,
       body.newPassword,
+      body.refresh_token,
     );
   }
 

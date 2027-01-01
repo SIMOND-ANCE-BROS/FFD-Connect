@@ -584,16 +584,30 @@ describe("AuthPasswordService", () => {
         .mockResolvedValueOnce(true)
         .mockResolvedValueOnce(false);
       (bcrypt.hash as jest.Mock).mockResolvedValue("hashed-new");
-      mockPrismaService.user.update.mockResolvedValue({});
+      const tx = { user: { update: jest.fn() } };
+      mockAuthTokenService.revokeAllUserTokens.mockImplementation(
+        async (
+          _userId: string,
+          { beforeRevoke }: { beforeRevoke: (t: typeof tx) => Promise<void> },
+        ) => beforeRevoke(tx),
+      );
 
       const result = await service.changePassword(
         "u1",
         "OldPass1!",
         "NewValid1!",
+        "my-refresh-token",
       );
 
       expect(result).toEqual({ success: true });
-      expect(mockPrismaService.user.update).toHaveBeenCalled();
+      // The password and the end of the other sessions commit together (#1573).
+      expect(mockAuthTokenService.revokeAllUserTokens).toHaveBeenCalledWith(
+        "u1",
+        expect.objectContaining({ exceptSessionOf: "my-refresh-token" }),
+      );
+      expect(tx.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { password: "hashed-new" } }),
+      );
     });
 
     it("should throw when new password is same as old", async () => {
