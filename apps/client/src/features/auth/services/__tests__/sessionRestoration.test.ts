@@ -35,6 +35,7 @@ const mockAuth = {
   saveAuthConfig: jest.fn((_: unknown) => Promise.resolve()),
   openSession: jest.fn((_: unknown) => Promise.resolve()),
 };
+jest.mock("../../../../utils/backendWake", () => ({ rawFetch: () => fetch }));
 jest.mock("../AuthService", () => ({
   get AuthService() {
     return mockAuth;
@@ -102,6 +103,14 @@ it.each([
   ],
   ["the phone does not support it", () => (mockSupported = false)],
   [
+    "a support access was interrupted",
+    () =>
+      mockAuth.getAuthConfig.mockResolvedValue({
+        isLoggedIn: true,
+        impersonating: true,
+      }),
+  ],
+  [
     "a guest is browsing",
     () =>
       mockAuth.getAuthConfig.mockResolvedValue({
@@ -142,6 +151,17 @@ it("keeps the key and opens the login screen without network", async () => {
   mockOptions.mockRejectedValue(new Error("Network request failed"));
   await expect(restoreSessionAtLaunch()).resolves.toBeUndefined();
   expect(mockClear).not.toHaveBeenCalled();
+});
+
+it("keeps the key of a backed-up sign-in that could not be used yet", async () => {
+  mockOptions.mockRejectedValue(new Error("Network request failed"));
+  mockAuth.getAuthConfig.mockResolvedValue({ isLoggedIn: true });
+  await restoreSessionAtLaunch();
+  expect(mockAuth.saveAuthConfig).toHaveBeenCalledWith(
+    expect.objectContaining({ isLoggedIn: false }),
+  );
+  // The cleanups delete the key.
+  expect(mockCleanups).not.toHaveBeenCalled();
 });
 
 it("signs out preferences a phone backup brought back alone", async () => {

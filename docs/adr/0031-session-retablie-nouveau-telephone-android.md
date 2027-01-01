@@ -41,7 +41,7 @@ Aucune révocation existante ou future n'a donc à connaître les clés de resta
 - Un module Expo local appelle l'API Android : aucune bibliothèque React Native ne la couvre.
 - La clé est créée après une connexion, ou au lancement si la session n'en a pas. La sauvegarde chiffrée est essayée d'abord, puis le transfert direct seul si le téléphone ne la permet pas.
 - Au lancement sans session, l'app cherche d'abord une clé **sur le téléphone** avec un défi local : sans clé, l'écran de connexion s'affiche sans attendre le serveur.
-- Une déconnexion efface la clé du téléphone, même hors réseau, et la rend inutilisable sur le serveur. Avec le déverrouillage biométrique, la session reste vivante : l'app demande alors au serveur d'oublier la clé.
+- Une déconnexion efface la clé du téléphone, même hors réseau, et la rend inutilisable sur le serveur. Avec le déverrouillage biométrique, la session reste vivante : l'app demande alors au serveur d'oublier la clé. Hors réseau, cette demande n'est pas rejouée : seule la copie du téléphone est effacée, et une clé déjà transférée servirait encore tant que la session vit.
 
 ## Alternatives Considered
 

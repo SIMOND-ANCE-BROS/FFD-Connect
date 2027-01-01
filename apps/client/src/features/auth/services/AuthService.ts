@@ -33,7 +33,7 @@ import {
   forgetRestoreKeyInBackground,
   revokeRefreshTokenInBackground,
 } from "./refreshTokenRevocation";
-import { hasRestoreKey } from "./restoreKey";
+import { supportsRestoreKey } from "./restoreKey";
 import {
   deleteLocalPushToken,
   registerDeviceTokenForPush,
@@ -878,7 +878,7 @@ export const AuthService = {
         // faire de plus ici — et le chemin biométrique, qui n'appelle pas
         // `clearTokens`, conserve donc la file : même utilisateur au
         // déverrouillage.
-      } else if (hasRestoreKey()) {
+      } else if (supportsRestoreKey()) {
         // The session survives the lock, its restore key must not: signed
         // out, a new phone opens on the login screen (#1557). The device's
         // half goes with the cleanups below.

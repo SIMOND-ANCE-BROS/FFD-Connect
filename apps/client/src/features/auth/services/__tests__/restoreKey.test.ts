@@ -41,7 +41,7 @@ import { runSessionEndCleanups } from "../../../../services/sessionCleanup";
 import {
   clearRestoreKey,
   ensureRestoreKey,
-  hasRestoreKey,
+  supportsRestoreKey,
 } from "../restoreKey";
 
 beforeEach(() => {
@@ -126,6 +126,37 @@ describe("ensureRestoreKey", () => {
   });
 });
 
+describe("a session ending during the creation", () => {
+  it("does not refresh a session locked for biometrics meanwhile", async () => {
+    mockOptions.mockImplementationOnce(async () => {
+      await clearRestoreKey();
+      return { response: { status: 401 } };
+    });
+    await ensureRestoreKey();
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it("takes the key back even when the answer is an error", async () => {
+    mockRegister.mockImplementation(async () => {
+      await clearRestoreKey();
+      return { error: {} };
+    });
+    await ensureRestoreKey();
+    expect(mockForget).toHaveBeenCalledWith("refresh-1");
+  });
+
+  it("starts again for the account that signed in since", async () => {
+    mockNative.create.mockImplementationOnce(async () => {
+      await clearRestoreKey();
+      void ensureRestoreKey();
+      return "signed for the previous account";
+    });
+    await ensureRestoreKey();
+    expect(mockRegister).toHaveBeenCalledTimes(1);
+    expect(mockNative.markRegistered).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("clearRestoreKey", () => {
   it("runs at every end of a session", async () => {
     await runSessionEndCleanups();
@@ -142,8 +173,8 @@ describe("clearRestoreKey", () => {
   });
 });
 
-it("tells whether the server knows this phone's key", () => {
-  expect(hasRestoreKey()).toBe(false);
-  mockNative.isRegistered.mockReturnValue(true);
-  expect(hasRestoreKey()).toBe(true);
+it("tells whether this phone may have a key", () => {
+  expect(supportsRestoreKey()).toBe(true);
+  mockNative.isSupported = false;
+  expect(supportsRestoreKey()).toBe(false);
 });

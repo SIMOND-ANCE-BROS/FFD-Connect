@@ -35,11 +35,14 @@ export function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
 /** Bumped by every deletion: a key made for the previous session is dropped. */
 let generation = 0;
 let inFlight: Promise<void> | null = null;
+/** Asked again while one was under way, maybe for the next account. */
+let askedAgain = false;
 
-/** This phone holds a key the server knows. */
-export function hasRestoreKey(): boolean {
-  return restoreCredentials()?.isRegistered() ?? false;
-}
+/**
+ * This phone may have a key on the server. Not read from the local marker:
+ * it misses a registration whose answer was lost.
+ */
+export const supportsRestoreKey = (): boolean => restoreCredentials() !== null;
 
 /**
  * Gives the current session a restore key (#1557, ADR-0031), which Google
@@ -50,30 +53,42 @@ export function hasRestoreKey(): boolean {
 export function ensureRestoreKey(): Promise<void> {
   const native = restoreCredentials();
   if (!native || native.isRegistered()) return Promise.resolve();
-  inFlight ??= register(native)
+  if (inFlight) {
+    askedAgain = true;
+    return inFlight;
+  }
+  const started = generation;
+  askedAgain = false;
+  inFlight = register(native, started)
     .catch((error: unknown) => {
       // No Play services, offline, switched off on the server (404)…
       logger.info("Restore key not created", error);
     })
     .finally(() => {
       inFlight = null;
+      return askedAgain && generation !== started
+        ? ensureRestoreKey()
+        : undefined;
     });
   return inFlight;
 }
 
 /** The shared client never refreshes an expired session on an /auth route. */
-async function registrationOptions() {
+async function registrationOptions(started: number) {
   const first = await restoreKeyControllerOptions();
   if (first.response?.status !== 401) return first.data;
+  // Locked for a biometric unlock meanwhile: the tokens are still there, and
+  // a refresh would mark the session as open again.
+  if (generation !== started) return undefined;
   if (!(await refreshSession())) return undefined;
   return (await restoreKeyControllerOptions()).data;
 }
 
 async function register(
   native: NonNullable<ReturnType<typeof restoreCredentials>>,
+  started: number,
 ): Promise<void> {
-  const started = generation;
-  const data = await registrationOptions();
+  const data = await registrationOptions(started);
   if (!data || generation !== started) return;
 
   const response = await native.create(data.options);
@@ -84,13 +99,13 @@ async function register(
   const { error } = await restoreKeyControllerRegister({
     body: { refresh_token: refreshToken, response },
   });
-  if (error) return;
   if (generation !== started) {
     // Signed out while the request was under way: it may have landed after
     // the logout's own removal.
     forgetRestoreKeyInBackground(refreshToken);
     return;
   }
+  if (error) return;
   native.markRegistered();
   logger.info("Restore key registered");
 }

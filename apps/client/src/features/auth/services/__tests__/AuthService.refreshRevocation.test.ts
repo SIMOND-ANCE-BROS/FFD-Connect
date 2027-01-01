@@ -45,9 +45,9 @@ jest.mock("../../../../services/sessionCleanup", () => ({
   runSessionEndCleanups: jest.fn(async () => {}),
 }));
 
-const mockHasRestoreKey = jest.fn(() => false);
+const mockSupports = jest.fn(() => false);
 jest.mock("../restoreKey", () => ({
-  hasRestoreKey: () => mockHasRestoreKey(),
+  supportsRestoreKey: () => mockSupports(),
 }));
 
 jest.mock("../../../license/utils/licenseSnapshot", () => ({
@@ -393,7 +393,7 @@ describe("restore key at a logout (#1557)", () => {
   const tokens = { authToken: A_ACCESS, refreshToken: "refresh-a" };
 
   it("is forgotten when biometrics keep the session on the phone", async () => {
-    mockHasRestoreKey.mockReturnValueOnce(true);
+    mockSupports.mockReturnValueOnce(true);
     device({ ...A, biometricsEnabled: true }, tokens);
     await AuthService.logout();
     expect(mockForgetKey).toHaveBeenCalledWith(
