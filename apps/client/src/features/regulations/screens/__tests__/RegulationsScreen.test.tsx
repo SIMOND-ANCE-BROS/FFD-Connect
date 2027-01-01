@@ -17,7 +17,7 @@ jest.mock("../../../../context/ThemeContext", () => ({
 describe("RegulationsScreen", () => {
   it("says which version is shown and that the official text prevails", async () => {
     await render(<RegulationsScreen />);
-    expect(screen.getByText(/applicable au 1er septembre 2025/)).toBeTruthy();
+    expect(screen.getByText(/applicables au 1er septembre 2025/)).toBeTruthy();
     expect(screen.getByText(/fait foi/)).toBeTruthy();
   });
 
@@ -45,6 +45,23 @@ describe("RegulationsScreen", () => {
     expect(screen.getByTestId("regulation-10")).toBeTruthy();
     await fireEvent.press(chip());
     expect(screen.getByTestId("regulation-1")).toBeTruthy();
+  });
+
+  it("says which rulebook, and which page, an answer comes from (#1562)", async () => {
+    await render(<RegulationsScreen />);
+    await fireEvent.changeText(
+      screen.getByTestId("regulations-search"),
+      "tenue junior i",
+    );
+    expect(
+      screen.getByText("Règlement technique, annexe 2.2, page 30"),
+    ).toBeTruthy();
+
+    await fireEvent.changeText(
+      screen.getByTestId("regulations-search"),
+      "affichage",
+    );
+    expect(screen.getByText("Règlement sportif, article 13")).toBeTruthy();
   });
 
   it("explains an empty result", async () => {
