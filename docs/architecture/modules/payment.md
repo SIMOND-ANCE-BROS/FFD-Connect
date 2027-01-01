@@ -70,7 +70,7 @@ Backend :
 1. Le client authentifie appelle `POST /api/v1/payment/checkout` avec la competition, l'element du plan et, pour un element numerote, la place (`seatIndex`).
 2. Le backend resout les identifiants HelloAsso du club organisateur, cree une reservation `PENDING`, puis demande un checkout intent a HelloAsso (`createCheckoutIntent`).
 3. Le backend renvoie l'intent (dont `redirectUrl`) ; le client redirige l'utilisateur vers HelloAsso pour le paiement.
-4. Apres paiement, HelloAsso redirige l'utilisateur vers `returnUrl` / `backUrl` / `errorUrl` (bases sur `APP_URL`) et notifie le backend via le webhook.
+4. Apres paiement, HelloAsso redirige l'utilisateur vers `returnUrl` / `backUrl` / `errorUrl` (`{APP_URL}/api/v1/payment/return/success`, `/back` ou `/error` : des pages simples avec un bouton vers l'app, servies par le backend, donc `APP_URL` doit etre l'adresse de l'API) et notifie le backend via le webhook.
 5. `POST /api/v1/payment/webhook` : la notification designe la reservation (`metadata.bookingId`) ; le backend relit l'intention de paiement de cette reservation (`SeatBooking.paymentId`) sur l'API HelloAsso avec les identifiants du club, puis passe la reservation en `CONFIRMED` si la commande relue est payee, du montant attendu, pour la bonne competition.
 
 ## 7) Securite et points d'attention
