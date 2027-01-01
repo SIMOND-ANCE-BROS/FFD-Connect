@@ -101,6 +101,11 @@ jest.mock("./modules/lockscreen-transport", () => ({
   __esModule: true,
   default: null,
 }));
+// Same, Android only (#1557).
+jest.mock("./modules/restore-credentials", () => ({
+  __esModule: true,
+  default: null,
+}));
 
 // Mock expo-image pour éviter les modules natifs dans les tests (LoginScreen, LicenseCard)
 jest.mock("expo-image", () => {

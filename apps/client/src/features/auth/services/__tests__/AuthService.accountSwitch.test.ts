@@ -58,6 +58,7 @@ jest.mock("../../../settings/services/pushRegistration", () => ({
 }));
 
 jest.mock("../../../../services/sessionCleanup", () => ({
+  onSessionEnd: jest.fn(),
   runSessionEndCleanups: () => mockRunSessionEndCleanups() as unknown,
 }));
 
