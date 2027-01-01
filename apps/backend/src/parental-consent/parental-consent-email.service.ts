@@ -2,6 +2,11 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Resend } from "resend";
 import { CircuitBreakerService } from "../common/circuit-breaker/circuit-breaker.service";
+import {
+  plainName,
+  RenderedEmail,
+  renderEmail,
+} from "../common/email/email-layout";
 import { withTimeout } from "../utils/timeout.utils";
 import { PARENTAL_CONSENT_CONFIRMATION_TTL_DAYS } from "./parental-consent.policy";
 
@@ -63,9 +68,10 @@ export class ParentalConsentEmailService {
           from: this.fromEmail,
           to: parentEmail,
           subject: "Votre accord pour le compte FFD Connect de votre enfant",
-          html: parentalConsentEmailTemplate(
+          ...parentalConsentEmailTemplate(
             this.consentUrl(token),
             childFirstName,
+            this.configService.get<string>("FRONTEND_URL"),
           ),
         }),
         PARENTAL_CONSENT_EMAIL_TIMEOUT_MS,
@@ -78,29 +84,27 @@ export class ParentalConsentEmailService {
   }
 }
 
-/** Strips the characters that could break out of the HTML text context. */
-function htmlSafe(text: string): string {
-  return text.replace(/[<>&"']/g, "");
-}
-
 export function parentalConsentEmailTemplate(
   url: string,
   childFirstName: string,
-): string {
-  const name = htmlSafe(childFirstName) || "Votre enfant";
-  const safeUrl = htmlSafe(url);
-  return `
-      <!DOCTYPE html>
-      <html>
-        <head><meta charset="utf-8"><title>Accord parental — FFD Connect</title></head>
-        <body style="font-family: Arial, sans-serif; color: #222; max-width: 560px; margin: auto;">
-          <p>Bonjour,</p>
-          <p>${name} vient de créer un compte sur FFD Connect, l'application des licenciés de danse sportive, et a indiqué votre adresse comme celle d'un représentant légal.</p>
-          <p>Comme ${name} est mineur(e), son compte reste limité tant que vous n'avez pas donné votre accord : en particulier, aucun certificat médical ne peut être déposé.</p>
-          <p><a href="${safeUrl}" style="display:inline-block;padding:12px 20px;background:#1d4ed8;color:#fff;border-radius:6px;text-decoration:none;">Voir la demande et donner mon accord</a></p>
-          <p>Ce lien est valable ${PARENTAL_CONSENT_CONFIRMATION_TTL_DAYS} jours pour donner votre accord. <strong>Conservez cet e-mail :</strong> le même lien vous permettra de retirer votre accord à tout moment.</p>
-          <p>Si vous n'êtes pas le représentant légal de ${name}, ou si vous ne connaissez pas cette demande, ignorez simplement cet e-mail : rien ne sera activé sans votre accord.</p>
-          <p style="font-size:12px;color:#666;">FFD Connect est un projet indépendant, non affilié à la Fédération Française de Danse. Votre adresse n'est pas conservée en clair : seule une empreinte permettant de vérifier qu'il s'agit bien d'elle est gardée.</p>
-        </body>
-      </html>`;
+  siteUrl?: string,
+): RenderedEmail {
+  const name = plainName(childFirstName) || "Votre enfant";
+  return renderEmail(
+    {
+      title: "Votre accord pour le compte de votre enfant",
+      intro: [
+        `${name} vient de créer un compte sur FFD Connect, l'application des licenciés de danse sportive, et a indiqué votre adresse comme celle d'un représentant légal.`,
+        `Comme ${name} est mineur(e), son compte reste limité tant que vous n'avez pas donné votre accord : en particulier, aucun certificat médical ne peut être déposé.`,
+      ],
+      button: { label: "Voir la demande et donner mon accord", url },
+      notice: `Ce lien est valable ${PARENTAL_CONSENT_CONFIRMATION_TTL_DAYS} jours pour donner votre accord. Conservez cet e-mail : le même lien vous permettra de retirer votre accord à tout moment.`,
+      outro: [
+        `Si vous n'êtes pas le représentant légal de ${name}, ou si vous ne connaissez pas cette demande, ignorez simplement cet e-mail : rien ne sera activé sans votre accord.`,
+      ],
+      smallPrint:
+        "Votre adresse n'est pas conservée en clair : seule une empreinte permettant de vérifier qu'il s'agit bien d'elle est gardée.",
+    },
+    siteUrl,
+  );
 }

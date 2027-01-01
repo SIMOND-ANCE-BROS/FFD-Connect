@@ -3,6 +3,12 @@ import { ConfigService } from "@nestjs/config";
 import { UserRole } from "@prisma/client";
 import { Resend } from "resend";
 import { CircuitBreakerService } from "../common/circuit-breaker/circuit-breaker.service";
+import {
+  EmailContent,
+  plainName,
+  RenderedEmail,
+  renderEmail,
+} from "../common/email/email-layout";
 import { getErrorMessage } from "../utils/error.utils";
 import { maskEmail } from "../utils/pii.utils";
 import { withTimeout } from "../utils/timeout.utils";
@@ -123,7 +129,7 @@ export class EmailService {
         {
           to: email,
           subject: "Réinitialisation de votre mot de passe",
-          html: this.getPasswordResetEmailTemplate(url),
+          ...this.passwordResetEmail(url),
         },
         "resend:password-reset",
       );
@@ -164,7 +170,7 @@ export class EmailService {
         {
           to: email,
           subject: copy.subject,
-          html: this.getInvitationEmailTemplate(url, firstName, copy),
+          ...this.invitationEmail(url, firstName, copy),
         },
         "resend:invitation",
       );
@@ -199,7 +205,7 @@ export class EmailService {
       {
         to: previousEmail,
         subject: "L'email de votre compte FFD Connect a été modifié",
-        html: this.getEmailChangedTemplate(firstName),
+        ...this.emailChangedEmail(firstName),
       },
       "resend:email-changed",
     );
@@ -232,7 +238,7 @@ export class EmailService {
       {
         to: email,
         subject: "Votre compte FFD Connect va être supprimé",
-        html: this.getInactiveAccountWarningTemplate(firstName, deletionDate),
+        ...this.inactiveAccountWarningEmail(firstName, deletionDate),
       },
       "resend:inactive-account-warning",
     );
@@ -250,7 +256,7 @@ export class EmailService {
   private async send(
     resend: Resend,
     breakerKey: "email" | "email-auth",
-    message: { to: string; subject: string; html: string },
+    message: { to: string; subject: string } & RenderedEmail,
     label: string,
   ): Promise<string> {
     return this.breaker.fire(breakerKey, async () => {
@@ -264,140 +270,76 @@ export class EmailService {
     });
   }
 
-  private getEmailChangedTemplate(firstName: string): string {
-    const safeName = firstName.replace(/[<>&"']/g, "");
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head><meta charset="utf-8"><title>Email de votre compte modifié</title></head>
-        <body style="font-family: Arial, sans-serif; color: #222; max-width: 560px; margin: auto;">
-          <p>Bonjour ${safeName},</p>
-          <p>Un administrateur de FFD Connect a modifié l'adresse email de connexion de votre compte. Cette adresse-ci n'est plus associée à votre compte.</p>
-          <p>Par sécurité, vos sessions ouvertes ont été fermées : reconnectez-vous avec votre nouvelle adresse et votre mot de passe habituel.</p>
-          <p>Si vous n'êtes pas à l'origine de cette demande, contactez au plus vite votre club ou la fédération.</p>
-        </body>
-      </html>`;
+  private render(content: EmailContent): RenderedEmail {
+    return renderEmail(content, this.configService.get<string>("FRONTEND_URL"));
   }
 
-  private getInactiveAccountWarningTemplate(
+  private emailChangedEmail(firstName: string): RenderedEmail {
+    return this.render({
+      title: "L'email de votre compte a été modifié",
+      firstName: plainName(firstName),
+      intro: [
+        "Un administrateur de FFD Connect a modifié l'adresse email de connexion de votre compte. Cette adresse-ci n'est plus associée à votre compte.",
+        "Par sécurité, vos sessions ouvertes ont été fermées : reconnectez-vous avec votre nouvelle adresse et votre mot de passe habituel.",
+      ],
+      notice:
+        "Si vous n'êtes pas à l'origine de cette demande, contactez au plus vite votre club ou la fédération.",
+    });
+  }
+
+  private inactiveAccountWarningEmail(
     firstName: string,
     deletionDate: Date,
-  ): string {
-    const safeName = firstName.replace(/[<>&"']/g, "");
+  ): RenderedEmail {
     const date = new Intl.DateTimeFormat("fr-FR", {
       day: "numeric",
       month: "long",
       year: "numeric",
       timeZone: "Europe/Paris",
     }).format(deletionDate);
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head><meta charset="utf-8"><title>Votre compte FFD Connect va être supprimé</title></head>
-        <body style="font-family: Arial, sans-serif; color: #222; max-width: 560px; margin: auto;">
-          <p>Bonjour ${safeName},</p>
-          <p>Vous ne vous êtes pas connecté à FFD Connect depuis bientôt 3 ans. Comme l'annonce notre politique de confidentialité, un compte est supprimé 3 ans après la dernière connexion, avec les données qui y sont liées.</p>
-          <p><strong>Sans connexion de votre part, votre compte sera supprimé définitivement à partir du ${date}.</strong></p>
-          <p>Pour le conserver, il vous suffit de vous connecter à l'application FFD Connect avant cette date. Si vous avez oublié votre mot de passe, utilisez « Mot de passe oublié » sur l'écran de connexion. Si vous ne parvenez pas à vous connecter, contactez votre club ou la fédération.</p>
-          <p>Si vous n'avez plus besoin de ce compte, vous n'avez rien à faire.</p>
-          <p style="color: #666; font-size: 12px;">Cet email a été envoyé automatiquement, merci de ne pas y répondre.</p>
-        </body>
-      </html>`;
+    return this.render({
+      title: "Votre compte va être supprimé",
+      firstName: plainName(firstName),
+      intro: [
+        "Vous ne vous êtes pas connecté à FFD Connect depuis bientôt 3 ans. Comme l'annonce notre politique de confidentialité, un compte est supprimé 3 ans après la dernière connexion, avec les données qui y sont liées.",
+      ],
+      notice: `Sans connexion de votre part, votre compte sera supprimé définitivement à partir du ${date}.`,
+      outro: [
+        "Pour le conserver, il vous suffit de vous connecter à l'application FFD Connect avant cette date. Si vous avez oublié votre mot de passe, utilisez « Mot de passe oublié » sur l'écran de connexion. Si vous ne parvenez pas à vous connecter, contactez votre club ou la fédération.",
+        "Si vous n'avez plus besoin de ce compte, vous n'avez rien à faire.",
+      ],
+    });
   }
 
-  private getInvitationEmailTemplate(
+  private invitationEmail(
     url: string,
     firstName: string,
     copy: { subject: string; intro: string; next: string },
-  ): string {
-    const safeName = firstName.replace(/[<>&"']/g, "");
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head><meta charset="utf-8"><title>${copy.subject}</title></head>
-        <body style="font-family: Arial, sans-serif; color: #222; max-width: 560px; margin: auto;">
-          <p>Bonjour ${safeName},</p>
-          <p>${copy.intro}</p>
-          <p>Pour l'activer, choisissez votre mot de passe :</p>
-          <p><a href="${url}" style="display:inline-block;padding:12px 20px;background:#1d4ed8;color:#fff;border-radius:6px;text-decoration:none;">Définir mon mot de passe</a></p>
-          <p>Ce lien est valable 7 jours et ne peut servir qu'une fois.</p>
-          <p>${copy.next}</p>
-          <p>Si vous n'attendiez pas cet email, ignorez-le.</p>
-        </body>
-      </html>`;
+  ): RenderedEmail {
+    return this.render({
+      title: copy.subject,
+      firstName: plainName(firstName),
+      intro: [copy.intro, "Pour l'activer, choisissez votre mot de passe :"],
+      button: { label: "Définir mon mot de passe", url },
+      outro: [
+        "Ce lien est valable 7 jours et ne peut servir qu'une fois.",
+        copy.next,
+        "Si vous n'attendiez pas cet email, ignorez-le.",
+      ],
+    });
   }
 
-  /**
-   * Template HTML pour l'email de réinitialisation
-   * @private
-   */
-  private getPasswordResetEmailTemplate(resetUrl: string): string {
-    return `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Réinitialisation de mot de passe</title>
-          <style>
-            body {
-              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-              line-height: 1.6;
-              color: #333;
-              max-width: 600px;
-              margin: 0 auto;
-              padding: 20px;
-              background-color: #f5f5f5;
-            }
-            .container {
-              background-color: #ffffff;
-              border-radius: 8px;
-              padding: 30px;
-              box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            }
-            h1 {
-              color: #2c3e50;
-              margin-top: 0;
-            }
-            .button {
-              display: inline-block;
-              padding: 12px 24px;
-              background-color: #007bff;
-              color: #ffffff;
-              text-decoration: none;
-              border-radius: 4px;
-              margin: 20px 0;
-            }
-            .button:hover {
-              background-color: #0056b3;
-            }
-            .footer {
-              margin-top: 30px;
-              padding-top: 20px;
-              border-top: 1px solid #eee;
-              font-size: 12px;
-              color: #666;
-            }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h1>Réinitialisation de votre mot de passe</h1>
-            <p>Bonjour,</p>
-            <p>Vous avez demandé à réinitialiser votre mot de passe pour votre compte FFD Connect.</p>
-            <p>Cliquez sur le bouton ci-dessous pour réinitialiser votre mot de passe :</p>
-            <a href="${resetUrl}" class="button">Réinitialiser mon mot de passe</a>
-            <p>Ou copiez et collez ce lien dans votre navigateur :</p>
-            <p style="word-break: break-all; color: #007bff;">${resetUrl}</p>
-            <p><strong>Ce lien expire dans 1 heure.</strong></p>
-            <p>Si vous n'avez pas demandé cette réinitialisation, ignorez cet email. Votre mot de passe ne sera pas modifié.</p>
-            <div class="footer">
-              <p>Cet email a été envoyé automatiquement, merci de ne pas y répondre.</p>
-              <p>&copy; ${new Date().getFullYear()} FFD Connect - Tous droits réservés</p>
-            </div>
-          </div>
-        </body>
-      </html>
-    `;
+  private passwordResetEmail(url: string): RenderedEmail {
+    return this.render({
+      title: "Réinitialisation de votre mot de passe",
+      intro: [
+        "Vous avez demandé à réinitialiser le mot de passe de votre compte FFD Connect. Choisissez-en un nouveau :",
+      ],
+      button: { label: "Réinitialiser mon mot de passe", url },
+      notice: "Ce lien expire dans 1 heure.",
+      outro: [
+        "Si vous n'avez pas demandé cette réinitialisation, ignorez cet email. Votre mot de passe ne sera pas modifié.",
+      ],
+    });
   }
 }

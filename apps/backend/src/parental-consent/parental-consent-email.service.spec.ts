@@ -114,7 +114,7 @@ describe("ParentalConsentEmailService (#61)", () => {
 
   describe("template", () => {
     it("neutralises HTML in the child's first name", () => {
-      const html = parentalConsentEmailTemplate(
+      const { html } = parentalConsentEmailTemplate(
         "https://x/?token=1",
         "<script>Léa",
       );
@@ -123,12 +123,15 @@ describe("ParentalConsentEmailService (#61)", () => {
     });
 
     it("falls back to a neutral wording without a usable first name", () => {
-      const html = parentalConsentEmailTemplate("https://x/?token=1", "<>");
+      const { html } = parentalConsentEmailTemplate("https://x/?token=1", "<>");
       expect(html).toContain("Votre enfant vient de créer un compte");
     });
 
     it("tells the parent the link also withdraws the consent", () => {
-      const html = parentalConsentEmailTemplate("https://x/?token=1", "Léa");
+      const { html } = parentalConsentEmailTemplate(
+        "https://x/?token=1",
+        "Léa",
+      );
       expect(html).toContain("retirer votre accord à tout moment");
       expect(html).toContain("7 jours");
     });
