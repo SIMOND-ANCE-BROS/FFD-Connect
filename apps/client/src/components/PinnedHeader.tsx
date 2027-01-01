@@ -2,9 +2,9 @@ import MaskedView from "@react-native-masked-view/masked-view";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { WrappingText } from "./WrappingText";
+import { WRAP_FROM_SCALE, WrappingText } from "./WrappingText";
 import { AppTheme } from "../context/ThemeContext";
 
 /** Hauteur de la barre de titre (hors safe-area et hors contenu épinglé). */
@@ -17,6 +17,9 @@ export const PINNED_HEADER_BAR = 56;
  */
 export const PINNED_HEADER_FADE = 12;
 const FADE_TAIL = PINNED_HEADER_FADE;
+
+/** From this width, a large title still fits between the buttons. */
+const WIDE_WINDOW = 600;
 
 interface PinnedHeaderProps {
   theme: AppTheme;
@@ -51,11 +54,29 @@ export const PinnedHeader = ({
   onHeightChange,
 }: PinnedHeaderProps) => {
   const insets = useSafeAreaInsets();
+  const { fontScale, width } = useWindowDimensions();
+  // Large text between a back button and actions: only the first word of the
+  // title was left. It gets a line of its own.
+  const titleBelow =
+    fontScale >= WRAP_FROM_SCALE && !!left && !!right && width < WIDE_WINDOW;
   const [contentH, setContentH] = useState(insets.top + 120);
 
   const total = contentH + FADE_TAIL;
   const solidStop = Math.min(0.92, contentH / total);
   const span = 1 - solidStop;
+
+  const titleText = (
+    <WrappingText
+      variant="h3"
+      color={theme.text}
+      maxLines={titleBelow ? 4 : 2}
+      // Screen title: VoiceOver/TalkBack "headings" rotor lands here.
+      accessibilityRole="header"
+      style={titleBelow ? styles.titleBelow : styles.title}
+    >
+      {title}
+    </WrappingText>
+  );
 
   return (
     <View
@@ -141,19 +162,11 @@ export const PinnedHeader = ({
           onHeightChange?.(h + FADE_TAIL);
         }}
       >
-        <View style={styles.bar}>
+        <View style={[styles.bar, titleBelow && styles.barWrapped]}>
           {left ? <View style={styles.left}>{left}</View> : null}
-          <WrappingText
-            variant="h3"
-            color={theme.text}
-            maxLines={2}
-            // Screen title: VoiceOver/TalkBack "headings" rotor lands here.
-            accessibilityRole="header"
-            style={styles.title}
-          >
-            {title}
-          </WrappingText>
+          {titleBelow ? null : titleText}
           {right ? <View style={styles.right}>{right}</View> : null}
+          {titleBelow ? titleText : null}
         </View>
         {children}
       </View>
@@ -190,5 +203,15 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     marginBottom: 0,
+  },
+  barWrapped: {
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    paddingTop: 6,
+  },
+  titleBelow: {
+    flexBasis: "100%",
+    marginBottom: 0,
+    paddingHorizontal: 4,
   },
 });

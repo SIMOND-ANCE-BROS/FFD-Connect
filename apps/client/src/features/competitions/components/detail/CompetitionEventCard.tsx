@@ -87,6 +87,10 @@ export function CompetitionEventCard({
     !guestSignIn &&
     // Nothing left to enter once registrations are over.
     showRegistration;
+  // Greyed by its colour: fading the row took its text below 4.5:1.
+  const nameColor = showNotEligible
+    ? currentTheme.textSecondary
+    : currentTheme.text;
 
   return (
     <View
@@ -95,7 +99,6 @@ export function CompetitionEventCard({
         embedded
           ? styles.eventRow
           : [styles.eventCard, { backgroundColor: currentTheme.surface }],
-        showNotEligible && styles.disabledEvent,
       ]}
     >
       <View
@@ -123,12 +126,12 @@ export function CompetitionEventCard({
           ])}
         >
           {embedded ? (
-            <AppText variant="body" weight="600" color={currentTheme.text}>
+            <AppText variant="body" weight="600" color={nameColor}>
               {variantLabel}
             </AppText>
           ) : (
             <>
-              <AppText variant="h3" color={currentTheme.text}>
+              <AppText variant="h3" color={nameColor}>
                 {formatDiscipline(event.category)}
               </AppText>
               <AppText

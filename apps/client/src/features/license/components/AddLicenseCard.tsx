@@ -79,7 +79,9 @@ export const AddLicenseCard: React.FC<AddLicenseCardProps> = ({
           <AppText
             maxFontSizeMultiplier={LICENSE_CARD_TEXT_MAX_SCALE}
             variant="h3"
-            style={{ color: theme.text }}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.ghostTitleText, { color: theme.text }]}
           >
             Ajouter la licence WDSF
           </AppText>
@@ -128,8 +130,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: 15,
   },
-  // Fixed-height header: long or large text wraps instead of being cut.
+  // Fixed-height header: a large title shrinks to one line, two are too tall.
   ghostTitle: { flex: 1 },
+  ghostTitleText: { marginBottom: 0 },
   ghostBody: {
     flex: 1,
     alignItems: "center",

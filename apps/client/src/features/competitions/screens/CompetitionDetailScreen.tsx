@@ -436,6 +436,8 @@ export const CompetitionDetailScreen = ({ route, navigation }: Props) => {
                       <AppText
                         variant="body"
                         color={currentTheme.text}
+                        // Large text wraps: it pushed the switch off screen.
+                        style={styles.flexOne}
                         // The Switch carries the same name: no double reading.
                         accessibilityElementsHidden
                         importantForAccessibility="no"

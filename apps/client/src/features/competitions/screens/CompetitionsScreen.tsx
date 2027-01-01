@@ -16,6 +16,7 @@ import {
   StatusBar,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
   type ViewInstance,
 } from "react-native";
@@ -26,7 +27,10 @@ import {
 } from "react-native-safe-area-context";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
-import { WrappingText } from "../../../components/WrappingText";
+import {
+  WRAP_FROM_SCALE,
+  WrappingText,
+} from "../../../components/WrappingText";
 import { BetaNotice } from "../../../components/BetaNotice";
 import { TRIAL_LINK } from "../../../config";
 import {
@@ -108,6 +112,12 @@ function formatDistance(km: number): string {
   return `~${Math.round(km)} km`;
 }
 
+/**
+ * Below this height (a phone held sideways), the pinned filters left no room
+ * for one card: they scroll with the list instead.
+ */
+const SHORT_WINDOW = 500;
+
 /** French competitions, WDSF calendar, or the other federal events. */
 type CompetitionSource = "FRANCE" | "WDSF" | "EVENTS";
 
@@ -182,6 +192,10 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
   } = actions;
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height, fontScale } = useWindowDimensions();
+  const filtersScroll = height < SHORT_WINDOW;
+  // Badges under the title: beside it, large text left one letter per line.
+  const largeText = fontScale >= WRAP_FROM_SCALE;
   const wakeOverlayVisible = useWakeStore((s) => s.waking && s.visible);
 
   const [source, setSource] = useState<CompetitionSource>("FRANCE");
@@ -360,11 +374,22 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
         }
         activeOpacity={0.7}
       >
-        <View style={styles.cardHeader}>
-          <WrappingText variant="h3" style={styles.cardTitle}>
+        <View
+          style={[styles.cardHeader, largeText && styles.cardHeaderStacked]}
+        >
+          <WrappingText
+            variant="h3"
+            maxLines={4}
+            style={[styles.cardTitle, largeText && styles.cardTitleStacked]}
+          >
             {item.title}
           </WrappingText>
-          <View style={styles.cardRightColumn}>
+          <View
+            style={[
+              styles.cardRightColumn,
+              largeText && styles.cardBadgesStacked,
+            ]}
+          >
             {role === "CLUB" && item.isOrganizedByMyClub && (
               <View
                 style={[
@@ -681,6 +706,16 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
     </>
   );
 
+  const filters = (
+    <>
+      {sourceTabs}
+      {source === "WDSF" ? wdsfFilters : null}
+      {source === "EVENTS" ? eventFilters : null}
+      {isFrance ? pinnedFilters : null}
+    </>
+  );
+  const scrollingFilters = filtersScroll ? filters : null;
+
   return (
     <SafeAreaView
       edges={["left", "right"]}
@@ -694,6 +729,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             period={wdsfPeriod}
             search={wdsfSearch}
             topInset={headerH}
+            header={scrollingFilters}
             onOpen={(eventId) => navigation.navigate("WdsfEvent", { eventId })}
           />
         ) : null}
@@ -702,6 +738,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             search={eventSearch}
             type={eventType}
             topInset={headerH}
+            header={scrollingFilters}
           />
         ) : null}
         {isFrance ? (
@@ -757,12 +794,15 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
               ListHeaderComponent={
                 // Beta: competitions are informative only, the app is not
                 // connected to the federation registrations yet.
-                <BetaNotice
-                  title={COMPETITIONS_NOTICE.title}
-                  message={COMPETITIONS_NOTICE.message}
-                  style={styles.betaNotice}
-                  testID="competitions-beta-notice"
-                />
+                <>
+                  {scrollingFilters}
+                  <BetaNotice
+                    title={COMPETITIONS_NOTICE.title}
+                    message={COMPETITIONS_NOTICE.message}
+                    style={styles.betaNotice}
+                    testID="competitions-beta-notice"
+                  />
+                </>
               }
               ListEmptyComponent={
                 // While pages may still hold matches, the loader above is shown
@@ -859,10 +899,7 @@ export const CompetitionsScreen = ({ navigation }: Props) => {
             </View>
           }
         >
-          {sourceTabs}
-          {source === "WDSF" ? wdsfFilters : null}
-          {source === "EVENTS" ? eventFilters : null}
-          {isFrance ? pinnedFilters : null}
+          {filtersScroll ? null : filters}
         </PinnedHeader>
       </View>
 

@@ -39,13 +39,20 @@ interface Props {
   type: string | null;
   /** Height of the pinned header the list scrolls under. */
   topInset: number;
+  /** Filters that scroll with the list, when too little height to pin them. */
+  header?: React.ReactElement | null;
 }
 
 /**
  * Upcoming events of the federal calendar but the competitions (#1344, #1443):
  * information only.
  */
-export const FederalEventsList = ({ search, type, topInset }: Props) => {
+export const FederalEventsList = ({
+  search,
+  type,
+  topInset,
+  header,
+}: Props) => {
   const { theme } = useTheme();
   const { syncCompetitions } = useCompetitionRepository();
   const { data, types, isLoading, isError, isPaused, refetch } =
@@ -205,6 +212,7 @@ export const FederalEventsList = ({ search, type, topInset }: Props) => {
           tintColor={theme.primary}
         />
       }
+      ListHeaderComponent={header}
       ListEmptyComponent={renderEmpty()}
     />
   );
