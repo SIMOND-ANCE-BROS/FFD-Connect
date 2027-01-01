@@ -1558,6 +1558,7 @@ export const refreshTokenRotationSelect = {
   id: true,
   userId: true,
   familyId: true,
+  lineageId: true,
   revoked: true,
   revokedAt: true,
   expiresAt: true,
@@ -1591,6 +1592,27 @@ export const refreshTokenFamilySelect = {
   userId: true,
   familyId: true,
   revokedAt: true,
+} as const;
+
+/** Android restore key (#1557): what checking a signature needs. */
+export const restoreKeyVerificationSelect = {
+  id: true,
+  credentialId: true,
+  publicKey: true,
+  userId: true,
+  familyId: true,
+} as const;
+
+/** Account of a restored session (#1557): status and login response. */
+export const sessionUserSelect = {
+  ...refreshTokenRotationSelect.user.select,
+  tokensValidAfter: true,
+} as const;
+
+/** RGPD export (#251): dates only, never the key nor its identifier. */
+export const restoreKeyExportSelect = {
+  createdAt: true,
+  lastUsedAt: true,
 } as const;
 
 /** Back-office deletion: what the confirmation and the audit row need. */

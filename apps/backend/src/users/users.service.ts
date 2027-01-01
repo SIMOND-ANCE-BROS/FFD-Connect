@@ -45,6 +45,7 @@ import {
   partnerRequestReceivedExportSelect,
   partnerRequestSentExportSelect,
   refreshTokenExportSelect,
+  restoreKeyExportSelect,
   resultExportSelect,
   seatBookingExportSelect,
   soloTeamMembershipExportSelect,
@@ -203,6 +204,7 @@ const EXPORT_LIST_LIMITS = {
   // continuous use. The number of devices has no bound: beyond one device
   // used around the clock, the list is reported as truncated.
   refreshTokens: 720,
+  restoreKeys: 100,
   parentalConsents: 100,
   partnerSearchMessagesSent: 1000,
   partnerSearchChoicesMade: 500,
@@ -719,6 +721,12 @@ export class UsersService {
           orderBy: { createdAt: "desc" },
           take: EXPORT_LIST_LIMITS.refreshTokens,
         },
+        // Android restore keys (#1557): dates only, one per open session.
+        restoreKeys: {
+          select: restoreKeyExportSelect,
+          orderBy: { createdAt: "desc" },
+          take: EXPORT_LIST_LIMITS.restoreKeys,
+        },
         // Consentement parental (#61) : statut, dates, version des CGU et
         // adresse MASQUÉE du parent. Ni le hash du jeton (secret), ni
         // l'empreinte de l'adresse du parent (donnée d'un tiers).
@@ -748,6 +756,7 @@ export class UsersService {
             seatBookings: true,
             submittedTracks: true,
             refreshTokens: true,
+            restoreKeys: true,
             parentalConsents: true,
             partnerSearchMessagesSent: true,
             partnerSearchChoicesMade: true,

@@ -280,6 +280,15 @@ Précisions :
 - Google a accordé l'accès en publication à l'émetteur le 29/12/2026 : tout compte Google peut ajouter le pass, sans rien changer au code ni aux variables. D'après la documentation de Google, la mention « [TEST ONLY] » (« [TESTS UNIQUEMENT] ») est aussi retirée des pass déjà créés. Un autre compte émetteur repartirait en mode démo : pass marqués, ajout réservé aux comptes de test.
 - Mise en place sur Azure : [deploiement-azure.md](../exploitation/deploiement-azure.md), « Activer Google Wallet ».
 
+### Session rétablie sur un nouveau téléphone Android (#1557)
+
+Choix et sécurité : [ADR-0031](../adr/0031-session-retablie-nouveau-telephone-android.md). Sans `RESTORE_KEY_ANDROID_CERTS`, la fonction est éteinte (404) et l'app garde son écran de connexion habituel.
+
+| Variable                    | Défaut                | Rôle                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RESTORE_KEY_ANDROID_CERTS` | —                     | Empreintes SHA-256 des certificats qui signent l'app, séparées par des virgules. Pour une app distribuée par Google Play : Play Console, « Intégrité de l'appli », certificat de la **clé de signature d'application** (pas la clé d'importation). Ce n'est pas un secret : elle se lit dans l'app. Sur le serveur de production, n'y mettre que le certificat de l'app de production. |
+| `RESTORE_KEY_RP_ID`         | `ffd.gabin-simond.fr` | Domaine auquel les clés sont liées. Le changer rend inutilisables toutes les clés déjà créées.                                                                                                                                                                                                                                                                                         |
+
 ## Azure AI Vision (OCR licences)
 
 | Variable                | Défaut | Rôle                                                                                                          |

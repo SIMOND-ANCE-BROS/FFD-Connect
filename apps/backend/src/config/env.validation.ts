@@ -390,6 +390,17 @@ class EnvironmentVariables {
   @IsOptional()
   WALLET_GOOGLE_SERVICE_ACCOUNT_JSON?: string;
 
+  // Android restore keys (#1557, ADR-0031): SHA-256 fingerprints of the app's
+  // signing certificates, comma-separated. Unset or invalid: feature off (404).
+  @IsString()
+  @IsOptional()
+  RESTORE_KEY_ANDROID_CERTS?: string;
+
+  // Domain the keys are bound to. Changing it makes every existing key useless.
+  @IsString()
+  @IsOptional()
+  RESTORE_KEY_RP_ID?: string;
+
   // Reverse-proxy hops trusted to compute the client IP (`trust proxy`, #182).
   // Unset: 1 in production (Container Apps ingress), 0 elsewhere.
   @IsInt()
