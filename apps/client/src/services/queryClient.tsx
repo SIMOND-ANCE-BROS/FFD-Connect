@@ -136,6 +136,10 @@ const NON_PERSISTED_QUERY_ROOTS: readonly string[] = [
   "wdsf",
   // Partner search (#8): photos, messages and profiles of other people.
   "partner-search",
+  // Partnerships and couple requests (#1551): partners' names, some are
+  // minors. What the phone may keep of a career is under "career-saved".
+  "career",
+  "partner-requests",
 ];
 
 /** Filtre de persistance : le défaut de React Query, moins les exclusions. */
