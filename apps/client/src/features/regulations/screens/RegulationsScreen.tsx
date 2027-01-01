@@ -20,6 +20,7 @@ import { useAnnounce } from "../../../hooks/useAnnounce";
 import {
   REGULATION,
   REGULATION_TOPICS,
+  RULEBOOK_NAMES,
   type RegulationTopic,
 } from "../data/regulations";
 import {
@@ -67,6 +68,11 @@ export const RegulationsScreen = () => {
   const renderMatch = ({ item }: { item: RegulationMatch }) => {
     const { article, excerpts } = item;
     const open = openId === article.id;
+    const source = [
+      RULEBOOK_NAMES[article.rulebook],
+      article.reference.toLowerCase(),
+      ...(article.page ? [`page ${article.page}`] : []),
+    ].join(", ");
     const Chevron = open ? ChevronUp : ChevronDown;
     const shown = open ? article.paragraphs : excerpts;
     return (
@@ -80,7 +86,7 @@ export const RegulationsScreen = () => {
           onPress={() => setOpenId(open ? null : article.id)}
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
-          accessibilityLabel={`${article.reference}, ${article.title}`}
+          accessibilityLabel={`${source}, ${article.title}`}
           accessibilityHint={
             open ? "Referme cet article" : "Affiche tout l'article"
           }
@@ -89,7 +95,7 @@ export const RegulationsScreen = () => {
         >
           <View style={styles.flex}>
             <AppText variant="caption" color={theme.textSecondary}>
-              {article.reference}
+              {source}
             </AppText>
             <AppText variant="body" weight="bold" color={theme.text}>
               {article.title}
@@ -147,7 +153,7 @@ export const RegulationsScreen = () => {
         <SearchBar
           value={query}
           onChangeText={setQuery}
-          placeholder="Ex. : Junior I, réclamation, jury"
+          placeholder="Ex. : tenue Junior I, réclamation"
           testID="regulations-search"
         />
         <ScrollView
