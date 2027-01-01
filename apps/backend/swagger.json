@@ -1264,7 +1264,7 @@
     },
     "/auth/change-password": {
       "post": {
-        "description": "Permet à un utilisateur authentifié de changer son mot de passe. Nécessite le mot de passe actuel.",
+        "description": "Permet à un utilisateur authentifié de changer son mot de passe. Nécessite le mot de passe actuel. Ferme les autres sessions du compte ; celle de `refresh_token` reste ouverte.",
         "operationId": "AuthController_changePassword",
         "parameters": [],
         "requestBody": {
@@ -45927,6 +45927,10 @@
             "description": "Nouveau mot de passe",
             "example": "NewSecurePassword123!",
             "minLength": 8
+          },
+          "refresh_token": {
+            "type": "string",
+            "description": "Refresh token de la session qui fait le changement : elle seule reste ouverte. Absent (ancienne app) : toutes les sessions se ferment."
           }
         },
         "required": ["currentPassword", "newPassword"]

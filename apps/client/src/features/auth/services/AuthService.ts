@@ -1248,9 +1248,12 @@ export const AuthService = {
     newPassword: string,
   ): Promise<void> => {
     try {
+      // Names the session to keep: the server ends all the others (#1573).
+      const { refreshToken } = await getTokens();
       await api.post("/auth/change-password", {
         currentPassword,
         newPassword,
+        refresh_token: refreshToken,
       });
       logger.info("Password changed successfully");
     } catch (error: unknown) {

@@ -189,6 +189,7 @@ export class AuthPasswordService {
     userId: string,
     currentPassword: string,
     newPassword: string,
+    currentRefreshToken?: string,
   ): Promise<{ success: boolean }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -224,9 +225,17 @@ export class AuthPasswordService {
     }
 
     const hashedPassword = await hashPassword(newPassword, BCRYPT_ROUNDS);
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { password: hashedPassword },
+    // Whoever changes a password may fear someone else is signed in: every
+    // other session ends with it (#1573), in the same transaction.
+    await this.authTokenService.revokeAllUserTokens(userId, {
+      exceptSessionOf: currentRefreshToken,
+      beforeRevoke: async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { password: hashedPassword },
+          select: idOnlySelect,
+        });
+      },
     });
 
     return { success: true };

@@ -738,12 +738,17 @@ describe("AuthService", () => {
 
     it("calls changePassword API", async () => {
       (api.post as jest.Mock).mockResolvedValue({ status: 200 });
+      // The session to keep: the server ends the others (#1573).
+      jest
+        .mocked(getTokens)
+        .mockResolvedValueOnce({ refreshToken: "my-token" });
 
       await AuthService.changePassword("old-pass", "new-pass");
 
       expect(api.post).toHaveBeenCalledWith("/auth/change-password", {
         currentPassword: "old-pass",
         newPassword: "new-pass",
+        refresh_token: "my-token",
       });
     });
   });
