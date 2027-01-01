@@ -89,20 +89,50 @@ function isValidCents(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
+/** Collected money of an order, in cents. */
+interface PaidAmounts {
+  /** Sum of the payments' `amount`. */
+  total: number;
+  /** Sum of their `amountTip`: the optional contribution left to HelloAsso. */
+  tips: number;
+}
+
 /**
- * Sum, in cents, of the order's payments in an allow-listed paid state, or
- * `null` when a payment is malformed (amount missing, not an integer number of
- * cents, or state missing): a payload we cannot read never confirms.
+ * Sums the order's payments in an allow-listed paid state, or `null` when a
+ * payment is malformed (amount missing, not an integer number of cents, or
+ * state missing): a payload we cannot read never confirms.
  */
-export function paidAmountCents(payload: WebhookPayloadDto): number | null {
-  let paid = 0;
+export function paidAmounts(payload: WebhookPayloadDto): PaidAmounts | null {
+  const paid: PaidAmounts = { total: 0, tips: 0 };
   for (const payment of payload.data.payments ?? []) {
-    if (!isValidCents(payment.amount) || typeof payment.state !== "string") {
+    const tip = payment.amountTip ?? 0;
+    if (
+      !isValidCents(payment.amount) ||
+      !isValidCents(tip) ||
+      typeof payment.state !== "string"
+    ) {
       return null;
     }
-    if (PAID_PAYMENT_STATES.has(payment.state)) paid += payment.amount;
+    if (PAID_PAYMENT_STATES.has(payment.state)) {
+      paid.total += payment.amount;
+      paid.tips += tip;
+    }
   }
   return paid;
+}
+
+/**
+ * Whether exactly the seat price was paid, whatever the payer added for
+ * HelloAsso (#404). HelloAsso describes `amount` as the "total amount of the
+ * payment" and `amountTip` as its "tip amount", without saying whether the
+ * first includes the second: both readings are accepted. Neither lets a seat
+ * go for less: the price is set by our checkout intent, the payer can only
+ * add to it.
+ */
+function paysExactly(paid: PaidAmounts, expectedCents: number): boolean {
+  return (
+    paid.total === expectedCents || paid.total - paid.tips === expectedCents
+  );
 }
 
 /**
@@ -165,10 +195,10 @@ export function checkOrderAgainstBooking(
   // them on trust.
   if (!isValidCents(booking.expectedAmountCents)) return "no_expected_amount";
 
-  const paid = paidAmountCents(payload);
+  const paid = paidAmounts(payload);
   if (paid === null) return "invalid_payment";
-  if (paid === 0) return "not_paid";
-  if (paid !== booking.expectedAmountCents) return "amount_mismatch";
+  if (paid.total === 0) return "not_paid";
+  if (!paysExactly(paid, booking.expectedAmountCents)) return "amount_mismatch";
 
   if (booking.status === "CONFIRMED") {
     // Proven genuine and fully paid, but the seat is already paid through

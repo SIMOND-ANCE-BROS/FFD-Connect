@@ -53334,6 +53334,11 @@
             "example": 1500,
             "description": "Montant en centimes"
           },
+          "amountTip": {
+            "type": "number",
+            "example": 120,
+            "description": "Contribution facultative laissée à HelloAsso par le payeur, en centimes"
+          },
           "state": {
             "type": "string",
             "example": "Authorized",
