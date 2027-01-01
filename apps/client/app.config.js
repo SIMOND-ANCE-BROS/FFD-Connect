@@ -371,6 +371,8 @@ module.exports = {
       // Android only: drop the portrait lock / resize restrictions that
       // Android 16 ignores on large screens and that Play flags.
       "./plugins/withAndroidFreeOrientation.js",
+      // Android only: no document scanner, unused and locked in portrait (#352).
+      "./plugins/withoutAndroidDocumentScanner.js",
       // Android only: a push tapped after the system killed the app (#1490).
       "./plugins/withAndroidEarlyPushTap.js",
       // Android only: the navigation bar follows the app's own theme (#1509).
