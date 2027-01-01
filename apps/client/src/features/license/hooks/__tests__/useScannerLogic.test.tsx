@@ -11,6 +11,7 @@ import {
   refreshCheckinPolicy,
   refreshEntryQrKeys,
 } from "../../services/offlineCheckin";
+import { useCameraPermissions } from "expo-camera";
 import { useScannerLogic } from "../useScannerLogic";
 
 jest.mock("expo-camera", () => ({
@@ -39,6 +40,25 @@ jest.mock("../../services/CheckinService", () => ({
 describe("useScannerLogic", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it("asks for the camera once, even when Android still allows asking (#1539)", async () => {
+    const usePermissions = useCameraPermissions as jest.Mock;
+    const granted = usePermissions.getMockImplementation();
+    const request = jest.fn().mockResolvedValue({ granted: false });
+    // Each answer of the system is a new object.
+    usePermissions.mockImplementation(() => [
+      { granted: false, canAskAgain: true, status: "denied" },
+      request,
+    ]);
+    try {
+      const { rerender } = await renderHook(() => useScannerLogic("comp-1"));
+      await rerender(undefined);
+      await rerender(undefined);
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      usePermissions.mockImplementation(granted);
+    }
   });
 
   it("caches the competition's check-in policy when it opens (#668)", async () => {
