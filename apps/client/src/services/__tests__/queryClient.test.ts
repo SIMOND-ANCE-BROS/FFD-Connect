@@ -53,6 +53,17 @@ describe("queryClient — persistance et déconnexion", () => {
     expect(shouldPersistQuery(await seed(["notifications"]))).toBe(true);
   });
 
+  it("keeps the career copy for a day only (#1542)", async () => {
+    const query = await seed(["career-saved", "self"]);
+    expect(shouldPersistQuery(query)).toBe(true);
+    queryClient.setQueryData(
+      ["career-saved", "self"],
+      { ok: true },
+      { updatedAt: Date.now() - 25 * 60 * 60 * 1000 },
+    );
+    expect(shouldPersistQuery(query)).toBe(false);
+  });
+
   it("never writes WDSF rankings to disk (#1186)", async () => {
     expect(shouldPersistQuery(await seed(["wdsf", "results", 1]))).toBe(false);
   });

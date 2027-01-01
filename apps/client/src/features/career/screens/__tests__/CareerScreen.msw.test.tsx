@@ -220,6 +220,22 @@ describe("CareerScreen (MSW)", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("dates the copy shown without network, and says the partners are missing (#1542)", async () => {
+    useCareerLogic.mockReturnValue(
+      makeCareerState({
+        partnerships: [],
+        loadError: true,
+        savedAt: Date.parse("2027-01-01T17:30:00.000Z"),
+      }),
+    );
+    const screen = await render(<CareerScreen {...props} />);
+    expect(
+      screen.getByText(
+        "Voici votre carrière telle qu’elle était le 1 janv. 2027 à 18:30. Les partenaires reviendront avec le réseau.",
+      ),
+    ).toBeTruthy();
+  });
+
   describe("without couples in the disciplines (#1026)", () => {
     const REQUEST = {
       id: "q1",

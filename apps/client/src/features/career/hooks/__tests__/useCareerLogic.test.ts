@@ -5,7 +5,17 @@ import { refreshSession } from "../../../../api/sessionRefresh";
 import { HttpError } from "../../../../utils/httpInterceptor";
 import { isSameSession } from "../../../../utils/sessionGeneration";
 import { syncCompetitionEveReminders } from "../../../../utils/competitionEveReminder";
+import { createElement, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { queryKeys } from "../../../../services/queryKeys";
 import { useCareerLogic } from "../useCareerLogic";
+
+let client = new QueryClient();
+const renderCareer = () =>
+  renderHook(() => useCareerLogic(), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children),
+  });
 
 jest.mock("../../../../utils/competitionEveReminder", () => ({
   syncCompetitionEveReminders: jest.fn().mockResolvedValue(undefined),
@@ -43,9 +53,11 @@ const mockGetMyCareer = BackendService.getMyCareer as jest.MockedFunction<
 >;
 
 const mockCareerData = {
-  partnerships: [{ id: "p1" } as never],
-  registrations: [{ id: "r1" } as never],
-  results: [{ id: "res1" } as never],
+  partnerships: [
+    { id: "p1", partner: { firstName: "Léa", lastName: "Martin" } } as never,
+  ],
+  registrations: [{ id: "r1", partnerName: "Léa Martin" } as never],
+  results: [{ id: "res1", participantLabel: "Tom / Léa Martin" } as never],
 };
 
 describe("useCareerLogic", () => {
@@ -55,6 +67,7 @@ describe("useCareerLogic", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    client = new QueryClient();
     mockWithErrorHandling.mockImplementation(
       async (fn: () => Promise<void>) => {
         await fn();
@@ -73,7 +86,7 @@ describe("useCareerLogic", () => {
 
     it("follow the registrations just read", async () => {
       mockGetMyCareer.mockResolvedValue(mockCareerData);
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
       await waitFor(() => expect(result.current.loading).toBe(false));
       expect(syncCompetitionEveReminders).toHaveBeenLastCalledWith(
         mockCareerData.registrations,
@@ -87,7 +100,7 @@ describe("useCareerLogic", () => {
         },
       );
       mockGetMyCareer.mockRejectedValue(new Error("offline"));
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
       await waitFor(() => expect(result.current.loadError).toBe(true));
       expect(syncCompetitionEveReminders).not.toHaveBeenCalled();
     });
@@ -100,7 +113,7 @@ describe("useCareerLogic", () => {
         isLoggedIn: false,
       });
 
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
 
       await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -116,7 +129,7 @@ describe("useCareerLogic", () => {
         isLoggedIn: false,
       });
 
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
 
       await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -136,7 +149,7 @@ describe("useCareerLogic", () => {
     it("loads career data and updates state", async () => {
       mockGetMyCareer.mockResolvedValue(mockCareerData);
 
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
 
       await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -151,7 +164,7 @@ describe("useCareerLogic", () => {
     it("sets loading to false after fetch completes", async () => {
       mockGetMyCareer.mockResolvedValue(mockCareerData);
 
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
 
       await waitFor(() => expect(result.current.loading).toBe(false));
     });
@@ -159,7 +172,7 @@ describe("useCareerLogic", () => {
     it("re-fetches data when refresh is called", async () => {
       mockGetMyCareer.mockResolvedValue(mockCareerData);
 
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
       await waitFor(() => expect(result.current.loading).toBe(false));
 
       const callsBefore = mockGetMyCareer.mock.calls.length;
@@ -174,7 +187,7 @@ describe("useCareerLogic", () => {
     it("never flags the first load as a pull-to-refresh", async () => {
       mockGetMyCareer.mockResolvedValue(mockCareerData);
 
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
 
       // First load: the screen's own loader, not the RefreshControl spinner.
       expect(result.current.refreshing).toBe(false);
@@ -184,7 +197,7 @@ describe("useCareerLogic", () => {
 
     it("flags refreshing only while a pull-to-refresh is in flight", async () => {
       mockGetMyCareer.mockResolvedValue(mockCareerData);
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
       await waitFor(() => expect(result.current.loading).toBe(false));
 
       let resolveFetch: (v: typeof mockCareerData) => void = () => {};
@@ -227,7 +240,7 @@ describe("useCareerLogic", () => {
             resolveFetch = resolve;
           }),
       );
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
       await waitFor(() => expect(mockGetMyCareer).toHaveBeenCalled());
       expect(result.current.isFirstLoad).toBe(true);
 
@@ -240,7 +253,7 @@ describe("useCareerLogic", () => {
 
     it("never flags a pull-to-refresh on an empty career as isFirstLoad", async () => {
       mockGetMyCareer.mockResolvedValue(emptyCareer);
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
       await waitFor(() => expect(result.current.loading).toBe(false));
 
       let resolveFetch: (v: typeof emptyCareer) => void = () => {};
@@ -276,7 +289,7 @@ describe("useCareerLogic", () => {
         // error swallowed — data never set
       });
 
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
 
       await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -305,7 +318,7 @@ describe("useCareerLogic", () => {
 
       it("refreshes the session once and loads the career", async () => {
         (refreshSession as jest.Mock).mockResolvedValue("fresh");
-        const { result } = await renderHook(() => useCareerLogic());
+        const { result } = await renderCareer();
         await waitFor(() => expect(result.current.loading).toBe(false));
 
         expect(mockGetMyCareer.mock.calls).toEqual([["expired"], ["fresh"]]);
@@ -319,7 +332,7 @@ describe("useCareerLogic", () => {
       ])("does not read again when %s", async (_, token, sameSession) => {
         (refreshSession as jest.Mock).mockResolvedValue(token);
         (isSameSession as jest.Mock).mockReturnValue(sameSession);
-        const { result } = await renderHook(() => useCareerLogic());
+        const { result } = await renderCareer();
         await waitFor(() => expect(result.current.loading).toBe(false));
 
         expect(mockGetMyCareer).toHaveBeenCalledTimes(1);
@@ -344,7 +357,7 @@ describe("useCareerLogic", () => {
           }),
       );
       mockGetMyCareer.mockResolvedValue(mockCareerData);
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
       await waitFor(() => expect(mockGetMyCareer).toHaveBeenCalledTimes(1));
 
       await act(async () => {
@@ -365,7 +378,7 @@ describe("useCareerLogic", () => {
       });
       mockGetMyCareer.mockResolvedValue(mockCareerData);
       mockWithErrorHandling.mockImplementationOnce(async () => {});
-      const { result } = await renderHook(() => useCareerLogic());
+      const { result } = await renderCareer();
       await waitFor(() => expect(result.current.loadError).toBe(true));
 
       await act(async () => {
@@ -374,6 +387,81 @@ describe("useCareerLogic", () => {
 
       expect(result.current.loadError).toBe(false);
       expect(result.current.results).toEqual(mockCareerData.results);
+    });
+  });
+
+  describe("the copy kept on the phone (#1542)", () => {
+    const KEY = queryKeys.savedCareer.me("self");
+    const HOUR = 60 * 60 * 1000;
+
+    beforeEach(() => {
+      (isSameSession as jest.Mock).mockReturnValue(true);
+      mockGetMyCareer.mockReset();
+      mockAuth.getAuthConfig.mockResolvedValue({
+        authToken: "token",
+        isLoggedIn: true,
+      });
+      mockWithErrorHandling.mockImplementation(async (fn) => {
+        await fn().catch(() => {});
+      });
+    });
+    afterEach(() => client.clear());
+
+    const openOffline = async (ageMs: number) => {
+      client.setQueryData(
+        KEY,
+        { registrations: [{ id: "r1" }], results: [{ id: "res1" }] },
+        { updatedAt: Date.now() - ageMs },
+      );
+      mockGetMyCareer.mockRejectedValue(new Error("offline"));
+      const { result } = await renderCareer();
+      await waitFor(() => expect(result.current.loadError).toBe(true));
+      return result;
+    };
+
+    it("never holds a partner's name", async () => {
+      mockGetMyCareer.mockResolvedValue(mockCareerData);
+      const { result } = await renderCareer();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      const copy = JSON.stringify(client.getQueryData(KEY));
+      expect(copy).toContain("res1");
+      expect(copy).not.toContain("Martin");
+      expect(result.current.savedAt).toBeNull();
+    });
+
+    it("is not written for the next account", async () => {
+      (isSameSession as jest.Mock).mockReturnValue(false);
+      mockGetMyCareer.mockResolvedValue(mockCareerData);
+      const { result } = await renderCareer();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(client.getQueryData(KEY)).toBeUndefined();
+    });
+
+    it("shows results and registrations when nothing could be read", async () => {
+      const result = await openOffline(HOUR);
+      expect(result.current.results).toEqual([{ id: "res1" }]);
+      expect(result.current.registrations).toEqual([{ id: "r1" }]);
+      expect(result.current.partnerships).toEqual([]);
+      expect(result.current.savedAt).toEqual(expect.any(Number));
+      expect(syncCompetitionEveReminders).not.toHaveBeenCalled();
+    });
+
+    it("is not shown after a day", async () => {
+      const result = await openOffline(25 * HOUR);
+      expect(result.current.results).toEqual([]);
+      expect(result.current.savedAt).toBeNull();
+    });
+
+    it("never replaces what this screen already read", async () => {
+      mockGetMyCareer.mockResolvedValueOnce(mockCareerData);
+      mockGetMyCareer.mockRejectedValue(new Error("offline"));
+      const { result } = await renderCareer();
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      await act(async () => result.current.refresh());
+      expect(result.current.loadError).toBe(true);
+      expect(result.current.partnerships).toEqual(mockCareerData.partnerships);
+      expect(result.current.savedAt).toBeNull();
     });
   });
 });
