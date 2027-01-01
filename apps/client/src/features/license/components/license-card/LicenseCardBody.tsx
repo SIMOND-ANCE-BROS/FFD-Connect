@@ -155,6 +155,8 @@ export const LicenseCardBody: React.FC<LicenseCardBodyProps> = ({
         <AppText
           variant="h2"
           numberOfLines={2}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={LICENSE_CARD_TEXT_MAX_SCALE}
           style={[styles.nameValue, { color: config.nameColor }]}
         >
           {holderName(user)}

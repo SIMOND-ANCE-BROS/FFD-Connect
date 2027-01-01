@@ -107,23 +107,28 @@ export const CguAcceptanceModal = ({
           ]}
           accessibilityViewIsModal
         >
-          <AppText
-            variant="h2"
-            color={theme.text}
-            style={styles.title}
-            accessibilityRole="header"
-          >
-            Conditions générales d'utilisation
-          </AppText>
-          <AppText variant="caption" color={theme.textSecondary}>
-            Dernière mise à jour : {cgu.updatedAt}
-          </AppText>
-
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             testID="cgu-modal-scroll"
           >
+            {/* Scrolls with the text: pinned, a large title left no room for
+                the conditions themselves (#1541). */}
+            <AppText
+              variant="h2"
+              color={theme.text}
+              style={styles.title}
+              accessibilityRole="header"
+            >
+              Conditions générales d'utilisation
+            </AppText>
+            <AppText
+              variant="caption"
+              color={theme.textSecondary}
+              style={styles.updatedAt}
+            >
+              Dernière mise à jour : {cgu.updatedAt}
+            </AppText>
             {cgu.sections.map((section, index) => (
               <View key={index} style={styles.section}>
                 {section.heading ? (
@@ -182,8 +187,9 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: { marginBottom: 4 },
+  updatedAt: { marginBottom: 14 },
   decline: { marginTop: 8 },
-  scroll: { marginVertical: 14 },
+  scroll: { marginBottom: 14 },
   scrollContent: { paddingBottom: 8 },
   section: { marginBottom: 14 },
   sectionHeading: { marginBottom: 4 },

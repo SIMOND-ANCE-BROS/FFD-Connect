@@ -220,9 +220,6 @@ export const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 12,
   },
-  disabledEvent: {
-    opacity: 0.6,
-  },
   timingContainer: {
     paddingHorizontal: 16,
     paddingBottom: 24,

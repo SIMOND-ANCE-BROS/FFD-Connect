@@ -1,6 +1,6 @@
 import axios from "axios";
 import { useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { analytics } from "../../../services/analytics";
 import { createLogger } from "../../../utils/logger";
 import { isSessionChanged } from "../../../api/tokenStoreErrors";
@@ -72,8 +72,13 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
   // Initial Permission Request — une seule fois, et seulement si iOS accepte
   // encore d'afficher le prompt (sinon requestPermission() se résout en silence
   // et l'utilisateur croit que le bouton ne fait rien).
+  // Android still allows asking after a first refusal, and the answer is a new
+  // `permission` object: without this guard the prompt came back in a loop.
+  const askedOnce = useRef(false);
   useEffect(() => {
+    if (askedOnce.current) return;
     if (permission && !hasPermission && canAskAgain) {
+      askedOnce.current = true;
       requestPermission().catch(() => {});
     }
   }, [permission, hasPermission, canAskAgain, requestPermission]);

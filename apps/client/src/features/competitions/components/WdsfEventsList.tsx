@@ -28,11 +28,19 @@ interface Props {
   search: string;
   /** Height of the pinned header the list scrolls under. */
   topInset: number;
+  /** Filters that scroll with the list, when too little height to pin them. */
+  header?: React.ReactElement | null;
   onOpen: (eventId: string) => void;
 }
 
 /** WDSF events (international calendar, #1185). */
-export const WdsfEventsList = ({ period, search, topInset, onOpen }: Props) => {
+export const WdsfEventsList = ({
+  period,
+  search,
+  topInset,
+  header,
+  onOpen,
+}: Props) => {
   const { theme } = useTheme();
   const { data, isLoading, isUnavailable, refetch } = useWdsfEvents(period);
   const [refreshing, setRefreshing] = useState(false);
@@ -114,6 +122,7 @@ export const WdsfEventsList = ({ period, search, topInset, onOpen }: Props) => {
           tintColor={theme.primary}
         />
       }
+      ListHeaderComponent={header}
       ListEmptyComponent={
         <WdsfStatusView
           isLoading={isLoading}

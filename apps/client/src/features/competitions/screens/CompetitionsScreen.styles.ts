@@ -138,6 +138,18 @@ export const styles = StyleSheet.create({
     alignItems: "flex-start",
     marginBottom: 12,
   },
+  cardHeaderStacked: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 8,
+  },
+  cardTitleStacked: {
+    flex: 0,
+    marginRight: 0,
+  },
+  cardBadgesStacked: {
+    alignItems: "flex-start",
+  },
   cardTitle: {
     fontSize: 18,
     fontWeight: "bold",
