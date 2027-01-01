@@ -15,6 +15,8 @@ import { ImpersonationActionLogMiddleware } from "./impersonation-action-log.mid
 import { ImpersonationActionLogService } from "./impersonation-action-log.service";
 import { ImpersonationLogRetentionService } from "./impersonation-log-retention.service";
 import { JwtStrategy } from "./jwt.strategy";
+import { RestoreKeyController } from "./restore-key/restore-key.controller";
+import { RestoreKeyService } from "./restore-key/restore-key.service";
 import { SessionCleanupService } from "./session-cleanup.service";
 
 @Module({
@@ -43,8 +45,9 @@ import { SessionCleanupService } from "./session-cleanup.service";
     ImpersonationLogRetentionService,
     ImpersonationActionLogService,
     EmailService,
+    RestoreKeyService,
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, RestoreKeyController],
   exports: [AuthService, AuthTokenService, AuthPasswordService, EmailService],
 })
 export class AuthModule implements NestModule {

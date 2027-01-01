@@ -87,6 +87,7 @@ model User {
   notificationPrefs            NotificationPreference[]
   deviceTokens                 DeviceToken[]
   refreshTokens                RefreshToken[]
+  restoreKeys                  RestoreKey[]
   registrations                Registration[]
   registrationsAsPartner       Registration[]            @relation("RegistrationPartner")
   passwordResetTokens          PasswordResetToken[]
@@ -192,6 +193,9 @@ model RefreshToken {
   /// Rotation chain (#687): every token rotated from the same login shares
   /// it. Null on tokens issued before #687: their family is their own id.
   familyId  String?
+  /// First family of a session restored on a new phone (#1557), kept through
+  /// rotations and further restorations. Null otherwise: the family itself.
+  lineageId String?
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([token])
@@ -201,6 +205,30 @@ model RefreshToken {
   @@index([userId, revoked])
   // Family revocation on reuse: WHERE familyId = ? AND revoked = false
   @@index([familyId, revoked])
+  // Lineage revocation on reuse: WHERE lineageId = ? AND revoked = false
+  @@index([lineageId, revoked])
+}
+
+/// Android restore key (#1557, ADR-0031): the public half of the key Google
+/// Play services carries to the user's next phone. It opens a session only
+/// while the session it was created from (its refresh token family) is alive,
+/// so every existing revocation (logout, password reset, disabled account)
+/// closes it too.
+model RestoreKey {
+  id           String    @id @default(uuid())
+  /// WebAuthn credential id, unpadded base64url.
+  credentialId String    @unique
+  /// COSE public key (ES256). The private half never leaves Play services.
+  publicKey    Bytes
+  userId       String
+  /// Refresh token family of the session that created the key: one key each.
+  familyId     String    @unique
+  /// Date of the last session it opened: an older challenge is refused.
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model PasswordResetToken {

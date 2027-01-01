@@ -23,10 +23,12 @@ describe("AuthTokenService", () => {
     refreshToken: {
       create: jest.fn(),
       deleteMany: jest.fn(),
+      findFirst: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    restoreKey: { deleteMany: jest.fn(), updateMany: jest.fn() },
     user: {
       update: jest.fn(),
       findUnique: jest.fn(),
@@ -632,7 +634,11 @@ describe("AuthTokenService", () => {
           where: {
             userId: "u1",
             revoked: false,
-            OR: [{ familyId: "fam-1" }, { id: "fam-1" }],
+            OR: [
+              { familyId: "fam-1" },
+              { id: "fam-1" },
+              { lineageId: "fam-1" },
+            ],
           },
           data: { revoked: true, revokedAt: expect.any(Date) as unknown },
         });
@@ -662,7 +668,11 @@ describe("AuthTokenService", () => {
         const { where } = mockPrismaService.refreshToken.updateMany.mock
           .calls[0][0] as { where: Record<string, unknown> };
         // Not a user-wide revocation: the family filter is always present.
-        expect(where.OR).toEqual([{ familyId: "fam-1" }, { id: "fam-1" }]);
+        expect(where.OR).toEqual([
+          { familyId: "fam-1" },
+          { id: "fam-1" },
+          { lineageId: "fam-1" },
+        ]);
       });
 
       it("revokes a legacy token's descendants on reuse (family = legacy id)", async () => {
@@ -683,7 +693,11 @@ describe("AuthTokenService", () => {
         expect(mockPrismaService.refreshToken.updateMany).toHaveBeenCalledWith(
           expect.objectContaining({
             where: expect.objectContaining({
-              OR: [{ familyId: "legacy-1" }, { id: "legacy-1" }],
+              OR: [
+                { familyId: "legacy-1" },
+                { id: "legacy-1" },
+                { lineageId: "legacy-1" },
+              ],
             }) as unknown,
           }),
         );
@@ -815,7 +829,11 @@ describe("AuthTokenService", () => {
           ).toEqual({
             userId: "u1",
             revoked: false,
-            OR: [{ familyId: "fam-1" }, { id: "fam-1" }],
+            OR: [
+              { familyId: "fam-1" },
+              { id: "fam-1" },
+              { lineageId: "fam-1" },
+            ],
           });
           expect(mockPrismaService.refreshToken.create).not.toHaveBeenCalled();
           expect(warn).toHaveBeenCalledWith(
@@ -851,7 +869,11 @@ describe("AuthTokenService", () => {
         expect(mockPrismaService.refreshToken.updateMany).toHaveBeenCalledWith(
           expect.objectContaining({
             where: expect.objectContaining({
-              OR: [{ familyId: "fam-1" }, { id: "fam-1" }],
+              OR: [
+                { familyId: "fam-1" },
+                { id: "fam-1" },
+                { lineageId: "fam-1" },
+              ],
             }) as unknown,
           }),
         );
@@ -1357,6 +1379,133 @@ describe("AuthTokenService", () => {
       ).toBeLessThan(
         mockPrismaService.refreshToken.updateMany.mock.invocationCallOrder[0],
       );
+    });
+  });
+
+  describe("restore keys (#1557)", () => {
+    const KEY = {
+      id: "key-1",
+      credentialId: "cred-1",
+      userId: "u1",
+      familyId: "fam-1",
+    };
+    const ISSUED = new Date("2027-01-01T12:00:00Z");
+    const account = {
+      id: "u1",
+      email: "a@b.c",
+      firstName: "A",
+      lastName: "B",
+      role: UserRole.LICENSEE,
+      extraRoles: [],
+      disabledAt: null,
+      isStoreReview: false,
+      club: null,
+      clubId: null,
+      clubName: null,
+      tokensValidAfter: null,
+      license: null,
+      disciplines: [],
+    };
+
+    beforeEach(() => {
+      mockPrismaService.user.findUnique.mockResolvedValue(account);
+      mockPrismaService.refreshToken.findFirst.mockResolvedValue({
+        id: "rt-1",
+        familyId: "fam-1",
+        createdAt: new Date("2027-01-01T11:00:00Z"),
+      });
+      mockPrismaService.restoreKey.updateMany.mockResolvedValue({ count: 1 });
+      mockJwtService.sign.mockReturnValue("jwt");
+    });
+
+    it("opens a session with a family of its own", async () => {
+      const session = await service.openRestoredSession(KEY, ISSUED);
+
+      expect(session).toMatchObject({
+        access_token: "jwt",
+        user: { id: "u1" },
+      });
+      const { data } = mockPrismaService.refreshToken.create.mock
+        .calls[0][0] as { data: Record<string, string> };
+      expect(data.familyId).toBe(data.id);
+      expect(data.familyId).not.toBe("fam-1");
+      expect(data.token).toBe(
+        hashToken((session as { refresh_token: string }).refresh_token),
+      );
+      expect(mockPrismaService.$queryRaw).toHaveBeenCalled();
+    });
+
+    it.each([
+      ["the account is gone", { user: null }],
+      ["the account is disabled", { user: { disabledAt: new Date() } }],
+      ["its session has ended", { live: null }],
+      [
+        "its session predates a password reset",
+        { user: { tokensValidAfter: new Date("2027-01-01T11:30:00Z") } },
+      ],
+    ])("opens nothing when %s", async (_label, state) => {
+      if ("user" in state) {
+        mockPrismaService.user.findUnique.mockResolvedValue(
+          state.user && { ...account, ...state.user },
+        );
+      }
+      if ("live" in state) {
+        mockPrismaService.refreshToken.findFirst.mockResolvedValue(null);
+      }
+
+      await expect(service.openRestoredSession(KEY, ISSUED)).resolves.toBe(
+        "over",
+      );
+      expect(mockPrismaService.refreshToken.create).not.toHaveBeenCalled();
+      expect(mockPrismaService.restoreKey.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("opens nothing for a challenge already used", async () => {
+      mockPrismaService.restoreKey.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.openRestoredSession(KEY, ISSUED)).resolves.toBe(
+        "replayed",
+      );
+      expect(mockPrismaService.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it("runs an action for the live session of a token only", async () => {
+      const action = jest.fn();
+      await expect(
+        service.withLiveSession("u1", "plain", action),
+      ).resolves.toBe(true);
+      expect(action).toHaveBeenCalledWith(mockPrismaService, "fam-1");
+      // A token issued before #687: its family is its own id.
+      mockPrismaService.refreshToken.findFirst.mockResolvedValue({
+        id: "rt-1",
+        familyId: null,
+      });
+      await service.withLiveSession("u1", "plain", action);
+      expect(action).toHaveBeenLastCalledWith(mockPrismaService, "rt-1");
+
+      action.mockClear();
+      mockPrismaService.refreshToken.findFirst.mockResolvedValue(null);
+      await expect(
+        service.withLiveSession("u1", "plain", action),
+      ).resolves.toBe(false);
+      expect(action).not.toHaveBeenCalled();
+    });
+
+    it("deletes the key of a token's session, whatever its state", async () => {
+      mockPrismaService.refreshToken.findUnique.mockResolvedValue({
+        id: "rt-1",
+        userId: "u1",
+        familyId: null,
+      });
+      await service.deleteRestoreKeyOf("plain");
+      expect(mockPrismaService.restoreKey.deleteMany).toHaveBeenCalledWith({
+        where: { userId: "u1", familyId: "rt-1" },
+      });
+
+      mockPrismaService.restoreKey.deleteMany.mockClear();
+      mockPrismaService.refreshToken.findUnique.mockResolvedValue(null);
+      await service.deleteRestoreKeyOf("unknown");
+      expect(mockPrismaService.restoreKey.deleteMany).not.toHaveBeenCalled();
     });
   });
 });

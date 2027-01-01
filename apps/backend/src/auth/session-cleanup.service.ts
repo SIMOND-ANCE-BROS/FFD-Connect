@@ -157,6 +157,18 @@ export class SessionCleanupService implements OnModuleInit {
       }),
     ]);
 
+    // Android restore keys (#1557) whose session has ended: already refused,
+    // and of no use to anyone. After the tokens, which decide it.
+    await this.prisma.$executeRaw`
+      DELETE FROM "RestoreKey" k
+      WHERE NOT EXISTS (
+        SELECT 1 FROM "RefreshToken" t
+        WHERE t."userId" = k."userId"
+          AND (t."familyId" = k."familyId" OR t."id" = k."familyId")
+          AND NOT t."revoked"
+          AND t."expiresAt" > ${new Date()}
+      )`;
+
     return {
       expired: expired.count,
       inactive: inactive.count,
