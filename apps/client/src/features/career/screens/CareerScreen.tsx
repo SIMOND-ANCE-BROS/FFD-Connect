@@ -752,6 +752,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     marginBottom: 4,
   },
   row: { flexDirection: "row", alignItems: "center", marginTop: 4 },
@@ -759,6 +760,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   badge: {
     alignSelf: "flex-start",
