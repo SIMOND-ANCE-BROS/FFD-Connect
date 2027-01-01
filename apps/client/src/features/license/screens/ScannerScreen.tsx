@@ -3,7 +3,7 @@ import { CameraView } from "expo-camera";
 import { X, Zap, ZapOff } from "lucide-react-native";
 import { useEffect, useLayoutEffect } from "react";
 import {
-  Linking,
+  Platform,
   StatusBar,
   StyleSheet,
   TouchableOpacity,
@@ -221,15 +221,9 @@ export const ScannerScreen = ({ navigation, route }: ScannerScreenProps) => {
   }, [navigation, dark]);
 
   if (!hasPermission) {
-    // Après un refus, iOS ne réaffiche plus le prompt : requestPermission() se
-    // résout en silence (bouton « mort »). On envoie alors vers les Réglages.
-    const onPressAllow = () => {
-      if (canAskAgain) {
-        actions.requestPermission().catch(() => {});
-      } else {
-        Linking.openSettings().catch(() => {});
-      }
-    };
+    // Android may still prompt after « canAskAgain: false » (useCameraAccess):
+    // the button does not promise the settings there.
+    const opensSettings = !canAskAgain && Platform.OS !== "android";
     return (
       <View
         style={[
@@ -258,23 +252,27 @@ export const ScannerScreen = ({ navigation, route }: ScannerScreenProps) => {
               { color: currentTheme.textSecondary },
             ]}
           >
-            L'accès a été refusé. Activez la caméra dans les Réglages.
+            {opensSettings
+              ? "L'accès a été refusé. Activez la caméra dans les Réglages."
+              : "L'accès n'a pas été accordé. Si le téléphone ne le redemande pas, ses Réglages s'ouvrent."}
           </AppText>
         )}
         <TouchableOpacity
           testID="scanner-permission-button"
           accessibilityRole="button"
           accessibilityLabel={
-            canAskAgain
-              ? "Autoriser l'accès à la caméra"
-              : "Ouvrir les Réglages"
+            opensSettings
+              ? "Ouvrir les Réglages"
+              : "Autoriser l'accès à la caméra"
           }
           accessibilityHint="Autoriser l'accès à la caméra pour scanner les licences"
-          onPress={onPressAllow}
+          onPress={() => {
+            actions.allowCamera().catch(() => {});
+          }}
           style={styles.permissionButton}
         >
           <AppText variant="button" style={{ color: currentTheme.primary }}>
-            {canAskAgain ? "Autoriser" : "Ouvrir les Réglages"}
+            {opensSettings ? "Ouvrir les Réglages" : "Autoriser"}
           </AppText>
         </TouchableOpacity>
       </View>

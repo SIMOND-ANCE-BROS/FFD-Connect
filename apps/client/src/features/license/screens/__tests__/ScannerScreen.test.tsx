@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import React, { PropsWithChildren } from "react";
-import { Linking } from "react-native";
+import { Platform } from "react-native";
 import { useTheme } from "../../../../context/ThemeContext";
 import { createMockScreenProps } from "../../../../utils/testUtils";
 import { useScannerLogic } from "../../hooks/useScannerLogic";
@@ -31,56 +31,30 @@ describe("ScannerScreen", () => {
     (useTheme as jest.Mock).mockReturnValue({ theme: mockTheme });
   });
 
-  it("requests permission when denied but re-prompt is still allowed", async () => {
-    const requestPermission = jest.fn().mockResolvedValue(undefined);
-    (useScannerLogic as jest.Mock).mockReturnValue({
-      state: {
-        hasPermission: false,
-        canAskAgain: true,
-        torch: "off",
-        isActive: false,
-        isLoading: false,
-        result: null,
-        error: null,
-      },
-      actions: { requestPermission },
-    });
+  it.each([
+    ["ios", true, "Autoriser"],
+    ["ios", false, "Ouvrir les Réglages"],
+    // Android may still show its prompt: no promise of the settings (#1539).
+    ["android", false, "Autoriser"],
+  ] as const)(
+    "without the camera on %s (canAskAgain %s), offers « %s »",
+    async (os, canAskAgain, label) => {
+      const platform = jest.replaceProperty(Platform, "OS", os);
+      const allowCamera = jest.fn().mockResolvedValue(undefined);
+      (useScannerLogic as jest.Mock).mockReturnValue({
+        state: { hasPermission: false, canAskAgain, torch: "off" },
+        actions: { allowCamera },
+      });
 
-    const { getByText } = await render(
-      <ScannerScreen {...createMockScreenProps("Scanner", undefined)} />,
-    );
+      const { getByText } = await render(
+        <ScannerScreen {...createMockScreenProps("Scanner", undefined)} />,
+      );
 
-    await fireEvent.press(getByText("Autoriser"));
-    expect(requestPermission).toHaveBeenCalled();
-  });
-
-  it("opens Settings when permission is denied for good (canAskAgain false)", async () => {
-    const requestPermission = jest.fn().mockResolvedValue(undefined);
-    const openSettings = jest
-      .spyOn(Linking, "openSettings")
-      .mockResolvedValue(undefined);
-    (useScannerLogic as jest.Mock).mockReturnValue({
-      state: {
-        hasPermission: false,
-        canAskAgain: false,
-        torch: "off",
-        isActive: false,
-        isLoading: false,
-        result: null,
-        error: null,
-      },
-      actions: { requestPermission },
-    });
-
-    const { getByText } = await render(
-      <ScannerScreen {...createMockScreenProps("Scanner", undefined)} />,
-    );
-
-    await fireEvent.press(getByText("Ouvrir les Réglages"));
-    expect(openSettings).toHaveBeenCalled();
-    expect(requestPermission).not.toHaveBeenCalled();
-    openSettings.mockRestore();
-  });
+      await fireEvent.press(getByText(label));
+      expect(allowCamera).toHaveBeenCalledTimes(1);
+      platform.restore();
+    },
+  );
 
   it.each([true, false])(
     "can be left when the camera is refused (canAskAgain %s)",
@@ -95,7 +69,7 @@ describe("ScannerScreen", () => {
           result: null,
           error: null,
         },
-        actions: { requestPermission: jest.fn() },
+        actions: { allowCamera: jest.fn() },
       });
       const props = createMockScreenProps("Scanner", undefined);
 

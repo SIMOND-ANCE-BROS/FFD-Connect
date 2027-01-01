@@ -1,5 +1,5 @@
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView } from "expo-camera";
 import { RefreshCw, X } from "lucide-react-native";
 import React from "react";
 import {
@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppButton } from "../../../components/AppButton";
 import { AppText } from "../../../components/AppText";
 import { useTheme } from "../../../context/ThemeContext";
+import { useCameraAccess } from "../../../hooks/useCameraAccess";
 import { RootStackParamList } from "../../../navigation/types";
 import { useVolunteerCheckinLogic } from "../hooks/useVolunteerCheckinLogic";
 
@@ -20,14 +21,14 @@ type Props = NativeStackScreenProps<RootStackParamList, "VolunteerCheckin">;
 export const VolunteerCheckinScreen = ({ route, navigation }: Props) => {
   const { competitionId, token } = route.params;
   const { theme: currentTheme } = useTheme();
-  const [permission, requestPermission] = useCameraPermissions();
+  const { isKnown, hasPermission, allowCamera } = useCameraAccess();
   const { state, actions } = useVolunteerCheckinLogic(competitionId, token);
 
-  if (!permission) {
+  if (!isKnown) {
     return <View />;
   }
 
-  if (!permission.granted) {
+  if (!hasPermission) {
     return (
       <View
         style={[
@@ -53,7 +54,7 @@ export const VolunteerCheckinScreen = ({ route, navigation }: Props) => {
         <AppButton
           title="Autoriser la caméra"
           onPress={() => {
-            requestPermission().catch(() => {});
+            allowCamera().catch(() => {});
           }}
         />
       </View>
