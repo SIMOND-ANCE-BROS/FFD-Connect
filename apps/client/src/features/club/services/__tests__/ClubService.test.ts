@@ -353,6 +353,12 @@ describe("ClubService", () => {
     expect(result).toEqual(response);
   });
 
+  it("disconnectHelloAsso calls DELETE /clubs/me/helloasso", async () => {
+    (api.delete as jest.Mock).mockResolvedValue({ data: {} });
+    await ClubService.disconnectHelloAsso();
+    expect(api.delete).toHaveBeenCalledWith("/clubs/me/helloasso");
+  });
+
   it("setRegistrationMode calls PATCH /clubs/me/registration-mode", async () => {
     const response = {
       clubName: "Club",

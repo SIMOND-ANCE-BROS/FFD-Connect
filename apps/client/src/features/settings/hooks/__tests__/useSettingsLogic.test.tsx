@@ -57,6 +57,7 @@ jest.mock("../../../club/services/ClubService", () => ({
     getMyClubRegistrationMode: jest
       .fn()
       .mockResolvedValue({ registrationMode: "MEMBERS_AUTO_CONFIRM" }),
+    disconnectHelloAsso: jest.fn(),
   },
 }));
 
@@ -581,6 +582,52 @@ describe("useSettingsLogic", () => {
         "Pas encore disponible",
       );
       expect(result.current.state.paymentProviderStatus).toEqual(status);
+    });
+  });
+
+  describe("disconnectHelloAsso (#1563)", () => {
+    /** Presses « Délier » in the confirmation; the alerts shown afterwards. */
+    const confirmDisconnect = async () => {
+      mockAuth.getAuthConfig.mockResolvedValue({ role: "CLUB" });
+      const { result } = await renderHook(() =>
+        useSettingsLogic({ navigation: mockNavigation }),
+      );
+      await act(async () => {});
+      (Alert.alert as jest.Mock).mockClear();
+      await act(async () => {
+        result.current.actions.handleDisconnectHelloAsso();
+      });
+      expect(ClubService.disconnectHelloAsso).not.toHaveBeenCalled();
+      const buttons = (Alert.alert as jest.Mock).mock.calls[0][2];
+      (ClubService.getHelloAssoStatus as jest.Mock).mockClear();
+      await act(async () => {
+        buttons[1].onPress();
+      });
+    };
+
+    it("asks first, then erases the account and reads the status again", async () => {
+      (ClubService.disconnectHelloAsso as jest.Mock).mockResolvedValue(
+        undefined,
+      );
+      await confirmDisconnect();
+      expect(ClubService.disconnectHelloAsso).toHaveBeenCalledTimes(1);
+      expect(ClubService.getHelloAssoStatus).toHaveBeenCalled();
+      expect(Alert.alert).toHaveBeenLastCalledWith(
+        "Compte délié",
+        expect.any(String),
+      );
+    });
+
+    it.each([
+      [
+        { response: { status: 409, data: { message: "Remboursements dus" } } },
+        "Remboursements dus",
+      ],
+      [new Error("Network Error"), expect.stringContaining("plus tard")],
+    ])("says why the account is kept", async (error, message) => {
+      (ClubService.disconnectHelloAsso as jest.Mock).mockRejectedValue(error);
+      await confirmDisconnect();
+      expect(Alert.alert).toHaveBeenLastCalledWith("Compte non délié", message);
     });
   });
 

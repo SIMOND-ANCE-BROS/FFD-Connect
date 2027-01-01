@@ -362,6 +362,49 @@ export const useSettingsLogic = ({
     }
   };
 
+  const disconnectHelloAsso = async () => {
+    try {
+      await ClubService.disconnectHelloAsso();
+      await loadSettings();
+      Alert.alert(
+        "Compte délié",
+        "Le club ne vend plus de places en ligne. Vous pourrez relier un compte HelloAsso à tout moment.",
+      );
+    } catch (e) {
+      // 409: the server says what still depends on the account.
+      const response = (
+        e as { response?: { status?: number; data?: { message?: unknown } } }
+      ).response;
+      const reason = response?.data?.message;
+      if (response?.status !== 409) {
+        logger.error("[Settings] disconnectHelloAsso failed", e);
+      }
+      Alert.alert(
+        "Compte non délié",
+        response?.status === 409 && typeof reason === "string"
+          ? reason
+          : "Impossible de délier le compte HelloAsso. Réessayez plus tard.",
+      );
+    }
+  };
+
+  const handleDisconnectHelloAsso = () => {
+    Alert.alert(
+      "Délier HelloAsso ?",
+      "Vos identifiants HelloAsso seront effacés et la vente de places en ligne s’arrêtera. Les places déjà payées restent valables, mais un remboursement fait ensuite dans HelloAsso ne libérera plus la place dans l’application.",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Délier",
+          style: "destructive",
+          onPress: () => {
+            void disconnectHelloAsso();
+          },
+        },
+      ],
+    );
+  };
+
   const handleToggleUsage = useCallback(async (on: boolean) => {
     setUsageEnabled(on);
     await usage.recorder.setEnabled(on);
@@ -406,6 +449,7 @@ export const useSettingsLogic = ({
       handleSetCompetitionStatus,
       handleSetRegistrationPolicy,
       handleSetPaymentProvider,
+      handleDisconnectHelloAsso,
       handleToggleUsage,
     },
   };

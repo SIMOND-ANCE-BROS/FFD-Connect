@@ -91,6 +91,7 @@ const ClubPage = () => {
         paymentProviderStatus={state.paymentProviderStatus}
         onSelectPaymentProvider={actions.handleSetPaymentProvider}
         onOpenHelloAsso={() => actions.setHelloAssoModalVisible(true)}
+        onDisconnectHelloAsso={actions.handleDisconnectHelloAsso}
         helloAssoRef={helloAssoRef}
       />
       <SettingsClubDisciplinesSection theme={state.currentTheme} />

@@ -156,6 +156,30 @@ export class ClubsController {
     return this.clubsHelloAssoService.connectHelloAsso(req.user.userId, body);
   }
 
+  @Delete("me/helloasso")
+  // Stops the club's online sales: never from a support session (#733).
+  @UseGuards(NoImpersonationGuard, RolesGuard)
+  @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
+  @ApiOperation({
+    summary: "Délier le compte HelloAsso du club de l'organisateur",
+    description:
+      "Efface l'identifiant, le secret et le nom d'organisation HelloAsso du club (#1563). " +
+      "La vente de places en ligne s'arrête ; les places déjà payées restent valables. " +
+      "Refusé (403) pendant un accès support (« se connecter en tant que »).",
+  })
+  @ApiResponse({ status: 200, description: "HelloAsso délié" })
+  @ApiResponse({
+    status: 400,
+    description: "Utilisateur non organisateur ou club non assigné",
+  })
+  @ApiResponse({
+    status: 409,
+    description: "Remboursements dus ou paiements en cours sur ce compte",
+  })
+  async disconnectHelloAsso(@Request() req: RequestWithUser) {
+    return this.clubsHelloAssoService.disconnectHelloAsso(req.user.userId);
+  }
+
   @StoreReviewReadable()
   @Get("me/payment-provider")
   @UseGuards(RolesGuard)

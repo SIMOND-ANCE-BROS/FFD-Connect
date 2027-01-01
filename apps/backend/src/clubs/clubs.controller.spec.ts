@@ -21,6 +21,7 @@ describe("ClubsController", () => {
   const mockClubsHelloAssoService = {
     getMyClubHelloAssoStatus: jest.fn(),
     connectHelloAsso: jest.fn(),
+    disconnectHelloAsso: jest.fn(),
     setRegistrationMode: jest.fn(),
   };
 
@@ -184,6 +185,15 @@ describe("ClubsController", () => {
       ).toHaveBeenCalledWith("user-1");
       expect(result).toEqual({ connected: true });
     });
+  });
+
+  it("disconnectHelloAsso acts on the caller's own club", async () => {
+    const answer = { clubName: "Club", helloAssoConnected: false };
+    mockClubsHelloAssoService.disconnectHelloAsso.mockResolvedValue(answer);
+    await expect(controller.disconnectHelloAsso(req)).resolves.toEqual(answer);
+    expect(mockClubsHelloAssoService.disconnectHelloAsso).toHaveBeenCalledWith(
+      "user-1",
+    );
   });
 
   describe("connectHelloAsso", () => {

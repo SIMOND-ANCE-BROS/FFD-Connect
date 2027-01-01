@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import {
   PartnershipManagementMode,
   PartnershipStatus,
+  Prisma,
   UserRole,
 } from "@prisma/client";
 import { AppModule } from "./../src/app.module";
@@ -617,6 +618,90 @@ describe("ClubsService (integration with real DB)", () => {
           helloAssoOrgSlug: null,
         },
       });
+    });
+
+    it("délie le compte, sauf si un paiement en dépend encore (#1563)", async () => {
+      await helloAssoService.connectHelloAsso(organizerAId, {
+        clientId: "test-client-id",
+        clientSecret: "test-client-secret",
+        organizationSlug: "test-org",
+      });
+      const competition = await prisma.competition.create({
+        data: {
+          title: `HelloAsso ${suffix}`,
+          date: new Date("2030-01-01"),
+          location: "Lyon",
+          organizerClubId: clubAId,
+        },
+      });
+      const credentials = () =>
+        prisma.club.findUnique({
+          where: { id: clubAId },
+          select: {
+            helloAssoClientId: true,
+            helloAssoClientSecret: true,
+            helloAssoOrgSlug: true,
+          },
+        });
+      const booking = await prisma.seatBooking.create({
+        data: {
+          competitionId: competition.id,
+          userId: licensee1Id,
+          itemId: "table-1",
+          seatIndex: 0,
+          pendingSlot: 0,
+          status: "PENDING",
+          paymentId: "1",
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const setBooking = (data: Prisma.SeatBookingUpdateInput) =>
+        prisma.seatBooking.update({ where: { id: booking.id }, data });
+      const disconnect = () =>
+        helloAssoService.disconnectHelloAsso(organizerAId);
+
+      try {
+        // Seat being paid.
+        await expect(disconnect()).rejects.toThrow("en cours de paiement");
+        // Hold given up, checkout page still payable.
+        await setBooking({
+          status: "EXPIRED",
+          pendingSlot: null,
+          expiresAt: new Date(Date.now() - 60_000),
+          checkoutCreatedAt: new Date(Date.now() - 10 * 60_000),
+        });
+        await expect(disconnect()).rejects.toThrow("en cours de paiement");
+        // Refund owed.
+        await setBooking({
+          checkoutCreatedAt: new Date(Date.now() - 24 * 3_600_000),
+          refundOwedPaymentIds: ["1"],
+          refundOwedAt: new Date(),
+        });
+        await expect(disconnect()).rejects.toThrow("remboursements");
+        expect((await credentials())?.helloAssoOrgSlug).toBe("test-org");
+
+        // A seat already paid does not hold the account.
+        await setBooking({
+          status: "CONFIRMED",
+          refundOwedPaymentIds: [],
+          refundOwedAt: null,
+        });
+        await expect(disconnect()).resolves.toMatchObject({
+          helloAssoConnected: false,
+        });
+        expect(await credentials()).toEqual({
+          helloAssoClientId: null,
+          helloAssoClientSecret: null,
+          helloAssoOrgSlug: null,
+        });
+        await expect(
+          helloAssoService.getHelloAssoCredentialsForCompetition(
+            competition.id,
+          ),
+        ).resolves.toBeNull();
+      } finally {
+        await prisma.competition.delete({ where: { id: competition.id } });
+      }
     });
 
     it("retourne helloAssoConnected: false si pas configuré", async () => {

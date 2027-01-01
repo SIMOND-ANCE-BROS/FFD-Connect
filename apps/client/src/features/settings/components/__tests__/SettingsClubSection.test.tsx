@@ -28,6 +28,7 @@ const renderSection = async (o: Partial<Props> = {}) =>
       paymentProviderStatus={status}
       onSelectPaymentProvider={jest.fn().mockResolvedValue(undefined)}
       onOpenHelloAsso={jest.fn()}
+      onDisconnectHelloAsso={jest.fn()}
       {...o}
     />,
   );
@@ -53,6 +54,26 @@ describe("SettingsClubSection — online payment (#665)", () => {
     expect(
       screen.getByTestId("settings-payment-provider-state").props.children,
     ).toBe("Configuré (mon-club)");
+  });
+
+  it("offers to disconnect HelloAsso only when it is connected (#1563)", async () => {
+    const onDisconnectHelloAsso = jest.fn();
+    const connected = {
+      clubName: "Club Test",
+      helloAssoConnected: true,
+      organizationSlug: "mon-club",
+    };
+    const screen = await renderSection({
+      helloAssoStatus: connected,
+      onDisconnectHelloAsso,
+    });
+    await fireEvent.press(screen.getByLabelText("Délier HelloAsso"));
+    expect(onDisconnectHelloAsso).toHaveBeenCalledTimes(1);
+
+    const other = await renderSection({
+      helloAssoStatus: { ...connected, helloAssoConnected: false },
+    });
+    expect(other.queryByTestId("settings-helloasso-disconnect")).toBeNull();
   });
 
   it("says when the connector is not configured", async () => {
