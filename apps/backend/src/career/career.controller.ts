@@ -46,7 +46,7 @@ export class CareerController {
   @ApiOperation({
     summary: "Ma carrière",
     description:
-      "Retourne les partenariats, inscriptions aux compétitions et résultats du licencié connecté, et son parcours vers le championnat de France (jamais montré aux autres).",
+      "Retourne les partenariats, inscriptions aux compétitions et résultats du licencié connecté, son parcours vers le championnat de France et ce qu'il lui reste pour monter de niveau (jamais montrés aux autres).",
   })
   @ApiResponse({
     status: 200,
@@ -146,6 +146,48 @@ export class CareerController {
                         },
                       },
                     },
+                  },
+                },
+              },
+            },
+          },
+        },
+        levelProgress: {
+          type: "object",
+          properties: {
+            rulesYear: { type: "number", example: 2025 },
+            tracks: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  discipline: { type: "string", enum: ["Latin", "Standard"] },
+                  ageGroup: { type: "string" },
+                  level: { type: "string", example: "Avancé" },
+                  nextLevel: { type: "string", example: "International" },
+                  conditions: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        kind: {
+                          type: "string",
+                          enum: ["EVENTS", "CRITERIUM", "POINTS", "PASSPORT"],
+                        },
+                        current: { type: "number" },
+                        target: { type: "number" },
+                        required: {
+                          type: "string",
+                          description: "Couleur demandée (PASSPORT)",
+                        },
+                      },
+                    },
+                  },
+                  resultsWithoutPoints: { type: "number" },
+                  pointsSince: {
+                    type: "string",
+                    format: "date-time",
+                    nullable: true,
                   },
                 },
               },

@@ -42,6 +42,14 @@ export const competitionLevelsSelect = {
   ...userDisciplineRowsSelect,
 } as const;
 
+/** Niveau et Passeport Danse par discipline : progression du licencié (#6). */
+export const careerLevelProfileSelect = {
+  ...competitionLevelsPerDisciplineSelect,
+  passportLevelLatin: true,
+  passportLevelStandard: true,
+  ...userDisciplineRowsSelect,
+} as const;
+
 /** Reprise des niveaux par discipline depuis l'ancien niveau unique (#239). */
 export const userCompetitionLevelBackfillSelect = {
   id: true,

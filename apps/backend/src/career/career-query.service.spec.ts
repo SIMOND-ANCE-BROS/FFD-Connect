@@ -121,6 +121,67 @@ describe("CareerQueryService", () => {
   });
 
   // ---------------------------------------------------------------------------
+  // getLevelProgress (#6)
+  // ---------------------------------------------------------------------------
+  describe("getLevelProgress", () => {
+    const now = new Date("2026-12-25T12:00:00Z");
+    const event = {
+      id: "event",
+      category: "Latin",
+      ageGroup: "Adulte",
+      level: "Avancé",
+      eventType: "COUPLE",
+      eventKind: "CLASSIFICATRICE",
+      competition: {
+        id: "comp",
+        title: "Trophée",
+        date: new Date("2026-11-14T00:00:00Z"),
+        majorSubType: null,
+        competitionType: "NATIONALE",
+      },
+    };
+
+    it("reads the results, the check-ins and the start of the couple", async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        competitionLevelLatin: "Avancé",
+        competitionLevelStandard: null,
+        passportLevelLatin: "ROUGE",
+        passportLevelStandard: null,
+        disciplines: [],
+      } as never);
+      prisma.result.findMany.mockResolvedValue([
+        { ranking: 1, details: { totalParticipants: 10 }, event },
+      ] as never);
+      prisma.registration.findMany.mockResolvedValue([{ event }] as never);
+      const startDate = new Date("2026-09-01T00:00:00Z");
+      prisma.partnership.findFirst.mockResolvedValue({ startDate } as never);
+
+      const progress = await service.getLevelProgress("u1", now);
+
+      expect(progress.tracks).toEqual([
+        expect.objectContaining({
+          discipline: "Latin",
+          nextLevel: "International",
+          pointsSince: startDate.toISOString(),
+          conditions: [
+            { kind: "POINTS", current: 100, target: 750 },
+            { kind: "CRITERIUM", current: 0, target: 1 },
+            { kind: "PASSPORT", required: "ROUGE", current: 1, target: 1 },
+          ],
+        }),
+      ]);
+    });
+
+    it("does not search events without any level", async () => {
+      prisma.result.findMany.mockClear();
+      prisma.user.findUnique.mockResolvedValue(null);
+      const progress = await service.getLevelProgress("u1", now);
+      expect(progress.tracks).toEqual([]);
+      expect(prisma.result.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // getPartnershipsForUser
   // ---------------------------------------------------------------------------
   describe("getPartnershipsForUser", () => {

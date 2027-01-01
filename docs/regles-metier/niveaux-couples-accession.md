@@ -51,7 +51,7 @@ En cas de changement de classe d'âge, le niveau maximum autorisé est plafonné
 
 ## 2. Accession aux niveaux supérieurs (à compléter)
 
-Le règlement prévoit des conditions d'accession (2.1 Intermédiaire, 2.2 Avancé, 2.3 International : Critériums, épreuves classificatrices, points). Elles ne sont **pas automatisées** : le niveau de chaque discipline est saisi (back-office). Les conditions liées au Passeport Danse ne sont pas appliquées (décision produit, cf. 1.2).
+Le règlement prévoit des conditions d'accession (2.1 Intermédiaire, 2.2 Avancé, 2.3 International : Critériums, épreuves classificatrices, points). Elles ne changent **jamais un niveau automatiquement** : le niveau de chaque discipline est saisi (back-office), et l'app montre seulement la progression (#6). Les conditions liées au Passeport Danse ne sont pas appliquées (décision produit, cf. 1.2).
 
 ### 2.1 Conditions pour les couples (règlement technique 2025)
 
@@ -99,7 +99,13 @@ Points = base de la place × coefficient du nombre de couples, arrondi comme dan
 - Le cumul repart de zéro à chaque changement de partenaire.
 - Le tableau officiel se contredit pour les places 57 et 58, citées sur deux lignes (11 et 10) : à faire préciser si le cas se présente.
 
-Déjà dans l'app : le rang, le nombre de couples (`details.totalParticipants`, rempli par l'import des résultats), le type (`eventKind`) et le niveau de l'épreuve. Manquent la date d'accession au niveau avancé et celle d'un changement de partenaire, nécessaires pour savoir depuis quand compter.
+**Dans l'app (#6)** : l'écran Carrière montre au danseur, et à lui seul, ce qu'il lui reste avant le niveau supérieur (`apps/backend/src/career/level-progress.util.ts`). Le calcul part des résultats et check-ins enregistrés au niveau actuel. Limites :
+
+- le niveau n'est jamais changé automatiquement ;
+- les points comptent depuis la création du couple dans l'app, faute de date d'accession au niveau avancé ;
+- un résultat sans nombre de couples (`details.totalParticipants`) ne donne pas de points, et l'écran le dit ;
+- seul le passeport du danseur est lu, jamais celui du partenaire ;
+- le calendrier fédéral ne signale pas les critériums : on lit le sous-type saisi par l'organisateur, sinon le titre.
 
 ---
 
