@@ -211,8 +211,8 @@ describe("refreshSession", () => {
       authToken: "new-access",
       refreshToken: "r2",
     });
-    const saved = JSON.parse(setItem.mock.calls[0][1] as string);
-    expect(saved.isLoggedIn).toBe(true);
+    // Locked for a biometric unlock meanwhile, the app stays locked (#1577).
+    expect(setItem).not.toHaveBeenCalled();
   });
 
   it("drops the rotated tokens when the session changed meanwhile (#598 review)", async () => {
