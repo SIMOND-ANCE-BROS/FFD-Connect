@@ -53,7 +53,11 @@ import { usePartnerRequests } from "../hooks/usePartnerRequests";
 import { PartnerSearchEntry } from "../../partner-search/components/PartnerSearchEntry";
 import { PartnerRequestsSection } from "../components/PartnerRequestsSection";
 import { CappedList } from "../components/CappedList";
-import { CareerLoadError, NOT_LOADED } from "../components/CareerLoadError";
+import {
+  CareerLoadError,
+  NOT_LOADED,
+  savedCareerMessage,
+} from "../components/CareerLoadError";
 import { SelectionPathSection } from "../components/SelectionPathSection";
 import { ClubMembershipSection } from "../components/ClubMembershipSection";
 import { useMyClubMemberships } from "../hooks/useMyClubMemberships";
@@ -84,6 +88,7 @@ export const CareerScreen = ({ navigation }: Props) => {
     isFirstLoad,
     refreshing,
     loadError,
+    savedAt,
     refresh,
   } = useCareerLogic();
   // Couple requests (#875): the dancer asks, the partner confirms, the club
@@ -195,7 +200,11 @@ export const CareerScreen = ({ navigation }: Props) => {
             <>
               {loadError && (
                 <CareerLoadError
-                  message="Votre carrière n’a pas pu être chargée."
+                  message={
+                    savedAt
+                      ? savedCareerMessage(savedAt)
+                      : "Votre carrière n’a pas pu être chargée."
+                  }
                   onRetry={() => {
                     refresh().catch(() => {});
                   }}
@@ -752,6 +761,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
     marginBottom: 4,
   },
   row: { flexDirection: "row", alignItems: "center", marginTop: 4 },
@@ -759,6 +769,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
   badge: {
     alignSelf: "flex-start",

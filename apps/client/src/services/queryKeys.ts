@@ -11,6 +11,9 @@
  *   queryKey: queryKeys.competitions.detail(id)
  */
 
+/** The career copy is neither shown nor kept past this age (#1542). */
+export const SAVED_CAREER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 export const queryKeys = {
   competitions: {
     all: ["competitions"] as const,
@@ -35,6 +38,11 @@ export const queryKeys = {
      * impersonation keeps the persisted cache, only logout clears it.
      */
     me: (scope: string) => ["career", "me", "partnerships", scope] as const,
+  },
+  /** Copy kept on the phone without the partners (#1542), same `scope`. */
+  savedCareer: {
+    root: "career-saved",
+    me: (scope: string) => ["career-saved", scope] as const,
   },
   club: {
     members: ["clubMembers"] as const,

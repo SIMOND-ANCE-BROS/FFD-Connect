@@ -77,13 +77,13 @@ export const useScannerLogic = (initialCompetitionId?: string) => {
   // et l'utilisateur croit que le bouton ne fait rien).
   // Android still allows asking after a first refusal, and the answer is a new
   // `permission` object: without this guard the prompt came back in a loop.
-  const askedOnce = useRef(false);
+  // Decided on the first known permission only: a refusal given later through
+  // the button turns `canAskAgain` back to true and must not prompt again.
+  const openingHandled = useRef(false);
   useEffect(() => {
-    if (askedOnce.current) return;
-    if (isPermissionKnown && !hasPermission && canAskAgain) {
-      askedOnce.current = true;
-      requestPermission().catch(() => {});
-    }
+    if (openingHandled.current || !isPermissionKnown) return;
+    openingHandled.current = true;
+    if (!hasPermission && canAskAgain) requestPermission().catch(() => {});
   }, [isPermissionKnown, hasPermission, canAskAgain, requestPermission]);
 
   // Today's competition, when the scanner was not opened from one. Without an

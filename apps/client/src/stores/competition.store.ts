@@ -208,10 +208,12 @@ export const defaultCompetitionRepository: CompetitionRepository = {
 
   getUserRegistrations: async () => {
     // userId comes from JWT token via backend
-    const res = await api.get<CompetitionRegistration[]>(
-      `/competitions/user/registrations`,
-    );
-    return res.data;
+    const res = await api.get<
+      (CompetitionRegistration & { partnerName?: string | null })[]
+    >(`/competitions/user/registrations`);
+    // Kept on the phone to know offline where the dancer is registered: the
+    // partner's name, maybe a minor's, is not needed for that (#1551).
+    return res.data.map(({ partnerName: _partnerName, ...rest }) => rest);
   },
 
   getClubPendingRegistrations: async () => {
