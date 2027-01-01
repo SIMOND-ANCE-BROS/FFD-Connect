@@ -44,19 +44,25 @@ function patternsOf(query: string): string[] {
   return patterns;
 }
 
-/** Articles of a topic that contain every searched word, in rulebook order. */
+/**
+ * Articles of a topic that contain every searched word: first those whose title
+ * says it all (« Tenues Junior I »), then the others, each in rulebook order.
+ */
 export function searchRegulations(
   articles: readonly RegulationArticle[],
   query: string,
   topic: RegulationTopic | null,
 ): RegulationMatch[] {
   const patterns = patternsOf(query).map((source) => new RegExp(source));
+  const inTitle = ({ title }: RegulationArticle) =>
+    patterns.every((pattern) => pattern.test(fold(title)));
   return articles
     .filter((article) => topic === null || article.topic === topic)
     .filter((article) => {
       const text = fold([article.title, ...article.paragraphs].join("\n"));
       return patterns.every((pattern) => pattern.test(text));
     })
+    .sort((a, b) => Number(inTitle(b)) - Number(inTitle(a)))
     .map((article) => ({
       article,
       excerpts: article.paragraphs.filter((paragraph) => {

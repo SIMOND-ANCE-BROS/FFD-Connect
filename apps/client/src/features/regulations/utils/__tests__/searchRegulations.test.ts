@@ -44,6 +44,11 @@ describe("searchRegulations", () => {
     expect(ids(query, null)).toContain(id);
   });
 
+  it("puts the articles whose title answers first (#1562)", () => {
+    expect(ids("tenue junior i", null)[0]).toBe("technique-annexe-2-2");
+    expect(ids("tango bleu", null)[0]).toBe("technique-passeport-bleu-tango");
+  });
+
   it("gives the points of a place, whatever the number of couples (#1562)", () => {
     const [points] = searchRegulations(
       REGULATION.articles,
