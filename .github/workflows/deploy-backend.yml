@@ -459,6 +459,15 @@ jobs:
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
           IMAGE_DIGEST: ${{ needs.gate.outputs.image_digest }}
           ACR_NAME: ${{ secrets.ACR_NAME }}
+          # Certificates Google Play signs the BETA app with (#1557, ADR-0031):
+          # the current key (classic and post-quantum) and the previous one.
+          # Public: anyone can read them in the installed app. Play Console:
+          # docs/configuration/environment-variables.md. Never on backend-prod,
+          # which must only accept the production app.
+          RESTORE_KEY_ANDROID_CERTS: >-
+            46:AD:04:8E:49:D9:D3:97:A4:6B:24:ED:56:67:FF:61:0D:31:3C:54:BB:5D:A0:CD:DF:34:7D:33:19:8B:FF:4E,
+            8E:60:58:A6:4D:7C:36:88:5D:20:22:8D:A1:C9:E3:98:5B:B2:4C:14:B6:35:45:15:E7:C8:64:D9:B8:33:44:94,
+            D8:E9:15:B3:60:D0:13:43:04:2B:FB:0F:E1:F6:41:6B:4C:DB:4C:83:1A:29:06:8A:2E:6B:A7:7B:75:9B:5F:37
         run: |
           set -euo pipefail
           # By digest (#778): immutable, see the gate's "Resolve the image
@@ -473,7 +482,8 @@ jobs:
             --name "$CONTAINER_APP" \
             --resource-group "$RESOURCE_GROUP" \
             --image "$IMAGE" \
-            --set-env-vars "APP_VERSION=${DEPLOY_SHA}" "MIGRATE_ON_BOOT=false"
+            --set-env-vars "APP_VERSION=${DEPLOY_SHA}" "MIGRATE_ON_BOOT=false" \
+              "RESTORE_KEY_ANDROID_CERTS=${RESTORE_KEY_ANDROID_CERTS}"
           echo "Container app updated — new revision created"
 
       - name: Smoke test (health + DB + Redis + functional)
