@@ -21107,7 +21107,7 @@
         "tags": ["clubs"]
       },
       "put": {
-        "description": "Permet à un organisateur de lier les identifiants HelloAsso de son club. Ensuite, tous les paiements (places, etc.) pour les compétitions organisées par ce club utiliseront ce compte. Refusé (403) pendant un accès support (« se connecter en tant que »).",
+        "description": "Permet à un organisateur de lier la clé HelloAsso de son club. La clé est essayée avant d'être enregistrée, l'association est lue auprès de HelloAsso et l'adresse de notification y est inscrite (#1582). Ensuite, tous les paiements (places, etc.) pour les compétitions organisées par ce club utiliseront ce compte. Refusé (403) pendant un accès support (« se connecter en tant que »).",
         "operationId": "ClubsController_connectHelloAsso",
         "parameters": [],
         "requestBody": {
@@ -21122,10 +21122,17 @@
         },
         "responses": {
           "200": {
-            "description": "HelloAsso connecté avec succès"
+            "description": "HelloAsso connecté avec succès",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectHelloAssoResultDto"
+                }
+              }
+            }
           },
           "400": {
-            "description": "Données invalides ou pas organisateur"
+            "description": "Données invalides, pas organisateur, clé refusée par HelloAsso (`code: HELLOASSO_KEY_REJECTED`) ou association à préciser (`code: HELLOASSO_ORGANIZATION_REQUIRED`)"
           },
           "401": {
             "description": "Non authentifié - Token manquant ou invalide",
@@ -21200,28 +21207,7 @@
             }
           },
           "409": {
-            "description": "Conflit - La ressource existe déjà",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "statusCode": {
-                      "type": "number",
-                      "example": 409
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "Resource already exists"
-                    },
-                    "error": {
-                      "type": "string",
-                      "example": "Conflict"
-                    }
-                  }
-                }
-              }
-            }
+            "description": "Changement d'association refusé : remboursements dus ou paiements en cours sur le compte actuel"
           },
           "429": {
             "description": "Trop de requêtes - Rate limit dépassé",
@@ -21270,6 +21256,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "HelloAsso ne répond pas"
           }
         },
         "security": [
@@ -49540,13 +49529,39 @@
           },
           "organizationSlug": {
             "type": "string",
-            "description": "Slug de l'organisation HelloAsso (visible dans l'URL du compte)",
+            "description": "Slug de l'organisation HelloAsso (visible dans l'URL du compte). Inutile en général : il est lu auprès de HelloAsso (#1582)",
             "example": "mon-club-danse",
             "maxLength": 255,
             "pattern": "^[a-z0-9-]+$"
           }
         },
-        "required": ["clientId", "clientSecret", "organizationSlug"]
+        "required": ["clientId", "clientSecret"]
+      },
+      "ConnectHelloAssoResultDto": {
+        "type": "object",
+        "properties": {
+          "clubName": {
+            "type": "string"
+          },
+          "helloAssoConnected": {
+            "type": "boolean"
+          },
+          "organizationSlug": {
+            "type": "string",
+            "description": "Association HelloAsso reliée"
+          },
+          "notificationUrlToRegister": {
+            "type": "string",
+            "nullable": true,
+            "description": "Adresse de notification que le club doit inscrire lui-même dans HelloAsso ; null quand c'est déjà fait (#1582)"
+          }
+        },
+        "required": [
+          "clubName",
+          "helloAssoConnected",
+          "organizationSlug",
+          "notificationUrlToRegister"
+        ]
       },
       "ClubPaymentProviderStatusDto": {
         "type": "object",

@@ -19,6 +19,7 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { UserRole } from "@prisma/client";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -44,7 +45,10 @@ import { PartnerRequestService } from "./partner-request.service";
 import { PartnershipQueryService } from "./partnership-query.service";
 import { PartnershipService } from "./partnership.service";
 import { SoloTeamService } from "./solo-team.service";
-import { ConnectHelloAssoDto } from "./dto/connect-helloasso.dto";
+import {
+  ConnectHelloAssoDto,
+  ConnectHelloAssoResultDto,
+} from "./dto/connect-helloasso.dto";
 import { CreatePartnershipDto } from "./dto/create-partnership.dto";
 import { EndPartnershipDto } from "./dto/end-partnership.dto";
 import { ValidatePartnershipDto } from "./dto/validate-partnership.dto";
@@ -134,25 +138,40 @@ export class ClubsController {
   }
 
   @Put("me/helloasso")
+  // Each try asks HelloAsso for a token, which it allows 20 times in 10 min.
+  @Throttle({ default: { ttl: 600_000, limit: 10 } })
   // Durable payment credentials: never set from a support session (#733).
   @UseGuards(NoImpersonationGuard, RolesGuard)
   @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
   @ApiOperation({
     summary: "Connecter le compte HelloAsso du club de l'organisateur",
     description:
-      "Permet à un organisateur de lier les identifiants HelloAsso de son club. " +
+      "Permet à un organisateur de lier la clé HelloAsso de son club. La clé est essayée avant d'être enregistrée, " +
+      "l'association est lue auprès de HelloAsso et l'adresse de notification y est inscrite (#1582). " +
       "Ensuite, tous les paiements (places, etc.) pour les compétitions organisées par ce club utiliseront ce compte. " +
       "Refusé (403) pendant un accès support (« se connecter en tant que »).",
   })
-  @ApiResponse({ status: 200, description: "HelloAsso connecté avec succès" })
+  @ApiResponse({
+    status: 200,
+    type: ConnectHelloAssoResultDto,
+    description: "HelloAsso connecté avec succès",
+  })
   @ApiResponse({
     status: 400,
-    description: "Données invalides ou pas organisateur",
+    description:
+      "Données invalides, pas organisateur, clé refusée par HelloAsso (`code: HELLOASSO_KEY_REJECTED`) " +
+      "ou association à préciser (`code: HELLOASSO_ORGANIZATION_REQUIRED`)",
   })
+  @ApiResponse({
+    status: 409,
+    description:
+      "Changement d'association refusé : remboursements dus ou paiements en cours sur le compte actuel",
+  })
+  @ApiResponse({ status: 503, description: "HelloAsso ne répond pas" })
   async connectHelloAsso(
     @Request() req: RequestWithUser,
     @Body() body: ConnectHelloAssoDto,
-  ) {
+  ): Promise<ConnectHelloAssoResultDto> {
     return this.clubsHelloAssoService.connectHelloAsso(req.user.userId, body);
   }
 

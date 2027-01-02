@@ -337,7 +337,12 @@ describe("ClubService", () => {
   });
 
   it("connectHelloAsso calls PUT /clubs/me/helloasso", async () => {
-    const response = { clubName: "Club", helloAssoConnected: true as const };
+    const response = {
+      clubName: "Club",
+      helloAssoConnected: true as const,
+      organizationSlug: "slug",
+      notificationUrlToRegister: null,
+    };
     (api.put as jest.Mock).mockResolvedValue({ data: response });
 
     const result = await ClubService.connectHelloAsso({

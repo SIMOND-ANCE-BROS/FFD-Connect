@@ -22,10 +22,20 @@ export interface HelloAssoStatus {
   organizationSlug: string | null;
 }
 
+/** `PUT /clubs/me/helloasso` (#1582). */
+export interface ConnectHelloAssoResult {
+  clubName: string;
+  helloAssoConnected: true;
+  organizationSlug: string;
+  /** Address the club has to enter on HelloAsso; null when already done. */
+  notificationUrlToRegister: string | null;
+}
+
 export interface ConnectHelloAssoParams {
   clientId: string;
   clientSecret: string;
-  organizationSlug: string;
+  /** Only when HelloAsso does not tell which association owns the key. */
+  organizationSlug?: string;
 }
 
 export interface ClubMember {
@@ -193,12 +203,9 @@ export const ClubService = {
 
   connectHelloAsso(
     params: ConnectHelloAssoParams,
-  ): Promise<{ clubName: string; helloAssoConnected: true }> {
+  ): Promise<ConnectHelloAssoResult> {
     return api
-      .put<{
-        clubName: string;
-        helloAssoConnected: true;
-      }>("/clubs/me/helloasso", params)
+      .put<ConnectHelloAssoResult>("/clubs/me/helloasso", params)
       .then((r) => r.data);
   },
 
