@@ -4,6 +4,7 @@ import {
   ConflictException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
@@ -17,6 +18,7 @@ import {
 } from "../common/crypto/secret-cipher";
 import { SecretCipherService } from "../common/crypto/secret-cipher.service";
 import { clubHelloAssoSecretContext } from "../common/crypto/secret-contexts";
+import { HelloAssoService } from "../payment/hello-asso.service";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   clubHelloAssoStatusSelect,
@@ -30,6 +32,7 @@ import {
   ClubsHelloAssoService,
   DISCONNECT_PAYMENTS_IN_PROGRESS_MESSAGE,
   DISCONNECT_REFUNDS_OWED_MESSAGE,
+  HELLOASSO_UNREACHABLE_MESSAGE,
 } from "./clubs-helloasso.service";
 
 type MockPrisma = DeepMockProxy<PrismaClient>;
@@ -74,7 +77,20 @@ describe("ClubsHelloAssoService", () => {
   // The real club resolution (#743), on the mocked Prisma client.
   let clubsService: ClubsService;
 
+  const helloAsso = {
+    listOrganizationSlugs: jest.fn(),
+    registerNotificationUrl: jest.fn(),
+    removeNotificationUrl: jest.fn(),
+  };
+  const config = {
+    get: (name: string) =>
+      name === "APP_URL" ? "https://api.example.com/" : undefined,
+  } as unknown as ConfigService;
+
   beforeEach(async () => {
+    helloAsso.listOrganizationSlugs.mockReset().mockResolvedValue(["slug"]);
+    helloAsso.registerNotificationUrl.mockReset().mockResolvedValue(true);
+    helloAsso.removeNotificationUrl.mockReset().mockResolvedValue(true);
     prisma = mockDeep<PrismaClient>();
     clubsService = new ClubsService(prisma as unknown as PrismaService);
 
@@ -85,6 +101,8 @@ describe("ClubsHelloAssoService", () => {
         { provide: ClubsService, useValue: clubsService },
         // No key configured: plaintext mode, as on an environment without it.
         { provide: SecretCipherService, useValue: cipherWith() },
+        { provide: HelloAssoService, useValue: helloAsso },
+        { provide: ConfigService, useValue: config },
       ],
     }).compile();
 
@@ -314,6 +332,105 @@ describe("ClubsHelloAssoService", () => {
       });
       expect(result.helloAssoConnected).toBe(true);
     });
+
+    describe("simple link (#1582)", () => {
+      const KEY = { clientId: " id ", clientSecret: " s " };
+      const axiosError = (status?: number) =>
+        Object.assign(new Error("axios"), {
+          isAxiosError: true,
+          response: status === undefined ? undefined : { status },
+        });
+      const connect = (organizationSlug?: string) =>
+        service.connectHelloAsso("user-1", { ...KEY, organizationSlug });
+
+      beforeEach(() => {
+        prisma.user.findUnique.mockResolvedValue(makeUser() as never);
+        prisma.club.findUnique.mockResolvedValue(makeClub() as never);
+      });
+
+      const expectStoredSlug = (slug: string) =>
+        expect(prisma.club.update).toHaveBeenCalledWith({
+          where: { id: "club-1" },
+          data: {
+            helloAssoClientId: "id",
+            helloAssoClientSecret: "s",
+            helloAssoOrgSlug: slug,
+          },
+        });
+
+      it("reads the organisation from HelloAsso and registers our address", async () => {
+        await expect(connect()).resolves.toEqual({
+          clubName: "Test Club",
+          helloAssoConnected: true,
+          organizationSlug: "slug",
+          notificationUrlToRegister: null,
+        });
+        expect(helloAsso.listOrganizationSlugs).toHaveBeenCalledWith("id", "s");
+        expectStoredSlug("slug");
+        expect(helloAsso.registerNotificationUrl).toHaveBeenCalledWith(
+          { clientId: "id", clientSecret: "s", organizationSlug: "slug" },
+          "https://api.example.com/api/v1/payment/webhook/helloasso",
+        );
+      });
+
+      it("trusts HelloAsso over the name sent by an installed app", async () => {
+        await connect("typo");
+        expectStoredSlug("slug");
+      });
+
+      it("gives the address to enter by hand when HelloAsso refuses it", async () => {
+        helloAsso.registerNotificationUrl.mockResolvedValue(false);
+        await expect(connect()).resolves.toMatchObject({
+          helloAssoConnected: true,
+          notificationUrlToRegister:
+            "https://api.example.com/api/v1/payment/webhook/helloasso",
+        });
+      });
+
+      it.each([
+        ["HelloAsso tells nothing", []],
+        ["the key opens several organisations", ["club-a", "club-b"]],
+      ])("asks for the organisation when %s", async (_case, slugs) => {
+        helloAsso.listOrganizationSlugs.mockResolvedValue(slugs);
+        await expect(connect()).rejects.toMatchObject({
+          code: "HELLOASSO_ORGANIZATION_REQUIRED",
+        });
+        expect(prisma.club.update).not.toHaveBeenCalled();
+
+        await connect("club-b");
+        expectStoredSlug("club-b");
+      });
+
+      it("refuses a typed organisation the key does not open", async () => {
+        helloAsso.listOrganizationSlugs.mockResolvedValue(["club-a", "club-b"]);
+        await expect(connect("club-c")).rejects.toMatchObject({
+          code: "HELLOASSO_ORGANIZATION_REQUIRED",
+        });
+        expect(prisma.club.update).not.toHaveBeenCalled();
+      });
+
+      it.each([400, 401])(
+        "stores nothing when HelloAsso rejects the key (%d)",
+        async (status) => {
+          helloAsso.listOrganizationSlugs.mockRejectedValue(axiosError(status));
+          await expect(connect("slug")).rejects.toMatchObject({
+            code: "HELLOASSO_KEY_REJECTED",
+          });
+          expect(prisma.club.update).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([500, undefined])(
+        "stores nothing when HelloAsso is down (%s)",
+        async (status) => {
+          helloAsso.listOrganizationSlugs.mockRejectedValue(axiosError(status));
+          await expect(connect("slug")).rejects.toThrow(
+            new ServiceUnavailableException(HELLOASSO_UNREACHABLE_MESSAGE),
+          );
+          expect(prisma.club.update).not.toHaveBeenCalled();
+        },
+      );
+    });
   });
 
   describe("disconnectHelloAsso (#1563)", () => {
@@ -339,6 +456,36 @@ describe("ClubsHelloAssoService", () => {
           helloAssoOrgSlug: null,
         },
         select: clubIdNameSelect,
+      });
+    });
+
+    describe("notifications (#1582)", () => {
+      beforeEach(() => {
+        counts(0, 0);
+        prisma.club.findUnique.mockResolvedValue(
+          makeClub({
+            helloAssoClientId: "id",
+            helloAssoClientSecret: "s",
+            helloAssoOrgSlug: "slug",
+          }) as never,
+        );
+        prisma.club.update.mockResolvedValue(makeClub() as never);
+      });
+
+      it("stops them on HelloAsso", async () => {
+        prisma.club.count.mockResolvedValue(0);
+        await service.disconnectHelloAsso("user-1");
+        expect(helloAsso.removeNotificationUrl).toHaveBeenCalledWith({
+          clientId: "id",
+          clientSecret: "s",
+          organizationSlug: "slug",
+        });
+      });
+
+      it("keeps them while another club sells on the same account", async () => {
+        prisma.club.count.mockResolvedValue(1);
+        await service.disconnectHelloAsso("user-1");
+        expect(helloAsso.removeNotificationUrl).not.toHaveBeenCalled();
       });
     });
 
@@ -466,6 +613,8 @@ describe("ClubsHelloAssoService", () => {
           SECRETS_ENCRYPTION_KEY: key.toString("base64"),
           SECRETS_ENCRYPTION_KEY_PREVIOUS: previousKey.toString("base64"),
         }),
+        helloAsso as unknown as HelloAssoService,
+        config,
       );
       prisma.club.updateMany.mockResolvedValue({ count: 1 });
     });

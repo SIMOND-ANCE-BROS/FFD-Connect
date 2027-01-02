@@ -1,9 +1,11 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import * as Clipboard from "expo-clipboard";
 import React from "react";
 import { Alert } from "react-native";
 import { expectSiblingBackdrop } from "../../../../__tests__/mocks/modalA11y";
 import { useTheme, ThemeContextType } from "../../../../context/ThemeContext";
 import { ClubService } from "../../../club/services/ClubService";
+import { openExternalUrl } from "../../../../utils/externalUrl";
 import { HelloAssoModal } from "../HelloAssoModal";
 
 jest.mock("../../../../context/ThemeContext");
@@ -12,6 +14,12 @@ jest.mock("../../../club/services/ClubService", () => ({
 }));
 jest.mock("../../../../components/AppButton");
 jest.mock("../../../../components/AppText");
+jest.mock("expo-clipboard", () => ({
+  setStringAsync: jest.fn().mockResolvedValue(true),
+}));
+jest.mock("../../../../utils/externalUrl", () => ({
+  openExternalUrl: jest.fn().mockResolvedValue(true),
+}));
 
 const mockUseTheme = useTheme as jest.MockedFunction<typeof useTheme>;
 const mockConnect = ClubService.connectHelloAsso as jest.MockedFunction<
@@ -90,92 +98,127 @@ describe("HelloAssoModal", () => {
     );
   });
 
-  it("calls ClubService.connectHelloAsso with trimmed values on valid submit", async () => {
-    mockConnect.mockResolvedValue(undefined as any);
-    const { getByPlaceholderText, getByTestId } = await renderModal();
+  const RESULT = {
+    clubName: "Club",
+    helloAssoConnected: true as const,
+    organizationSlug: "mon-club",
+    notificationUrlToRegister: null,
+  };
 
-    await fireEvent.changeText(getByPlaceholderText("Client ID"), "  my-id  ");
+  async function submitKey(id = "id", secret = "secret") {
+    const screen = await renderModal();
+    await fireEvent.changeText(screen.getByPlaceholderText("Client ID"), id);
     await fireEvent.changeText(
-      getByPlaceholderText("Client Secret"),
-      "  my-secret  ",
+      screen.getByPlaceholderText("Client Secret"),
+      secret,
     );
-    await fireEvent.changeText(
-      getByPlaceholderText("ex: mon-club-danse"),
-      "  mon-club  ",
-    );
-
     await act(async () => {
-      await fireEvent.press(getByTestId("btn-Connecter"));
+      await fireEvent.press(screen.getByTestId("btn-Connecter"));
     });
+    return screen;
+  }
+
+  it("sends the trimmed key alone: no organisation to type (#1582)", async () => {
+    mockConnect.mockResolvedValue(RESULT);
+    const { queryByLabelText } = await submitKey("  my-id  ", "  my-secret  ");
 
     expect(mockConnect).toHaveBeenCalledWith({
       clientId: "my-id",
       clientSecret: "my-secret",
+    });
+    expect(queryByLabelText("Nom de l’association sur HelloAsso")).toBeNull();
+  });
+
+  it("closes and reloads once the success is acknowledged", async () => {
+    mockConnect.mockResolvedValue(RESULT);
+    await submitKey();
+
+    const [title, , buttons] = (Alert.alert as jest.Mock).mock.calls[0];
+    expect(title).toBe("Compte connecté");
+    await act(async () => buttons[0].onPress());
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the notification address to copy when HelloAsso refused it", async () => {
+    const url = "https://api.example.com/hook";
+    mockConnect.mockResolvedValue({
+      ...RESULT,
+      notificationUrlToRegister: url,
+    });
+    await submitKey();
+
+    const [title, text, buttons] = (Alert.alert as jest.Mock).mock.calls[0];
+    expect(title).toBe("Il reste une étape");
+    expect(text).toContain(url);
+    await act(async () => buttons[0].onPress());
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(url);
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the association only when HelloAsso does not tell it", async () => {
+    mockConnect.mockRejectedValueOnce({
+      response: {
+        data: {
+          code: "HELLOASSO_ORGANIZATION_REQUIRED",
+          message: "Saisissez son nom",
+        },
+      },
+    });
+    const { getByLabelText, getByTestId } = await submitKey();
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Compte non connecté",
+      "Saisissez son nom",
+    );
+
+    // Still empty: nothing is sent.
+    await act(async () => {
+      await fireEvent.press(getByTestId("btn-Connecter"));
+    });
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+
+    mockConnect.mockResolvedValue(RESULT);
+    await fireEvent.changeText(
+      getByLabelText("Nom de l’association sur HelloAsso"),
+      " https://www.helloasso.com/associations/mon-club?x=1 ",
+    );
+    await act(async () => {
+      await fireEvent.press(getByTestId("btn-Connecter"));
+    });
+    expect(mockConnect).toHaveBeenLastCalledWith({
+      clientId: "id",
+      clientSecret: "secret",
       organizationSlug: "mon-club",
     });
   });
 
-  it("shows success alert after successful connection", async () => {
-    mockConnect.mockResolvedValue(undefined as any);
-    const { getByPlaceholderText, getByTestId } = await renderModal();
-
-    await fireEvent.changeText(getByPlaceholderText("Client ID"), "id");
-    await fireEvent.changeText(getByPlaceholderText("Client Secret"), "secret");
-    await fireEvent.changeText(
-      getByPlaceholderText("ex: mon-club-danse"),
-      "slug",
-    );
-
-    await act(async () => {
-      await fireEvent.press(getByTestId("btn-Connecter"));
-    });
-
+  it("shows a fallback message when the server says nothing", async () => {
+    mockConnect.mockRejectedValue(new Error("Network"));
+    await submitKey();
     expect(Alert.alert).toHaveBeenCalledWith(
-      "Compte connecté",
-      expect.stringMatching(/HelloAsso/),
-      expect.any(Array),
-    );
-  });
-
-  it("shows fallback error message when ClubService throws without response data", async () => {
-    mockConnect.mockRejectedValue(new Error("Unauthorized"));
-    const { getByPlaceholderText, getByTestId } = await renderModal();
-
-    await fireEvent.changeText(getByPlaceholderText("Client ID"), "id");
-    await fireEvent.changeText(getByPlaceholderText("Client Secret"), "secret");
-    await fireEvent.changeText(
-      getByPlaceholderText("ex: mon-club-danse"),
-      "slug",
-    );
-
-    await act(async () => {
-      await fireEvent.press(getByTestId("btn-Connecter"));
-    });
-
-    expect(Alert.alert).toHaveBeenCalledWith(
-      "Erreur",
+      "Compte non connecté",
       expect.stringMatching(/identifiants/i),
     );
   });
 
-  it("shows API error message from response.data.message when available", async () => {
+  it("shows the server's message, and keeps the form open", async () => {
     mockConnect.mockRejectedValue({
-      response: { data: { message: "Invalid credentials" } },
+      response: { data: { message: "HelloAsso ne reconnaît pas cette clé." } },
     });
-    const { getByPlaceholderText, getByTestId } = await renderModal();
-
-    await fireEvent.changeText(getByPlaceholderText("Client ID"), "id");
-    await fireEvent.changeText(getByPlaceholderText("Client Secret"), "secret");
-    await fireEvent.changeText(
-      getByPlaceholderText("ex: mon-club-danse"),
-      "slug",
+    await submitKey();
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Compte non connecté",
+      "HelloAsso ne reconnaît pas cette clé.",
     );
+    expect(onClose).not.toHaveBeenCalled();
+  });
 
-    await act(async () => {
-      await fireEvent.press(getByTestId("btn-Connecter"));
-    });
-
-    expect(Alert.alert).toHaveBeenCalledWith("Erreur", "Invalid credentials");
+  it("opens HelloAsso", async () => {
+    const { getByTestId } = await renderModal();
+    await fireEvent.press(getByTestId("btn-Ouvrir HelloAsso"));
+    expect(openExternalUrl).toHaveBeenCalledWith(
+      "https://auth.helloasso.com/connexion",
+    );
   });
 
   it("a11y (#356): backdrop is a sibling of the card and closes the modal", async () => {

@@ -54,6 +54,24 @@ export interface HelloAssoOrderDetail {
   checkoutIntentId?: unknown;
 }
 
+/** `GET /v5/users/me/organizations` (#1582), validated before use. */
+interface HelloAssoOrganization {
+  organizationSlug?: unknown;
+}
+
+/** HelloAsso slugs (#404): never `.`/`/`, which would alter an API path. */
+export const HELLOASSO_SLUG = /^[a-z0-9-]+$/;
+
+/**
+ * Notifications FFD-Connect needs: `Order` confirms a seat, `Payment`
+ * releases it after a refund. Registered by type, which HelloAsso keeps next
+ * to the account's main address: that one may belong to another tool.
+ */
+const NOTIFICATION_TYPES = ["Order", "Payment"] as const;
+
+/** Breaker scope while the organisation of a key is still unknown. */
+const CONNECT_SCOPE = "connect";
+
 /** HelloAsso ids are positive integers; other values never reach a URL. */
 const NUMERIC_ID = /^[1-9]\d{0,17}$/;
 
@@ -79,7 +97,8 @@ function isDefinitiveMiss(error: unknown): boolean {
   return status === 404 || status === 403;
 }
 
-function isRejectedCredentials(error: unknown): boolean {
+/** HelloAsso answered that it does not accept this clientId/clientSecret. */
+export function isRejectedCredentials(error: unknown): boolean {
   if (!axios.isAxiosError(error)) return false;
   const status = error.response?.status;
   return status === 400 || status === 401;
@@ -191,7 +210,7 @@ export class HelloAssoService {
    * the breaker of the other clubs.
    */
   private breakerScope(credentials: HelloAssoCredentials): string {
-    return credentials.organizationSlug;
+    return credentials.organizationSlug || CONNECT_SCOPE;
   }
 
   private organizationUrl(credentials: HelloAssoCredentials): string {
@@ -340,6 +359,96 @@ export class HelloAssoService {
       `${this.apiUrl}/v5/payments/${paymentId}`,
       "HelloAsso.getPayment",
     );
+  }
+
+  /**
+   * Organisations a key gives access to (#1582): one for a key created by an
+   * association. Empty when HelloAsso does not tell. Throws the axios error
+   * of a rejected key (`isRejectedCredentials`) or of an outage.
+   */
+  async listOrganizationSlugs(
+    clientId: string,
+    clientSecret: string,
+  ): Promise<string[]> {
+    const result = await this.get<(HelloAssoOrganization | null)[]>(
+      { clientId, clientSecret, organizationSlug: "" },
+      `${this.apiUrl}/v5/users/me/organizations`,
+      "HelloAsso.listOrganizations",
+    );
+    if (!result.found || !Array.isArray(result.value)) return [];
+    return result.value
+      .map((organization) => organization?.organizationSlug)
+      .filter(
+        (slug): slug is string =>
+          typeof slug === "string" && HELLOASSO_SLUG.test(slug),
+      );
+  }
+
+  /**
+   * Registers `url` for the notifications of the club's account (#1582).
+   * Never throws: `false` means the club has to enter it on HelloAsso.
+   */
+  async registerNotificationUrl(
+    credentials: HelloAssoCredentials,
+    url: string,
+  ): Promise<boolean> {
+    return this.forEachNotificationType(
+      credentials,
+      "HelloAsso.registerNotificationUrl",
+      (endpoint, headers, notificationType) =>
+        axios.put(endpoint, { url, notificationType }, { headers }),
+    );
+  }
+
+  /** Stops the notifications registered above. Never throws. */
+  async removeNotificationUrl(
+    credentials: HelloAssoCredentials,
+  ): Promise<boolean> {
+    return this.forEachNotificationType(
+      credentials,
+      "HelloAsso.removeNotificationUrl",
+      (endpoint, headers, notificationType) =>
+        axios.delete(endpoint, { headers, params: { notificationType } }),
+    );
+  }
+
+  /**
+   * Outside the circuit breaker on purpose: a refusal here (right missing on
+   * the key) says nothing about HelloAsso's health and must not stop sales.
+   */
+  private async forEachNotificationType(
+    credentials: HelloAssoCredentials,
+    label: string,
+    call: (
+      endpoint: string,
+      headers: Record<string, string>,
+      notificationType: (typeof NOTIFICATION_TYPES)[number],
+    ) => Promise<unknown>,
+  ): Promise<boolean> {
+    const endpoint = `${this.apiUrl}/v5/partners/me/api-notifications/organizations/${encodeURIComponent(credentials.organizationSlug)}`;
+    try {
+      const token = await this.getAccessToken(credentials);
+      await Promise.all(
+        NOTIFICATION_TYPES.map((notificationType) =>
+          withTimeout(
+            call(
+              endpoint,
+              { Authorization: `Bearer ${token}` },
+              notificationType,
+            ),
+            REQUEST_TIMEOUT_MS,
+            label,
+          ),
+        ),
+      );
+      return true;
+    } catch (error) {
+      this.forgetTokenOnUnauthorized(credentials, error);
+      this.logger.warn(
+        `${label} failed (${axios.isAxiosError(error) ? (error.response?.status ?? error.code) : "unknown"})`,
+      );
+      return false;
+    }
   }
 
   /** Re-reads an order from HelloAsso (#403), e.g. for its checkout intent id. */

@@ -8,7 +8,7 @@ import { ClubRefundsDueController } from "./club-refunds-due.controller";
 import { ClubRefundsDueQueryService } from "./club-refunds-due-query.service";
 import { HelloAssoPaymentConnector } from "./connectors/helloasso-payment.connector";
 import { PaymentConnectorRegistry } from "./connectors/payment-connector.registry";
-import { HelloAssoService } from "./hello-asso.service";
+import { HelloAssoApiModule } from "./helloasso-api.module";
 import { HelloAssoNotificationService } from "./helloasso-notification.service";
 import { PaymentNotificationService } from "./payment-notification.service";
 import { PaymentController } from "./payment.controller";
@@ -22,7 +22,7 @@ import { SeatReleaseService } from "./seat-release.service";
 
 // NotificationsService comes from the @Global() NotificationsModule.
 @Module({
-  imports: [PrismaModule, ConfigModule, ClubsModule],
+  imports: [PrismaModule, ConfigModule, ClubsModule, HelloAssoApiModule],
   controllers: [
     PaymentController,
     PaymentReturnController,
@@ -35,7 +35,6 @@ import { SeatReleaseService } from "./seat-release.service";
     ClubRefundsDueQueryService,
     HelloAssoPaymentConnector,
     PaymentConnectorRegistry,
-    HelloAssoService,
     HelloAssoNotificationService,
     PaymentNotificationService,
     PaymentService,
@@ -44,6 +43,6 @@ import { SeatReleaseService } from "./seat-release.service";
     SeatOccupancyQueryService,
     SeatReleaseService,
   ],
-  exports: [HelloAssoService, PaymentService],
+  exports: [HelloAssoApiModule, PaymentService],
 })
 export class PaymentModule {}

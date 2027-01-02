@@ -25,6 +25,11 @@ Routes:
   est **déprécié** (#665), conservé pour les applications déjà installées.
   À retirer quand la version minimale de l'app lit
   `GET /clubs/me/registration-mode`.
+- `PUT /clubs/me/helloasso` : relie la cle HelloAsso du club (#1582). La cle est
+  essayee avant d'etre enregistree, l'association est lue chez HelloAsso et
+  l'adresse de notification y est inscrite. `organizationSlug` est facultatif :
+  il ne sert que si HelloAsso ne dit pas a qui est la cle
+  (`code: HELLOASSO_ORGANIZATION_REQUIRED`).
 - `GET /clubs/me/partnerships`
 - `POST /clubs/me/partnerships`
 - `PATCH /clubs/me/partnerships/:id/end`

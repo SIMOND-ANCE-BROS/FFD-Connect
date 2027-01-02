@@ -7,6 +7,7 @@ import {
 } from "@prisma/client";
 import { AppModule } from "./../src/app.module";
 import { ClubsHelloAssoService } from "./../src/clubs/clubs-helloasso.service";
+import { HelloAssoService } from "./../src/payment/hello-asso.service";
 import { SecretCipherService } from "./../src/common/crypto/secret-cipher.service";
 import { ClubsService } from "./../src/clubs/clubs.service";
 import { PartnershipQueryService } from "./../src/clubs/partnership-query.service";
@@ -48,6 +49,13 @@ describe("ClubsService (integration with real DB)", () => {
       Test.createTestingModule({
         imports: [AppModule],
       })
+        // Never calls HelloAsso: the key opens the "test-org" organisation.
+        .overrideProvider(HelloAssoService)
+        .useValue({
+          listOrganizationSlugs: jest.fn().mockResolvedValue(["test-org"]),
+          registerNotificationUrl: jest.fn().mockResolvedValue(true),
+          removeNotificationUrl: jest.fn().mockResolvedValue(true),
+        })
         .overrideProvider(TtsService)
         .useValue({ speak: jest.fn(), getOrCreateCachedAudio: jest.fn() })
         .overrideProvider(NotificationsService)
@@ -566,7 +574,6 @@ describe("ClubsService (integration with real DB)", () => {
       await helloAssoService.connectHelloAsso(organizerAId, {
         clientId: "test-client-id",
         clientSecret: "test-client-secret",
-        organizationSlug: "test-org",
       });
       const status =
         await helloAssoService.getMyClubHelloAssoStatus(organizerAId);

@@ -36,6 +36,84 @@ describe("HelloAssoService", () => {
     );
   });
 
+  describe("club connection (#1582)", () => {
+    const TOKEN = { data: { access_token: "tok", expires_in: 1800 } };
+    const ENDPOINT =
+      "https://api.helloasso.com/v5/partners/me/api-notifications/organizations/org-slug";
+    const headers = { Authorization: "Bearer tok" };
+    const refused = (status: number) =>
+      Object.assign(new Error("refused"), { response: { status } });
+
+    beforeEach(() => {
+      mockedAxios.isAxiosError.mockReturnValue(true);
+      mockedAxios.post.mockResolvedValue(TOKEN);
+    });
+
+    const list = () => service.listOrganizationSlugs("id", "secret");
+
+    it("lists the organisations of a key, usable slugs only", async () => {
+      mockedAxios.get.mockResolvedValue({
+        data: [
+          { organizationSlug: "mon-club" },
+          { organizationSlug: "../evil" },
+          { organizationSlug: null },
+          null,
+        ],
+      });
+      await expect(list()).resolves.toEqual(["mon-club"]);
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        "https://api.helloasso.com/v5/users/me/organizations",
+        { headers },
+      );
+    });
+
+    it("answers an empty list when HelloAsso does not tell", async () => {
+      mockedAxios.get.mockRejectedValueOnce(refused(403));
+      await expect(list()).resolves.toEqual([]);
+      mockedAxios.get.mockResolvedValueOnce({ data: "unexpected" });
+      await expect(list()).resolves.toEqual([]);
+    });
+
+    it("throws the answer to a rejected key, and an outage", async () => {
+      mockedAxios.post.mockRejectedValueOnce(refused(401));
+      await expect(list()).rejects.toMatchObject({ response: { status: 401 } });
+      mockedAxios.get.mockRejectedValueOnce(refused(500));
+      await expect(list()).rejects.toMatchObject({ response: { status: 500 } });
+    });
+
+    it("registers the address for orders and payments, not the main one", async () => {
+      mockedAxios.put.mockResolvedValue({ data: {} });
+      const url = "https://api.example.com/hook";
+      await expect(
+        service.registerNotificationUrl(credentials, url),
+      ).resolves.toBe(true);
+      expect(mockedAxios.put.mock.calls).toEqual([
+        [ENDPOINT, { url, notificationType: "Order" }, { headers }],
+        [ENDPOINT, { url, notificationType: "Payment" }, { headers }],
+      ]);
+    });
+
+    it("never throws when HelloAsso refuses one of them", async () => {
+      mockedAxios.put
+        .mockResolvedValueOnce({ data: {} })
+        .mockRejectedValueOnce(refused(403));
+      await expect(
+        service.registerNotificationUrl(credentials, "https://x.fr"),
+      ).resolves.toBe(false);
+    });
+
+    it("removes both addresses", async () => {
+      mockedAxios.delete.mockResolvedValue({ data: {} });
+      await expect(service.removeNotificationUrl(credentials)).resolves.toBe(
+        true,
+      );
+      expect(mockedAxios.delete.mock.calls).toEqual([
+        [ENDPOINT, { headers, params: { notificationType: "Order" } }],
+        [ENDPOINT, { headers, params: { notificationType: "Payment" } }],
+      ]);
+    });
+  });
+
   describe("createCheckoutIntent", () => {
     it("requests an OAuth token before creating the intent", async () => {
       mockedAxios.post
