@@ -289,7 +289,7 @@ jobs:
         run: pnpm test:e2e
 
       - name: Upload coverage
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         # Informational only — Codecov outage must not block CI
         continue-on-error: true
         with:
@@ -396,7 +396,7 @@ jobs:
         run: pnpm test:cov
 
       - name: Upload coverage
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         # Informational only — Codecov outage must not block CI
         continue-on-error: true
         with:
@@ -1027,7 +1027,7 @@ jobs:
       # change a deploy either, deploys pull the digest recorded below.
       # Repository-level VARIABLE, not a secret.
       - name: Azure login (OIDC)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3
         with:
           client-id: ${{ vars.AZURE_IMAGE_PUSH_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}

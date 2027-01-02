@@ -379,7 +379,7 @@ jobs:
           || github.event.workflow_run.head_branch == 'master')
           && steps.check.outputs.client_changed == 'true'
         continue-on-error: true # see above
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
         with:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
@@ -585,7 +585,7 @@ jobs:
         uses: ./.github/actions/setup-pnpm
 
       - name: Setup EAS CLI
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
         with:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
@@ -642,7 +642,7 @@ jobs:
       # what runs after it. Never blocking: an agent failure must not cost a
       # native build. Insights are public on app.stepsecurity.io (public repo).
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         continue-on-error: true
         with:
           egress-policy: audit
@@ -673,7 +673,7 @@ jobs:
         uses: ./.github/actions/setup-pnpm
 
       - name: Setup EAS CLI
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
         with:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
@@ -824,7 +824,7 @@ jobs:
         uses: ./.github/actions/setup-pnpm
 
       - name: Setup EAS CLI
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
         with:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
@@ -985,7 +985,7 @@ jobs:
       # First step on purpose: it only sees what runs after it. An agent that
       # cannot start must not cost a native build (continue-on-error).
       - name: Harden runner (egress)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         continue-on-error: true
         with:
           egress-policy: >-
@@ -1185,7 +1185,7 @@ jobs:
 
       - name: Setup EAS CLI
         if: inputs.action != 'distribute'
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
         with:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
@@ -2447,7 +2447,7 @@ jobs:
           steps.state.outputs.ready == 'true'
           && vars.AZURE_RELEASE_KEYS_CLIENT_ID != ''
         continue-on-error: true
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3
         with:
           client-id: ${{ vars.AZURE_RELEASE_KEYS_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -2818,7 +2818,7 @@ jobs:
       # what runs after it. Never blocking: an agent failure must not cost a
       # native build. Insights are public on app.stepsecurity.io (public repo).
       - name: Harden runner (egress audit)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         continue-on-error: true
         with:
           egress-policy: audit
@@ -2849,7 +2849,7 @@ jobs:
         uses: ./.github/actions/setup-pnpm
 
       - name: Setup EAS CLI
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
         with:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
@@ -2993,7 +2993,7 @@ jobs:
         uses: ./.github/actions/setup-pnpm
 
       - name: Setup EAS CLI
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
+        uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
         with:
           eas-version: ${{ env.EAS_CLI_VERSION }}
           token: ${{ secrets.EXPO_TOKEN }}
