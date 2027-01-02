@@ -1000,6 +1000,41 @@ describe("PaymentService", () => {
       expectRejected("amount_mismatch");
     });
 
+    it.each([
+      ["outside the amount", { amount: 1500, amountTip: 120 }],
+      ["inside the amount", { amount: 1620, amountTip: 120 }],
+      ["absent", { amount: 1500, amountTip: undefined }],
+    ])(
+      "confirms the seat when the contribution to HelloAsso is %s (#404)",
+      async (_label, payment) => {
+        await service.handleOrderWebhook(
+          paidOrder({ payments: [{ ...payment, state: "Authorized" }] }),
+        );
+
+        expect(prisma.seatBooking.updateMany).toHaveBeenCalledWith(confirmCall);
+      },
+    );
+
+    it("never counts the contribution towards the seat price (#404)", async () => {
+      await service.handleOrderWebhook(
+        paidOrder({
+          payments: [{ amount: 1380, amountTip: 120, state: "Authorized" }],
+        }),
+      );
+
+      expectRejected("amount_mismatch");
+    });
+
+    it("rejects an unreadable contribution (#404)", async () => {
+      await service.handleOrderWebhook(
+        paidOrder({
+          payments: [{ amount: 1380, amountTip: -120, state: "Authorized" }],
+        }),
+      );
+
+      expectRejected("invalid_payment");
+    });
+
     it("rejects an order paid with a higher amount", async () => {
       await service.handleOrderWebhook(
         paidOrder({ payments: [{ amount: 1501, state: "Authorized" }] }),

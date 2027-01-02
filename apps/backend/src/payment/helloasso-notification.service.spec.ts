@@ -91,6 +91,25 @@ describe("HelloAssoNotificationService (#404)", () => {
       }),
     );
 
+  it("keeps the contribution the payer left to HelloAsso (#404)", async () => {
+    getCheckoutIntent.mockResolvedValue({
+      found: true,
+      value: {
+        ...paidIntent,
+        order: {
+          ...paidIntent.order,
+          payments: [{ amount: 1620, amountTip: 120, state: "Authorized" }],
+        },
+      },
+    });
+
+    const verified = await service.resolveOrderNotification(notification);
+
+    expect(verified?.data.payments).toMatchObject([
+      { amount: 1620, amountTip: 120 },
+    ]);
+  });
+
   it("rebuilds the order from HelloAsso's API, never from the notification", async () => {
     const verified = await service.resolveOrderNotification(notification);
 

@@ -1,4 +1,4 @@
-import { ChevronRight, CreditCard, Users } from "lucide-react-native";
+import { ChevronRight, CreditCard, Unlink, Users } from "lucide-react-native";
 import React, { type RefObject } from "react";
 import { Text, TouchableOpacity, View, type ViewInstance } from "react-native";
 import { AppTheme } from "../../../context/ThemeContext";
@@ -23,6 +23,8 @@ interface SettingsClubSectionProps {
   onSelectPaymentProvider: (provider: PaymentProvider) => Promise<void>;
   /** Opens the credentials form of the current connector (HelloAsso today). */
   onOpenHelloAsso: () => void;
+  /** Asks before erasing the club's HelloAsso credentials (#1563). */
+  onDisconnectHelloAsso: () => void;
   /** Receives the screen-reader focus back when the HelloAsso modal closes. */
   helloAssoRef?: RefObject<ViewInstance | null>;
 }
@@ -56,6 +58,7 @@ export const SettingsClubSection: React.FC<SettingsClubSectionProps> = ({
   paymentProviderStatus,
   onSelectPaymentProvider,
   onOpenHelloAsso,
+  onDisconnectHelloAsso,
   helloAssoRef,
 }) => {
   const connector = currentConnector(paymentProviderStatus, helloAssoStatus);
@@ -276,6 +279,25 @@ export const SettingsClubSection: React.FC<SettingsClubSectionProps> = ({
             <ChevronRight size={16} color={theme.textSecondary} />
           </View>
         </TouchableOpacity>
+        {helloAssoStatus?.helloAssoConnected === true && (
+          <TouchableOpacity
+            style={styles.row}
+            onPress={onDisconnectHelloAsso}
+            testID="settings-helloasso-disconnect"
+            accessibilityRole="button"
+            accessibilityLabel="Délier HelloAsso"
+            accessibilityHint="Efface les identifiants HelloAsso du club, après confirmation"
+          >
+            <View style={[styles.rowLeft, styles.rowLeftFlexible]}>
+              <View style={[styles.iconBox, styles.helloAssoIconBox]}>
+                <Unlink size={20} color={theme.dangerText} />
+              </View>
+              <Text style={[styles.rowLabel, { color: theme.dangerText }]}>
+                Délier HelloAsso
+              </Text>
+            </View>
+          </TouchableOpacity>
+        )}
       </View>
     </>
   );

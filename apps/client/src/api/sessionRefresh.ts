@@ -43,8 +43,8 @@ interface RefreshResponse {
   refresh_token: string;
 }
 
-/** Met à jour le flag isLoggedIn dans le blob de préférences (AsyncStorage). */
-async function setLoggedInFlag(value: boolean): Promise<void> {
+/** Marks the session as over in the preferences blob (AsyncStorage). */
+async function markLoggedOut(): Promise<void> {
   const json = await AsyncStorage.getItem(AUTH_KEY);
   let prefs: Partial<AuthConfig> = {};
   if (json) {
@@ -54,24 +54,21 @@ async function setLoggedInFlag(value: boolean): Promise<void> {
       prefs = {};
     }
   }
-  if (!value && prefs.impersonating === true) {
-    // A support access ended without stopImpersonation() or logout() (token
-    // store unreadable): the preferences are still the impersonated
-    // account's, and the admin's backup goes with the session. Only the
-    // device preferences stay (#910): nothing of a third party, maybe a
-    // minor, remains on the admin's device (#599).
-    prefs = devicePreferencesOf(prefs);
-  } else if (!value) {
-    // The account may still exist (ordinary expiry, revoked session): keep
-    // exactly what a logout keeps, never its identity nor roles (#935).
-    prefs = loggedOutConfigOf(prefs);
-  }
-  prefs.isLoggedIn = value;
-  if (!value) {
-    // A session end is never an impersonation any more.
-    delete prefs.impersonating;
-    delete prefs.impersonatedName;
-  }
+  // A support access ended without stopImpersonation() or logout() (token
+  // store unreadable): the preferences are still the impersonated account's,
+  // and the admin's backup goes with the session. Only the device preferences
+  // stay (#910): nothing of a third party, maybe a minor, remains on the
+  // admin's device (#599).
+  // Otherwise the account may still exist (ordinary expiry, revoked session):
+  // keep exactly what a logout keeps, never its identity nor roles (#935).
+  prefs =
+    prefs.impersonating === true
+      ? devicePreferencesOf(prefs)
+      : loggedOutConfigOf(prefs);
+  prefs.isLoggedIn = false;
+  // A session end is never an impersonation any more.
+  delete prefs.impersonating;
+  delete prefs.impersonatedName;
   await AsyncStorage.setItem(AUTH_KEY, JSON.stringify(prefs));
 }
 
@@ -89,7 +86,7 @@ async function refreshAuthState(): Promise<void> {
  * impersonation go with it (#591, #598 review). Best-effort.
  */
 async function endSessionState(): Promise<void> {
-  await setLoggedInFlag(false);
+  await markLoggedOut();
   // The next account to sign in must not find this one's server cache (#879):
   // memory + persisted copy, as at a logout. Never throws.
   await runSessionEndCleanups();
@@ -183,7 +180,9 @@ async function performRefresh(): Promise<string | null> {
       );
       return null;
     }
-    await setLoggedInFlag(true);
+    // The preferences are left alone: a refresh still in flight when the user
+    // locked the app (logout with biometrics keeps the tokens) must not open it
+    // again (#1577). Login and biometric unlock say "signed in" themselves.
     return access_token;
   } catch (error) {
     const status = axios.isAxiosError(error)

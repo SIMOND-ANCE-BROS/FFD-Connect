@@ -261,12 +261,14 @@ describe("AuthController", () => {
       const result = await controller.changePassword(req, {
         currentPassword: "Old1!",
         newPassword: "NewValid1!",
+        refresh_token: "mine",
       });
       expect(result).toEqual({ success: true });
       expect(authPasswordService.changePassword).toHaveBeenCalledWith(
         "u1",
         "Old1!",
         "NewValid1!",
+        "mine",
       );
     });
   });

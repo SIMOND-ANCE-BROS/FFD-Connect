@@ -337,7 +337,12 @@ describe("ClubService", () => {
   });
 
   it("connectHelloAsso calls PUT /clubs/me/helloasso", async () => {
-    const response = { clubName: "Club", helloAssoConnected: true as const };
+    const response = {
+      clubName: "Club",
+      helloAssoConnected: true as const,
+      organizationSlug: "slug",
+      notificationUrlToRegister: null,
+    };
     (api.put as jest.Mock).mockResolvedValue({ data: response });
 
     const result = await ClubService.connectHelloAsso({
@@ -351,6 +356,12 @@ describe("ClubService", () => {
       expect.any(Object),
     );
     expect(result).toEqual(response);
+  });
+
+  it("disconnectHelloAsso calls DELETE /clubs/me/helloasso", async () => {
+    (api.delete as jest.Mock).mockResolvedValue({ data: {} });
+    await ClubService.disconnectHelloAsso();
+    expect(api.delete).toHaveBeenCalledWith("/clubs/me/helloasso");
   });
 
   it("setRegistrationMode calls PATCH /clubs/me/registration-mode", async () => {

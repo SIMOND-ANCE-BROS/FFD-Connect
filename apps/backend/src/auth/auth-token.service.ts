@@ -10,6 +10,7 @@ import {
   refreshTokenFamilySelect,
   refreshTokenRotationSelect,
   rotationStatusSelect,
+  sessionUserSelect,
   passwordOnlySelect,
 } from "../utils/prisma-selects";
 import { ACCOUNT_DISABLED_MESSAGE, accountBlockReason } from "./account-status";
@@ -65,6 +66,23 @@ function predatesStamp(
   at: Date | undefined,
 ): boolean {
   return Boolean(tokensValidAfter && at && at < tokensValidAfter);
+}
+
+type SessionUser = Prisma.UserGetPayload<{
+  select: typeof refreshTokenRotationSelect.user.select;
+}>;
+
+/**
+ * The live token of a family, if any: the definition of an open session. A
+ * pre-#687 root has no familyId: its family is its own id.
+ */
+function liveTokenOf(userId: string, familyId: string) {
+  return {
+    userId,
+    revoked: false,
+    expiresAt: { gt: new Date() },
+    OR: [{ familyId }, { id: familyId }],
+  } satisfies Prisma.RefreshTokenWhereInput;
 }
 
 @Injectable()
@@ -155,7 +173,6 @@ export class AuthTokenService {
     }
 
     const user = tokenRecord.user;
-    const disciplineProfile = resolveDisciplineProfile(user);
 
     // A disabled account's session is over, whatever the token says. Fast
     // path only: the decisive check runs again under the user row lock.
@@ -209,7 +226,13 @@ export class AuthTokenService {
       // The new token stays in its parent's family (a pre-#687 parent's id
       // becomes the family id, joining the chain to its root).
       await tx.refreshToken.create({
-        data: { token: newTokenHash, userId: user.id, expiresAt, familyId },
+        data: {
+          token: newTokenHash,
+          userId: user.id,
+          expiresAt,
+          familyId,
+          lineageId: tokenRecord.lineageId,
+        },
         select: idOnlySelect,
       });
       // A refresh is a returning session: keep lastLoginAt meaningful for
@@ -232,6 +255,15 @@ export class AuthTokenService {
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
     }
 
+    return this.sessionResponse(user, newPlainToken);
+  }
+
+  /** What a login answers, for an account read with `sessionUserSelect`. */
+  private sessionResponse(
+    user: SessionUser,
+    refreshToken: string,
+  ): LoginResponse {
+    const disciplineProfile = resolveDisciplineProfile(user);
     const payload = {
       email: user.email,
       sub: user.id,
@@ -244,7 +276,7 @@ export class AuthTokenService {
 
     return {
       access_token,
-      refresh_token: newPlainToken,
+      refresh_token: refreshToken,
       user: {
         id: user.id,
         email: user.email,
@@ -334,18 +366,138 @@ export class AuthTokenService {
   }
 
   /**
+   * Runs `action` for the live session `refreshToken` belongs to, under the
+   * user lock: a logout or a revocation either has committed (nothing runs)
+   * or waits for the action (#1557).
+   *
+   * @returns false when the token is not the live one of a session of `userId`.
+   */
+  async withLiveSession(
+    userId: string,
+    refreshToken: string,
+    action: (tx: Prisma.TransactionClient, familyId: string) => Promise<void>,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockUserSessions(tx, userId);
+      const token = await tx.refreshToken.findFirst({
+        where: {
+          token: hashToken(refreshToken),
+          userId,
+          revoked: false,
+          expiresAt: { gt: new Date() },
+        },
+        select: refreshTokenFamilySelect,
+      });
+      if (!token) return false;
+      await action(tx, token.familyId ?? token.id);
+      return true;
+    });
+  }
+
+  /** Deletes the restore key of the token's session, live or not (#1557). */
+  async deleteRestoreKeyOf(refreshToken: string): Promise<void> {
+    const token = await this.prisma.refreshToken.findUnique({
+      where: { token: hashToken(refreshToken) },
+      select: refreshTokenFamilySelect,
+    });
+    if (!token) return;
+    await this.prisma.$transaction(async (tx) => {
+      // Same lock as a registration: whichever committed first, the key of
+      // one already stored goes.
+      await lockUserSessions(tx, token.userId);
+      await tx.restoreKey.deleteMany({
+        where: { userId: token.userId, familyId: token.familyId ?? token.id },
+      });
+    });
+  }
+
+  /**
+   * Opens a session of its own on the phone that proved it holds `key`
+   * (#1557, ADR-0031). The key is worth what the session it was created from
+   * is worth: once that one has ended, for any reason (logout, password
+   * reset, disabled account, reuse detection, 30 days without a refresh), the
+   * key opens nothing. No revocation has to know about restore keys.
+   *
+   * @param challengeIssuedAt issue date of the signed challenge. Recorded on
+   *   the key: that challenge and the older ones are never accepted again.
+   */
+  async openRestoredSession(
+    key: {
+      id: string;
+      credentialId: string;
+      userId: string;
+      familyId: string;
+    },
+    challengeIssuedAt: Date,
+  ): Promise<LoginResponse | "over" | "replayed"> {
+    await this.cleanupExpiredTokens(key.userId);
+    const plainToken = crypto.randomBytes(64).toString("hex");
+    const id = crypto.randomUUID();
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + this.REFRESH_TOKEN_EXPIRY_DAYS);
+
+    return this.prisma.$transaction(async (tx) => {
+      await lockUserSessions(tx, key.userId);
+      const user = await tx.user.findUnique({
+        where: { id: key.userId },
+        select: sessionUserSelect,
+      });
+      if (!user || accountBlockReason(user)) return "over";
+      const live = await tx.refreshToken.findFirst({
+        where: liveTokenOf(key.userId, key.familyId),
+        select: { createdAt: true, lineageId: true },
+      });
+      if (!live || predatesStamp(user.tokensValidAfter, live.createdAt)) {
+        return "over";
+      }
+      const used = await tx.restoreKey.updateMany({
+        where: {
+          id: key.id,
+          // Not replaced since its signature was checked.
+          credentialId: key.credentialId,
+          OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: challengeIssuedAt } }],
+        },
+        data: { lastUsedAt: challengeIssuedAt },
+      });
+      if (used.count !== 1) return "replayed";
+      await tx.refreshToken.create({
+        data: {
+          id,
+          token: hashToken(plainToken),
+          userId: user.id,
+          expiresAt,
+          familyId: id,
+          lineageId: live.lineageId ?? key.familyId,
+        },
+        select: idOnlySelect,
+      });
+      await tx.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+        select: idOnlySelect,
+      });
+      return this.sessionResponse(user, plainToken);
+    });
+  }
+
+  /**
    * @param options.stampTokensValidAfter also stamps `User.tokensValidAfter`
    *   in the same locked transaction (password reset, #886), so the
    *   revocation and the "nothing issued before this" rule commit together.
    * @param options.beforeRevoke extra writes run in that same transaction,
    *   right after the lock: a password reset changes the password and spends
    *   its reset token there, so a failure leaves nothing half done.
+   * @param options.exceptSessionOf a refresh token of the one session to keep
+   *   (password change, #1573). Any token of its family will do: a refresh may
+   *   have rotated it while the request was under way. Unknown, or another
+   *   account's: nothing is kept.
    */
   async revokeAllUserTokens(
     userId: string,
     options: {
       stampTokensValidAfter?: boolean;
       beforeRevoke?: (tx: Prisma.TransactionClient) => Promise<void>;
+      exceptSessionOf?: string;
     } = {},
   ): Promise<number> {
     // Under the user lock: a rotation in flight has either committed (its new
@@ -362,10 +514,24 @@ export class AuthTokenService {
           select: idOnlySelect,
         });
       }
+      const kept = options.exceptSessionOf
+        ? await tx.refreshToken.findFirst({
+            where: { token: hashToken(options.exceptSessionOf), userId },
+            select: refreshTokenFamilySelect,
+          })
+        : null;
+      const keptFamily = kept && (kept.familyId ?? kept.id);
       return tx.refreshToken.updateMany({
         where: {
           userId,
           revoked: false,
+          // `familyId` is null before #687: a plain `not` would skip those.
+          ...(keptFamily
+            ? {
+                id: { not: keptFamily },
+                OR: [{ familyId: null }, { familyId: { not: keptFamily } }],
+              }
+            : {}),
         },
         data: {
           revoked: true,
@@ -382,14 +548,15 @@ export class AuthTokenService {
    * window it is a legitimate late racer: refused, nothing else. Beyond it,
    * whoever presents it replays a credential that was rotated away — the
    * thief, or the victim whose token the thief already rotated — so the whole
-   * family, its live descendant included, is revoked. The user's other
-   * families (other devices, other logins) are never touched.
+   * family, its live descendant included, is revoked. So is every session
+   * restored from the same login (#1557), which a thief could have opened to
+   * outlive this. The user's other logins are never touched.
    *
    * A token revoked by logout, password reset or an admin has no live
    * descendant: the family revocation then matches nothing.
    */
   private async handleRevokedTokenReuse(
-    token: { userId: string; revokedAt: Date | null },
+    token: { userId: string; revokedAt: Date | null; lineageId: string | null },
     familyId: string,
   ): Promise<void> {
     if (
@@ -399,7 +566,11 @@ export class AuthTokenService {
       return;
     }
 
-    const count = await this.revokeFamily(token.userId, familyId);
+    const count = await this.revokeFamily(
+      token.userId,
+      familyId,
+      token.lineageId ?? familyId,
+    );
 
     // Ids only: never the token, never an e-mail address.
     this.logger.warn(
@@ -412,11 +583,14 @@ export class AuthTokenService {
    * a rotation in flight has either committed (its new token is visible here
    * and gets revoked) or runs afterwards and finds its own token revoked.
    *
+   * @param lineageId also revokes the sessions restored from that first family
+   *   (#1557), the first one included.
    * @returns the number of tokens revoked (0 when the family was already dead).
    */
   private async revokeFamily(
     userId: string,
     familyId: string,
+    lineageId?: string,
   ): Promise<number> {
     const revoked = await this.prisma.$transaction(async (tx) => {
       await lockUserSessions(tx, userId);
@@ -425,7 +599,14 @@ export class AuthTokenService {
           userId,
           revoked: false,
           // `id` also catches a pre-#687 root, whose familyId is still null.
-          OR: [{ familyId }, { id: familyId }],
+          OR: [
+            { familyId },
+            { id: familyId },
+            ...(lineageId ? [{ lineageId }] : []),
+            ...(lineageId && lineageId !== familyId
+              ? [{ familyId: lineageId }, { id: lineageId }]
+              : []),
+          ],
         },
         data: { revoked: true, revokedAt: new Date() },
       });

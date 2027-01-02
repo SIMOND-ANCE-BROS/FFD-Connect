@@ -181,6 +181,7 @@ export class HelloAssoNotificationService implements PaymentOrderNotificationVer
       ? order.payments.filter(isRecord).map((payment) => ({
           id: payment.id,
           amount: payment.amount,
+          amountTip: payment.amountTip,
           state: payment.state,
         }))
       : [];

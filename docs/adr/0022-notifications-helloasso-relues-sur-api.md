@@ -20,6 +20,8 @@ Les notifications `Payment` (remboursement ou contestation, #403) suivent le mê
 
 Aucune clé de signature n'est donc disponible dans notre modèle, ni globale ni par club.
 
+> **Mise à jour 2027-01-02 (#1582)** : l'adresse de notification est désormais inscrite par l'API avec la clé du club. HelloAsso renvoie alors une `signatureKey` propre à chaque adresse, que nous n'utilisons pas : la décision ci-dessous ne change pas. `HELLOASSO_SIGNATURE_KEY`, unique et globale, doit rester vide tant que des clubs sont reliés par leur clé.
+
 ## Decision
 
 **Le contenu d'une notification HelloAsso n'est jamais cru.** Une notification ne sert que de déclencheur. Deux types sont traités : `Order` (confirmation de la place, #381 / #404) et `Payment` (libération de la place sur remboursement ou contestation, #403).

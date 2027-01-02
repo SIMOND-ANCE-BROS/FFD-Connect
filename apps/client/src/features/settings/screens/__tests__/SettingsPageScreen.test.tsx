@@ -61,6 +61,7 @@ const mockActions = {
   handleSetCompetitionScope: jest.fn().mockResolvedValue(undefined),
   handleSetCompetitionStatus: jest.fn().mockResolvedValue(undefined),
   handleSetRegistrationPolicy: jest.fn().mockResolvedValue(undefined),
+  handleDisconnectHelloAsso: jest.fn(),
   handleSetPaymentProvider: jest.fn().mockResolvedValue(undefined),
   setHelloAssoModalVisible: jest.fn(),
   handleToggleUsage: jest.fn(),

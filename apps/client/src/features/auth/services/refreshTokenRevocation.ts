@@ -1,4 +1,7 @@
-import { authControllerLogout } from "../../../api/generated";
+import {
+  authControllerLogout,
+  restoreKeyControllerForget,
+} from "../../../api/generated";
 import { createClient } from "../../../api/generated/client";
 import { BACKEND_URL } from "../../../config";
 import { rawFetch } from "../../../utils/backendWake";
@@ -39,27 +42,56 @@ export function revokeRefreshTokenInBackground(
   refreshToken: string | undefined,
 ): void {
   if (!refreshToken) return;
+  sendInBackground("Refresh token revocation", (options) =>
+    authControllerLogout({ body: { refresh_token: refreshToken }, ...options }),
+  );
+}
+
+/**
+ * Makes the server forget the session's restore key (#1557), for a logout
+ * that keeps the session itself on the device (biometric lock). Same
+ * best-effort request as above; a full logout does not need it, the key ends
+ * with its session.
+ */
+export function forgetRestoreKeyInBackground(
+  refreshToken: string | undefined,
+): void {
+  if (!refreshToken) return;
+  sendInBackground("Restore key removal", (options) =>
+    restoreKeyControllerForget({
+      body: { refresh_token: refreshToken },
+      ...options,
+    }),
+  );
+}
+
+function sendInBackground(
+  label: string,
+  send: (options: {
+    signal: AbortSignal;
+    client: ReturnType<typeof createClient>;
+  }) => Promise<{ error?: unknown }>,
+): void {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
   }, REVOKE_TIMEOUT_MS);
   const done = () => clearTimeout(timer);
   try {
-    void authControllerLogout({
-      body: { refresh_token: refreshToken },
+    void send({
       signal: controller.signal,
       client: createClient({ baseUrl: BACKEND_URL, fetch: rawFetch() }),
     })
       .then(({ error }) => {
-        if (error) logger.warn("Refresh token not revoked by the server");
-        else logger.info("Refresh token revoked");
+        if (error) logger.warn(`${label} refused by the server`);
+        else logger.info(`${label} done`);
       })
       .catch(() => {
-        logger.warn("Refresh token revocation failed or timed out");
+        logger.warn(`${label} failed or timed out`);
       })
       .finally(done);
   } catch {
     done();
-    logger.warn("Refresh token revocation could not be sent");
+    logger.warn(`${label} could not be sent`);
   }
 }

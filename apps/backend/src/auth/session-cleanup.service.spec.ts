@@ -322,7 +322,8 @@ describe("SessionCleanupService", () => {
 
         await service.cleanupExpiredSessions();
 
-        expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
+        // The restore key purge (#1557), then the lookup keys.
+        expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(2);
         expect(log).toHaveBeenCalledWith(
           "E-mail lookup keys: 2 account(s) filled",
         );

@@ -24,7 +24,38 @@ describe("searchRegulations", () => {
       "18",
       "19",
       "20",
+      "technique-annexe-2-arbitres",
     ]);
+  });
+
+  it("searches both rulebooks (#1562)", () => {
+    expect(ids("jury", null)).toEqual(
+      expect.arrayContaining(["20", "technique-4-2-3"]),
+    );
+  });
+
+  it.each([
+    ["tenue junior i", "technique-annexe-2-2"],
+    ["maquillage juvénile", "technique-annexe-2-1"],
+    ["porté", "technique-2"],
+    ["figures débutant", "technique-annexe-1"],
+    ["tango bleu", "technique-passeport-bleu-tango"],
+  ])("finds « %s » in the technical rulebook (#1562)", (query, id) => {
+    expect(ids(query, null)).toContain(id);
+  });
+
+  it("puts the articles whose title answers first (#1562)", () => {
+    expect(ids("tenue junior i", null)[0]).toBe("technique-annexe-2-2");
+    expect(ids("tango bleu", null)[0]).toBe("technique-passeport-bleu-tango");
+  });
+
+  it("gives the points of a place, whatever the number of couples (#1562)", () => {
+    const [points] = searchRegulations(
+      REGULATION.articles,
+      "points 1re place",
+      null,
+    ).filter(({ article }) => article.id === "technique-annexe-3");
+    expect(points.excerpts.join("\n")).toContain("100 points (8 à 14 couples)");
   });
 
   it("ignores accents, case and plural", () => {
@@ -84,6 +115,9 @@ describe("rulebook data", () => {
     );
     for (const article of REGULATION.articles) {
       expect(topics).toContain(article.topic);
+      if (article.rulebook === "TECHNICAL") {
+        expect(article.page).toBeGreaterThan(0);
+      }
       expect(article.paragraphs.length).toBeGreaterThan(0);
       expect(article.paragraphs.every((text) => text.trim() !== "")).toBe(true);
     }

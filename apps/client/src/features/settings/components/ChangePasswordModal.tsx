@@ -103,12 +103,16 @@ export const ChangePasswordModal = ({
     setLoading(true);
     try {
       await AuthService.changePassword(currentPassword, newPassword);
-      Alert.alert("Succès", "Votre mot de passe a été modifié avec succès.", [
-        {
-          text: "OK",
-          onPress: handleClose,
-        },
-      ]);
+      Alert.alert(
+        "Succès",
+        "Votre mot de passe a été modifié. Vos autres appareils devront se reconnecter.",
+        [
+          {
+            text: "OK",
+            onPress: handleClose,
+          },
+        ],
+      );
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Une erreur est survenue.";

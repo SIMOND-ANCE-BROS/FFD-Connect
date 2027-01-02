@@ -34,3 +34,4 @@ Ce dossier contient les ADRs (Architecture Decision Records) du projet FFD-Conne
 | [0028](0028-stages-federaux-table-a-part.md)                     | Stages du calendrier federal dans une table a part         | accepted   | 2026-12-25 |
 | [0029](0029-acces-prive-base-de-donnees.md)                      | Acces prive a la base de donnees de production             | proposed   | 2026-12-28 |
 | [0030](0030-recherche-de-partenaire.md)                          | Recherche de partenaire entre licencies adultes            | accepted   | 2026-12-28 |
+| [0031](0031-session-retablie-nouveau-telephone-android.md)       | Session retablie sur un nouveau telephone Android          | accepted   | 2027-01-01 |

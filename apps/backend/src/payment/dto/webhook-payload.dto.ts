@@ -45,6 +45,15 @@ export class WebhookPaymentDto {
   @IsInt()
   amount!: number;
 
+  @ApiPropertyOptional({
+    example: 120,
+    description:
+      "Contribution facultative laissée à HelloAsso par le payeur, en centimes",
+  })
+  @IsOptional()
+  @IsInt()
+  amountTip?: number;
+
   @ApiProperty({
     example: "Authorized",
     description: "État du paiement HelloAsso (Authorized, Refused, …)",

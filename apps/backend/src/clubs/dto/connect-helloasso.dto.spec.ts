@@ -19,6 +19,10 @@ describe("ConnectHelloAssoDto", () => {
     expect(errorsFor(valid)).toEqual([]);
   });
 
+  it("does not need the organisation, read from HelloAsso (#1582)", () => {
+    expect(errorsFor({ clientId: "id", clientSecret: "secret" })).toEqual([]);
+  });
+
   it("rejects an empty client secret", () => {
     expect(errorsFor({ ...valid, clientSecret: "" })).toContain("clientSecret");
   });

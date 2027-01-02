@@ -5,6 +5,7 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, render, waitFor } from "@testing-library/react-native";
+import * as SecureStore from "expo-secure-store";
 import React from "react";
 import { useAuthStore } from "../../stores/auth.store";
 import { AppNavigator } from "../AppNavigator";
@@ -60,6 +61,8 @@ const tapNotification = () =>
 
 describe("AppNavigator, first navigation from a notification", () => {
   beforeEach(async () => {
+    // A session, not only preferences that say so (#1557).
+    jest.mocked(SecureStore.getItemAsync).mockResolvedValue("a-token");
     await AsyncStorage.setItem(
       "auth_config",
       JSON.stringify({ isLoggedIn: true, role: "LICENSEE" }),
