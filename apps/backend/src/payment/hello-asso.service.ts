@@ -384,6 +384,18 @@ export class HelloAssoService {
       );
   }
 
+  /** Whether HelloAsso knows this organisation and lets the key read it. */
+  async organizationExists(
+    credentials: HelloAssoCredentials,
+  ): Promise<boolean> {
+    const result = await this.get<unknown>(
+      credentials,
+      this.organizationUrl(credentials),
+      "HelloAsso.getOrganization",
+    );
+    return result.found;
+  }
+
   /**
    * Registers `url` for the notifications of the club's account (#1582).
    * Never throws: `false` means the club has to enter it on HelloAsso.

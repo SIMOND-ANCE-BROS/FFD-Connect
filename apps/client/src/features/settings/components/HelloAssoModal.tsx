@@ -18,17 +18,25 @@ import { AppText } from "../../../components/AppText";
 import { DialogKeyboardView } from "../../../components/DialogKeyboardView";
 import { useTheme } from "../../../context/ThemeContext";
 import { openExternalUrl } from "../../../utils/externalUrl";
-import { ClubService } from "../../club/services/ClubService";
+import {
+  ClubService,
+  type ConnectHelloAssoResult,
+} from "../../club/services/ClubService";
 
 const HELLOASSO_LOGIN_URL = "https://auth.helloasso.com/connexion";
 
 /** `code` of the 400 asking which association owns the key (#1582). */
 const ORGANIZATION_REQUIRED = "HELLOASSO_ORGANIZATION_REQUIRED";
 
+/** What HelloAsso puts in an address: no space, accent or capital. */
+const ORGANIZATION_SLUG = /^[a-z0-9-]+$/;
+
 /** Association name, from the name itself or the address of its page. */
 function toOrganizationSlug(typed: string): string {
   const value = typed.trim();
-  return /\/associations\/([^/?#\s]+)/i.exec(value)?.[1] ?? value;
+  return (
+    /\/associations\/([^/?#\s]+)/i.exec(value)?.[1] ?? value
+  ).toLowerCase();
 }
 
 function errorData(error: unknown): { message?: unknown; code?: unknown } {
@@ -131,11 +139,14 @@ export const HelloAssoModal = ({
     onClose();
   };
 
-  const announceSuccess = (notificationUrl: string | null) => {
+  const announceSuccess = ({
+    organizationSlug,
+    notificationUrlToRegister: notificationUrl,
+  }: ConnectHelloAssoResult) => {
     if (!notificationUrl) {
       Alert.alert(
         "Compte connecté",
-        "Votre compte HelloAsso est relié au club. Les places de vos compétitions seront payées sur ce compte.",
+        `Le club est relié à « ${organizationSlug} » sur HelloAsso. Les places de vos compétitions seront payées sur ce compte.`,
         [{ text: "OK", onPress: finish }],
       );
       return;
@@ -172,12 +183,20 @@ export const HelloAssoModal = ({
       return;
     }
 
+    if (askOrganization && !ORGANIZATION_SLUG.test(organizationSlug)) {
+      Alert.alert(
+        "Nom non reconnu",
+        "Collez l’adresse de votre page HelloAsso, par exemple https://www.helloasso.com/associations/mon-club-danse.",
+      );
+      return;
+    }
+
     setLoading(true);
     try {
       const result = await ClubService.connectHelloAsso(
         askOrganization ? { ...key, organizationSlug } : key,
       );
-      announceSuccess(result.notificationUrlToRegister);
+      announceSuccess(result);
     } catch (error: unknown) {
       const { message, code } = errorData(error);
       if (code === ORGANIZATION_REQUIRED) setAskOrganization(true);

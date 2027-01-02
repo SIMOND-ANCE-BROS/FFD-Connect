@@ -19,6 +19,7 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { UserRole } from "@prisma/client";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -137,6 +138,8 @@ export class ClubsController {
   }
 
   @Put("me/helloasso")
+  // Each try asks HelloAsso for a token, which it allows 20 times in 10 min.
+  @Throttle({ default: { ttl: 600_000, limit: 10 } })
   // Durable payment credentials: never set from a support session (#733).
   @UseGuards(NoImpersonationGuard, RolesGuard)
   @Roles(UserRole.CLUB, UserRole.STAFF, UserRole.ADMIN)
@@ -158,6 +161,11 @@ export class ClubsController {
     description:
       "Données invalides, pas organisateur, clé refusée par HelloAsso (`code: HELLOASSO_KEY_REJECTED`) " +
       "ou association à préciser (`code: HELLOASSO_ORGANIZATION_REQUIRED`)",
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      "Changement d'association refusé : remboursements dus ou paiements en cours sur le compte actuel",
   })
   @ApiResponse({ status: 503, description: "HelloAsso ne répond pas" })
   async connectHelloAsso(

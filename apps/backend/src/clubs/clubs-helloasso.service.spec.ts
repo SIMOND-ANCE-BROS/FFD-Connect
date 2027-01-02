@@ -79,6 +79,7 @@ describe("ClubsHelloAssoService", () => {
 
   const helloAsso = {
     listOrganizationSlugs: jest.fn(),
+    organizationExists: jest.fn(),
     registerNotificationUrl: jest.fn(),
     removeNotificationUrl: jest.fn(),
   };
@@ -89,6 +90,7 @@ describe("ClubsHelloAssoService", () => {
 
   beforeEach(async () => {
     helloAsso.listOrganizationSlugs.mockReset().mockResolvedValue(["slug"]);
+    helloAsso.organizationExists.mockReset().mockResolvedValue(true);
     helloAsso.registerNotificationUrl.mockReset().mockResolvedValue(true);
     helloAsso.removeNotificationUrl.mockReset().mockResolvedValue(true);
     prisma = mockDeep<PrismaClient>();
@@ -407,6 +409,58 @@ describe("ClubsHelloAssoService", () => {
           code: "HELLOASSO_ORGANIZATION_REQUIRED",
         });
         expect(prisma.club.update).not.toHaveBeenCalled();
+      });
+
+      it("refuses a typed organisation HelloAsso does not know", async () => {
+        helloAsso.listOrganizationSlugs.mockResolvedValue([]);
+        helloAsso.organizationExists.mockResolvedValue(false);
+        await expect(connect("typo")).rejects.toMatchObject({
+          code: "HELLOASSO_ORGANIZATION_REQUIRED",
+        });
+        helloAsso.organizationExists.mockRejectedValue(axiosError(500));
+        await expect(connect("club-a")).rejects.toThrow(
+          new ServiceUnavailableException(HELLOASSO_UNREACHABLE_MESSAGE),
+        );
+        expect(prisma.club.update).not.toHaveBeenCalled();
+      });
+
+      describe("when an account is already linked", () => {
+        const linkedTo = (helloAssoOrgSlug: string) =>
+          prisma.club.findUnique.mockResolvedValue(
+            makeClub({
+              helloAssoClientId: "old-id",
+              helloAssoClientSecret: "old-s",
+              helloAssoOrgSlug,
+            }) as never,
+          );
+
+        it("accepts a new key of the same association during a payment", async () => {
+          linkedTo("slug");
+          prisma.seatBooking.count.mockResolvedValue(1);
+          await connect();
+          expectStoredSlug("slug");
+          expect(helloAsso.removeNotificationUrl).not.toHaveBeenCalled();
+        });
+
+        it("refuses another association while payments depend on the current one", async () => {
+          linkedTo("old");
+          prisma.seatBooking.count.mockResolvedValue(1);
+          await expect(connect()).rejects.toThrow(ConflictException);
+          expect(prisma.club.update).not.toHaveBeenCalled();
+        });
+
+        it("otherwise switches, and stops the old account's notifications", async () => {
+          linkedTo("old");
+          prisma.seatBooking.count.mockResolvedValue(0);
+          prisma.club.count.mockResolvedValue(0);
+          await connect();
+          expectStoredSlug("slug");
+          expect(helloAsso.removeNotificationUrl).toHaveBeenCalledWith({
+            clientId: "old-id",
+            clientSecret: "old-s",
+            organizationSlug: "old",
+          });
+        });
       });
 
       it.each([400, 401])(

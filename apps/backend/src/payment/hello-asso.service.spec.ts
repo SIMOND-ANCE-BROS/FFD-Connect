@@ -81,6 +81,19 @@ describe("HelloAssoService", () => {
       await expect(list()).rejects.toMatchObject({ response: { status: 500 } });
     });
 
+    it("tells whether an organisation exists for the key", async () => {
+      mockedAxios.get.mockResolvedValueOnce({ data: {} });
+      await expect(service.organizationExists(credentials)).resolves.toBe(true);
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        "https://api.helloasso.com/v5/organizations/org-slug",
+        { headers },
+      );
+      mockedAxios.get.mockRejectedValueOnce(refused(404));
+      await expect(service.organizationExists(credentials)).resolves.toBe(
+        false,
+      );
+    });
+
     it("registers the address for orders and payments, not the main one", async () => {
       mockedAxios.put.mockResolvedValue({ data: {} });
       const url = "https://api.example.com/hook";

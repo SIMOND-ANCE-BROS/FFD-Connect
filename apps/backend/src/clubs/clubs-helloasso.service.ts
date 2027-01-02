@@ -41,7 +41,7 @@ import type {
 } from "./dto/connect-helloasso.dto";
 
 export const DISCONNECT_REFUNDS_OWED_MESSAGE =
-  "Des remboursements sont encore dus à des acheteurs de places. Effectuez-les dans HelloAsso avant de délier le compte.";
+  "Des remboursements sont encore dus à des acheteurs de places. Effectuez-les dans HelloAsso avant de délier ou de changer de compte.";
 export const DISCONNECT_PAYMENTS_IN_PROGRESS_MESSAGE =
   "Des places sont en cours de paiement sur ce compte. Réessayez dans une heure.";
 
@@ -49,6 +49,8 @@ export const HELLOASSO_KEY_REJECTED_MESSAGE =
   "HelloAsso ne reconnaît pas cette clé. Recopiez le Client ID et le Client Secret depuis HelloAsso, rubrique Mon compte puis Intégrations et API.";
 export const HELLOASSO_UNREACHABLE_MESSAGE =
   "HelloAsso ne répond pas. Réessayez dans quelques minutes.";
+export const HELLOASSO_ORGANIZATION_UNKNOWN_MESSAGE =
+  "HelloAsso ne connaît pas cette association, ou cette clé n'y donne pas accès. Vérifiez son nom dans l'adresse de votre page HelloAsso.";
 export const HELLOASSO_ORGANIZATION_REQUIRED_MESSAGE =
   "HelloAsso n'a pas indiqué à quelle association appartient cette clé. Saisissez son nom tel qu'il apparaît dans l'adresse de votre page HelloAsso.";
 
@@ -160,6 +162,14 @@ export class ClubsHelloAssoService {
       clientSecret,
       dto.organizationSlug,
     );
+    // A new key for the same association is always accepted; another
+    // association means leaving the current account, as when unlinking it.
+    const previous = await this.readCredentials(club.id);
+    const leftAccount =
+      previous && previous.organizationSlug !== organizationSlug
+        ? previous
+        : null;
+    if (leftAccount) await this.assertAccountCanBeLeft(club.id);
     await this.prisma.club.update({
       where: { id: club.id },
       data: {
@@ -173,6 +183,7 @@ export class ClubsHelloAssoService {
       },
     });
 
+    if (leftAccount) await this.stopNotifications(leftAccount);
     const notificationUrl = this.notificationUrl();
     const registered =
       notificationUrl !== null &&
@@ -213,13 +224,39 @@ export class ClubsHelloAssoService {
       throw new ServiceUnavailableException(HELLOASSO_UNREACHABLE_MESSAGE);
     }
     if (slugs.length === 1) return slugs[0];
-    if (typedSlug && (slugs.length === 0 || slugs.includes(typedSlug))) {
-      return typedSlug;
+    if (typedSlug) {
+      if (
+        slugs.length > 0
+          ? slugs.includes(typedSlug)
+          : await this.organizationExists(clientId, clientSecret, typedSlug)
+      ) {
+        return typedSlug;
+      }
+      throw new CodedBadRequestException(
+        "HELLOASSO_ORGANIZATION_REQUIRED",
+        HELLOASSO_ORGANIZATION_UNKNOWN_MESSAGE,
+      );
     }
     throw new CodedBadRequestException(
       "HELLOASSO_ORGANIZATION_REQUIRED",
       HELLOASSO_ORGANIZATION_REQUIRED_MESSAGE,
     );
+  }
+
+  private async organizationExists(
+    clientId: string,
+    clientSecret: string,
+    organizationSlug: string,
+  ): Promise<boolean> {
+    try {
+      return await this.helloAsso.organizationExists({
+        clientId,
+        clientSecret,
+        organizationSlug,
+      });
+    } catch {
+      throw new ServiceUnavailableException(HELLOASSO_UNREACHABLE_MESSAGE);
+    }
   }
 
   /**
@@ -260,6 +297,23 @@ export class ClubsHelloAssoService {
       organizerUserId,
       "Only organizers can disconnect HelloAsso",
     );
+    await this.assertAccountCanBeLeft(clubId);
+    const credentials = await this.readCredentials(clubId);
+    const club = await this.prisma.club.update({
+      where: { id: clubId },
+      data: {
+        helloAssoClientId: null,
+        helloAssoClientSecret: null,
+        helloAssoOrgSlug: null,
+      },
+      select: clubIdNameSelect,
+    });
+    if (credentials) await this.stopNotifications(credentials);
+    return { clubName: club.name, helloAssoConnected: false };
+  }
+
+  /** 409 while the current account is still needed to read a payment back. */
+  private async assertAccountCanBeLeft(clubId: string): Promise<void> {
     const now = Date.now();
     const onThisAccount: Prisma.SeatBookingWhereInput = {
       competition: { organizerClubId: clubId },
@@ -308,18 +362,6 @@ export class ClubsHelloAssoService {
     if (paymentsInProgress > 0) {
       throw new ConflictException(DISCONNECT_PAYMENTS_IN_PROGRESS_MESSAGE);
     }
-    const credentials = await this.readCredentials(clubId);
-    const club = await this.prisma.club.update({
-      where: { id: clubId },
-      data: {
-        helloAssoClientId: null,
-        helloAssoClientSecret: null,
-        helloAssoOrgSlug: null,
-      },
-      select: clubIdNameSelect,
-    });
-    if (credentials) await this.stopNotifications(credentials);
-    return { clubName: club.name, helloAssoConnected: false };
   }
 
   /**

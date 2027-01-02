@@ -133,8 +133,9 @@ describe("HelloAssoModal", () => {
     mockConnect.mockResolvedValue(RESULT);
     await submitKey();
 
-    const [title, , buttons] = (Alert.alert as jest.Mock).mock.calls[0];
+    const [title, text, buttons] = (Alert.alert as jest.Mock).mock.calls[0];
     expect(title).toBe("Compte connecté");
+    expect(text).toContain("« mon-club »");
     await act(async () => buttons[0].onPress());
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -175,6 +176,20 @@ describe("HelloAssoModal", () => {
     await act(async () => {
       await fireEvent.press(getByTestId("btn-Connecter"));
     });
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+
+    // The plain name of the club is not what HelloAsso uses.
+    await fireEvent.changeText(
+      getByLabelText("Nom de l’association sur HelloAsso"),
+      "Mon Club de Danse",
+    );
+    await act(async () => {
+      await fireEvent.press(getByTestId("btn-Connecter"));
+    });
+    expect(Alert.alert).toHaveBeenLastCalledWith(
+      "Nom non reconnu",
+      expect.stringContaining("helloasso.com/associations/"),
+    );
     expect(mockConnect).toHaveBeenCalledTimes(1);
 
     mockConnect.mockResolvedValue(RESULT);

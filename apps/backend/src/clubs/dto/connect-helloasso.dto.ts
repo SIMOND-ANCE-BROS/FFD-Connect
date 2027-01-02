@@ -53,7 +53,7 @@ export class ConnectHelloAssoDto {
   // `.`/`/`, which would alter the API path built from it.
   @Matches(/^[a-z0-9-]+$/, {
     message:
-      "organizationSlug must contain only lower-case letters, digits and dashes",
+      "Le nom de l'association ne contient que des lettres sans accent, des chiffres et des tirets, comme dans l'adresse de votre page HelloAsso.",
   })
   organizationSlug?: string;
 }
